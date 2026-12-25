@@ -6,7 +6,10 @@ static string Require(string name) => Environment.GetEnvironmentVariable(name) i
 
 try
 {
-    var connection = Require("REALM_OWNER_CONNECTION");
+    // Either a ready owner connection, or the administrator address of a hosting service, from which the rest is set up.
+    var hosted = Environment.GetEnvironmentVariable("REALM_OWNER_CONNECTION") is { Length: > 0 } ? null : HostedDatabase.Parse(Require("DATABASE_URL"));
+    if (hosted is not null) await HostedSetup.RunAsync(hosted, Console.WriteLine);
+    var connection = hosted?.OwnerConnection ?? Require("REALM_OWNER_CONNECTION");
     await new MigrationRunner(connection, Console.WriteLine).RunAsync(Require("REALM_MIGRATIONS_DIR"), Require("REALM_SEEDS_DIR"));
     if (Environment.GetEnvironmentVariable("REALM_ENVIRONMENT") == "Development") await SeedTestAccounts(connection);
     Console.WriteLine("database is up to date");

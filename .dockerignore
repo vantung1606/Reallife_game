@@ -3,3 +3,9 @@
 !Database
 **/bin
 **/obj
+!WebClient
+!start.sh
+!railpack.json
+!railway.json
+**/node_modules
+**/dist

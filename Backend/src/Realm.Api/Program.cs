@@ -19,6 +19,7 @@ using StackExchange.Redis;
 
 DefaultTypeMap.MatchNamesWithUnderscores = true;
 var builder = WebApplication.CreateBuilder(args);
+Settings.AddHosted(builder.Configuration);
 var settings = Settings.Load(builder.Configuration);
 builder.WebHost.ConfigureKestrel(k => { k.Limits.MaxRequestBodySize = 64 * 1024; k.AddServerHeader = false; });
 builder.Logging.ClearProviders().AddJsonConsole();
@@ -56,6 +57,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 builder.Services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 var app = builder.Build();
+if (settings.MailDirectory is not null && !app.Environment.IsDevelopment()) app.Logger.LogWarning("No mail server is configured: password reset letters are not sent. Set Realm__SmtpHost, Realm__SmtpPort, Realm__SmtpUser, Realm__SmtpPassword, Realm__SmtpTls and Realm__MailFrom.");
 if (settings.TrustedProxies.Length > 0)
 {
     // X-Forwarded-For is believed only when the connection comes from a listed proxy network (CIDR).

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "provider": "shell",
+  "packages": { "node": "22", "dotnet": "10" },
+  "steps": {
+    "build": {
+      "variables": { "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1" },
+      "commands": [
+        "...",
+        { "cmd": "cd WebClient && npm ci --no-audit --no-fund && npm run build", "customName": "Build the browser game" },
+        { "cmd": "dotnet publish Backend/src/Realm.Api -c Release -r linux-x64 --self-contained -o out/api && dotnet publish Backend/src/Realm.Migrator -c Release -r linux-x64 --self-contained -o out/migrator", "customName": "Build the server" },
+        { "cmd": "mv WebClient/dist out/web && cp -r Database start.sh out/ && chmod +x out/start.sh", "customName": "Collect the result" }
+      ]
+    }
+  },
+  "deploy": {
+    "startCommand": "bash /app/out/start.sh",
+    "aptPackages": ["ca-certificates", "openssl", "libstdc++6"],
+    "inputs": [{ "step": "build", "include": ["/app/out"] }]
+  }
+}

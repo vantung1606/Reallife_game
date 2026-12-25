@@ -22,6 +22,22 @@ Bản backup chỉ gồm database `realm`, không gồm database `nakama` và Re
 
 Đặt `BIND_ADDRESS=0.0.0.0` trong `.env`, chạy lại `up`, và cho phép cổng 8090, 7350 trong Windows Firewall ở mạng Private. PostgreSQL, console và hộp thư vẫn chỉ mở cho máy này.
 
+## Railway
+
+Railway tự build mỗi khi nhánh `main` có commit mới, theo `railpack.json` (cách build), `railway.json` (kiểm tra sức khỏe, số bản chạy) và `start.sh` (cập nhật database rồi chạy server). Không dùng Dockerfile.
+
+Dự án cần hai dịch vụ: PostgreSQL và repo này. Trong mục Variables của dịch vụ repo, thêm **một** biến:
+
+```
+DATABASE_URL=${{Postgres.DATABASE_URL}}
+```
+
+`HostedDatabase` suy ra mật khẩu của `realm_owner`, `realm_app` và các khóa từ mật khẩu trong địa chỉ đó bằng HKDF, nên không phải nhập gì thêm. Đổi mật khẩu Postgres thì mọi khóa đổi theo và người chơi phải đăng nhập lại. Biến `Realm__…` đặt tay luôn được ưu tiên.
+
+- Chỉ chạy **một** bản (`numReplicas: 1`): thành phố nằm trong bộ nhớ của server.
+- Chưa có `Realm__SmtpHost` thì thư đặt lại mật khẩu không được gửi.
+- Dữ liệu trên Railway tách hẳn dữ liệu ở máy phát triển. Bật sao lưu của Railway cho Postgres.
+
 ## Chuyển lên VPS (chưa thực hiện)
 
 1. Chỉ dùng `Docker/docker-compose.yml`; tệp `dev` thêm tài khoản test và cổng database.
