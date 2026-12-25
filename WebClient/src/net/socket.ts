@@ -1,7 +1,7 @@
 import type { CharacterLook } from '../character/character';
 export type ActorState = [id: number, x: number, z: number, yaw: number, motion: string];
 export type ServerMessage =
-  | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[] } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[] }
+  | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[] }
   | { t: 'actor'; id: number; name: string; npc: boolean; look: CharacterLook } | { t: 'gone'; id: number } | { t: 'chat'; id: number; name: string; text: string } | { t: 'notice'; text: string } | { t: 'bye'; reason: string };
 
 /** Realtime connection. Reconnects by itself with growing pauses, using a fresh one-time ticket each time. */

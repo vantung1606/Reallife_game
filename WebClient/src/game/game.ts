@@ -6,7 +6,9 @@ import { WorldSocket, type ServerMessage } from '../net/socket';
 import { City, QUALITY } from '../world/city';
 import { Sky } from '../world/sky';
 import type { Lot, WorldMap } from '../world/types';
+import { cityMinute, CLOCK_RATE, clockText } from '../world/daylight';
 import { Actors, animate } from './actors';
+import { Sound } from './audio';
 import { FollowCamera } from './camera';
 import { Collision, rayBox } from './collision';
 import { Input } from './input';
@@ -14,7 +16,7 @@ import { Prediction } from './prediction';
 
 export type QualityName = keyof typeof QUALITY;
 export interface Line { id: number; name: string; text: string; system?: boolean }
-export interface Events { progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string }
+export interface Events { progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string; clock: string }
 type Handler<K extends keyof Events> = (value: Events[K]) => void;
 export const savedQuality = (): QualityName => { const q = localStorage.getItem('realm.quality'); return q === 'low' || q === 'medium' || q === 'high' ? q : 'medium'; };
 
@@ -22,7 +24,10 @@ export const savedQuality = (): QualityName => { const q = localStorage.getItem(
 export class Game {
   readonly renderer: WebGLRenderer; map!: WorldMap; pack!: CharacterPack;
   player = { x: 0, y: 0, z: 0, yaw: 0 };
-  fps = 0;
+  fps = 0; readonly sound = new Sound();
+  /** Development only: shows a fixed hour instead of the server's time. */
+  hour: number | null = null; private clock = { minute: cityMinute(Date.now()), at: performance.now() / 1000 }; private shownClock = '';
+  get minute() { return this.hour !== null ? this.hour * 60 : (this.clock.minute + (performance.now() / 1000 - this.clock.at) * CLOCK_RATE) % 1440; }
   private readonly world = new Scene(); private readonly studio = new Scene(); private sky!: Sky; private city!: City; private actors!: Actors; private view!: FollowCamera; private motion!: Prediction; private readonly input: Input; private readonly studioCamera = new PerspectiveCamera(26, 1, 0.05, 30);
   private mode: 'title' | 'studio' | 'play' = 'title'; private self: Character | null = null; private model: Character | null = null; private look: CharacterLook | null = null; private modelTurn = 0; private studioZoom = 0; private studioShown = 0; private socket: WorldSocket | null = null; private selfId = 0; private emote = ''; private emoteUntil = 0;
   private readonly quality = QUALITY[savedQuality()]; private ratio = 1; private last = 0; private slow = 0; private frames = 0; private since = 0; private place = ''; private beacon: Mesh | null = null; private settled = false; private readonly ownBubble = document.createElement('div'); private bubbleUntil = 0;
@@ -39,7 +44,7 @@ export class Game {
 
   async load() {
     const response = await fetch('/api/v1/world/map'); if (!response.ok) throw new Error('Máy chủ chưa sẵn sàng.');
-    this.map = (await response.json()).data; this.sky = new Sky(this.world, this.renderer, this.quality.shadow); this.studio.environment = this.world.environment; this.studio.environmentIntensity = 0.5; this.buildStudio();
+    this.map = (await response.json()).data; this.sky = new Sky(this.world, this.renderer, this.quality.shadow); this.studio.environment = this.sky.studioLight; this.studio.environmentIntensity = 0.5; this.buildStudio();
     this.view = new FollowCamera(this.map); this.motion = new Prediction(new Collision(this.map), [0, 1.5, 3.4, 5.8]); this.resize(); this.bindInput();
     const pack = CharacterPack.load(); this.city = await City.create(this.map, this.quality, Math.min(4, this.renderer.capabilities.getMaxAnisotropy()), p => this.emit('progress', p * 0.8)); this.world.add(this.city.object);
     this.renderer.setAnimationLoop(t => this.frame(t / 1000)); this.pack = await pack; this.actors = new Actors(this.pack, this.labels, (x, z) => this.city.height(x, z)); this.world.add(this.actors.object); this.emit('progress', 1); this.emit('ready', undefined);
@@ -80,10 +85,10 @@ export class Game {
   private receive(m: ServerMessage) {
     const now = performance.now() / 1000;
     switch (m.t) {
-      case 'hello': this.selfId = m.id; this.motion.place(m.x, m.z, m.speeds); if (!this.settled) { this.settled = true; this.view.yaw = 0; this.view.focus.set(m.x, 1.5, m.z); this.city.settle(new Vector3(m.x, 0, m.z)); } break;
+      case 'hello': this.selfId = m.id; this.clock = { minute: m.minute, at: now }; this.motion.place(m.x, m.z, m.speeds); if (!this.settled) { this.settled = true; this.view.yaw = 0; this.view.focus.set(m.x, 1.5, m.z); this.city.settle(new Vector3(m.x, 0, m.z)); } break;
       case 's': this.motion.confirm(m.q, m.x, m.z); this.actors.receive(m.a, now); this.emit('online', m.n); break;
       case 'actor': this.actors.add(m); break; case 'gone': this.actors.remove(m.id); break;
-      case 'chat': this.emit('chat', { id: now, name: m.name, text: m.text }); if (m.id === this.selfId) { this.ownBubble.replaceChildren(Object.assign(document.createElement('span'), { textContent: m.text })); this.bubbleUntil = now + 6; } else this.actors.say(m.id, m.text, now); break;
+      case 'chat': this.sound.chat(); this.emit('chat', { id: now, name: m.name, text: m.text }); if (m.id === this.selfId) { this.ownBubble.replaceChildren(Object.assign(document.createElement('span'), { textContent: m.text })); this.bubbleUntil = now + 6; } else this.actors.say(m.id, m.text, now); break;
       case 'notice': this.emit('chat', { id: now, name: '', text: m.text, system: true }); break;
     }
   }
@@ -103,8 +108,10 @@ export class Game {
 
   private frame(now: number) {
     const dt = Math.min(0.1, Math.max(0.001, now - this.last)); this.last = now; this.measure(now, dt);
-    if (this.mode === 'studio') return this.frameStudio(dt);
-    if (this.mode === 'play' && this.self) this.framePlay(now, dt); else { const q = now * 0.025; this.view.camera.near = 1; this.view.camera.position.set(330 + Math.sin(q) * 210, 74 + Math.sin(q * 1.7) * 14, 230 + Math.cos(q) * 200); this.view.camera.lookAt(330, 18, 200); this.view.camera.updateProjectionMatrix(); this.city.update(new Vector3(330, 0, 200), now, true); this.sky.update(new Vector3(330, 0, 200), 190, now, this.world, 74); }
+    const studio = this.mode === 'studio', minute = this.minute; if (!studio) this.sky.setTime(minute); this.renderer.toneMappingExposure = studio ? 1 : 1 + 0.3 * this.sky.now.night;
+    const clock = clockText(minute); if (clock !== this.shownClock) this.emit('clock', this.shownClock = clock);
+    if (studio) return this.frameStudio(dt);
+    if (this.mode === 'play' && this.self) this.framePlay(now, dt); else { const q = now * 0.025; this.view.camera.near = 1; this.view.camera.position.set(330 + Math.sin(q) * 210, 74 + Math.sin(q * 1.7) * 14, 230 + Math.cos(q) * 200); this.view.camera.lookAt(330, 18, 200); this.view.camera.updateProjectionMatrix(); this.city.update(new Vector3(330, 0, 200), now, true); this.sky.update(new Vector3(330, 0, 200), 190, now, 74); }
     this.renderer.render(this.world, this.view.camera);
   }
   private frameStudio(dt: number) {
@@ -113,11 +120,11 @@ export class Game {
   }
   private framePlay(now: number, dt: number) {
     const self = this.self!, v = this.view, go = this.input.read(v.yaw), online = this.settled; if (go.pace) this.stopEmote(); if (this.emote && now > this.emoteUntil) this.stopEmote();
-    if (online) this.motion.update(dt, go, go.pace, i => this.socket?.send({ t: 'i', ...i })); const at = this.motion.view, p = this.player; p.x = at.x; p.z = at.z; p.y += (this.city.height(at.x, at.z) - p.y) * (1 - Math.exp(-dt * 14));
+    if (online) this.motion.update(dt, go, go.pace, i => this.socket?.send({ t: 'i', ...i })); const at = this.motion.view, p = this.player; this.sound.walk(Math.min(1, Math.hypot(at.x - p.x, at.z - p.z)), go.pace); p.x = at.x; p.z = at.z; p.y += (this.city.height(at.x, at.z) - p.y) * (1 - Math.exp(-dt * 14));
     if (go.pace) { const want = Math.atan2(go.x, go.z); p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * (1 - Math.exp(-dt * 12)); }
     animate(self, this.look!.gender, go.pace ? ['', 'walk', 'jog', 'sprint'][go.pace] : this.emote || 'idle', [0, 1.5, 3.4, 5.8][go.pace]); self.object.position.set(p.x, p.y, p.z); self.object.rotation.y = p.yaw; self.update(dt);
     v.update(dt, p.x, p.y, p.z, self.height); const wide = v.wide, here = new Vector3(p.x, 0, p.z); self.setLod(v.distance > 40 ? 2 : 0); this.city.update(here, now, wide);
-    const ahead = new Vector3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)).multiplyScalar(this.quality.shadowRadius * 0.55).add(here); this.sky.update(wide ? here : ahead, wide ? Math.min(420, v.distance * 0.7) : this.quality.shadowRadius, now, this.world, v.camera.position.y); this.actors.update(now, dt, v.camera, here, wide);
+    const ahead = new Vector3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)).multiplyScalar(this.quality.shadowRadius * 0.55).add(here); this.sky.update(wide ? here : ahead, wide ? Math.min(420, v.distance * 0.7) : this.quality.shadowRadius, now, v.camera.position.y); this.sound.surround(now, { night: this.sky.now.night, altitude: v.camera.position.y, indoors: false }); this.actors.update(now, dt, v.camera, here, wide);
     this.ownBubble.hidden = now > this.bubbleUntil || wide; if (!this.ownBubble.hidden) { const q = new Vector3(p.x, p.y + self.height + 0.22, p.z).project(v.camera); this.ownBubble.style.transform = `translate(${(q.x + 1) / 2 * innerWidth}px,${(1 - q.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
     if (this.frames % 30 === 0) { const w = this.map.wards.find(k => p.x >= k.bounds.x0 - 20 && p.x < k.bounds.x1 + 20 && p.z >= k.bounds.z0 - 20 && p.z < k.bounds.z1 + 20), road = this.map.roads.find(r => r.z0 === r.z1 ? Math.abs(p.z - r.z0) < 17 && p.x > r.x0 && p.x < r.x1 : Math.abs(p.x - r.x0) < 19), text = [road?.name, w?.name, w?.district].filter(Boolean).join(', '); if (text !== this.place) this.emit('place', this.place = text); }
   }

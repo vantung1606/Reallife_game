@@ -1,0 +1,48 @@
+/** Every sound is synthesised in the browser, so there are no audio files to download or license. */
+export const savedVolume = () => { const v = Number(localStorage.getItem('realm.volume') ?? 0.6); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.6; };
+export interface Surroundings { night: number; altitude: number; indoors: boolean }
+const STRIDE = [1, 0.74, 1.15, 1.55];
+
+export class Sound {
+  private context: AudioContext | null = null; private master!: GainNode; private noise!: AudioBuffer; private level = savedVolume(); private walked = 0; private nextBird = 0;
+  private beds!: Record<'hum' | 'wind' | 'crickets' | 'room', GainNode>;
+  constructor() {
+    // Browsers allow sound only after the first press.
+    const wake = () => { removeEventListener('pointerdown', wake); removeEventListener('keydown', wake); this.start(); }; addEventListener('pointerdown', wake); addEventListener('keydown', wake);
+    document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('button')) this.click(); });
+    document.addEventListener('visibilitychange', () => { if (this.context) void (document.hidden ? this.context.suspend() : this.context.resume()); });
+  }
+  get volume() { return this.level; }
+  set volume(v: number) { this.level = v; localStorage.setItem('realm.volume', String(v)); if (this.context) this.master.gain.setTargetAtTime(v * v, this.context.currentTime, 0.05); }
+  get running() { return this.context?.state === 'running'; }
+
+  private start() {
+    const c = this.context = new AudioContext(), rate = c.sampleRate; this.master = c.createGain(); this.master.gain.value = this.level * this.level; const limiter = c.createDynamicsCompressor(); this.master.connect(limiter).connect(c.destination);
+    this.noise = c.createBuffer(1, rate * 4, rate); const n = this.noise.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+    const chirps = c.createBuffer(2, rate * 3, rate);
+    for (let ch = 0; ch < 2; ch++) { const d = chirps.getChannelData(ch); for (const [pitch, period, shift] of ch ? [[4650, 0.75, 0.2], [3900, 1, 0.55]] : [[4400, 0.6, 0], [5100, 1.5, 0.4]]) for (let i = 0; i < d.length; i++) { const t = i / rate, p = (t + shift) % period, pulse = p < 0.24 ? Math.max(0, Math.sin(p / 0.04 * Math.PI * 2 - 1.2)) * Math.sin(p / 0.24 * Math.PI) : 0; d[i] += Math.sin(t * pitch * Math.PI * 2) * pulse * 0.4; } }
+    const bed = (buffer: AudioBuffer, type: BiquadFilterType, frequency: number, q: number) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = buffer; s.loop = true; f.type = type; f.frequency.value = frequency; f.Q.value = q; g.gain.value = 0; s.connect(f).connect(g).connect(this.master); s.start(0, Math.random() * 2); return { g, f }; };
+    const wind = bed(this.noise, 'bandpass', 420, 0.7), gusts = c.createOscillator(), depth = c.createGain(); gusts.frequency.value = 0.09; depth.gain.value = 170; gusts.connect(depth).connect(wind.f.frequency); gusts.start();
+    this.beds = { hum: bed(this.noise, 'lowpass', 150, 0.4).g, wind: wind.g, crickets: bed(chirps, 'highpass', 2500, 0.3).g, room: bed(this.noise, 'bandpass', 240, 1.2).g };
+  }
+  /** Background sounds follow the time of day, the height of the view and whether the player is inside. */
+  surround(now: number, s: Surroundings) {
+    const c = this.context; if (!c) return; const high = Math.min(1, s.altitude / 250), out = s.indoors ? 0.12 : 1, set = (g: GainNode, v: number) => g.gain.setTargetAtTime(v, c.currentTime, 0.6);
+    set(this.beds.hum, (0.5 - 0.22 * s.night) * (1 - high * 0.7) * (s.indoors ? 0.35 : 1)); set(this.beds.wind, (0.018 + 0.16 * high) * out); set(this.beds.crickets, 0.05 * s.night * (1 - high) * out); set(this.beds.room, s.indoors ? 0.02 : 0);
+    if (now > this.nextBird) { if (this.nextBird && s.night < 0.3 && !s.indoors && high < 0.4) this.bird(); this.nextBird = now + 1.5 + Math.random() * 6; }
+  }
+  /** Counts metres walked and plays a step at each stride. */
+  walk(metres: number, pace: number) { if (!pace) { this.walked = 0.6; return; } this.walked += metres / STRIDE[pace]; if (this.walked >= 1) { this.walked %= 1; this.step(0.1 + pace * 0.05, 0); } }
+  step(gain: number, pan: number) { this.burst(700 + Math.random() * 500, gain * 1.6, 0.07, pan); this.tone(95 + Math.random() * 25, 55, gain * 0.7, 0.06, 'sine', 0, pan); }
+  click() { this.tone(900, 620, 0.05, 0.035, 'triangle'); }
+  chat() { this.tone(620, 820, 0.07, 0.08, 'sine'); }
+  cash() { [1250, 1870, 2490].forEach((f, i) => this.tone(f, f, 0.07, 0.32, 'sine', i * 0.055)); }
+  success() { [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.08, 0.22, 'triangle', i * 0.09)); }
+  failure() { [310, 235].forEach((f, i) => this.tone(f, f * 0.94, 0.08, 0.18, 'triangle', i * 0.12)); }
+  door() { this.burst(420, 0.35, 0.16, 0); this.tone(130, 70, 0.2, 0.14, 'sine', 0.05); this.burst(1800, 0.12, 0.05, 0, 0.12); }
+
+  private bird() { const base = 2300 + Math.random() * 1900, pan = Math.random() * 1.6 - 0.8, count = 2 + Math.floor(Math.random() * 4), gain = 0.012 + Math.random() * 0.022; for (let i = 0; i < count; i++) this.tone(base * (0.92 + Math.random() * 0.2), base * (1.05 + Math.random() * 0.35), gain, 0.06 + Math.random() * 0.07, 'sine', i * (0.1 + Math.random() * 0.05), pan); }
+  private out(gain: number, length: number, delay: number, pan: number) { const c = this.context!, t = c.currentTime + delay, g = c.createGain(), p = c.createStereoPanner(); p.pan.value = pan; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + Math.min(0.008, length / 4)); g.gain.exponentialRampToValueAtTime(0.0001, t + length); g.connect(p).connect(this.master); return { g, t }; }
+  private tone(from: number, to: number, gain: number, length: number, type: OscillatorType, delay = 0, pan = 0) { if (!this.running) return; const { g, t } = this.out(gain, length, delay, pan), o = this.context!.createOscillator(); o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length); o.connect(g); o.start(t); o.stop(t + length + 0.02); }
+  private burst(cut: number, gain: number, length: number, pan: number, delay = 0) { if (!this.running) return; const { g, t } = this.out(gain, length, delay, pan), s = this.context!.createBufferSource(), f = this.context!.createBiquadFilter(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = cut; s.connect(f).connect(g); s.start(t, Math.random() * 3); s.stop(t + length + 0.02); }
+}

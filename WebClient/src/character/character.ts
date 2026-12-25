@@ -1,10 +1,12 @@
-import { AnimationAction, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LoopOnce, LoopRepeat, Material, Matrix4, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three';
+import { AnimationAction, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LoopOnce, LoopRepeat, Material, Matrix4, MeshStandardMaterial, type MeshStandardMaterialParameters, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three';
 import { boneName, type CharacterPack, type GarmentData, type MeshData } from './pack';
 import { fitGarment, shapeBody, smoothNormals, type Appearance, type Gender } from './shape';
+import { underLamps } from '../world/night';
 import { paintSkin, sharedTexture } from './skin';
 
 export interface CharacterLook { gender: Gender; appearance: Appearance; items: string[] }
 interface Part { mesh: SkinnedMesh; indices: BufferAttribute[]; near: boolean }
+const lit = (p: MeshStandardMaterialParameters) => underLamps(new MeshStandardMaterial(p));
 const UNDERWEAR = { top: 'top_sport_f', bottom: 'bottom_shorts_f' };
 
 /** One animated person. The mesh is shaped once on the CPU, so many characters cost no per-frame morphing. */
@@ -72,18 +74,18 @@ export class Character {
       mesh.boundingSphere = new Sphere(new Vector3(0, this.height / 2, 0), this.height);   // fixed bound: avoids per-frame skinning on the CPU
       this.object.add(mesh); this.parts.push({ mesh, indices, near });
     };
-    add(pack.body, positions, new MeshStandardMaterial({ map: skin, roughness: 0.62 }), false, hidden);
+    add(pack.body, positions, lit({ map: skin, roughness: 0.62 }), false, hidden);
     for (const f of fitted) add(f.garment, f.positions, this.cloth(f.garment), false, f === shoes ? tucked : undefined);
     const hairColor = new Color().setHSL((a['hair.color_hue'] ?? 25) / 360, 0.45, 0.18 + (a['hair.color_value'] ?? 0.15) * 0.75);
-    if (hair && hairPositions) add(hair, hairPositions, new MeshStandardMaterial({ map: sharedTexture(hair.map), color: hairColor.clone().multiplyScalar(1.5), roughness: 0.55, alphaTest: 0.35, side: DoubleSide }));
-    add(small[0].garment, small[0].positions, new MeshStandardMaterial({ map: sharedTexture('eyes'), roughness: 0.12 }), true);
-    add(small[1].garment, small[1].positions, new MeshStandardMaterial({ map: sharedTexture('lashes'), transparent: true, depthWrite: false, side: DoubleSide }), true);
-    add(brows, browPositions, new MeshStandardMaterial({ map: sharedTexture(brows.map), color: hairColor, transparent: true, depthWrite: false, side: DoubleSide }), true);
+    if (hair && hairPositions) add(hair, hairPositions, lit({ map: sharedTexture(hair.map), color: hairColor.clone().multiplyScalar(1.5), roughness: 0.55, alphaTest: 0.35, side: DoubleSide }));
+    add(small[0].garment, small[0].positions, lit({ map: sharedTexture('eyes'), roughness: 0.12 }), true);
+    add(small[1].garment, small[1].positions, lit({ map: sharedTexture('lashes'), transparent: true, depthWrite: false, side: DoubleSide }), true);
+    add(brows, browPositions, lit({ map: sharedTexture(brows.map), color: hairColor, transparent: true, depthWrite: false, side: DoubleSide }), true);
     this.mixer = new AnimationMixer(this.object);
     const resume = this.current || 'idle'; this.current = ''; this.play(resume, 0); this.lod = -1; this.setLod(0);
   }
 
-  private cloth(g: GarmentData) { return new MeshStandardMaterial({ map: sharedTexture(g.map), normalMap: g.normalMap ? sharedTexture(g.normalMap, false) : null, roughness: 0.85, side: DoubleSide }); }
+  private cloth(g: GarmentData) { return lit({ map: sharedTexture(g.map), normalMap: g.normalMap ? sharedTexture(g.normalMap, false) : null, roughness: 0.85, side: DoubleSide }); }
 
   /** Cross-fades to an animation. Repeating the current one does nothing. */
   play(name: string, fade = 0.22): void {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Game, Line, QualityName } from '../game/game';
 import { savedQuality } from '../game/game';
+import { clockText } from '../world/daylight';
 import { money, type Api, type CharacterDetail, type Parcel, type Wallet } from '../net/api';
 import type { Rect } from '../world/types';
 import { Clothes } from './creator';
@@ -11,12 +12,12 @@ type Panel = 'none' | 'search' | 'wardrobe' | 'wallet' | 'settings';
 const COLORS: Record<string, string> = { tower: '#7f9fae', shophouse: '#d3a86f', house: '#c98566', apartment: '#a99a86', industrial: '#8c979d', civic: '#e3d6b8', hospital: '#7fc0c2', school: '#e2c566', mall: '#b9707c' };
 
 export function Hud({ game, api, me, items, onItems, onLeave }: { game: Game; api: Api; me: CharacterDetail; items: string[]; onItems: (i: string[]) => void; onLeave: () => void }) {
-  const [panel, setPanel] = useState<Panel>('none'), [parcel, setParcel] = useState<string | null>(null), [place, setPlace] = useState(''), [online, setOnline] = useState(1), [state, setState] = useState('connecting'), [wallet, setWallet] = useState<Wallet | null>(null), [target, setTarget] = useState<Parcel | null>(null), [help, setHelp] = useState(!localStorage.getItem('realm.help'));
+  const [panel, setPanel] = useState<Panel>('none'), [parcel, setParcel] = useState<string | null>(null), [place, setPlace] = useState(''), [clock, setClock] = useState(clockText(game.minute)), [online, setOnline] = useState(1), [state, setState] = useState('connecting'), [wallet, setWallet] = useState<Wallet | null>(null), [target, setTarget] = useState<Parcel | null>(null), [help, setHelp] = useState(!localStorage.getItem('realm.help'));
   const id = me.character.id, refresh = () => api.wallet(id).then(setWallet, () => {}), toggle = (p: Panel) => setPanel(q => (q === p ? 'none' : p));
   const guide = (p: Parcel | null) => { setTarget(p); game.guide(p?.position ?? null); };
-  useEffect(() => { void refresh(); const off = [game.on('place', setPlace), game.on('online', setOnline), game.on('state', setState), game.on('parcel', l => setParcel(l.parcelId)), game.on('key', c => { if (c === 'Enter') document.querySelector<HTMLInputElement>('.chat input')?.focus(); else if (c === 'KeyF') toggle('search'); else if (c === 'KeyO') toggle('wardrobe'); else if (c === 'Escape') { setPanel('none'); setParcel(null); } else if (/^Digit[1-6]$/.test(c)) game.playEmote(EMOTES[+c.slice(5) - 1][0]); })]; return () => off.forEach(f => f()); }, []);
+  useEffect(() => { void refresh(); const off = [game.on('place', setPlace), game.on('clock', setClock), game.on('online', setOnline), game.on('state', setState), game.on('parcel', l => setParcel(l.parcelId)), game.on('key', c => { if (c === 'Enter') document.querySelector<HTMLInputElement>('.chat input')?.focus(); else if (c === 'KeyF') toggle('search'); else if (c === 'KeyO') toggle('wardrobe'); else if (c === 'Escape') { setPanel('none'); setParcel(null); } else if (/^Digit[1-6]$/.test(c)) game.playEmote(EMOTES[+c.slice(5) - 1][0]); })]; return () => off.forEach(f => f()); }, []);
   return <div class="hud">
-    <header class="who"><b>{me.character.name}</b><span>{place || 'NOVA CITY'}</span></header>
+    <header class="who"><b>{me.character.name}</b><span><time>{clock}</time> {place || 'NOVA CITY'}</span></header>
     <div class="top"><button class="cash" onClick={() => toggle('wallet')} aria-expanded={panel === 'wallet'}>{wallet ? money(wallet.balance) : '…'}</button><button onClick={() => toggle('search')} aria-expanded={panel === 'search'}>Tìm địa chỉ <kbd>F</kbd></button><button onClick={() => toggle('wardrobe')} aria-expanded={panel === 'wardrobe'}>Tủ đồ <kbd>O</kbd></button><button onClick={() => toggle('settings')} aria-expanded={panel === 'settings'}>Cài đặt</button></div>
     <Minimap game={game} target={target} online={online} onClear={() => guide(null)} />
     {state !== 'online' && <div class="banner" role="status">{state === 'replaced' ? <>Nhân vật vừa vào từ một cửa sổ khác. <button onClick={() => location.reload()}>Vào lại tại đây</button></> : 'Đang kết nối thành phố…'}</div>}
@@ -75,8 +76,8 @@ function Wardrobe({ game, api, id, items, onSave }: { game: Game; api: Api; id: 
   return <aside class="panel"><h2>Tủ đồ</h2><Clothes game={game} owned={owned} items={draft} onChange={setDraft} />{error && <p class="error">{error}</p>}<button class="primary" disabled={busy || draft.join() === items.join()} onClick={async () => { setBusy(true); setError(''); try { await onSave(draft); } catch (e) { setError((e as Error).message); } setBusy(false); }}>Mặc bộ này</button></aside>;
 }
 function Settings({ game, onLeave }: { game: Game; onLeave: () => void }) {
-  const [quality, setQuality] = useState(savedQuality()), [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t); }, []);
-  return <aside class="panel"><h2>Cài đặt</h2><div class="choice" role="radiogroup" aria-label="Chất lượng hình">{([['low', 'Nhẹ máy'], ['medium', 'Vừa'], ['high', 'Đẹp nhất']] as [QualityName, string][]).map(([k, n]) => <button role="radio" aria-checked={quality === k} onClick={() => { setQuality(k); localStorage.setItem('realm.quality', k); }}>{n}</button>)}</div>{quality !== savedQuality() || <p class="note">Chất lượng hình đổi sau khi tải lại trang. <button onClick={() => location.reload()}>Tải lại</button></p>}<p>{game.fps} khung hình/giây</p><button onClick={onLeave}>Về màn hình chọn nhân vật</button></aside>;
+  const [quality, setQuality] = useState(savedQuality()), [volume, setVolume] = useState(game.sound.volume), [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t); }, []);
+  return <aside class="panel"><h2>Cài đặt</h2><div class="choice" role="radiogroup" aria-label="Chất lượng hình">{([['low', 'Nhẹ máy'], ['medium', 'Vừa'], ['high', 'Đẹp nhất']] as [QualityName, string][]).map(([k, n]) => <button role="radio" aria-checked={quality === k} onClick={() => { setQuality(k); localStorage.setItem('realm.quality', k); }}>{n}</button>)}</div>{quality !== savedQuality() || <p class="note">Chất lượng hình đổi sau khi tải lại trang. <button onClick={() => location.reload()}>Tải lại</button></p>}<label>Âm lượng<input type="range" min={0} max={1} step={0.05} value={volume} onInput={e => { const v = Number(e.currentTarget.value); setVolume(v); game.sound.volume = v; }} /></label><p>{game.fps} khung hình/giây</p><button onClick={onLeave}>Về màn hình chọn nhân vật</button></aside>;
 }
 function Chat({ game }: { game: Game }) {
   const [lines, setLines] = useState<Line[]>([]), end = useRef<HTMLDivElement>(null); useEffect(() => game.on('chat', l => setLines(a => [...a.slice(-49), l])), []); useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [lines]);

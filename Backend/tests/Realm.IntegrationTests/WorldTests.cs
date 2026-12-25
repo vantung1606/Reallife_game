@@ -63,6 +63,7 @@ public sealed class WorldTests(RealmFixture realm)
     {
         using var s = await EnterAsync();
         var hello = await UntilAsync(s, Is("hello"));
+        Assert.InRange(hello.GetProperty("minute").GetDouble(), 0, 1440);
         for (var q = 1; q <= 35; q++) await SendAsync(s, new { t = "i", q, x = 1, z = 0, p = 1 });
         var early = await UntilAsync(s, m => Is("s")(m) && m.GetProperty("q").GetInt32() > 0);
         // 35 steps are 1.75 s of walking; only a small burst may be applied at once.

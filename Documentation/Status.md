@@ -12,7 +12,9 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Đi lại nhiều người, cử chỉ, chat gần | có | có |
 | Tìm địa chỉ, chỉ đường, mua, bán, lịch sử, ví | có | có |
 | Cư dân NPC | 40 người đi theo lộ trình | có; chưa nói chuyện được |
-| Ngày đêm, thời tiết, xe cộ, âm thanh | chưa | chưa |
+| Ngày đêm: một ngày dài 48 phút thật, đèn đường, cửa sổ sáng đèn, trăng sao | có | có |
+| Âm thanh tổng hợp: bước chân, gió, tiếng phố, chim, dế, nút bấm | không cần | có; chưa có nhạc, chưa nghe thấy bước chân người khác |
+| Thời tiết, xe cộ | chưa | chưa |
 | Cho thuê, xây dựng, ngân hàng, việc làm, doanh nghiệp, bầu cử, pháp luật, sự kiện | chỉ có bảng | chưa |
 | 15 chỉ số nhân vật | lưu được, chưa thay đổi theo lối chơi | chưa hiện |
 
@@ -20,10 +22,10 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 
 | Bài | Kết quả |
 |---|---|
-| Unit test server | 28/28 |
+| Unit test server | 29/29 |
 | Integration test, PostgreSQL chạy trực tiếp trên Windows | 49/49 |
-| Test client (hình khối nhà, va chạm, dự đoán) | 13/13 |
-| Chơi tự động từ đăng ký đến mua đất, hai người | 9/9 trên Chrome, 9/9 trên Edge |
+| Test client (hình khối nhà, va chạm, dự đoán, ánh sáng trong ngày) | 16/16 |
+| Chơi tự động từ đăng ký đến mua đất, hai người | 11/11 trên Chrome (bản có ngày đêm); 9/9 trên Edge với bản trước đó |
 | Khung điện thoại 390×844, giả lập trên máy tính | 4/4 |
 | Firefox, Safari, điện thoại thật | **chưa thử** |
 | Khôi phục backup bản native | **chưa thử** |
@@ -35,9 +37,12 @@ Máy i5-1035G1, 8 GB RAM, Intel UHD, cửa sổ 1280×720, mức "Vừa", trình
 
 | Góc nhìn | Khung hình/giây | Lệnh vẽ | Tam giác |
 |---|---|---|---|
-| Gương mặt | 49–53 | 102–112 | 0,46–0,57 triệu |
-| Đường phố | 42–49 | 107–117 | 0,43–0,46 triệu |
-| Toàn thành phố | 53–57 | 36 | 0,59 triệu |
+| Gương mặt | 60 (độ phân giải 68%) | 127 | 0,62 triệu |
+| Đường phố | 57 (75%) | 112 | 0,43 triệu |
+| Toàn thành phố | 60 (75%) | 36 | 0,59 triệu |
+| Đường phố ban đêm, vừa vào game | 38 | | |
+
+Game tự giảm độ phân giải khi dưới 28 hình/giây và tăng lại khi dư sức; tỷ lệ trong ngoặc là mức lúc đo.
 
 Từ lúc mở trang đến màn hình tạo nhân vật: 4–7 giây trên máy chủ cục bộ, gồm cả thời gian kịch bản điền form. Lần đầu tải khoảng 15 MB.
 

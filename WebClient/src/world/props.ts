@@ -1,7 +1,8 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, InstancedMesh, type Material, Matrix4, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, InstancedMesh, type Material, Matrix4, MeshStandardMaterial, Points, PointsMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 import { Builder, FLAT, type V3 } from './builder';
 import { DARK, planter, RAIL, STONE } from './facade';
 import { SURFACE } from './material';
+import { lampLit, nightLight, paintLamps, type Spill } from './night';
 import type { StreetPlan } from './streets';
 import { randomFrom, rgb, type WorldMap } from './types';
 
@@ -54,7 +55,7 @@ function leafTexture(hue: number): CanvasTexture {
 function lamp(): Builder {
   const b = new Builder(), c = rgb(0x4b5258), path: V3[] = [[0, 0.5, 0], [0, 7.2, 0]]; for (let k = 1; k <= 6; k++) { const q = k / 6 * 1.4; path.push([0, 7.2 + Math.sin(q) * 1.1, (1 - Math.cos(q)) * 1.6]); }
   b.lathe(0, 0, [[0.2, 0], [0.2, 0.08], [0.13, 0.16], [0.12, 0.9], [0.08, 1]], 14, SURFACE.metal, c); b.tube(path, [0.08, 0.06, 0.05, 0.05, 0.045, 0.045, 0.04, 0.04], 10, SURFACE.metal, c);
-  const e = path[path.length - 1]; b.tube([[0, e[1] + 0.02, e[2] - 0.1], [0, e[1] + 0.04, e[2] + 0.1], [0, e[1] + 0.03, e[2] + 0.65], [0, e[1], e[2] + 0.85]], [0.05, 0.13, 0.13, 0.03], 10, SURFACE.metal, c, true); b.box(-0.09, 0.09, e[1] - 0.115, e[1] - 0.1, e[2] + 0.12, e[2] + 0.62, SURFACE.plain, rgb(0xfff6dc), 'ftblrk');
+  const e = path[path.length - 1]; b.tube([[0, e[1] + 0.02, e[2] - 0.1], [0, e[1] + 0.04, e[2] + 0.1], [0, e[1] + 0.03, e[2] + 0.65], [0, e[1], e[2] + 0.85]], [0.05, 0.13, 0.13, 0.03], 10, SURFACE.metal, c, true); b.box(-0.09, 0.09, e[1] - 0.115, e[1] - 0.1, e[2] + 0.12, e[2] + 0.62, SURFACE.lamp, rgb(0xfff6dc), 'ftblrk');
   return b;
 }
 function bench(): Builder {
@@ -81,10 +82,10 @@ interface Kind { near: [BufferGeometry, Material][]; far?: [BufferGeometry, Mate
 export class Props {
   readonly object = new Group();
   private readonly kinds: (Kind & { meshes: InstancedMesh[][] })[] = [];
-  private readonly time = { value: 0 };
+  private readonly time = { value: 0 }; private halo!: Points<BufferGeometry, PointsMaterial>;
 
   constructor(map: WorldMap, plan: StreetPlan, city: Material, density: number) {
-    const leafMaterial = (hue: number) => { const m = new MeshStandardMaterial({ map: leafTexture(hue), alphaTest: 0.42, side: DoubleSide, vertexColors: true, roughness: 0.75, envMapIntensity: 0.6 }); m.onBeforeCompile = s => { s.uniforms.time = this.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float time;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float k = instanceMatrix[3].x + instanceMatrix[3].z + position.x * 0.7; transformed.xz += vec2(sin(time * 1.3 + k), cos(time * 1.1 + k)) * 0.018 * max(0.0, position.y - 2.0); }').replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); }; return m; };
+    const leafMaterial = (hue: number) => { const m = new MeshStandardMaterial({ map: leafTexture(hue), alphaTest: 0.42, side: DoubleSide, vertexColors: true, roughness: 0.75, envMapIntensity: 0.6 }); m.onBeforeCompile = s => { lampLit(s); s.uniforms.time = this.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float time;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float k = instanceMatrix[3].x + instanceMatrix[3].z + position.x * 0.7; transformed.xz += vec2(sin(time * 1.3 + k), cos(time * 1.1 + k)) * 0.018 * max(0.0, position.y - 2.0); }').replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); }; return m; };
     const tree = (seed: number, kind: 'broad' | 'tall', hue: number): Omit<Kind, 'places'> => { const t = growTree(seed, kind), material = leafMaterial(hue), trunk = new Builder(); const h = kind === 'broad' ? 4.4 : 7; trunk.tube([[0, 0, 0], [0, h, 0]], [0.18, 0.09], 5, SURFACE.bark, rgb(0xb6aa9b)); const sparse = t.leaves.filter((_, i) => i % 9 === 0); return { near: [[t.bark.build(), city], [foliage(t.leaves, 1, 1, seed), material]], far: [[trunk.build(), city], [foliage(sparse, 1, 2.3, seed), material]], nearDistance: 45 * density, farDistance: 700 * density, shadow: true }; };
     const add = (k: Omit<Kind, 'places'>) => { const kind = { ...k, places: [] as Kind['places'], meshes: [] as InstancedMesh[][] }; this.kinds.push(kind); return kind.places; };
     const simple = (b: Builder, distance: number) => add({ near: [[b.build(), city]], nearDistance: distance * density, farDistance: 0, shadow: true });
@@ -101,10 +102,21 @@ export class Props {
       if (inPark) for (let k = 0; k < 6; k++) put(k % 2 ? benches : pots, (b.x0 + b.x1) / 2 + (k - 2.5) * 5, (b.z0 + b.z1) / 2 + 2.1, Math.PI); }
     // Gardens between the rows of lots.
     for (const k of plan.blocks) for (let x = k.x0 + 16; x < k.x1 - 14; x += 13) for (let z = k.z0 + 20; z < k.z1 - 18; z += 13) { const px = x + (random() - 0.5) * 9, pz = z + (random() - 0.5) * 9; if (random() < 0.42 && !map.lots.some(l => px > l.bounds.x0 - 2.5 && px < l.bounds.x1 + 2.5 && pz > l.bounds.z0 - 2.5 && pz < l.bounds.z1 + 2.5)) plant(Math.floor(random() * 3), px, pz, false); }
+    this.light(map, lamps);
     const matrixCount = (k: Kind) => k.places.length;
     for (const k of this.kinds) for (const [i, set] of [k.near, k.far ?? []].entries()) k.meshes[i] = set.map(([g, m]) => { const mesh = new InstancedMesh(g, m, Math.max(1, matrixCount(k))); mesh.count = 0; mesh.castShadow = k.shadow && i === 0; mesh.receiveShadow = true; mesh.frustumCulled = false; this.object.add(mesh); return mesh; });
   }
-  tick(time: number) { this.time.value = time; }
+  /** Light pools on the ground, shop light on the pavement, and a soft halo around every bulb. */
+  private light(map: WorldMap, lamps: Kind['places']) {
+    const REACH = 1.7, HEIGHT = 8.15, bulbs = lamps.map(l => ({ x: l.x + Math.sin(l.turn) * REACH, z: l.z + Math.cos(l.turn) * REACH }));
+    const POWER: Record<string, number> = { shophouse: 0.55, mall: 0.6, tower: 0.4, apartment: 0.4, hospital: 0.45, civic: 0.2, school: 0.15 }, spills: Spill[] = [];
+    for (const l of map.lots) { const b = l.building; if (b && POWER[b.style]) spills.push({ x0: b.footprint.x0, x1: b.footprint.x1, z: b.facing > 0 ? b.footprint.z1 : b.footprint.z0, toward: b.facing, power: POWER[b.style] }); }
+    paintLamps({ x0: -72, z0: -72, x1: 2432, z1: 1032 }, bulbs.map(b => ({ ...b, radius: 23, power: 0.62 })), spills);
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(255,225,170,1)'); f.addColorStop(0.12, 'rgba(255,205,135,.55)'); f.addColorStop(0.4, 'rgba(255,180,95,.13)'); f.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
+    const map2 = new CanvasTexture(c); map2.colorSpace = SRGBColorSpace; const shape = new BufferGeometry(); shape.setAttribute('position', new BufferAttribute(new Float32Array(bulbs.flatMap(b => [b.x, HEIGHT, b.z])), 3));
+    this.halo = new Points(shape, new PointsMaterial({ map: map2, size: 3.4, transparent: true, depthWrite: false, blending: AdditiveBlending })); this.halo.frustumCulled = false; this.object.add(this.halo);
+  }
+  tick(time: number) { this.time.value = time; const n = nightLight.night.value; this.halo.visible = n > 0.02; this.halo.material.opacity = n * 0.8; }
   /** Chooses what is drawn around a point. wide = looking at the city from above. */
   select(x: number, z: number, height: (x: number, z: number) => number, wide: boolean) {
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), at = new Vector3(), size = new Vector3();

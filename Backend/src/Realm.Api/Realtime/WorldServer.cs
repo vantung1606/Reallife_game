@@ -6,6 +6,7 @@ using System.Threading.Channels;
 using Dapper;
 using Npgsql;
 using Realm.Api.World;
+using Realm.Domain;
 
 namespace Realm.Api.Realtime;
 
@@ -65,7 +66,7 @@ public sealed class WorldServer(WorldMap map, NpgsqlDataSource source, ILogger<W
         if (clients.Count >= MaxClients && !clients.ContainsKey(client.UserId)) return false;
         // One live connection per account: a new one replaces the old.
         clients.AddOrUpdate(client.UserId, client, (_, old) => { old.Send(new { t = "bye", reason = "replaced" }); old.Outbox.Writer.TryComplete(); return client; });
-        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds });
+        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2) });
         return true;
     }
 

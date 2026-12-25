@@ -2,6 +2,7 @@ import { BatchedMesh, BufferGeometry, CanvasTexture, Group, type Material, Matri
 import { buildLot } from './buildings';
 import { Builder } from './builder';
 import { cityMaterial, SURFACE } from './material';
+import { nightLight, underLamps } from './night';
 import { Props } from './props';
 import { KERB, StreetPlan } from './streets';
 import { rgb, type Lot, type WorldMap } from './types';
@@ -49,7 +50,7 @@ export class City {
 
   /** Call every frame; builds at most one building per call so walking stays smooth. */
   update(focus: Vector3, time: number, wide: boolean) {
-    this.props.tick(time);
+    this.props.tick(time); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
     if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0)) {
       this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide);
       const away = (l: Lot) => { const f = l.building!.footprint; return Math.hypot(Math.max(f.x0 - focus.x, 0, focus.x - f.x1), Math.max(f.z0 - focus.z, 0, focus.z - f.z1)); };
@@ -74,7 +75,7 @@ function sign(l: Lot): Mesh {
   const c = document.createElement('canvas'), g = c.getContext('2d')!, font = '600 72px "Segoe UI", Arial, sans-serif'; g.font = font; const width = Math.ceil(g.measureText(l.name!).width) + 60; c.width = width; c.height = 112;
   g.fillStyle = '#1b2a38'; g.fillRect(0, 0, width, 112); g.font = font; g.fillStyle = '#f7f3e8'; g.textBaseline = 'middle'; g.fillText(l.name!, 30, 58);
   const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
-  const h = 0.85, f = l.building!.footprint, mesh = new Mesh(new PlaneGeometry(h * width / 112, h), new MeshStandardMaterial({ map, roughness: 0.5 }) as never);
+  const h = 0.85, f = l.building!.footprint, mesh = new Mesh(new PlaneGeometry(h * width / 112, h), underLamps(new MeshStandardMaterial({ map, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0, roughness: 0.5 })) as never);
   const style = l.building!.style, front = (f.z1 - f.z0) / 2, canopy = ['hospital', 'school', 'mall'].includes(style);
   if (style === 'civic') mesh.position.set(0, 0.9 + Math.min(l.building!.floors, 3) * 4 - 0.25, front + 0.03); else if (canopy) mesh.position.set(0, 4.36, front + 4.02); else mesh.position.set(0, 4.45, front + 0.6); return mesh;
 }

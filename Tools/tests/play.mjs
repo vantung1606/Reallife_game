@@ -20,7 +20,8 @@ async function join(gender, look) {
   return { p, name, loaded };
 }
 try {
-  const a = await join('Nữ', true); console.log(`     page to creator: ${a.loaded} ms`); await a.p.getByRole('button', { name: 'Đã hiểu' }).click(); await a.p.waitForTimeout(2500); await shot(a.p, 'spawn');
+  const a = await join('Nữ', true); console.log(`     page to creator: ${a.loaded} ms`); await a.p.getByRole('button', { name: 'Đã hiểu' }).click(); await a.p.waitForTimeout(2500); const time = await a.p.locator('.who time').textContent(), real = Date.now() / 2000 % 1440, [hh, mm] = time.split(':').map(Number); check('city clock follows the server', Math.abs((hh * 60 + mm - real + 2160) % 1440 - 720) < 3, time); check('sound runs after the first click', await a.p.evaluate(() => window.realm.sound.running));
+  await a.p.evaluate(() => { window.realm.hour = 21; }); await a.p.waitForTimeout(700); await shot(a.p, 'night'); console.log(`     night: ${(await stats(a.p)).fps} fps`); await a.p.evaluate(() => { window.realm.hour = 10; }); await a.p.waitForTimeout(300); await shot(a.p, 'spawn');
   const before = await stats(a.p); await a.p.keyboard.down('KeyD'); await a.p.waitForTimeout(3000); await a.p.keyboard.up('KeyD'); await a.p.waitForTimeout(600); const after = await stats(a.p), moved = Math.hypot(after.player.x - before.player.x, after.player.z - before.player.z);
   check('player walks at jogging speed', moved > 8 && moved < 13, `${moved.toFixed(1)} m in 3 s, corrections ${after.corrections - before.corrections}`); await a.p.keyboard.down('KeyA'); await a.p.waitForTimeout(900); await shot(a.p, 'walk'); await a.p.keyboard.up('KeyA'); check('residents are visible', after.actors > 3, `${after.actors} in view`);
   const b = await join('Nam', false); await b.p.getByRole('button', { name: 'Đã hiểu' }).click(); await a.p.locator('.tag b', { hasText: b.name }).waitFor({ state: 'attached', timeout: 15000 }); check('players see each other', true);
