@@ -1,0 +1,164 @@
+namespace Realm.Api.World;
+
+/// <summary>A piece of furniture in world coordinates; Turn counts quarter turns.</summary>
+public sealed record Furniture(string Kind, double X, double Z, int Turn);
+/// <summary>A spot where a player can do something. Action: work, eat or rest.</summary>
+public sealed record Station(int Id, string Action, double X, double Z, double Yaw, string Label);
+
+/// <summary>The ground floor of one building. The server owns the layout, uses it for collision and sends it to the player who enters.</summary>
+public sealed class Interior(string style, string name, string? job, bool isPrivate, Rect bounds, double height, int front, double doorX)
+{
+    /// <summary>Width along x and depth along z before turning. Kinds with a zero size do not block the way.</summary>
+    public static readonly IReadOnlyDictionary<string, (double W, double D)> Sizes = new Dictionary<string, (double, double)>
+    {
+        ["desk"] = (1.6, 0.8), ["chair"] = (0.5, 0.5), ["counter"] = (2, 0.7), ["bar"] = (2.4, 0.8), ["shelf"] = (2, 0.45), ["gondola"] = (2.4, 0.9), ["hospitalbed"] = (1.1, 2.1), ["bed"] = (1.7, 2.1),
+        ["sofa"] = (2, 0.9), ["table"] = (0.9, 0.9), ["dining"] = (1.6, 0.9), ["cabinet"] = (1, 0.5), ["plant"] = (0.5, 0.5), ["machine"] = (2.2, 1.4), ["crate"] = (1.2, 1), ["conveyor"] = (4, 0.9),
+        ["kitchen"] = (2.6, 0.65), ["fridge"] = (0.75, 0.7), ["tv"] = (1.6, 0.4), ["wardrobe"] = (1.4, 0.6), ["bench"] = (1.8, 0.5), ["sorter"] = (2.4, 0.6), ["board"] = (0, 0), ["rug"] = (0, 0), ["picture"] = (0, 0)
+    };
+    private readonly List<Furniture> items = [];
+    private readonly List<Rect> solids = [];
+    private readonly List<Station> stations = [];
+    public string Style { get; } = style;
+    public string Name { get; } = name;
+    public string? Job { get; } = job;
+    public bool IsPrivate { get; } = isPrivate;
+    public Rect Bounds { get; } = bounds;
+    public double Height { get; } = height;
+    /// <summary>+1 when the street side is towards higher z.</summary>
+    public int Front { get; } = front;
+    public double DoorX { get; } = doorX;
+    public double DoorZ => Front > 0 ? Bounds.Z1 : Bounds.Z0;
+    public (double X, double Z) Inside => (DoorX, DoorZ - Front * 1.3);
+    public IReadOnlyList<Furniture> Items => items;
+    public IReadOnlyList<Station> Stations => stations;
+    public (double X, double Z, double Yaw)? Staff { get; private set; }
+
+    private (double X, double Z) World(double x, double z) => ((Bounds.X0 + Bounds.X1) / 2 + x * Front, (Bounds.Z0 + Bounds.Z1) / 2 + z * Front);
+    /// <summary>Local coordinates: the room's centre is 0,0 and +z points to the street.</summary>
+    internal void Put(string kind, double x, double z, int turn = 0)
+    {
+        var (wx, wz) = World(x, z); var t = (turn + (Front > 0 ? 0 : 2)) % 4; items.Add(new(kind, Math.Round(wx, 3), Math.Round(wz, 3), t));
+        var (w, d) = Sizes[kind]; if (w == 0) return; if (t % 2 == 1) (w, d) = (d, w);
+        solids.Add(new(wx - w / 2, wz - d / 2, wx + w / 2, wz + d / 2));
+    }
+    /// <param name="look">Direction to face, in quarter turns from +z.</param>
+    internal void Spot(string action, double x, double z, int look, string label) { var (wx, wz) = World(x, z); stations.Add(new(stations.Count, action, Math.Round(wx, 3), Math.Round(wz, 3), (look + (Front > 0 ? 0 : 2)) * Math.PI / 2, label)); }
+    internal void Clerk(double x, double z) { var (wx, wz) = World(x, z); Staff = (wx, wz, Front > 0 ? 0 : Math.PI); }
+
+    /// <summary>The same rules as in the browser: slide out of furniture, then stay within the walls.</summary>
+    public (double X, double Z) Resolve(double x, double z, double radius = 0.3)
+    {
+        foreach (var r in solids)
+        {
+            double left = x - (r.X0 - radius), right = r.X1 + radius - x, top = z - (r.Z0 - radius), bottom = r.Z1 + radius - z;
+            if (left <= 0 || right <= 0 || top <= 0 || bottom <= 0) continue;
+            var least = Math.Min(Math.Min(left, right), Math.Min(top, bottom));
+            if (least == left) x -= left; else if (least == right) x += right; else if (least == top) z -= top; else z += bottom;
+        }
+        return (Math.Clamp(x, Bounds.X0 + radius, Bounds.X1 - radius), Math.Clamp(z, Bounds.Z0 + radius, Bounds.Z1 - radius));
+    }
+    public bool AtDoor(double x, double z) => Math.Abs(x - DoorX) < 1.3 && Math.Abs(z - DoorZ) < 1.5;
+    public Station? StationAt(double x, double z) => stations.Where(s => Distance(s, x, z) < 1.1).MinBy(s => Distance(s, x, z));
+    public static double Distance(Station s, double x, double z) => Math.Sqrt((s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z));
+
+    public object View() => new { Style, Name, Job, Bounds.X0, Bounds.Z0, Bounds.X1, Bounds.Z1, Height, Front, DoorX, items = Items.Select(i => new object[] { i.Kind, i.X, i.Z, i.Turn }), Stations, solids = solids.Select(r => new[] { r.X0, r.Z0, r.X1, r.Z1 }) };
+}
+
+public static class InteriorPlan
+{
+    public const double DoorReach = 3.5;
+    /// <summary>True when a person outside stands close to the front of the building.</summary>
+    public static bool AtFront(Building b, double x, double z)
+    {
+        var f = b.Footprint; var out_ = b.Facing > 0 ? z - f.Z1 : f.Z0 - z;
+        return out_ is >= 0 and <= DoorReach && x > f.X0 - 0.5 && x < f.X1 + 0.5;
+    }
+
+    public static Interior For(Lot lot)
+    {
+        var b = lot.Building ?? throw new ArgumentException("The lot has no building.");
+        var (style, name, job, w, d, h) = lot.Kind switch
+        {
+            "hospital" => ("hospital", "Khoa nội trú", "nurse_aide", 18d, 13d, 3.6), "school" => ("school", "Phòng học", "tutor", 14, 11, 3.6), "mall" => ("mall", "Siêu thị", "stocker", 20, 14, 4.4),
+            "post_office" => ("post", "Sảnh bưu điện", "mail_sorter", 16, 12, 4), "city_hall" or "court" or "land_registry" or "police" => ("civic", "Phòng tiếp dân", "clerk", 16, 12, 4), "bank" => ("office", "Sàn giao dịch", "office", 16, 12, 3.8),
+            "utility" => ("factory", "Xưởng kỹ thuật", "packer", 20, 14, 5.2), "bus_station" or "fire_station" or "military" => ("hall", "Sảnh chờ", null, 14, 11, 4),
+            _ => b.Style switch
+            {
+                "tower" => ("office", "Văn phòng", "office", 18, 13, 3.6), "shophouse" => ("cafe", "Quán cà phê", "barista", 13, 10, 3.8), "industrial" => ("factory", "Nhà xưởng", "packer", 20, 14, 5.2),
+                _ => ("home", "Nhà ở", (string?)null, 10.5, 8.5, 3.0)
+            }
+        };
+        var f = b.Footprint; double rw = Math.Min(w, f.Width - 0.6), rd = Math.Min(d, f.Depth - 0.6), cx = (f.X0 + f.X1) / 2;
+        // The room sits behind the front wall of the building.
+        var bounds = b.Facing > 0 ? new Rect(cx - rw / 2, f.Z1 - 0.3 - rd, cx + rw / 2, f.Z1 - 0.3) : new Rect(cx - rw / 2, f.Z0 + 0.3, cx + rw / 2, f.Z0 + 0.3 + rd);
+        var room = new Interior(style, lot.Name is null ? $"{name}, {lot.Number} {lot.Street}" : lot.Name, job, style == "home", bounds, h, b.Facing, cx);
+        Furnish(room, style, rw / 2, rd / 2);
+        return room;
+    }
+
+    /// <param name="x">Half the width.</param><param name="z">Half the depth.</param>
+    private static void Furnish(Interior r, string style, double x, double z)
+    {
+        switch (style)
+        {
+            case "office":
+                r.Put("counter", -1, z - 3.6); r.Put("counter", 1, z - 3.6); r.Clerk(0, z - 4.5);
+                for (var i = 0; i < Columns(x, 2.7); i++) for (var row = 0; -z + 1.2 + row * 2.5 < z - 6; row++) foreach (var s in new[] { -1, 1 })
+                {
+                    double at = s * (1.9 + i * 2.7), back = -z + 1.2 + row * 2.5; r.Put("desk", at, back);
+                    if ((i + row + (s > 0 ? 1 : 0)) % 2 == 0) r.Spot("work", at, back + 0.85, 2, "Nhập số liệu"); else r.Put("chair", at, back + 0.75, 2);
+                }
+                foreach (var s in new[] { -1, 1 }) { r.Put("plant", s * (x - 0.4), z - 0.5); r.Put("sofa", s * (x - 0.6), z - 2.4, s > 0 ? 3 : 1); }
+                break;
+            case "civic" or "post":
+                for (var at = -x + 1.2; at < x - 2.4; at += 2) r.Put("counter", at, -z + 3.6);
+                for (var at = -x + 1.4; at < x - 1; at += 2.6) { r.Put(style == "post" ? "sorter" : "shelf", at, -z + 0.35); r.Spot("work", at, -z + 1.2, 2, style == "post" ? "Chia thư vào ô" : "Xếp hồ sơ"); }
+                r.Clerk(-1.2, -z + 2.7);
+                foreach (var s in new[] { -1, 1 }) { for (var k = 0; k < 2; k++) r.Put("bench", s * (x * 0.55), z - 1.5 - k * 1.6, 2); r.Put("plant", s * (x - 0.4), z - 0.5); r.Put("picture", s * x * 0.5, -z + 0.03); }
+                break;
+            case "hospital":
+                foreach (var s in new[] { -1, 1 }) for (var k = 0; -z + 1 + k * 2.6 < z - 2.8; k++)
+                {
+                    var at = -z + 1 + k * 2.6; r.Put("hospitalbed", s * (x - 1.15), at, s > 0 ? 3 : 1); r.Put("cabinet", s * (x - 0.3), at + 1.25, s > 0 ? 3 : 1); r.Spot("work", s * (x - 2.75), at, s > 0 ? 1 : 3, "Chăm sóc giường bệnh");
+                }
+                r.Put("counter", -1, -0.5); r.Put("counter", 1, -0.5); r.Clerk(0, -1.4); r.Put("shelf", 0, -z + 0.3); r.Spot("work", 0, -z + 1.1, 2, "Soạn thuốc");
+                foreach (var s in new[] { -1, 1 }) { r.Put("bench", s * 3.2, z - 0.5, 2); r.Put("plant", s * (x - 0.4), z - 0.5); }
+                break;
+            case "school":
+                r.Put("board", 0, -z + 0.04); r.Put("desk", 2.6, -z + 1.6, 2); r.Clerk(1.2, -z + 1.2); r.Spot("work", -1.6, -z + 0.8, 2, "Viết bảng");
+                for (var row = 0; -z + 3.4 + row * 1.9 < z - 1.8; row++) foreach (var at in new[] { -4.4, -1.9, 1.9, 4.4 }) if (Math.Abs(at) < x - 1)
+                { var back = -z + 3.4 + row * 1.9; r.Put("desk", at, back); if (row % 2 == (at > 0 ? 0 : 1)) r.Spot("work", at, back + 0.8, 2, "Chấm bài"); else r.Put("chair", at, back + 0.7, 2); }
+                r.Put("shelf", -x + 0.3, z - 3, 1); r.Put("plant", x - 0.4, -z + 0.5);
+                break;
+            case "mall":
+                foreach (var at in Spread(x - 2.2, 3.6)) if (Math.Abs(at) > 1) for (var row = 0; -z + 2.4 + row * 2.7 < z - 4.4; row++) { var back = -z + 2.4 + row * 2.7; r.Put("gondola", at, back); if (row % 2 == 0) r.Spot("work", at, back + 0.9, 2, "Xếp hàng lên kệ"); }
+                for (var at = -x + 1.2; at < x - 1; at += 2.05) r.Put("shelf", at, -z + 0.3);
+                r.Put("counter", -3.6, z - 2.4, 1); r.Put("counter", -5.6, z - 2.4, 1); r.Clerk(-4.5, z - 2.8); r.Put("bar", 5, z - 3); r.Put("fridge", 7, z - 3); r.Spot("eat", 5, z - 2.15, 2, "Mua suất ăn"); r.Spot("work", 0, -z + 1.1, 2, "Kiểm kho");
+                break;
+            case "cafe":
+                r.Put("bar", -1.5, -z + 2.2); r.Put("bar", 0.9, -z + 2.2); r.Put("kitchen", -1.4, -z + 0.4); r.Put("fridge", 0.6, -z + 0.4); r.Put("shelf", 2.6, -z + 0.3); r.Clerk(-1.5, -z + 1.35);
+                r.Spot("work", 0.8, -z + 1.3, 0, "Pha cà phê"); r.Spot("eat", -1.4, -z + 3, 2, "Mua cà phê và bánh");
+                foreach (var s in new[] { -1, 1 }) for (var k = 0; k < 3; k++)
+                { var back = -z + 4.4 + k * 2; if (back > z - 0.9) break; var at = s * (x - 1.6); r.Put("table", at, back); r.Put("chair", at + 0.8, back, 3); r.Put("chair", at - 0.8, back, 1); r.Spot("work", s * (x - 3.1), back, s > 0 ? 1 : 3, "Dọn bàn"); }
+                r.Put("plant", x - 0.4, -z + 0.5); r.Put("picture", -x * 0.6, -z + 0.03);
+                break;
+            case "factory":
+                foreach (var s in new[] { -1, 1 }) for (var k = 0; -z + 1.6 + k * 3.2 < z - 3; k++)
+                { double at = s * x * 0.62, back = -z + 1.6 + k * 3.2; if (k % 2 == 0) { r.Put("machine", at, back); r.Spot("work", at, back + 1.15, 2, "Vận hành máy"); } else { r.Put("crate", at - 0.7, back); r.Put("crate", at + 0.7, back); r.Spot("work", at, back + 0.95, 2, "Đóng thùng"); } }
+                r.Put("conveyor", 0, -z + 2); r.Spot("work", 0, -z + 2.9, 2, "Kiểm hàng trên băng chuyền"); r.Put("shelf", -x + 0.3, z - 1.6, 1); r.Put("shelf", x - 0.3, z - 1.6, 3); r.Clerk(1.8, 0.5);
+                break;
+            case "hall":
+                r.Put("counter", -1, -z + 2.4); r.Put("counter", 1, -z + 2.4); r.Clerk(0, -z + 1.5); r.Put("shelf", 0, -z + 0.3);
+                foreach (var s in new[] { -1, 1 }) for (var k = 0; k < 3; k++) r.Put("bench", s * x * 0.55, z - 1.6 - k * 1.7, 2);
+                foreach (var s in new[] { -1, 1 }) r.Put("plant", s * (x - 0.4), -z + 0.5);
+                break;
+            default:   // home
+                r.Put("bed", -x + 1, -z + 1.15); r.Spot("rest", -x + 2.35, -z + 1.3, 3, "Nghỉ ngơi"); r.Put("wardrobe", -x + 0.35, -z + 3.3, 1);
+                r.Put("kitchen", x - 1.75, -z + 0.4); r.Put("fridge", x - 0.4, -z + 1.3, 3); r.Put("dining", x - 1.9, -z + 2.7); r.Put("chair", x - 1.9, -z + 3.45, 2); r.Put("chair", x - 3, -z + 2.7, 1);
+                r.Put("rug", -x + 2.4, z - 1.9); r.Put("sofa", -x + 0.55, z - 1.9, 1); r.Put("tv", -x + 4.3, z - 1.9, 3); r.Put("plant", x - 0.4, z - 0.4); r.Put("picture", 0, -z + 0.03);
+                break;
+        }
+    }
+    private static int Columns(double half, double step) => Math.Max(1, (int)((half - 2.8) / step) + 1);
+    private static IEnumerable<double> Spread(double half, double step) { for (var at = 0d; at <= half; at += step) { yield return at; if (at > 0) yield return -at; } }
+}

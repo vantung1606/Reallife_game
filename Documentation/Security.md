@@ -14,6 +14,7 @@ Nguyên tắc: client chỉ gửi ý định; server quyết định số dư, s
 | Database | API dùng vai trò ít quyền; bất biến được bảo vệ bằng trigger (xem Database.md) |
 | Nakama | Chỉ nhận vé dùng một lần từ API; các cách đăng nhập khác và refresh bị tắt |
 | WebSocket | Vé dùng một lần, kiểm tra Origin, tối đa 1 KB mỗi tin và 60 tin/giây, chat 5 tin/10 giây; vị trí do server tính |
+| Lương | Server kiểm tra vị trí và thời gian từng việc, giới hạn số ca mỗi ngày; client không gửi số tiền |
 | Trình duyệt | CSP chỉ cho mã cùng nguồn, không script nội tuyến; tên và chat hiển thị dạng văn bản. Access token chỉ ở bộ nhớ, refresh token xoay vòng trong localStorage |
 | Secret | Sinh ngẫu nhiên vào `.env` (không commit); API dừng ngay khi thiếu hoặc quá ngắn |
 

@@ -17,6 +17,7 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | PUT | `/characters/{id}/appearance` | |
 | GET, PUT | `/characters/{id}/wardrobe`, `/characters/{id}/outfits` | |
 | GET | `/characters/{id}/wallet?before=` | số dư và 50 bút toán gần nhất |
+| GET | `/characters/{id}/work` | danh sách nghề, bậc nghề, số ca đã làm hôm nay |
 | GET | `/addresses/search?q=&owner=&page=&limit=` | không phân biệt dấu; `owner` chỉ tìm người cho phép công khai |
 | GET | `/parcels/{id}`, `/parcels/{id}/history` | |
 | POST, DELETE | `/parcels/{id}/listings`, `/listings/{id}` | đăng bán, hủy đăng |

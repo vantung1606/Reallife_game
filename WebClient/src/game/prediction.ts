@@ -1,11 +1,14 @@
-import type { Collision } from './collision';
+/** What stops a walking person: the city's buildings, or the walls and furniture of a room. */
+export interface Obstacles { resolve(x: number, z: number): [number, number] }
 export const STEP = 0.05;
 interface Input { q: number; x: number; z: number; p: number }
 /** Moves the player at once and corrects itself from the server's answers. The server always wins. */
 export class Prediction {
   x = 0; z = 0; private px = 0; private pz = 0; private ex = 0; private ez = 0; private pending: Input[] = []; private seq = 0; private acc = 0;
   corrections = 0;
-  constructor(private readonly collision: Collision, private speeds: number[]) {}
+  constructor(public collision: Obstacles, private speeds: number[]) {}
+  /** The server moved the player through a door. Input numbers go on, so answers still match. */
+  jump(x: number, z: number, collision: Obstacles) { this.collision = collision; this.x = this.px = x; this.z = this.pz = z; this.ex = this.ez = 0; this.pending = []; }
   place(x: number, z: number, speeds = this.speeds) { this.x = this.px = x; this.z = this.pz = z; this.ex = this.ez = 0; this.pending = []; this.seq = 0; this.speeds = speeds; }
   private apply(i: Input) { const l = Math.hypot(i.x, i.z); if (l < 0.01 || !i.p) return; const s = this.speeds[i.p] * STEP / l; [this.x, this.z] = this.collision.resolve(this.x + i.x * s, this.z + i.z * s); }
   update(dt: number, dir: { x: number; z: number }, pace: number, send: (i: Input) => void) {

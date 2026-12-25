@@ -5,4 +5,5 @@ export const LABELS: Record<string, string> = {
 };
 export const HAIR_NAMES = ['Ngắn gọn', 'Ngắn rẽ ngôi', 'Ngắn tém', 'Ngắn phồng', 'Bob ngang vai', 'Bob cong', 'Dài thả', 'Đuôi ngựa', 'Tết bím', 'Xoăn afro', 'Cạo trọc'];
 export const ZONES: Record<string, string> = { P1: 'Công trình công cộng', C1: 'Thương mại', R1: 'Nhà ở thấp tầng', R2: 'Nhà ở cao tầng', I1: 'Công nghiệp' };
+export const BUILDING_NAMES: Record<string, string> = { tower: 'văn phòng', shophouse: 'quán cà phê', house: 'nhà', apartment: 'căn hộ', industrial: 'nhà xưởng' };
 export const EMOTES = [['wave', 'Chào'], ['nod', 'Gật đầu'], ['talk', 'Nói chuyện'], ['phone', 'Gọi điện'], ['clap', 'Vỗ tay'], ['dance', 'Nhảy']] as const;

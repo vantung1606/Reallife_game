@@ -1,6 +1,6 @@
 # Trạng thái (25/12/2026)
 
-Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi lại trong thành phố 3D, gặp và trò chuyện với người khác, tìm địa chỉ, mua và bán đất, đổi trang phục.
+Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi lại trong thành phố 3D, gặp và trò chuyện với người khác, tìm địa chỉ, mua và bán đất, đổi trang phục, vào trong nhà, đi làm nhận lương.
 
 ## Chức năng
 
@@ -8,24 +8,27 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 |---|---|---|
 | Tài khoản, phiên, khôi phục mật khẩu | có | có; chưa có đổi mật khẩu trong game |
 | Tạo nhân vật: 33 thông số, 10 kiểu tóc, 16 món đồ ban đầu | có | có; sửa ngoại hình sau khi tạo chưa có giao diện |
-| Thành phố: 320 lô đất, 318 công trình | có | có; chưa vào được bên trong nhà |
+| Thành phố: 320 lô đất, 318 công trình | có | có; vào được một phòng ở tầng trệt của mỗi công trình, chưa có tầng trên và phòng thứ hai |
 | Đi lại nhiều người, cử chỉ, chat gần | có | có |
 | Tìm địa chỉ, chỉ đường, mua, bán, lịch sử, ví | có | có |
-| Cư dân NPC | 40 người đi theo lộ trình | có; chưa nói chuyện được |
+| Cư dân NPC | 40 người: 30 đi theo lộ trình, 10 đứng quầy trong công trình công cộng | có; chưa nói chuyện được |
+| Việc làm: 8 nghề, làm từng việc tại chỗ, lương, thuế, bậc nghề, tối đa 12 ca mỗi ngày | có; mọi nghề đều do thành phố thuê | có |
+| Ăn và nghỉ hồi thể lực | có; chỉ ngủ được ở nhà mình | có |
 | Ngày đêm: một ngày dài 48 phút thật, đèn đường, cửa sổ sáng đèn, trăng sao | có | có |
 | Âm thanh tổng hợp: bước chân, gió, tiếng phố, chim, dế, nút bấm | không cần | có; chưa có nhạc, chưa nghe thấy bước chân người khác |
 | Thời tiết, xe cộ | chưa | chưa |
-| Cho thuê, xây dựng, ngân hàng, việc làm, doanh nghiệp, bầu cử, pháp luật, sự kiện | chỉ có bảng | chưa |
-| 15 chỉ số nhân vật | lưu được, chưa thay đổi theo lối chơi | chưa hiện |
+| Cho thuê, xây dựng, ngân hàng, doanh nghiệp, bầu cử, pháp luật, sự kiện | chỉ có bảng | chưa |
+| 15 chỉ số nhân vật | thể lực, kinh nghiệm nghề và kỹ năng liên quan đến nghề thay đổi khi chơi; các chỉ số khác chưa | mới hiện thể lực và bậc nghề |
 
 ## Kiểm thử
 
 | Bài | Kết quả |
 |---|---|
-| Unit test server | 29/29 |
-| Integration test, PostgreSQL chạy trực tiếp trên Windows | 49/49 |
-| Test client (hình khối nhà, va chạm, dự đoán, ánh sáng trong ngày) | 16/16 |
-| Chơi tự động từ đăng ký đến mua đất, hai người | 11/11 trên Chrome (bản có ngày đêm); 9/9 trên Edge với bản trước đó |
+| Unit test server | 37/37 |
+| Integration test, PostgreSQL chạy trực tiếp trên Windows | 56/56 |
+| Test client (hình khối nhà và nội thất, va chạm, dự đoán, ánh sáng trong ngày) | 20/20 |
+| Chơi tự động từ đăng ký đến mua đất, hai người | 11/11 trên Chrome và Edge |
+| Vào bệnh viện, làm hai việc, nhận lương, ra phố, vào quán mua suất ăn | 11/11 trên Chrome, Edge và khung điện thoại giả lập |
 | Khung điện thoại 390×844, giả lập trên máy tính | 4/4 |
 | Firefox, Safari, điện thoại thật | **chưa thử** |
 | Khôi phục backup bản native | **chưa thử** |
@@ -41,6 +44,7 @@ Máy i5-1035G1, 8 GB RAM, Intel UHD, cửa sổ 1280×720, mức "Vừa", trình
 | Đường phố | 57 (75%) | 112 | 0,43 triệu |
 | Toàn thành phố | 60 (75%) | 36 | 0,59 triệu |
 | Đường phố ban đêm, vừa vào game | 38 | | |
+| Trong bệnh viện | 48–59 qua ba lần đo (97%) | 49–98 | |
 
 Game tự giảm độ phân giải khi dưới 28 hình/giây và tăng lại khi dư sức; tỷ lệ trong ngoặc là mức lúc đo.
 

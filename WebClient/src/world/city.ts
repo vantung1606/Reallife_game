@@ -26,7 +26,10 @@ export class City {
   private props!: Props;
   private material!: Material;
   private readonly last = new Vector3(1e9, 0, 0);
-  private queue: Lot[] = [];
+  private queue: Lot[] = []; private hidden = '';
+  /** Takes away the building the player is inside of, so that its rooms can be shown. */
+  hide(code: string) { const show = (c: string, on: boolean) => { const n = this.near.get(c); if (n) n.mesh.visible = on; else if (c) this.far.setVisibleAt(this.farIds.get(c)!, on); }; show(this.hidden, true); this.hidden = code; show(code, false); }
+  get surface() { return this.material; }
 
   private constructor(readonly map: WorldMap, private readonly quality: Quality) { this.plan = new StreetPlan(map); this.built = map.lots.filter(l => l.building); }
 
@@ -65,9 +68,9 @@ export class City {
   private raise(l: Lot) {
     const mesh = new Mesh(buildLot(l, true).build(), this.material); mesh.applyMatrix4(this.matrix(l)); mesh.castShadow = mesh.receiveShadow = true; this.object.add(mesh);
     const entry: Near = { mesh }; if (l.name) { entry.sign = sign(l); mesh.add(entry.sign); }
-    this.near.set(l.code, entry); this.far.setVisibleAt(this.farIds.get(l.code)!, false);
+    mesh.visible = l.code !== this.hidden; this.near.set(l.code, entry); this.far.setVisibleAt(this.farIds.get(l.code)!, false);
   }
-  private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, true); }
+  private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, code !== this.hidden); }
 }
 
 /** Name over the entrance of public places, taken from the address register. */

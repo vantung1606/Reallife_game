@@ -5,6 +5,7 @@ export interface CharacterDetail { character: CharacterSummary; appearance: Reco
 export interface Parameter { key: string; category: string; min: number; max: number; default: number; step: number }
 export interface Outfit { id: string; name: string; isEquipped: boolean; items: string[] }
 export interface Parcel { parcelId: string; parcelCode: string; placeName: string | null; kind: string; address: string; position: { x: number; z: number }; areaM2: number; zoningCode: string; referencePrice: number; owner: { type: string; name: string | null; mine: boolean }; listing: { id?: string; listingId?: string; price: number } | null }
+export interface Work { level: number; xp: number; nextLevelXp: number | null; shiftsToday: number; maxShifts: number; mealPrice: number; taxBps: number; jobs: { code: string; title: string; wage: number; tasks: number; taskSeconds: number; energyCost: number }[] }
 export interface Wallet { balance: number; entries: { id: number; description: string; amount: number; balanceAfter: number; createdAt: string }[] }
 
 const MESSAGES: Record<string, string> = {
@@ -67,6 +68,7 @@ export class Api {
   async history(id: string) { return (await this.call<{ acquiredAt: string; releasedAt: string | null; ownerType: string; ownerName: string | null; certificateNumber: string; price: number | null }[]>('GET', `/parcels/${id}/history`)).data; }
   async buy(listing: string, characterId: string, expectedPrice: number, key: string) { await this.call('POST', `/listings/${listing}/purchase`, { characterId, expectedPrice }, { 'Idempotency-Key': key }); }
   async sell(parcel: string, characterId: string, price: number) { await this.call('POST', `/parcels/${parcel}/listings`, { characterId, price }); }
+  async work(id: string) { return (await this.call<Work>('GET', `/characters/${id}/work`)).data; }
   async ticket(characterId: string) { return (await this.call<{ ticket: string }>('POST', '/realtime/tickets', { characterId })).data.ticket; }
 }
 export const money = (cents: number) => `${(cents / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} RC`;

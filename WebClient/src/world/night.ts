@@ -1,7 +1,9 @@
-import { DataTexture, LinearFilter, RedFormat, type Material, Vector4, type WebGLProgramParametersWithUniforms } from 'three';
+import { DataTexture, LinearFilter, RedFormat, type Material, Vector2, Vector4, type WebGLProgramParametersWithUniforms } from 'three';
 
 /** Values shared by every material that street lamps can light. */
-export const nightLight = { night: { value: 0 }, lit: { value: 0.5 }, lampMap: { value: new DataTexture(new Uint8Array([0]), 1, 1, RedFormat) }, lampArea: { value: new Vector4(0, 0, 1, 1) } };
+export const nightLight = { night: { value: 0 }, lit: { value: 0.5 }, lampMap: { value: new DataTexture(new Uint8Array([0]), 1, 1, RedFormat) }, lampArea: { value: new Vector4(0, 0, 1, 1) },
+  /** The room the player is in: its walls (x0, z0, x1, z1), then ceiling height and the z of the street side. */
+  indoors: { value: 0 }, room: { value: new Vector4() }, roomShape: { value: new Vector2() } };
 nightLight.lampMap.value.needsUpdate = true;
 
 /**
@@ -10,10 +12,17 @@ nightLight.lampMap.value.needsUpdate = true;
  */
 export function lampLit(shader: WebGLProgramParametersWithUniforms) {
   Object.assign(shader.uniforms, nightLight);
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night, lit; uniform sampler2D lampMap; uniform vec4 lampArea;')
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night, lit; uniform sampler2D lampMap; uniform vec4 lampArea, room; uniform vec2 roomShape; uniform float indoors;')
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      if (night > 0.0) {
-        vec3 spot = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz, facing = (vec4(normal, 0.0) * viewMatrix).xyz;
+      vec3 spot = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz, facing = (vec4(normal, 0.0) * viewMatrix).xyz; bool within = indoors > 0.0 && all(greaterThan(spot.xz, room.xy - 0.04)) && all(lessThan(spot.xz, room.zw + 0.04)) && spot.y > 0.16;
+      if (within) {
+        // Even ceiling light, darker towards edges and corners, plus daylight from the windows.
+        vec2 wall = min(spot.xz - room.xy, room.zw - spot.xz); float level = spot.y - 0.25, flatness = abs(facing.y), corner = mix(smoothstep(-0.25, 0.8, min(level, roomShape.x - spot.y)), smoothstep(-0.35, 1.0, min(wall.x, wall.y)), flatness);
+        float window = exp(-abs(spot.z - roomShape.y) * 0.33) * (1.0 - night);
+        reflectedLight.indirectDiffuse *= 0.30; reflectedLight.indirectSpecular *= 0.45;
+        reflectedLight.indirectDiffuse += material.diffuseContribution * (vec3(1.0, 0.93, 0.82) * (0.54 + 0.16 * max(facing.y, 0.0) + 0.10 * max(-facing.y, 0.0)) + vec3(0.75, 0.88, 1.0) * window * 0.45) * mix(0.55, 1.0, corner);
+      } else if (indoors > 0.0) reflectedLight.directDiffuse *= 1.0 - 0.93 * night;
+      if (night > 0.0 && !within) {
         float pool = texture2D(lampMap, (spot.xz - lampArea.xy) / lampArea.zw).r; pool *= pool;
         reflectedLight.indirectDiffuse += material.diffuseContribution * vec3(1.0, 0.76, 0.48) * pool * night * 2.3 * (0.42 + 0.58 * max(facing.y, 0.0)) * (1.0 - smoothstep(4.0, 11.0, spot.y));
       }`);

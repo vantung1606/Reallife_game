@@ -6,6 +6,7 @@ import { money, type Api, type CharacterDetail, type Parcel, type Wallet } from 
 import type { Rect } from '../world/types';
 import { Clothes } from './creator';
 import { EMOTES, ZONES } from './labels';
+import { Activity, Energy } from './work';
 
 const PRIVATE = 'Cá nhân, không công khai tên';
 type Panel = 'none' | 'search' | 'wardrobe' | 'wallet' | 'settings';
@@ -15,9 +16,10 @@ export function Hud({ game, api, me, items, onItems, onLeave }: { game: Game; ap
   const [panel, setPanel] = useState<Panel>('none'), [parcel, setParcel] = useState<string | null>(null), [place, setPlace] = useState(''), [clock, setClock] = useState(clockText(game.minute)), [online, setOnline] = useState(1), [state, setState] = useState('connecting'), [wallet, setWallet] = useState<Wallet | null>(null), [target, setTarget] = useState<Parcel | null>(null), [help, setHelp] = useState(!localStorage.getItem('realm.help'));
   const id = me.character.id, refresh = () => api.wallet(id).then(setWallet, () => {}), toggle = (p: Panel) => setPanel(q => (q === p ? 'none' : p));
   const guide = (p: Parcel | null) => { setTarget(p); game.guide(p?.position ?? null); };
-  useEffect(() => { void refresh(); const off = [game.on('place', setPlace), game.on('clock', setClock), game.on('online', setOnline), game.on('state', setState), game.on('parcel', l => setParcel(l.parcelId)), game.on('key', c => { if (c === 'Enter') document.querySelector<HTMLInputElement>('.chat input')?.focus(); else if (c === 'KeyF') toggle('search'); else if (c === 'KeyO') toggle('wardrobe'); else if (c === 'Escape') { setPanel('none'); setParcel(null); } else if (/^Digit[1-6]$/.test(c)) game.playEmote(EMOTES[+c.slice(5) - 1][0]); })]; return () => off.forEach(f => f()); }, []);
+  useEffect(() => { void refresh(); const off = [game.on('place', setPlace), game.on('clock', setClock), game.on('online', setOnline), game.on('money', refresh), game.on('state', setState), game.on('parcel', l => setParcel(l.parcelId)), game.on('key', c => { if (c === 'Enter') document.querySelector<HTMLInputElement>('.chat input')?.focus(); else if (c === 'KeyE') game.use(); else if (c === 'KeyF') toggle('search'); else if (c === 'KeyO') toggle('wardrobe'); else if (c === 'Escape') { setPanel('none'); setParcel(null); } else if (/^Digit[1-6]$/.test(c)) game.playEmote(EMOTES[+c.slice(5) - 1][0]); })]; return () => off.forEach(f => f()); }, []);
   return <div class="hud">
-    <header class="who"><b>{me.character.name}</b><span><time>{clock}</time> {place || 'NOVA CITY'}</span></header>
+    <header class="who"><b>{me.character.name}</b><span><time>{clock}</time> {place || 'NOVA CITY'}</span><Energy game={game} /></header>
+    <Activity game={game} api={api} id={id} />
     <div class="top"><button class="cash" onClick={() => toggle('wallet')} aria-expanded={panel === 'wallet'}>{wallet ? money(wallet.balance) : '…'}</button><button onClick={() => toggle('search')} aria-expanded={panel === 'search'}>Tìm địa chỉ <kbd>F</kbd></button><button onClick={() => toggle('wardrobe')} aria-expanded={panel === 'wardrobe'}>Tủ đồ <kbd>O</kbd></button><button onClick={() => toggle('settings')} aria-expanded={panel === 'settings'}>Cài đặt</button></div>
     <Minimap game={game} target={target} online={online} onClear={() => guide(null)} />
     {state !== 'online' && <div class="banner" role="status">{state === 'replaced' ? <>Nhân vật vừa vào từ một cửa sổ khác. <button onClick={() => location.reload()}>Vào lại tại đây</button></> : 'Đang kết nối thành phố…'}</div>}
@@ -28,7 +30,7 @@ export function Hud({ game, api, me, items, onItems, onLeave }: { game: Game; ap
     {parcel && <ParcelCard key={parcel} api={api} id={parcel} me={me} balance={wallet?.balance ?? 0} onGuide={guide} onChange={refresh} onClose={() => setParcel(null)} />}
     <Chat game={game} />
     <div class="emotes" aria-label="Cử chỉ">{EMOTES.map(([k, n], i) => <button key={k} onClick={() => game.playEmote(k)}><kbd>{i + 1}</kbd>{n}</button>)}</div>
-    {help && <div class="help"><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> đi lại, giữ <kbd>Shift</kbd> để chạy nhanh, <kbd>C</kbd> đổi sang đi bộ.</p><p>Kéo chuột để nhìn quanh. Lăn chuột từ gương mặt lên tới toàn thành phố.</p><p>Bấm vào một tòa nhà để xem địa chỉ và mua bán.</p><button class="primary" onClick={() => { localStorage.setItem('realm.help', '1'); setHelp(false); }}>Đã hiểu</button></div>}
+    {help && <div class="help"><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> đi lại, giữ <kbd>Shift</kbd> để chạy nhanh, <kbd>C</kbd> đổi sang đi bộ.</p><p>Kéo chuột để nhìn quanh. Lăn chuột từ gương mặt lên tới toàn thành phố.</p><p>Bấm vào một tòa nhà để xem địa chỉ và mua bán. Đứng trước cửa nhấn <kbd>E</kbd> để vào trong; nhiều nơi đang tuyển người làm.</p><button class="primary" onClick={() => { localStorage.setItem('realm.help', '1'); setHelp(false); }}>Đã hiểu</button></div>}
   </div>;
 }
 

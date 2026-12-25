@@ -45,9 +45,11 @@ export class Sky {
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(shadowSize, shadowSize); this.sun.shadow.normalBias = 0.05; this.sun.shadow.bias = -0.0004;
     scene.fog = new Fog('#fff', 120, 1500); scene.add(this.dome, this.sun, this.sun.target, this.fill); this.setTime(600); this.studioLight = this.pmrem.fromScene(this.studio, 0.02).texture;
   }
+  /** In a room the shadow-casting light hangs under the ceiling. */
+  indoors = false;
   setTime(minute: number) {
     const d = this.now = daylight(minute), u = this.uniforms; u.sun.value.set(...d.sun); u.zenith.value.setRGB(...d.zenith); u.haze.value.setRGB(...d.haze); u.night.value = d.night; u.day.value = Math.min(1, Math.max(0, (d.sun[1] + 0.1) / 0.34));
-    this.direction.set(...d.light); this.sun.color.setRGB(...d.lightColor); this.sun.intensity = d.lightPower; this.fill.color.setRGB(...d.skyFill); this.fill.groundColor.setRGB(...d.groundFill); this.fill.intensity = d.fillPower; (this.scene.fog as Fog).color.setRGB(...d.haze); nightLight.night.value = d.night; nightLight.lit.value = d.lit;
+    this.direction.set(...d.light); this.sun.color.setRGB(...d.lightColor); this.sun.intensity = d.lightPower; this.fill.color.setRGB(...d.skyFill); this.fill.groundColor.setRGB(...d.groundFill); this.fill.intensity = d.fillPower; if (this.indoors) { this.direction.set(0.28, 1, 0.2).normalize(); this.sun.color.setRGB(1, 0.94, 0.85); this.sun.intensity = 1.5; } (this.scene.fog as Fog).color.setRGB(...d.haze); nightLight.night.value = d.night; nightLight.lit.value = d.lit;
     if (Math.abs(minute - this.reflected) < REFRESH) return;
     this.reflected = minute; const old = this.reflection; this.reflection = this.pmrem.fromScene(this.studio, 0.02) as WebGLRenderTarget; this.scene.environment = this.reflection.texture; this.scene.environmentIntensity = 0.75; old?.dispose();
   }

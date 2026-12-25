@@ -11,7 +11,7 @@ namespace Realm.Api.Realtime;
 public static class WorldSocket
 {
     private const int MaxMessage = 1024, MaxMessagesPerSecond = 60;
-    private sealed record PlayerRow { public Guid UserId { get; init; } public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Items { get; init; } = []; public double? LastX { get; init; } public double? LastZ { get; init; } }
+    private sealed record PlayerRow { public Guid UserId { get; init; } public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Items { get; init; } = []; public double? LastX { get; init; } public double? LastZ { get; init; } public decimal Energy { get; init; } }
 
     public static void MapWorldSocket(this WebApplication app) => app.Map("/ws", async (HttpContext http, string? ticket, IEphemeralStore store, NpgsqlDataSource source, WorldServer world, WorldMap map, ILogger<WorldServer> logger) =>
     {
@@ -23,13 +23,14 @@ public static class WorldSocket
         await using (var db = await source.OpenConnectionAsync())
             row = await db.QuerySingleOrDefaultAsync<PlayerRow>("""
                 SELECT c.user_id, c.name::text, c.display_gender AS gender, a.parameters::text AS appearance, c.last_x, c.last_z,
+                  coalesce((SELECT value FROM character_stats s WHERE s.character_id = c.id AND s.stat_key = 'energy'), 100) AS energy,
                   coalesce((SELECT array_agg(i.item_code) FROM character_outfits o JOIN character_outfit_items i ON i.outfit_id = o.id WHERE o.character_id = c.id AND o.is_equipped), '{}') AS items
                 FROM characters c JOIN character_appearances a ON a.character_id = c.id JOIN users u ON u.id = c.user_id WHERE c.id = @id AND c.deleted_at IS NULL AND u.status = 'active'
                 """, new { id = Guid.Parse(characterId) }) ?? throw AppException.NotFound("Character");
         using var socket = await http.WebSockets.AcceptWebSocketAsync();
         var (x, z) = map.Resolve(row.LastX ?? WorldMap.SpawnX, row.LastZ ?? WorldMap.SpawnZ);
         var actor = world.NewActor(row.Name, new(row.Gender, JsonDocument.Parse(row.Appearance).RootElement, row.Items), x, z);
-        var client = new Client(actor, row.UserId, Guid.Parse(characterId), socket);
+        var client = new Client(actor, row.UserId, Guid.Parse(characterId), socket) { Energy = (double)row.Energy };
         if (!world.Join(client)) { await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "full", CancellationToken.None); return; }
         var sending = SendLoop(client);
         try { await ReceiveLoop(client, world, http.RequestAborted); }
@@ -48,7 +49,7 @@ public static class WorldSocket
                 using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 await c.Socket.SendAsync(message, WebSocketMessageType.Text, true, limit.Token);
             }
-            if (c.Socket.State == WebSocketState.Open) { using var limit = new CancellationTokenSource(2000); await c.Socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, limit.Token); }
+            if (c.Socket.State is WebSocketState.Open or WebSocketState.CloseReceived) { using var limit = new CancellationTokenSource(2000); await c.Socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, limit.Token); }
         }
         catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException) { c.Socket.Abort(); }
     }
@@ -70,7 +71,9 @@ public static class WorldSocket
             {
                 case "i" when Number(m, "q") is { } q && Number(m, "x") is { } x && Number(m, "z") is { } z && Number(m, "p") is >= 0 and <= 3 and var p:
                     c.Inputs.Enqueue(new((int)Math.Clamp(q, 0, int.MaxValue), Math.Clamp(x, -1, 1), Math.Clamp(z, -1, 1), (int)p)); break;
-                case "e" when m.TryGetProperty("name", out var e) && e.ValueKind == JsonValueKind.String: c.Emote = WorldServer.Emotes.Contains(e.GetString()!) ? e.GetString() : null; break;
+                case "u" when c.Commands.Count < 4: c.Commands.Enqueue("use"); break;
+                case "w" when c.Commands.Count < 4 && m.TryGetProperty("a", out var a) && a.ValueKind == JsonValueKind.String && a.GetString() is "start" or "stop": c.Commands.Enqueue(a.GetString()!); break;
+                case "e" when m.TryGetProperty("name", out var e) && e.ValueKind == JsonValueKind.String: if (c.Activity is null) c.Emote = WorldServer.Emotes.Contains(e.GetString()!) ? e.GetString() : null; break;
                 case "c" when m.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String: await world.ChatAsync(c, t.GetString()!); break;
             }
         }

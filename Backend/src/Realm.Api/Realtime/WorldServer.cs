@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Dapper;
 using Npgsql;
+using Realm.Api.Jobs;
 using Realm.Api.World;
 using Realm.Domain;
 
@@ -20,6 +21,8 @@ public sealed class Actor(int id, string name, Look look, bool npc)
     public Look Look { get; } = look;
     public bool Npc { get; } = npc;
     public double X, Z, Yaw;
+    /// <summary>0 is the open city; otherwise the building the actor is in.</summary>
+    public int Space;
     public string Motion = "idle";
 }
 
@@ -37,6 +40,16 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public double Budget = 4;
     public double Quiet;
     public string? Emote;
+    public double Energy = 100;
+    // Used by the simulation loop only, except for the queues.
+    public Interior? Room;
+    public bool OwnsRoom, Busy;
+    public volatile bool Gone;
+    public double DoorX, DoorZ;
+    public Shift? Shift;
+    public Activity? Activity;
+    public ConcurrentQueue<string> Commands { get; } = new();
+    public ConcurrentQueue<Action> Results { get; } = new();
     // A slow client loses old snapshots instead of growing server memory.
     public Channel<byte[]> Outbox { get; } = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
     private readonly Queue<long> chatTimes = new();
@@ -46,7 +59,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, NpgsqlDataSource source, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, Activities activities, NpgsqlDataSource source, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
     public static readonly double[] Speeds = [0, 1.5, 3.4, 5.8];   // m/s: stand, walk, jog, sprint
@@ -55,7 +68,7 @@ public sealed class WorldServer(WorldMap map, NpgsqlDataSource source, ILogger<W
     private const double ViewDistance = 110, ForgetDistance = 130, ChatDistance = 30;
     private const int InputLimit = 40, MaxClients = 200;
     private readonly ConcurrentDictionary<Guid, Client> clients = new();
-    private readonly List<(Actor Actor, NpcRoute Route)> npcs = [];
+    private readonly List<(Actor Actor, NpcRoute? Route)> npcs = [];
     private int nextId;
 
     public int Online => clients.Count;
@@ -66,14 +79,14 @@ public sealed class WorldServer(WorldMap map, NpgsqlDataSource source, ILogger<W
         if (clients.Count >= MaxClients && !clients.ContainsKey(client.UserId)) return false;
         // One live connection per account: a new one replaces the old.
         clients.AddOrUpdate(client.UserId, client, (_, old) => { old.Send(new { t = "bye", reason = "replaced" }); old.Outbox.Writer.TryComplete(); return client; });
-        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2) });
+        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), tired = ShiftPay.Tired });
         return true;
     }
 
     public async Task LeaveAsync(Client client)
     {
         // Saved before the socket closes, so an immediate reconnect starts from the right place.
-        await SaveAsync([client]);
+        await SaveAsync([client]); await activities.SettleLeavingAsync(client);
         clients.TryRemove(new(client.UserId, client));
         client.Outbox.Writer.TryComplete();
     }
@@ -85,7 +98,7 @@ public sealed class WorldServer(WorldMap map, NpgsqlDataSource source, ILogger<W
         if (!from.MayChat()) { from.Send(new { t = "notice", text = "Bạn gửi tin quá nhanh." }); return; }
         await using (var db = await source.OpenConnectionAsync())
             await db.ExecuteAsync("INSERT INTO chat_messages(channel, sender_character_id, body) VALUES ('nearby', @CharacterId, @text)", new { from.CharacterId, text });
-        foreach (var c in clients.Values) if (Distance(c.Actor, from.Actor) <= ChatDistance) c.Send(new { t = "chat", id = from.Actor.Id, name = from.Actor.Name, text });
+        foreach (var c in clients.Values) if (c.Actor.Space == from.Actor.Space && Distance(c.Actor, from.Actor) <= ChatDistance) c.Send(new { t = "chat", id = from.Actor.Id, name = from.Actor.Name, text });
     }
 
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -98,8 +111,8 @@ public sealed class WorldServer(WorldMap map, NpgsqlDataSource source, ILogger<W
             try
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart();
-                foreach (var c in clients.Values) Move(c, dt);
-                if (!clients.IsEmpty) foreach (var (actor, route) in npcs) route.Advance(actor, dt);
+                foreach (var c in clients.Values) { activities.Tick(c, dt); Move(c, dt); }
+                if (!clients.IsEmpty) foreach (var (actor, route) in npcs) route?.Advance(actor, dt);
                 if (tick % 2 == 0) foreach (var c in clients.Values) Snapshot(c);
                 if (tick % 600 == 0) _ = SaveAsync(clients.Values.ToArray());
             }
@@ -119,11 +132,12 @@ public sealed class WorldServer(WorldMap map, NpgsqlDataSource source, ILogger<W
             c.Budget--; c.LastSeq = i.Seq;
             var length = Math.Sqrt(i.Dx * i.Dx + i.Dz * i.Dz);
             if (length < 0.01 || i.Pace == 0) { c.Actor.Motion = c.Emote ?? "idle"; continue; }
-            c.Emote = null;
-            var speed = Speeds[i.Pace] * Step / length;
-            (c.Actor.X, c.Actor.Z) = map.Resolve(c.Actor.X + i.Dx * speed, c.Actor.Z + i.Dz * speed);
+            activities.Cancel(c); c.Emote = null;
+            // Tired people cannot sprint.
+            var pace = c.Energy < ShiftPay.Tired ? Math.Min(i.Pace, 2) : i.Pace; var speed = Speeds[pace] * Step / length; double x = c.Actor.X + i.Dx * speed, z = c.Actor.Z + i.Dz * speed;
+            (c.Actor.X, c.Actor.Z) = c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z);
             c.Actor.Yaw = Math.Atan2(i.Dx, i.Dz);
-            c.Actor.Motion = i.Pace switch { 1 => "walk", 2 => "jog", _ => "sprint" };
+            c.Actor.Motion = pace switch { 1 => "walk", 2 => "jog", _ => "sprint" };
         }
         while (c.Inputs.Count > InputLimit) c.Inputs.TryDequeue(out _);
     }
@@ -135,7 +149,7 @@ public sealed class WorldServer(WorldMap map, NpgsqlDataSource source, ILogger<W
         {
             if (a == c.Actor) continue;
             var known = c.Known.Contains(a.Id);
-            if (Distance(a, c.Actor) > (known ? ForgetDistance : ViewDistance)) { if (known) { c.Known.Remove(a.Id); c.Send(new { t = "gone", id = a.Id }); } continue; }
+            if (!Shares(c.Actor, a) || Distance(a, c.Actor) > (known ? ForgetDistance : ViewDistance)) { if (known) { c.Known.Remove(a.Id); c.Send(new { t = "gone", id = a.Id }); } continue; }
             if (!known) { c.Known.Add(a.Id); c.Send(new { t = "actor", id = a.Id, name = a.Name, npc = a.Npc, look = a.Look }); }
             seen.Add(new object[] { a.Id, Math.Round(a.X, 2), Math.Round(a.Z, 2), Math.Round(a.Yaw, 2), a.Motion });
         }
@@ -144,6 +158,8 @@ public sealed class WorldServer(WorldMap map, NpgsqlDataSource source, ILogger<W
         c.Send(new { t = "s", q = c.LastSeq, x = Math.Round(c.Actor.X, 3), z = Math.Round(c.Actor.Z, 3), n = clients.Count, a = seen });
     }
 
+    // From inside, people passing the windows are visible; from outside, nobody can look in.
+    private static bool Shares(Actor viewer, Actor other) => other.Space == viewer.Space || other.Space == 0;
     private static double Distance(Actor a, Actor b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
 
     private async Task SaveAsync(IReadOnlyCollection<Client> list)
@@ -151,7 +167,7 @@ public sealed class WorldServer(WorldMap map, NpgsqlDataSource source, ILogger<W
         try
         {
             await using var db = await source.OpenConnectionAsync();
-            foreach (var c in list) await db.ExecuteAsync("UPDATE characters SET last_x = @X, last_z = @Z WHERE id = @CharacterId", new { c.Actor.X, c.Actor.Z, c.CharacterId });
+            foreach (var c in list) await db.ExecuteAsync("UPDATE characters SET last_x = @X, last_z = @Z WHERE id = @CharacterId", c.Actor.Space == 0 ? new { c.Actor.X, c.Actor.Z, c.CharacterId } : new { X = c.DoorX, Z = c.DoorZ, c.CharacterId });
         }
         catch (Exception e) { logger.LogError(e, "Positions could not be saved"); }
     }
@@ -161,8 +177,14 @@ public sealed class WorldServer(WorldMap map, NpgsqlDataSource source, ILogger<W
     {
         await using var db = await source.OpenConnectionAsync();
         var rows = (await db.QueryAsync<NpcRow>("SELECT name, gender, appearance::text, clothing FROM npc_profiles WHERE role = 'civilian' AND is_active ORDER BY name, id")).ToArray();
+        // Every fourth resident works behind a counter in a public building; the others walk the streets.
+        var posts = new Queue<Lot>(map.Lots.Where(l => l.Name is not null && l.Building is not null).Concat(map.Lots.Where(l => l.Building?.Style is "shophouse" or "tower")));
         for (var i = 0; i < rows.Length; i++)
         {
+            if (i % 4 == 3 && posts.TryDequeue(out var lot) && activities.Room(activities.SpaceOf(lot)).Staff is { } post)
+            {
+                npcs.Add((new Actor(Interlocked.Increment(ref nextId), rows[i].Name, new(rows[i].Gender, JsonDocument.Parse(rows[i].Appearance).RootElement, rows[i].Clothing), true) { X = post.X, Z = post.Z, Yaw = post.Yaw, Space = activities.SpaceOf(lot), Motion = i % 8 == 3 ? "idle" : "idle2" }, null)); continue;
+            }
             var route = NpcRoute.Around(map.Wards[i % 2 == 0 ? 0 : i / 2 % map.Wards.Count], i);
             var actor = new Actor(Interlocked.Increment(ref nextId), rows[i].Name, new(rows[i].Gender, JsonDocument.Parse(rows[i].Appearance).RootElement, rows[i].Clothing), true);
             route.Place(actor); npcs.Add((actor, route));

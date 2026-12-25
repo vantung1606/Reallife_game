@@ -1,7 +1,12 @@
 import type { CharacterLook } from '../character/character';
+import type { Room } from '../world/interior';
+/** A shift in progress; station is where the next task waits. */
+export interface Shift { title: string; done: number; total: number; station: number; label: string; wage: number; level: number }
 export type ActorState = [id: number, x: number, z: number, yaw: number, motion: string];
 export type ServerMessage =
-  | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[] }
+  | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; tired: number }
+  | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }
+  | ({ t: 'shift' } & Shift) | { t: 'paid'; gross: number; tax: number; level: number; done: number; total: number } | { t: 'energy'; value: number } | { t: 'money' } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[] }
   | { t: 'actor'; id: number; name: string; npc: boolean; look: CharacterLook } | { t: 'gone'; id: number } | { t: 'chat'; id: number; name: string; text: string } | { t: 'notice'; text: string } | { t: 'bye'; reason: string };
 
 /** Realtime connection. Reconnects by itself with growing pauses, using a fresh one-time ticket each time. */

@@ -2,7 +2,7 @@ import { lampLit } from './night';
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three';
 
 /** Surface numbers stored per vertex. 0-13 are texture layers; the rest are computed in the shader. */
-export const SURFACE = { asphalt: 0, sidewalk: 1, plaza: 2, grass: 3, brick: 4, plaster: 5, concrete: 6, roofTile: 7, tile: 8, wood: 9, bark: 10, ground: 11, marble: 12, painted: 13, plain: 14, glass: 15, metal: 16, farPunched: 17, farCurtain: 18, farStrip: 19, lamp: 20 } as const;
+export const SURFACE = { asphalt: 0, sidewalk: 1, plaza: 2, grass: 3, brick: 4, plaster: 5, concrete: 6, roofTile: 7, tile: 8, wood: 9, bark: 10, ground: 11, marble: 12, painted: 13, plain: 14, glass: 15, metal: 16, farPunched: 17, farCurtain: 18, farStrip: 19, lamp: 20, screen: 21, oak: 22 } as const;
 export type Surface = (typeof SURFACE)[keyof typeof SURFACE];
 const LAYERS = 14, METRES = [4, 2.4, 3, 3, 2, 3, 3.5, 2.2, 1.6, 2, 1.2, 4, 3, 3];
 
@@ -37,15 +37,17 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
       vec4 packed4 = vec4(0.5, 0.5, 0.8, 1.0); float glassy = 0.0; vec3 glow = vec3(0.0);
       vec3 lampTint(float id) { return id > 0.72 ? vec3(0.78, 0.90, 1.0) : id > 0.3 ? vec3(1.0, 0.74, 0.42) : vec3(1.0, 0.60, 0.28); }`)
       .replace('#include <map_fragment>', `
-      int layer = int(vSurface + 0.5);
+      int layer = int(vSurface + 0.5); bool pale = layer == 22; if (pale) layer = 9;   // indoor timber: the plank texture, lighter and less red
       vec2 dx = dFdx(vMetres), dy = dFdy(vMetres);
       if (layer < ${LAYERS}) {
         float s = 1.0 / TILE[layer]; vec3 at = vec3(vMetres * s, float(layer));
         vec3 texel = textureGrad(surfaceColor, at, dx * s, dy * s).rgb;
         // A second, larger sample breaks up visible repetition on wide surfaces.
         texel *= 0.72 + 0.28 * textureGrad(surfaceColor, vec3(vMetres.yx * s * 0.137, at.z), dx.yx * s * 0.137, dy.yx * s * 0.137).g / max(0.05, textureLod(surfaceColor, at, 8.0).g);
+        if (pale) texel = mix(vec3(dot(texel, vec3(0.3, 0.6, 0.1))), texel, 0.45) * 3.6 + 0.06;
         diffuseColor.rgb *= texel; packed4 = textureGrad(surfaceNormal, at, dx * s, dy * s);
       } else if (layer == 20) { glow = vec3(6.0, 4.9, 3.4);
+      } else if (layer == 21) { glow = vec3(0.0);
       } else if (layer >= 17) {
         // Windows on distant buildings.
         vec3 shape = layer == 17 ? vec3(3.4, 0.27, 0.73) : layer == 18 ? vec3(1.6, 0.04, 0.96) : vec3(6.0, 0.03, 0.97);
@@ -73,7 +75,7 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
       }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = layer < 14 ? max(clamp(packed4.b, 0.25, 1.0), layer == 3 ? 1.0 : layer == 0 ? 0.6 : 0.0) : layer == 14 ? 0.6 : layer == 16 ? 0.38 : mix(0.8, 0.05, glassy);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = layer == 16 ? 0.55 : 0.45 * glassy;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow * night;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow * (layer == 20 ? max(night, indoors * 0.55) : night) + (layer == 21 ? diffuseColor.rgb * 0.9 : vec3(0.0));')
       .replace('#include <normal_fragment_maps>', `if (layer < 14) {
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), q1p = cross(q1, normal), q0p = cross(normal, q0);
         vec3 T = q1p * dx.x + q0p * dy.x, B = q1p * dx.y + q0p * dy.y; float det = max(dot(T, T), dot(B, B)), k = det == 0.0 ? 0.0 : inversesqrt(det);

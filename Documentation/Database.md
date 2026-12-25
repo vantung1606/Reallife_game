@@ -19,6 +19,7 @@ PostgreSQL 17, schema `realm`. Mã nguồn là các tệp trong `Database/Migrat
 | Lô đất không chồng nhau, không xóa, không đổi mã hay hình dạng | `EXCLUDE USING gist`, `protect_parcel` |
 | Bán đất phải gắn với bút toán tiền | CHECK trên `property_transactions` |
 | Sổ cái, lịch sử, bằng chứng, phiếu bầu, audit chỉ được thêm | `forbid_mutation` |
+| Mỗi nhân vật có tối đa một hợp đồng lao động đang hiệu lực | unique index một phần trên `employment` |
 | Một phiếu cho mỗi tài khoản, không theo nhân vật | khóa chính của `election_votes` |
 | Tên cũ của địa chỉ vẫn tìm được | `record_rename` ghi lịch sử và alias |
 

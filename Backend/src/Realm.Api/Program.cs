@@ -8,6 +8,7 @@ using Npgsql;
 using Realm.Api.Auth;
 using Realm.Api.Characters;
 using Realm.Api.Common;
+using Realm.Api.Jobs;
 using Realm.Api.Land;
 using Realm.Api.Realtime;
 using Realm.Api.World;
@@ -27,7 +28,7 @@ builder.Services.AddSingleton(services => WorldMap.LoadAsync(services.GetRequire
 builder.Services.AddSingleton<WorldServer>().AddHostedService(services => services.GetRequiredService<WorldServer>());
 builder.Services.AddSingleton<RateLimiter>();
 if (settings.MailDirectory is { Length: > 0 }) builder.Services.AddSingleton<IEmailSender, FileEmailSender>(); else builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
-builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<PropertyService>();
+builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<Activities>();
 builder.Services.AddExceptionHandler<ErrorHandler>().AddProblemDetails();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -89,6 +90,9 @@ var api = app.MapGroup("/api/v1");
 api.MapAuth();
 api.MapCharacters();
 api.MapWorld();
+api.MapJobs();
+// Development only: room layouts for the drawing preview page.
+if (app.Environment.IsDevelopment()) api.MapGet("/world/interiors/{code}", (string code, WorldMap map) => map.Lots.FirstOrDefault(l => l.Code == code && l.Building is not null) is { } lot ? Reply.Ok(InteriorPlan.For(lot).View()) : throw AppException.NotFound("Building")).AllowAnonymous();
 api.MapProperty();
 app.MapRealtime(api);
 app.MapWorldSocket();

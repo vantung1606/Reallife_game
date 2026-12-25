@@ -35,8 +35,15 @@ Mã nối Nakama và cấu hình Docker vẫn được giữ.
 - Mọi hành động có giá trị (mua, bán) đi qua API, không qua WebSocket.
 - Đổi đồ hoặc ngoại hình: client kết nối lại để mọi người thấy.
 
-Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat). Server gửi `hello`, `s` (vị trí), `actor`, `gone`, `chat`, `notice`, `bye`.
+Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (dùng cửa hoặc chỗ đang đứng), `w` (`start`/`stop` ca làm). Server gửi `hello`, `s` (vị trí), `actor`, `gone`, `chat`, `notice`, `bye`, `room`, `act`, `shift`, `paid`, `energy`, `money`.
+
+## Bên trong nhà và việc làm
+
+- `Interior.cs` sinh đồ đạc, vật cản và chỗ làm việc của từng phòng; client chỉ dựng hình theo danh sách đó. Phòng nằm đúng trong chân đế công trình.
+- Người trong phòng và người ngoài phố là hai không gian: ngoài không thấy và không nghe được trong. Nhà của người chơi khác thì khóa cửa.
+- Ca làm nằm trong bộ nhớ server. Server kiểm tra người chơi đứng đúng chỗ và tự tính giờ từng việc. Tiền chỉ trả cho việc đã xong, một lần cho mỗi ca (mã ca là khóa chống lặp của sổ cái).
+- Rời phòng, mất mạng hay thoát game đều kết thúc ca và trả phần đã làm. Nếu tiến trình server bị tắt đột ngột, ca đang dở mất và không được trả.
 
 ## NPC
 
-Hiện có 40 cư dân do server điều khiển, đi theo lộ trình vỉa hè cố định và dừng nghỉ. Họ chưa có lịch sinh hoạt, công việc hay hội thoại. Bảng cho các mức mô phỏng sâu hơn đã có trong database.
+Hiện có 40 cư dân do server điều khiển: 30 người đi theo lộ trình vỉa hè cố định và dừng nghỉ, 10 người đứng quầy trong công trình công cộng. Họ chưa có lịch sinh hoạt hay hội thoại. Bảng cho các mức mô phỏng sâu hơn đã có trong database.
