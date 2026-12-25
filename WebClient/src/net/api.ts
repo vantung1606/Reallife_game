@@ -6,6 +6,8 @@ export interface Parameter { key: string; category: string; min: number; max: nu
 export interface Outfit { id: string; name: string; isEquipped: boolean; items: string[] }
 export interface Parcel { parcelId: string; parcelCode: string; placeName: string | null; kind: string; address: string; position: { x: number; z: number }; areaM2: number; zoningCode: string; referencePrice: number; owner: { type: string; name: string | null; mine: boolean }; listing: { id?: string; listingId?: string; price: number } | null }
 export interface Work { level: number; xp: number; nextLevelXp: number | null; shiftsToday: number; maxShifts: number; mealPrice: number; taxBps: number; jobs: { code: string; title: string; wage: number; tasks: number; taskSeconds: number; energyCost: number; minLevel: number; about: string }[]; care: number }
+export interface Contact { id: string; name: string; state: 'friend' | 'incoming' | 'outgoing' | 'blocked'; online: boolean; lastText: string | null; lastAt: string | null; lastMine: boolean; unread: number }
+export interface Letter { id: number; mine: boolean; text: string; at: string }
 export interface Good { code: string; name: string; about: string; kind: 'food' | 'drink' | 'care'; price: number; satiety: number; hydration: number; hygiene: number; mood: number; energy: number; raw: boolean; inCafe: boolean; inShop: boolean; quantity: number }
 export interface Home { parcelId: string; parcelCode: string; address: string; areaM2: number; referencePrice: number; setting: string; terrain: string; level: number; lightsOn: boolean; builtAt: string; gate: { x: number; z: number }; buildings: unknown[]; expansion: { maxFloors: number; maxCoveragePct: number; freeM2: number }; furniture: { id: string; code: string; name: string; referencePrice: number; parcelId: string | null; x: number | null; z: number | null; turn: number | null; floor: number; color: number }[]; look: { wall: number; roof: number; door: number; fence: number; floorStyle: number; roomColor: number }; /** Inner walls of every floor. */ plans: { walls: [number, number, number, number][]; doors: [number, number][] }[]; work: { level: number; startedAt: string; endsAt: string; /** The server's clock. */ now: string } | null }
 /** What can be built and bought for a home, with prices. */
@@ -111,6 +113,18 @@ export class Api {
   async veto(proposal: string) { await this.call('POST', `/city/proposals/${proposal}/veto`, {}); }
   async bag(id: string) { return (await this.call<Good[]>('GET', `/characters/${id}/bag`)).data; }
   async buyGoods(id: string, items: { code: string; quantity: number }[], expectedTotal: number, key: string) { await this.call('POST', `/characters/${id}/bag`, { items, expectedTotal }, { 'Idempotency-Key': key }); }
+  async contacts(id: string) { return (await this.call<Contact[]>('GET', `/characters/${id}/contacts`)).data; }
+  async findPeople(id: string, name: string) { return (await this.call<{ id: string; name: string }[]>('GET', `/characters/${id}/people?name=${encodeURIComponent(name)}`)).data; }
+  async befriend(id: string, characterId: string) { await this.call('POST', `/characters/${id}/friends`, { characterId }); }
+  async part(id: string, other: string) { await this.call('DELETE', `/characters/${id}/friends/${other}`); }
+  async block(id: string, characterId: string) { await this.call('POST', `/characters/${id}/blocks`, { characterId }); }
+  async unblock(id: string, other: string) { await this.call('DELETE', `/characters/${id}/blocks/${other}`); }
+  async letters(id: string, other: string, before?: number) { return (await this.call<Letter[]>('GET', `/characters/${id}/messages/${other}${before ? `?before=${before}` : ''}`)).data; }
+  async write(id: string, other: string, text: string) { return (await this.call<Letter>('POST', `/characters/${id}/messages/${other}`, { text })).data; }
+  async report(id: string, characterId: string, category: string, reason: string) { await this.call('POST', `/characters/${id}/reports`, { characterId, category, reason }); }
+  /** Opens the own front door to a friend for half an hour. */
+  async invite(id: string, characterId: string) { await this.call('POST', `/characters/${id}/invitations`, { characterId }); }
+  async sendGuestsHome(id: string) { await this.call('DELETE', `/characters/${id}/invitations`); }
   async work(id: string) { return (await this.call<Work>('GET', `/characters/${id}/work`)).data; }
   async ticket(characterId: string) { return (await this.call<{ ticket: string }>('POST', '/realtime/tickets', { characterId })).data.ticket; }
 }

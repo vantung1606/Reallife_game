@@ -4,6 +4,7 @@ import type { VehicleState } from '../world/traffic';
 import type { HomeState, LotState } from '../world/types';
 /** A shift in progress; station is where the next task waits. */
 export interface Shift { title: string; done: number; total: number; station: number; label: string; wage: number; level: number; /** A parcel: where it goes and how many seconds the way should take. */ target?: { x: number; z: number }; seconds?: number }
+export interface SocialNews { kind: 'request' | 'accepted' | 'message' | 'invite' | 'changed'; from?: string; name?: string; more?: { text?: string; x?: number; z?: number; label?: string } }
 export interface Task { text: string; hint: string; options: string[]; ordered: boolean; picks: number; place: string }
 /** Where the player is in the guided first days. mission and the step fields are null when nothing is active. */
 export interface Quest { status: 'active' | 'skipped' | 'finished'; guide: string; role: string; praise: string | null; mission: number | null; title: string | null; say: string | null; step: number; steps: number | null; text: string | null; hint: string | null; touch: string | null; amount: number; count: number | null; station: string | null; target: Place | null; missions: { id: number; title: string; steps: string[]; reward: number; done: boolean }[] }
@@ -21,7 +22,7 @@ export type ServerMessage =
   | { t: 'home'; home: HomeState } | { t: 'light'; on: boolean } | { t: 'open'; panel: string } | { t: 'seat'; x: number; z: number; yaw: number; rise: [number, number] }
   | ({ t: 'shift' } & Shift) | { t: 'paid'; gross: number; tax: number; level: number; done: number; total: number; good: number; extra: number } | ({ t: 'task' } & Task) | { t: 'answer'; done: boolean; right: number[] } | { t: 'needs'; v: number[] } | { t: 'bag' } | { t: 'energy'; value: number } | { t: 'money' } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[]; v: VehicleState[]; o: OwnedState[]; /** The car the player sits in: x, z, yaw, speed, steer. */ c: [number, number, number, number, number] | null }
   | { t: 'car'; id: number; x: number; z: number; yaw: number; seat?: 'driver' | 'passenger'; model?: number; top?: number; pull?: number; speed?: number; steer?: number } | { t: 'lock'; locked: boolean }
-  | { t: 'actor'; id: number; name: string; npc: boolean; look: CharacterLook } | { t: 'gone'; id: number } | { t: 'chat'; id: number; name: string; text: string } | { t: 'notice'; text: string } | { t: 'bye'; reason: string };
+  | { t: 'actor'; id: number; name: string; npc: boolean; /** The character of a player. */ key?: string; look: CharacterLook } | ({ t: 'social' } & SocialNews) | { t: 'gone'; id: number } | { t: 'chat'; id: number; name: string; text: string } | { t: 'notice'; text: string } | { t: 'bye'; reason: string };
 
 /** Realtime connection. Reconnects by itself with growing pauses, using a fresh one-time ticket each time. */
 export class WorldSocket {

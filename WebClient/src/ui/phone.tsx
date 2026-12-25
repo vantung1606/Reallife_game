@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CAMERA_RANGE, DEFAULT_CAMERA } from '../game/camera-settings';
-import { savedQuality, type Game, type QualityName } from '../game/game';
+import { savedQuality, type Game, type Person, type QualityName } from '../game/game';
 import { money, type Api, type CharacterDetail, type Home, type Parcel, type Wallet, type Work } from '../net/api';
 import { Bank } from './bank';
 import { Cars } from './cars';
@@ -9,29 +9,33 @@ import { SETTINGS, WORKPLACES } from './labels';
 import { CityMap, type Target } from './map';
 import { Owned } from './property';
 import { Quests } from './quest';
+import { Friends, Letters, Messages, type useContacts } from './social';
 import type { Quest } from '../net/socket';
 
-export type AppName = 'home' | 'bag' | 'shop' | 'quests' | 'bank' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are on the phone. */
 const APPS: { id: AppName; name: string; color: string; icon: string }[] = [
   { id: 'quests', name: 'Nhiệm vụ', color: '#8a3b5c', icon: 'M7 4h10v16H7zM10 9h4M10 12.500h4M10 16h2.500' },
   { id: 'bank', name: 'Ngân hàng', color: '#2c6b4f', icon: 'M4 10 12 5l8 5M5 10h14M6.5 10v7M10 10v7M14 10v7M17.5 10v7M4 19h16' }, { id: 'work', name: 'Việc làm', color: '#b8432a', icon: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16M12 12v2' },
+  { id: 'friends', name: 'Bạn bè', color: '#b04a6b', icon: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3.200 2.700 3.500 5.500' }, { id: 'messages', name: 'Tin nhắn', color: '#3a7ca5', icon: 'M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5' },
   { id: 'bag', name: 'Túi đồ', color: '#a4572c', icon: 'M5 9h14l-1 11H6zM9 9V7a3 3 0 0 1 6 0v2' }, { id: 'shop', name: 'Mua sắm', color: '#2d7d74', icon: 'M4 5h2l2 10h9l2-7H7M9.500 19h.01M16 19h.01' },
   { id: 'map', name: 'Bản đồ', color: '#2f6f8f', icon: 'M9 5 4 7v12l5-2 6 2 5-2V5l-5 2zM9 5v12M15 7v12' }, { id: 'property', name: 'Nhà đất', color: '#c27c1c', icon: 'M4 11 12 4l8 7M6 10v9h12v-9M10 19v-5h4v5' },
   { id: 'city', name: 'Thành phố', color: '#3d6b35', icon: 'M4 20V9l5-3v14M9 20V4l6 3v13M15 20v-9l5 2v7M3 20h18' }, { id: 'cars', name: 'Xe', color: '#1f5c66', icon: 'M4 16v-4l2-5h12l2 5v4zM4 12h16M6.500 16v2.500M17.500 16v2.500M7.500 14h.01M16.500 14h.01' },
   { id: 'profile', name: 'Hồ sơ', color: '#5b4a78', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20c.6-4 3.6-6 7.5-6s6.900 2 7.500 6' }, { id: 'settings', name: 'Cài đặt', color: '#4b5b60', icon: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3M15 5v4M9 10v4M15 15v4' }
 ];
-interface Props { onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** Opens the drawing board of the own house. */ onBuild: () => void; onLeave: () => void }
+interface Props { contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** Opens the drawing board of the own house. */ onBuild: () => void; onLeave: () => void }
 
 export function Phone(p: Props) {
-  const { app, onApp } = p, here = APPS.find(a => a.id === app);
+  const { app, onApp } = p, here = APPS.find(a => a.id === app), chat = app === 'messages' && p.person?.chat ? p.person : null, social = { game: p.game, api: p.api, id: p.me.character.id, contacts: p.contacts };
   return <section class="phone" aria-label="Điện thoại"><div class="screen">
     <div class="status"><time>{p.clock}</time><span>NOVA Mobile</span></div>
-    {here ? <header><button class="back" aria-label="Về màn hình chính" onClick={() => onApp('home')}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button><h2>{here.name}</h2></header> : null}
+    {here ? <header><button class="back" aria-label={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onClick={() => (chat ? p.onPerson(null) : onApp('home'))}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button><h2>{chat ? chat.name : here.name}</h2></header> : null}
     <div class={here ? 'page' : 'launcher'} key={app}>
-      {app === 'home' && APPS.map(a => <button key={a.id} class="app" onClick={() => (a.id === 'city' ? p.onCity() : onApp(a.id))}><svg viewBox="0 0 24 24" style={{ background: a.color }}><path d={a.icon} /></svg>{a.name}</button>)}
+      {app === 'home' && APPS.map(a => <button key={a.id} class="app" onClick={() => (a.id === 'city' ? p.onCity() : onApp(a.id))}><svg viewBox="0 0 24 24" style={{ background: a.color }}><path d={a.icon} /></svg>{a.name}{(n => n > 0 && <b class="badge">{n}</b>)(p.contacts.list.reduce((n, c) => n + (a.id === 'messages' ? c.unread : a.id === 'friends' && c.state === 'incoming' ? 1 : 0), 0))}</button>)}
       {app === 'quests' && <Quests game={p.game} quest={p.quest} onClose={p.onClose} />}
       {app === 'bank' && <Bank onCash={() => p.game.saw('ledger')} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} />}
+      {app === 'friends' && <Friends {...social} onOpen={q => { p.onPerson(q); p.onClose(); }} />}
+      {app === 'messages' && (chat ? <Letters {...social} key={chat.key} person={chat} /> : <Messages contacts={p.contacts} onOpen={p.onPerson} />)}
       {app === 'bag' && <Bag game={p.game} api={p.api} id={p.me.character.id} onShop={() => onApp('shop')} />}
       {app === 'shop' && <Shop game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'work' && <Jobs {...p} />}

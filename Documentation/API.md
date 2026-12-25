@@ -18,6 +18,14 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | GET, PUT | `/characters/{id}/wardrobe`, `/characters/{id}/outfits` | |
 | GET | `/characters/{id}/wallet?before=` | số dư và 50 bút toán gần nhất |
 | GET | `/characters/{id}/work` | danh sách nghề, bậc cần có, bậc nghề, số ca đã làm hôm nay |
+| GET | `/characters/{id}/contacts` | bạn bè, lời mời, người đang chặn, tin cuối và số tin chưa đọc |
+| GET | `/characters/{id}/people?name=` | tìm đúng tên đầy đủ, không phân biệt hoa thường |
+| POST, DELETE | `/characters/{id}/friends`, `/friends/{other}` | mời hoặc đồng ý; hủy, từ chối hoặc rút lời mời |
+| POST, DELETE | `/characters/{id}/blocks`, `/blocks/{other}` | |
+| GET, POST | `/characters/{id}/messages/{other}?before=` | 40 tin mỗi trang; chỉ giữa bạn bè, tối đa 300 ký tự |
+| POST, DELETE | `/characters/{id}/invitations` | mời một người bạn đang chơi tới nhà; xóa là tiễn hết khách |
+| POST | `/characters/{id}/reports` | `category`: `insult`, `spam`, `cheating`, `name`, `other` |
+| GET, POST | `/moderation/reports`, `/moderation/reports/{id}` | chỉ `moderator` và `admin` |
 | GET | `/characters/{id}/bag` | mọi món hàng, giá, tác dụng và số đang mang |
 | POST | `/characters/{id}/bag` | `{items: [{code, quantity}], expectedTotal}`, cần `Idempotency-Key`; nhân vật phải đang đứng trong nơi bán |
 | GET | `/addresses/search?q=&owner=&page=&limit=` | không phân biệt dấu; `owner` chỉ tìm người cho phép công khai |

@@ -13,7 +13,7 @@ export const animate = (c: Character, gender: string, motion: string, speed: num
 /** The face a resident has when nothing special happens. */
 const USUAL: Mood[] = ['calm', 'happy', 'calm', 'focused', 'calm', 'shy', 'calm', 'tired', 'calm'];
 interface Sample { at: number; x: number; z: number; yaw: number; motion: string }
-interface Actor { id: number; name: string; npc: boolean; look: CharacterLook; body: Character; ready: boolean; samples: Sample[]; label: HTMLDivElement; bubble: HTMLSpanElement; until: number; x: number; z: number; yaw: number; skipped: number; mood: Mood; usual: Mood }
+interface Actor { id: number; name: string; npc: boolean; key?: string; look: CharacterLook; body: Character; ready: boolean; samples: Sample[]; label: HTMLDivElement; bubble: HTMLSpanElement; until: number; x: number; z: number; yaw: number; skipped: number; mood: Mood; usual: Mood }
 
 /** Everyone else in view: other players and residents, as sent by the server. */
 export class Actors {
@@ -22,11 +22,13 @@ export class Actors {
   get count() { return this.all.size; }
   add(m: Extract<ServerMessage, { t: 'actor' }>) {
     this.remove(m.id); const label = document.createElement('div'), bubble = document.createElement('span'), name = document.createElement('b'); label.className = m.npc ? 'tag npc' : 'tag'; name.textContent = m.name; bubble.hidden = true; label.append(bubble, name); label.hidden = true; this.labels.append(label);
-    const a: Actor = { id: m.id, name: m.name, npc: m.npc, look: m.look, body: new Character(this.pack, 'low'), ready: false, samples: [], label, bubble, until: 0, x: 0, z: 0, yaw: 0, skipped: 0, mood: 'calm', usual: USUAL[m.id % USUAL.length] }; this.all.set(m.id, a); this.waiting.push(a);
+    const a: Actor = { id: m.id, name: m.name, npc: m.npc, key: m.key, look: m.look, body: new Character(this.pack, 'low'), ready: false, samples: [], label, bubble, until: 0, x: 0, z: 0, yaw: 0, skipped: 0, mood: 'calm', usual: USUAL[m.id % USUAL.length] }; this.all.set(m.id, a); this.waiting.push(a);
   }
   remove(id: number) { const a = this.all.get(id); if (!a) return; a.body.dispose(); a.label.remove(); this.all.delete(id); }
   clear() { for (const id of [...this.all.keys()]) this.remove(id); this.waiting.length = 0; }
   receive(states: ActorState[], now: number) { for (const [id, x, z, yaw, motion] of states) { const a = this.all.get(id); if (!a) continue; a.samples.push({ at: now, x, z, yaw, motion }); if (a.samples.length > 12) a.samples.shift(); } }
+  /** The closest other player within talking distance. */
+  player(x: number, z: number, reach: number) { let best: Actor | null = null, near = reach; for (const a of this.all.values()) { const d = Math.hypot(a.x - x, a.z - z); if (a.key && a.ready && d < near) { near = d; best = a; } } return best && { id: best.id, name: best.name, key: best.key! }; }
   /** The closest resident within talking distance. */
   resident(x: number, z: number, reach: number) { let best: Actor | null = null, near = reach; for (const a of this.all.values()) { const d = Math.hypot(a.x - x, a.z - z); if (a.npc && a.ready && d < near) { near = d; best = a; } } return best && { id: best.id, name: best.name, x: best.x, z: best.z }; }
   /** Everyone on foot in the open, for a car that must not touch them. */

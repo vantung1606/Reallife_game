@@ -205,6 +205,24 @@ public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITe
     }
 
     [Fact]
+    public async Task A_friend_comes_in_when_invited_and_blocked_people_are_not_heard()
+    {
+        var (hostPlayer, guestPlayer) = (await realm.RegisterAsync(), await realm.RegisterAsync()); var (h, g) = (await RealmFixture.CreateCharacterAsync(hostPlayer), await RealmFixture.CreateCharacterAsync(guestPlayer));
+        var home = (await hostPlayer.Http.GetAsync($"/api/v1/characters/{h}/home").DataAsync(200)).GetProperty("parcelId").GetGuid(); var lot = Map.Lots.Single(l => l.ParcelId == home);
+        var (host, _, _) = await ArriveAsync(lot, hostPlayer, h); using var _h = host; var (guest, _, _) = await ArriveAsync(lot, guestPlayer, g); using var _g = guest;
+        Task<HttpResponseMessage> Post(Player p, Guid me, string what, Guid other) => p.Http.PostAsJsonAsync($"/api/v1/characters/{me}/{what}", new { characterId = other });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, (await Post(hostPlayer, h, "invitations", g)).StatusCode);   // not friends yet
+        (await Post(guestPlayer, g, "friends", h)).EnsureSuccessStatusCode(); Assert.Equal("request", (await host.UntilAsync("social")).GetProperty("kind").GetString()); (await Post(hostPlayer, h, "friends", g)).EnsureSuccessStatusCode();
+        await guest.SendAsync(new { t = "u" }); Assert.Contains("mời bạn trước", (await guest.UntilAsync("notice")).GetProperty("text").GetString());
+        (await Post(hostPlayer, h, "invitations", g)).EnsureSuccessStatusCode(); Assert.Equal(lot.Building!.Facing > 0, (await guest.UntilAsync("social", m => m.GetProperty("kind").GetString() == "invite")).GetProperty("more").GetProperty("z").GetDouble() > lot.Building.Footprint.Z1);
+        await guest.SendAsync(new { t = "u" }); Assert.False((await guest.UntilAsync("room")).GetProperty("mine").GetBoolean()); await host.SendAsync(new { t = "u" }); Assert.True((await host.UntilAsync("room")).GetProperty("mine").GetBoolean());
+        await guest.SendAsync(new { t = "c", text = "nhà đẹp quá" }); Assert.Equal("nhà đẹp quá", (await host.UntilAsync("chat")).GetProperty("text").GetString());
+        (await Post(hostPlayer, h, "blocks", g)).EnsureSuccessStatusCode(); Assert.Equal(JsonValueKind.Null, (await guest.UntilAsync("room")).GetProperty("room").ValueKind);   // blocked: shown the door
+        await host.SendAsync(new { t = "u" }); await host.UntilAsync("room"); await guest.SendAsync(new { t = "c", text = "mở cửa" }); await guest.UntilAsync("chat"); await host.SendAsync(new { t = "c", text = "một mình" }); Assert.Equal("một mình", (await host.UntilAsync("chat")).GetProperty("text").GetString());
+        await guest.SendAsync(new { t = "u" }); Assert.Contains("nhà riêng", (await guest.UntilAsync("notice", m => m.GetProperty("text").GetString()!.Contains("riêng"))).GetProperty("text").GetString());
+    }
+
+    [Fact]
     public async Task Walls_separate_people_and_chat()
     {
         var lot = Map.Lots.Single(l => l.Kind == "bank"); var (inside, _, _) = await ArriveAsync(lot); var (outside, _, _) = await ArriveAsync(lot); using var _i = inside; using var _o = outside; await inside.EnterAsync(lot);

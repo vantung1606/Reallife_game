@@ -71,6 +71,12 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 - Lô khởi đầu, địa danh có tên và lô của cư dân được bảo vệ, không ai xây đè.
 - Rút ngắn thời gian để thử: `Tools/dev.ps1 start -BuildSeconds 20 -VoteSeconds 25 -DaySeconds 60`.
 
+## Người quen
+
+- `SocialService.cs` làm mọi thay đổi trong database, rồi báo người kia qua WebSocket (`{t:'social'}`). Người không online thấy khi mở điện thoại.
+- Danh sách không nghe thấy nhau nằm trong bộ nhớ của từng kết nối, nạp lúc vào game; chat gần bỏ qua những người đó ở cả hai phía.
+- `Guests.cs` giữ lời mời vào nhà trong bộ nhớ, hết hạn sau 30 phút. Khởi động lại server thì phải mời lại.
+
 ## NPC
 
 - `npc_profiles.arrival` là thứ tự chuyển đến. Server lấy N người đầu (`Realm:Residents`, mặc định 1.000), nên ai cũng giữ tên, mặt và ký ức khi đổi N.

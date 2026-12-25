@@ -13,9 +13,11 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Xây và sửa nhà mình: 5 cấp nhà (thêm gian sau, tầng hai, mái bằng, biệt thự ba tầng), tường, cửa đi, 21 loại đồ, màu sơn, mái, cửa, hàng rào, sàn | có; tính giá, kiểm tra lối đi, va chạm và quyền sở hữu, trả tiền qua sổ cái; nâng cấp mất 8–36 phút thật | có; bản vẽ kéo thả bằng chuột hoặc ngón tay, hoàn tác, xem trước, xem từ trên và ngang, bản nháp được giữ lại; thợ dựng giàn giáo ngoài nhà. Chưa sửa được cửa sổ và cây trong vườn; chưa thấy công nhân đứng làm |
 | Ngân hàng: gửi, rút, chuyển khoản, lịch sử, thu chi 7 ngày | có | có |
 | Máy quay: theo sau, mắt nhân vật, điện ảnh, bay trên thành phố, bốn góc khi ngồi xe, tùy chỉnh được lưu | không cần | có; thêm máy quay riêng khi xây nhà |
-| Điện thoại trong game | không cần | 11 ứng dụng: Nhiệm vụ, Ngân hàng, Việc làm, Túi đồ, Mua sắm, Bản đồ, Nhà đất, Thành phố, Xe, Hồ sơ, Cài đặt |
+| Điện thoại trong game | không cần | 13 ứng dụng: Bạn bè, Tin nhắn, Nhiệm vụ, Ngân hàng, Việc làm, Túi đồ, Mua sắm, Bản đồ, Nhà đất, Thành phố, Xe, Hồ sơ, Cài đặt |
 | Hướng dẫn người mới | có; 7 bài, 28 bước, tính theo việc người chơi thật sự làm, quà 20 RC cho mỗi bài từ bài 2, mỗi tài khoản một lần | có; thẻ của Hạnh, cột sáng chỉ đường, vòng vàng trên đồ vật, bỏ qua và làm lại. Bài cuối là sửa nhà mình. Hạnh mới chỉ nói qua thẻ, chưa có mặt trong thành phố |
 | Đi lại nhiều người, cử chỉ, chat gần | có | có |
+| Bạn bè, tin nhắn riêng, chặn, báo cáo | có; tìm người theo tên đầy đủ, chỉ bạn bè nhắn được cho nhau, người bị chặn không được báo, quản lý xem và đóng báo cáo qua API | có; thông báo tới ngay, huy hiệu tin chưa đọc. Chưa có màn hình cho quản lý xem báo cáo, chưa có nhóm chat |
+| Mời bạn tới nhà | có; cửa mở cho khách trong 30 phút, chủ nhà tiễn khách lúc nào cũng được | có; chỉ đường tới nhà người mời |
 | Tìm địa chỉ, chỉ đường, mua, bán, lịch sử, ví | có | có |
 | Cư dân | 1.000 người có tên, gương mặt, nhà riêng, phần lớn có việc làm và lịch theo giờ: đi làm, ăn trưa, đi chợ, ra công viên, đứng sân, về ngủ. Quầy của 23 nơi công cộng có người trực ba ca | có; đi trên vỉa hè, chờ đèn, tránh nhau, ngồi ghế trong quán, ngồi ghế đá, đứng nói chuyện theo cặp. Hỏi được 5 chủ đề, kể đúng nhà, chỗ làm và giờ ca của mình. Mỗi người chơi thấy nhiều nhất 60 người gần nhất. Câu chuyện vẫn theo chủ đề có sẵn; đường xa vẫn đi bộ, chưa đi xe buýt |
 | Xe cộ trong thành phố: 230 xe con, xe tải, xe buýt; đèn giao thông, dừng trạm, nhường người đi bộ và xe người chơi, bấm còi | có | có; xe có nội thất, người lái, đèn phanh và xi nhan. Chưa lên được xe buýt, chưa có xe máy |
@@ -42,7 +44,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Bài | Kết quả |
 |---|---|
 | Unit test server | 92/92 |
-| Integration test, PostgreSQL chạy trực tiếp trên Windows | 87/87 |
+| Integration test, PostgreSQL chạy trực tiếp trên Windows | 92/92 |
 | Test client (hình khối nhà, nội thất, xe và cây, chỗ có cỏ, đèn giao thông, va chạm, dự đoán khi đi và khi lái, ánh sáng trong ngày, luật đất, công trường, đường mới) | 62/62 |
 | Hai người đăng ký, gặp nhau, nói chuyện, tìm địa chỉ, đổi áo, tải lại trang | 10/10 trên Chrome |
 | Những phút đầu của người mới: nhà, đồ đạc, đèn, ngủ, điện thoại, ngân hàng | 16/16 trên Chrome |
@@ -53,6 +55,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Client và server tính cùng một kết quả cho 276 bản vẽ nhà và cho các phương án xây trên đất | giống nhau (unit test hai bên) |
 | Quy hoạch: xem lớp bản đồ, mua đất, đặt công trình, trả tiền, xem công trường, nhà mọc lên, đề xuất, bỏ phiếu | Chrome: máy tính 22/22, điện thoại 22/22 |
 | Vào tạp hóa, làm hai việc, nhận lương, sang quán mua suất ăn | 11/11 trên Chrome, 11/11 ở khung điện thoại |
+| Hai người chơi: gặp nhau, kết bạn, nhắn tin, mời vào nhà, tiễn khách, chặn | Chrome: máy tính 11/11, điện thoại 11/11 |
 | Mua đồ, uống nước, giao một món hàng tận cửa, tắm, nấu ăn ở nhà | 11/11 ở khung điện thoại |
 | Xem giao thông, đề xuất đường mới, bỏ phiếu, công trường, đi bộ trên đường mới | Chrome: máy tính 8/8, điện thoại 8/8 |
 | Xe chạy và dừng trước người chơi, hỏi chuyện cư dân, chỉ đường | 9/9 trên Chrome |

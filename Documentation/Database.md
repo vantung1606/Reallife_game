@@ -42,6 +42,7 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 - `city_days` có một dòng cho mỗi ngày trong game. Tiền của thành phố nằm trong sổ cái như mọi tài khoản khác; không có cột ngân sách riêng.
 - `vehicle_models` là giá và mô tả; cách xe chạy nằm trong mã (`CarModel`). `vehicles` có một xe chưa bán cho mỗi nhân vật (unique index một phần); xe đã bán giữ lại với `sold_at`. Tiền bán lại dùng loại giao dịch `vehicle_sale`.
 - `npc_profiles.arrival`: 0–999 theo thứ tự chuyển đến, không trùng. `npc_schedules` và `work_location_id` chưa dùng vì lịch do server tính.
+- `friendships` có một dòng cho mỗi cặp, `character_a` nhỏ hơn `character_b`; khi bị chặn thì `requested_by` là người chặn. Tin nhắn riêng nằm trong `chat_messages`, kênh `dm:<a>:<b>`; `message_reads` giữ tin cuối đã đọc.
 - `goods` là danh mục hàng, chỉ đổi bằng migration; `character_goods` là số đang mang. Bốn nhu cầu nằm trong `character_stats`, loại `needs`, được lưu cùng lúc với vị trí.
 - Một đường mới là hai dòng `developments` loại `lane`, mỗi lô một nửa; đường thông khi cả hai xong.
 - Migration và seed có checksum, mỗi file chỉ chạy một lần. Muốn đổi dữ liệu thì thêm file mới.

@@ -24,6 +24,8 @@ public sealed class Actor(int id, string name, Look look, bool npc)
     public string Name { get; } = name;
     public Look Look { get; } = look;
     public bool Npc { get; } = npc;
+    /// <summary>The character of a player; nobody for residents.</summary>
+    public Guid? Key { get; init; }
     public double X, Z, Yaw;
     /// <summary>0 is the open city; otherwise the building the actor is in.</summary>
     public int Space;
@@ -50,6 +52,8 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     /// <summary>Changed by the simulation loop only, saved with the position.</summary>
     public Needs Needs = Needs.Fresh;
     internal double NeedsTold;
+    /// <summary>People this player does not hear, and who do not hear this player. Replaced as a whole.</summary>
+    public volatile IReadOnlySet<Guid> Muted = new HashSet<Guid>();
     // Used by the simulation loop only, except for the queues.
     public Interior? Room;
     public bool OwnsRoom, Busy;
@@ -93,7 +97,7 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
     /// <summary>Milliseconds one simulation step takes, smoothed, and the longest since the last look.</summary>
     public (double Usual, double Worst) Load { get; private set; }
     public void ResetLoad() => Load = (Load.Usual, 0);
-    public Actor NewActor(string name, Look look, double x, double z) => new(Interlocked.Increment(ref nextId), name, look, false) { X = x, Z = z };
+    public Actor NewActor(string name, Look look, double x, double z, Guid? key = null) => new(Interlocked.Increment(ref nextId), name, look, false) { X = x, Z = z, Key = key };
 
     public bool Join(Client client)
     {
@@ -127,7 +131,7 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
         if (!from.MayChat()) { from.Send(new { t = "notice", text = "Bạn gửi tin quá nhanh." }); return; }
         await using (var db = await source.OpenConnectionAsync())
             await db.ExecuteAsync("INSERT INTO chat_messages(channel, sender_character_id, body) VALUES ('nearby', @CharacterId, @text)", new { from.CharacterId, text });
-        foreach (var c in clients.Values) if (c.Actor.Space == from.Actor.Space && Distance(c.Actor, from.Actor) <= ChatDistance) c.Send(new { t = "chat", id = from.Actor.Id, name = from.Actor.Name, text });
+        foreach (var c in clients.Values) if (c.Actor.Space == from.Actor.Space && !c.Muted.Contains(from.CharacterId) && Distance(c.Actor, from.Actor) <= ChatDistance) c.Send(new { t = "chat", id = from.Actor.Id, name = from.Actor.Name, text });
     }
 
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -163,6 +167,17 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken) { await base.StopAsync(cancellationToken); await garage.SaveAllAsync(); }
+    public bool IsPlaying(Guid characterId) => clients.Values.Any(c => c.CharacterId == characterId);
+    /// <summary>Two people stop hearing each other, or hear each other again.</summary>
+    public void Mute(Guid a, Guid b, bool on)
+    {
+        foreach (var c in clients.Values) if ((c.CharacterId == a ? b : c.CharacterId == b ? a : (Guid?)null) is { } other) c.Muted = on ? new HashSet<Guid>(c.Muted) { other } : c.Muted.Where(m => m != other).ToHashSet();
+    }
+    /// <summary>Guests of a house, or one of them, go back to the street.</summary>
+    public void SendHome(Guid parcel, Guid? guest)
+    {
+        var lot = map.IndexOf(parcel); foreach (var c in clients.Values) if (guest is null || c.CharacterId == guest) c.Results.Enqueue(() => { if (c.Actor.Space > 0 && !c.OwnsRoom && Activities.LotOf(c.Actor.Space) == lot) { activities.Leave(c); c.Send(new { t = "notice", text = "Chủ nhà đã tiễn khách." }); } });
+    }
     /// <summary>The kind of room a character is in, or null in the open city.</summary>
     public string? RoomOf(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId)?.Room?.Style;
     private const double TellNeedsEvery = 20;
@@ -214,7 +229,7 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
         var seen = new List<object>();
         foreach (var (a, _) in near)
         {
-            if (c.Known.Add(a.Id)) c.Send(new { t = "actor", id = a.Id, name = a.Name, npc = a.Npc, look = a.Look });
+            if (c.Known.Add(a.Id)) c.Send(new { t = "actor", id = a.Id, name = a.Name, npc = a.Npc, key = a.Key, look = a.Look });
             seen.Add(new object[] { a.Id, Math.Round(a.X, 2), Math.Round(a.Z, 2), Math.Round(a.Yaw, 2), a.Motion });
         }
         c.Send(new { t = "s", q = c.LastSeq, x = Math.Round(c.Actor.X, 3), z = Math.Round(c.Actor.Z, 3), n = clients.Count, a = seen,

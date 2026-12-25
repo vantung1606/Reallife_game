@@ -11,10 +11,12 @@ using Realm.Api.Bank;
 using Realm.Api.Characters;
 using Realm.Api.City;
 using Realm.Api.Common;
+using Realm.Api.Goods;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
 using Realm.Api.Land;
 using Realm.Api.Realtime;
+using Realm.Api.Social;
 using Realm.Api.Tutorials;
 using Realm.Api.Vehicles;
 using Realm.Api.World;
@@ -37,7 +39,7 @@ builder.Services.AddSingleton<WorldServer>().AddHostedService(services => servic
 builder.Services.AddSingleton<CityState>().AddSingleton<Developments>().AddSingleton<Proposals>().AddSingleton<CityOffice>().AddHostedService(services => services.GetRequiredService<CityOffice>());
 builder.Services.AddSingleton<RateLimiter>();
 if (settings.MailDirectory is { Length: > 0 }) builder.Services.AddSingleton<IEmailSender, FileEmailSender>(); else builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
-builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<HomeWorks>().AddHostedService(services => services.GetRequiredService<HomeWorks>()).AddSingleton<BankService>().AddSingleton<Realm.Api.Goods.GoodsService>().AddSingleton<TutorialService>().AddSingleton<Activities>().AddSingleton<Garage>().AddSingleton<VehicleService>().AddSingleton<Conversations>();
+builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<HomeWorks>().AddHostedService(services => services.GetRequiredService<HomeWorks>()).AddSingleton<BankService>().AddSingleton<GoodsService>().AddSingleton<Guests>().AddSingleton<SocialService>().AddSingleton<TutorialService>().AddSingleton<Activities>().AddSingleton<Garage>().AddSingleton<VehicleService>().AddSingleton<Conversations>();
 builder.Services.AddExceptionHandler<ErrorHandler>().AddProblemDetails();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -100,7 +102,7 @@ var api = app.MapGroup("/api/v1");
 api.MapAuth();
 api.MapCharacters();
 api.MapWorld();
-api.MapJobs(); Realm.Api.Goods.GoodsEndpoints.MapGoods(api);
+api.MapJobs(); api.MapGoods(); api.MapSocial();
 api.MapHomes();
 api.MapBank();
 api.MapVehicles();

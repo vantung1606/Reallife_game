@@ -2,7 +2,7 @@ import { CircleGeometry, Color, CylinderGeometry, DirectionalLight, HemisphereLi
 import { Character, type CharacterLook } from '../character/character';
 import { CharacterPack } from '../character/pack';
 import type { Api } from '../net/api';
-import { WorldSocket, type Place, type Quest, type ServerMessage, type Shift, type Talk, type Task } from '../net/socket';
+import { WorldSocket, type Place, type Quest, type ServerMessage, type SocialNews, type Shift, type Talk, type Task } from '../net/socket';
 import { BUILDING_NAMES } from '../ui/labels';
 import { City, QUALITY } from '../world/city';
 import { FLOOR, floorOf, InteriorView, RoomCollision, type Room } from '../world/interior';
@@ -34,7 +34,9 @@ export type QualityName = keyof typeof QUALITY;
 export interface Line { id: number; name: string; text: string; system?: boolean }
 /** The car the player sits in. */
 export interface CarInfo { id: number; seat: 'driver' | 'passenger'; locked: boolean }
-export interface Events { /** A vote, a day or a plot of the city changed. */ city: void; car: CarInfo | null; lock: boolean; progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string; clock: string; prompt: string; room: Room | null; act: { seconds: number; label: string; sleep: boolean }; shift: Shift | null; paid: { gross: number; tax: number; level: number; done: number; total: number; good: number; extra: number }; task: Task | null; answer: { done: boolean; right: number[] }; needs: number[]; bag: void; energy: number; money: void; near: { id: number; name: string } | null; talk: Talk | null; target: Place; quest: Quest; step: number; view: CameraMode; reward: { amount: number; title: string }; /** Houses were built somewhere in the city. */ homes: void; /** Something about the player's own house changed. */ house: void; /** Something in the world opens a window. */ open: string }
+/** Another player, for the cards about people. chat: open the messages at once. */
+export interface Person { key: string; name: string; chat?: boolean }
+export interface Events { /** A vote, a day or a plot of the city changed. */ city: void; car: CarInfo | null; lock: boolean; progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string; clock: string; prompt: string; room: Room | null; act: { seconds: number; label: string; sleep: boolean }; shift: Shift | null; paid: { gross: number; tax: number; level: number; done: number; total: number; good: number; extra: number }; task: Task | null; answer: { done: boolean; right: number[] }; needs: number[]; bag: void; energy: number; money: void; near: { id: number; name: string; key?: string } | null; talk: Talk | null; person: Person; social: SocialNews; /** Something was done to the list of friends. */ contacts: void; target: Place; quest: Quest; step: number; view: CameraMode; reward: { amount: number; title: string }; /** Houses were built somewhere in the city. */ homes: void; /** Something about the player's own house changed. */ house: void; /** Something in the world opens a window. */ open: string }
 type Handler<K extends keyof Events> = (value: Events[K]) => void;
 export const savedQuality = (): QualityName => { const q = localStorage.getItem('realm.quality'); return q === 'low' || q === 'medium' || q === 'high' ? q : 'medium'; };
 
@@ -52,7 +54,7 @@ export class Game {
   private readonly world = new Scene(); private readonly studio = new Scene(); private sky!: Sky; private city!: City; private actors!: Actors; private view!: FollowCamera; private motion!: Prediction; private readonly input: Input; private readonly studioCamera = new PerspectiveCamera(26, 1, 0.05, 30);
   private mode: 'title' | 'studio' | 'play' = 'title'; private self: Character | null = null; private model: Character | null = null; private look: CharacterLook | null = null; private modelTurn = 0; private studioZoom = 0; private studioShown = 0; private socket: WorldSocket | null = null; private selfId = 0; private emote = ''; private emoteUntil = 0; private shownView: CameraMode = 'follow';
   private readonly quality = QUALITY[savedQuality()]; private ratio = 1; private last = 0; private slow = 0; private frames = 0; private since = 0; private place = ''; private beacon: Mesh | null = null; private settled = false; private readonly ownBubble = document.createElement('div'); private bubbleUntil = 0;
-  room: Room | null = null; shift: Shift | null = null; private inside: InteriorView | null = null; private outside!: Collision; private streets!: Obstacles; task: Task | null = null; /** Hunger, thirst, hygiene and mood; 100 is best. */ needs = [80, 80, 85, 70]; private energy = 100; private tired = 20; private prompt = ''; private marker: Mesh | null = null; private traffic!: TrafficView; private near: { id: number; name: string } | null = null; private talk: Talk | null = null;
+  room: Room | null = null; shift: Shift | null = null; private inside: InteriorView | null = null; private outside!: Collision; private streets!: Obstacles; task: Task | null = null; /** Hunger, thirst, hygiene and mood; 100 is best. */ needs = [80, 80, 85, 70]; private energy = 100; private tired = 20; private prompt = ''; private marker: Mesh | null = null; private traffic!: TrafficView; private near: { id: number; name: string; key?: string } | null = null; private talk: Talk | null = null;
   /** Where the player's own car was last known to stand. */
   parked: { x: number; z: number } | null = null; car: CarInfo | null = null; private driving: Driving | null = null;
   building: BuildSession | null = null; planning: PlanSession | null = null; private stage: BuildStage | null = null; private ownState: HomeState | null = null; private portraits: Portraits | null = null;
@@ -120,6 +122,7 @@ export class Game {
       case 'home': this.settleHomes([m.home]); break; case 'lots': this.settleLots(m.now, m.lots); break; case 'city': this.emit('city', undefined); break; case 'light': this.lit = m.on; this.inside?.lights(m.on); this.sound.door(); break; case 'open': this.emit('open', m.panel); break;
       case 'seat': if (this.room) { this.motion.sit(m.x, m.z, m.rise); this.player.yaw = m.yaw; this.emote = 'sit'; this.emoteUntil = Infinity; } break;
       case 'shift': if (this.shift) this.sound.success(); this.setShift(m); break;
+      case 'social': if (m.kind !== 'changed') this.sound.chat(); this.emit('social', m); break;
       case 'task': this.setTask(m); break; case 'needs': this.setNeeds(m.v); break; case 'bag': this.emit('bag', undefined); break;
       case 'answer': this.emit('answer', m); if (m.done) this.setTask(null); else this.sound.click(); break;
       case 'paid': this.setShift(null); if (m.gross) this.sound.cash(); this.emit('paid', m); this.emit('money', undefined); break;
@@ -173,11 +176,12 @@ export class Game {
   /** Distance and left-right direction of something heard. */
   private earshot(x: number, z: number) { const dx = x - this.player.x, dz = z - this.player.z, distance = Math.hypot(dx, dz), yaw = this.view.yaw; return { distance, pan: distance < 0.5 ? 0 : Math.max(-1, Math.min(1, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / distance)) * 0.8 }; }
   private setTalk(talk: Talk | null) { this.talk = talk; this.emit('talk', talk); }
-  greet() { if (this.near) this.socket?.send({ t: 't', id: this.near.id, topic: 'hello' }); }
+  changedContacts() { this.emit('contacts', undefined); }
+  greet() { if (this.near?.key) { this.emit('person', { key: this.near.key, name: this.near.name }); return; } if (this.near) this.socket?.send({ t: 't', id: this.near.id, topic: 'hello' }); }
   ask(topic: string) { if (!this.talk) return; this.socket?.send({ t: 't', id: this.talk.id, topic }); if (topic === 'bye') this.setTalk(null); }
   emitTarget(place: Place) { this.emit('target', place); }
   private findPeople() {
-    const p = this.player, r = this.view.wide ? null : this.actors.resident(p.x, p.z, 3); if (r?.id !== this.near?.id) { this.near = r; this.emit('near', r); }
+    const p = this.player, r = this.view.wide ? null : this.actors.player(p.x, p.z, 3) ?? this.actors.resident(p.x, p.z, 3); if (r?.id !== this.near?.id) { this.near = r; this.emit('near', r); }
     if (this.talk) { const w = this.actors.resident(p.x, p.z, 5); if (!w) this.setTalk(null); }
   }
   private beside: ReturnType<TrafficView['carAt']> = null;
