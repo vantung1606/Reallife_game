@@ -17,7 +17,9 @@ public sealed record BuildingType(string Code, string Name, string About, string
         new("school", "Trường học", "Mỗi tầng thêm chỗ cho khoảng 150 học sinh.", "school", "school", ["RM", "R2", "R1", "P1"], 2, 5, 34, 16, 190, 0, 7, true),
         new("clinic", "Bệnh viện khu vực", "Khám và điều trị cho cư dân quanh đó.", "hospital", "hospital", ["P1", "S1", "R2", "RM"], 3, 8, 34, 18, 260, 0, 10, true)
     ];
-    public static BuildingType? Of(string code) => Array.Find(All, t => t.Code == code);
+    /// <summary>Half of a new street, laid out by the city on its own land. It follows rules of its own, so it is not on the list players choose from.</summary>
+    public static readonly BuildingType Lane = new("lane", "Đường nội khu", "Đường chung cho xe chạy chậm và người đi bộ.", "lane", "lane", [], 0, 0, 12, 12, 0, 0, 0, true);
+    public static BuildingType? Of(string code) => code == Lane.Code ? Lane : Array.Find(All, t => t.Code == code);
 }
 
 /// <summary>What a zone allows. Coverage: percent of the plot that buildings may take.</summary>

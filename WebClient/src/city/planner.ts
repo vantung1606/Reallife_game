@@ -1,26 +1,29 @@
 import { BufferAttribute, BufferGeometry, type Camera, Color, DoubleSide, Group, LineBasicMaterial, LineLoop, LineSegments, type Material, Mesh, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from 'three';
-import type { CityView, LotRow } from '../net/api';
+import type { CityView, LotRow, Stretch } from '../net/api';
 import { buildLot } from '../world/buildings';
 import { KERB } from '../world/streets';
 import { standing, type BuildingInfo, type Lot, type Rect, type WorldMap } from '../world/types';
 import { BACK, BUILDING_TYPES, costOf, FRONT, jobsOf, minutesOf, peopleOf, problemOf, SIDE, typeOf, type BuildingType, type Plot, type Problem, type ZoneRule } from './rules';
 
-export type Layer = 'none' | 'zone' | 'owner' | 'price' | 'quality' | 'service' | 'work';
+export type Layer = 'none' | 'zone' | 'owner' | 'price' | 'quality' | 'service' | 'work' | 'traffic';
 /** One colour per zone; neighbours on the list are easy to tell apart. */
 export const ZONE_COLORS: Record<string, string> = { R1: '#a8d08d', RM: '#5fae62', R2: '#2d7d4f', C1: '#3d7fd0', O1: '#8f6bd1', I1: '#a08a55', S1: '#35b3b8', E1: '#e26fae', G1: '#d2ea6b', P1: '#f0f0ee', A1: '#e8c84a' };
 export const OWNER_COLORS = ['#e9ecee', '#e58b3a', '#1f9e8a', '#b9c7cf'], OWNER_NAMES = ['Đất thành phố', 'Đất tư nhân', 'Đất của bạn', 'Dành cho cư dân mới'];
 /** From low (light) to high (dark), for prices, quality of life and networks. */
 export const RAMP = ['#f3ead2', '#c5d6a8', '#84b68c', '#3f8a78', '#17545c'];
-const mixed = (p: number) => { const v = Math.min(0.9999, Math.max(0, p)) * (RAMP.length - 1), i = Math.floor(v); return new Color(RAMP[i]).lerp(new Color(RAMP[i + 1]), v - i); };
+const mixed = (p: number, ramp = RAMP) => { const v = Math.min(0.9999, Math.max(0, p)) * (ramp.length - 1), i = Math.floor(v); return new Color(ramp[i]).lerp(new Color(ramp[i + 1]), v - i); };
+/** Free roads are green, jams are dark red. */
+export const FLOW = ['#8c1d18', '#d2452b', '#eda63a', '#9cc46a', '#2f9e6e'], FREE = 9.5;
+export const flowOf = ([, , , , vehicles, speed]: Stretch) => (vehicles < 0.05 ? 1 : Math.min(1, speed / FREE));
 export interface Plan { type: BuildingType; floors: number; at: Rect }
 const STEP = 0.5, round = (v: number) => Math.round(v * 10) / 10, clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), GOOD = 0x2fae8a, BAD = 0xd2452b;
 
 /** The planning table over the real city: coloured layers, a chosen plot, and a building that is moved about on it before anything is paid. The server judges every order again. */
 export class PlanSession {
-  readonly object = new Group(); layer: Layer = 'none'; service = 'power'; city: CityView | null = null; rows: LotRow[] = []; lot: Lot | null = null; plan: Plan | null = null; onChange: () => void = () => {};
+  readonly object = new Group(); layer: Layer = 'none'; service = 'power'; city: CityView | null = null; rows: LotRow[] = []; flow: Stretch[] = []; lot: Lot | null = null; plan: Plan | null = null; onChange: () => void = () => {};
   private ghost: Mesh | null = null; private readonly frame = new LineLoop(new BufferGeometry(), new LineBasicMaterial({ color: '#ffb238', depthTest: false })); private readonly grid = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45, depthWrite: false })); private readonly plate = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide }));
   private readonly ray = new Raycaster(); private readonly ground = new Plane(new Vector3(0, 1, 0), -KERB); private hold: { dx: number; dz: number } | null = null; private made = '';
-  constructor(readonly map: WorldMap, private readonly material: Material, private readonly tools: { camera: Camera; tint: (of: ((l: Lot) => Color | null) | null) => void; hide: (code: string) => void; look: (l: Lot, at: Rect, close: boolean) => void; pick: (x: number, y: number) => Lot | null; /** Milliseconds by the server's clock. */ clock: () => number }) { this.frame.renderOrder = 9; this.frame.frustumCulled = this.grid.frustumCulled = this.plate.frustumCulled = false; this.object.add(this.frame, this.grid, this.plate); this.draw(); }
+  constructor(readonly map: WorldMap, private readonly material: Material, private readonly tools: { camera: Camera; tint: (of: ((l: Lot) => Color | null) | null) => void; hide: (code: string) => void; look: (l: Lot, at: Rect, close: boolean) => void; pick: (x: number, y: number) => Lot | null; /** Milliseconds by the server's clock. */ clock: () => number }) { this.frame.renderOrder = 9; this.frame.frustumCulled = this.grid.frustumCulled = this.plate.frustumCulled = false; this.strip.visible = this.strip.frustumCulled = false; this.strip.renderOrder = 3; this.object.add(this.frame, this.grid, this.plate, this.strip); this.draw(); }
 
   // --- what the city says
   clock() { return this.tools.clock(); }
@@ -30,6 +33,10 @@ export class PlanSession {
   plot(l: Lot): Plot { const road = this.map.roads.find(r => r.name === l.street)!; return { bounds: l.bounds, facing: road.z0 > l.bounds.z0 ? 1 : -1, street: road.width }; }
 
   // --- layers
+  measure(flow: Stretch[]) { this.flow = flow; if (this.layer === 'traffic') this.paint(); this.onChange(); }
+  /** The lane somebody thinks about, drawn over the plots and the lawn between them. */
+  lane(at: { x: number; z0: number; z1: number } | null) { this.strip.visible = !!at; if (!at) return; const y = KERB + 0.35, w = 6; this.strip.geometry.dispose(); this.strip.geometry = lines([[at.x - w, y, at.z1], [at.x + w, y, at.z1], [at.x + w, y, at.z0], [at.x - w, y, at.z0]]); this.strip.geometry.setIndex([0, 1, 2, 0, 2, 3]); }
+  private readonly strip = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ color: '#ffb238', transparent: true, opacity: 0.75, depthWrite: false }));
   show(layer: Layer, service = this.service) { this.layer = layer; this.service = service; this.paint(); this.onChange(); }
   /** What the colour of a layer means for one plot, from 0 to 1. */
   private part(l: Lot, i: number): number {
@@ -41,6 +48,7 @@ export class PlanSession {
   get prices(): [number, number] { return [this.cheap, this.dear]; }
   private paint() {
     if (this.layer === 'none' || !this.city) { this.colors = null; this.tools.tint(null); this.fields(); return; }
+    if (this.layer === 'traffic') { const pale = new Color('#dfe3e4'); this.colors = null; this.tools.tint(() => pale); this.fields(); return; }
     if (this.layer === 'price') { const all = this.map.lots.map((l, i) => (this.rows[i]?.[1] ?? 0) / ((l.bounds.x1 - l.bounds.x0) * (l.bounds.z1 - l.bounds.z0))).sort((a, b) => a - b); this.cheap = Math.max(1, all[Math.floor(all.length * 0.03)]); this.dear = Math.max(this.cheap * 1.5, all[Math.floor(all.length * 0.97)]); }
     const colors = new Map(this.map.lots.map((l, i) => [l, this.layer === 'zone' ? new Color(ZONE_COLORS[l.zone] ?? '#fff') : this.layer === 'owner' ? new Color(OWNER_COLORS[this.rows[i]?.[0] ?? 0]) : this.layer === 'work' ? new Color(l.site ? '#ffb238' : l.made ? '#1f9e8a' : '#e9ecee') : mixed(this.part(l, i))]));
     this.colors = colors; this.tools.tint(l => colors.get(l) ?? null); this.fields();
@@ -48,12 +56,13 @@ export class PlanSession {
   private colors: Map<Lot, Color> | null = null; private field: Mesh | null = null;
   /** The ground of every plot in the colour of the layer. */
   private fields() {
-    this.field?.removeFromParent(); this.field?.geometry.dispose(); if (this.field) (this.field.material as Material).dispose(); this.field = null; if (this.layer === 'none' || !this.colors) return; const p: number[] = [], c: number[] = [], index: number[] = []; this.map.lots.forEach((l, i) => { const b = l.bounds, k = this.colors!.get(l)!; for (const [x, z] of [[b.x0, b.z1], [b.x1, b.z1], [b.x1, b.z0], [b.x0, b.z0]]) { p.push(x, KERB + 0.2, z); c.push(k.r, k.g, k.b); } index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
+    this.field?.removeFromParent(); this.field?.geometry.dispose(); if (this.field) (this.field.material as Material).dispose(); this.field = null; if (this.layer === 'none' || (!this.colors && this.layer !== 'traffic')) return; const p: number[] = [], c: number[] = [], index: number[] = [], lay = (b: Rect, k: Color) => { const i = p.length / 3; for (const [x, z] of [[b.x0, b.z1], [b.x1, b.z1], [b.x1, b.z0], [b.x0, b.z0]]) { p.push(x, KERB + 0.2, z); c.push(k.r, k.g, k.b); } index.push(i, i + 1, i + 2, i, i + 2, i + 3); };
+    if (this.layer === 'traffic') for (const s of this.flow) lay({ x0: s[0] - 1.5, z0: s[1] - 1.5, x1: s[2] + 1.5, z1: s[3] + 1.5 }, mixed(flowOf(s), FLOW)); else this.map.lots.forEach(l => lay(l.bounds, this.colors!.get(l)!));
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(c), 3)); g.setIndex(index); this.field = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false })); this.field.renderOrder = 2; this.object.add(this.field);
   }
 
   // --- the chosen plot and its new building
-  choose(l: Lot | null) { this.cancel(false); this.lot = l; if (l) this.tools.look(l, standing(l)?.footprint ?? l.bounds, false); this.draw(); this.onChange(); }
+  choose(l: Lot | null) { this.cancel(false); this.lane(null); this.lot = l; if (l) this.tools.look(l, standing(l)?.footprint ?? l.bounds, false); this.draw(); this.onChange(); }
   /** What the zone allows here. */
   options(isPublic: boolean) { return this.lot ? BUILDING_TYPES.filter(t => !!t.public === isPublic && t.zones.includes(this.lot!.zone)) : []; }
   start(code: string) { const l = this.lot, t = typeOf(code); if (!l || !t) return; this.plan = suggest(this.plot(l), this.zone(l.zone), t); this.tools.hide(l.code); this.tools.look(l, this.plan.at, true); this.draw(); this.onChange(); }

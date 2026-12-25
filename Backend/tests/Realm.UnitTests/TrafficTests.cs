@@ -42,6 +42,20 @@ public sealed class TrafficTests : CityTraffic
     }
 }
 
+public sealed class TrafficFlowTests : CityTraffic
+{
+    [Fact]
+    public void The_flow_counts_every_vehicle_once_and_notices_a_jam()
+    {
+        var traffic = new Traffic(City(), 230, 2026); var flow = new TrafficFlow(traffic.Lanes);
+        flow.Watch(1); var all = flow.Report(); Assert.Equal(230, all.Sum(s => s.Vehicles), 6); Assert.All(all, s => Assert.InRange(Math.Max(s.X1 - s.X0, s.Z1 - s.Z0), 40, 600)); Assert.Equal(all.Count, all.Select(s => (s.X0, s.Z0, s.X1, s.Z1)).Distinct().Count());
+        // Somebody stands in the road: the road behind gets slower than it was.
+        for (double t = 0; t < 60; t += Dt) { traffic.Step(Dt, Minute(t), []); flow.Watch(Dt); } var busy = traffic.Vehicles.First(v => v.Piece.From is null && v.Piece.EastWest && v.S < v.Piece.Length - 120); var (x, z) = busy.Piece.At(v(busy) + 60); static double v(Vehicle a) => a.S;
+        Stretch Road() => flow.Report().Single(s => x > s.X0 && x < s.X1 && Math.Abs(z - (s.Z0 + s.Z1) / 2) < 12); var before = Road(); Walker[] crowd = [.. Enumerable.Range(-6, 13).Select(k => new Walker(x, z + k * 1.2, 0, 0))];
+        for (double t = 60; t < 100; t += Dt) { traffic.Step(Dt, Minute(t), crowd); flow.Watch(Dt); } Assert.True(Road().Speed < before.Speed, $"{before} {Road()}");
+    }
+}
+
 public sealed class TrafficForTwentyMinutesTests : CityTraffic
 {
     [Fact]

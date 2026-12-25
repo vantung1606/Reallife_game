@@ -94,6 +94,9 @@ public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITe
     private static Task<decimal> StatAsync(Guid c, string key) => RealmFixture.ScalarAsync<decimal>("SELECT value FROM character_stats WHERE character_id = $1 AND stat_key = $2", c, key);
     private static Task SqlAsync(string sql) => RealmFixture.ExecuteAsync(RealmFixture.OwnerConnection + ";Search Path=realm,public", sql);
 
+    /// <summary>Files in the order of their numbers, as the clerk's task asks.</summary>
+    private static int[] Answer(JsonElement task) => [.. task.GetProperty("options").EnumerateArray().Select((o, i) => (Text: o.GetString()!, i)).OrderBy(o => o.Text, StringComparer.Ordinal).Select(o => o.i)];
+
     [Fact]
     public async Task A_shift_is_done_on_site_and_paid_once_with_tax()
     {
@@ -109,11 +112,55 @@ public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITe
         for (var k = 0; k < 2; k++)
         {
             var s = bot.Room!.Stations[shift.GetProperty("station").GetInt32()]; await bot.ToAsync(s.X, s.Z); await bot.SendAsync(new { t = "u" });
+            var task = await bot.UntilAsync("task"); if (k == 0) { await bot.SendAsync(new { t = "answer", picks = Answer(task).Reverse() }); Assert.False((await bot.UntilAsync("answer")).GetProperty("done").GetBoolean()); }
+            await bot.SendAsync(new { t = "answer", picks = Answer(task) }); Assert.True((await bot.UntilAsync("answer")).GetProperty("done").GetBoolean());
             Assert.Equal(1, (await bot.UntilAsync("act")).GetProperty("seconds").GetDouble()); if (k == 0) shift = await bot.UntilAsync("shift");
         }
-        var paid = await bot.UntilAsync("paid"); Assert.Equal(6400, paid.GetProperty("gross").GetInt64()); Assert.Equal(640, paid.GetProperty("tax").GetInt64());
-        Assert.Equal(before + 5760, await CashAsync(c)); Assert.Equal(86, await StatAsync(c, "energy")); Assert.Equal(10, await StatAsync(c, "career_xp"));
+        var paid = await bot.UntilAsync("paid"); Assert.Equal(1, paid.GetProperty("good").GetInt32()); Assert.Equal(7040, paid.GetProperty("gross").GetInt64()); Assert.Equal(704, paid.GetProperty("tax").GetInt64());   // one of two right the first time: 10% more
+        Assert.Equal(before + 6336, await CashAsync(c)); Assert.Equal(86, await StatAsync(c, "energy")); Assert.Equal(10, await StatAsync(c, "career_xp"));
         Assert.Equal(1, await RealmFixture.ScalarAsync<long>("SELECT count(*) FROM salaries s JOIN employment e ON e.id = s.employment_id WHERE e.character_id = $1", c));
+    }
+
+    private static HttpRequestMessage Basket(Guid c, string code, int quantity, long total, string key) { var m = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/characters/{c}/bag") { Content = JsonContent.Create(new { items = new[] { new { code, quantity } }, expectedTotal = total }) }; m.Headers.Add("Idempotency-Key", key); return m; }
+
+    [Fact]
+    public async Task Food_is_bought_at_the_counter_carried_and_used_up()
+    {
+        var lot = Map.Lots.First(l => l.Kind == "shop" && l.Building is not null); var (bot, p, c) = await ArriveAsync(lot); using var _b = bot; var before = await CashAsync(c); var key = Guid.NewGuid().ToString();
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, (await p.Http.SendAsync(Basket(c, "nuoc_suoi", 2, 500, key))).StatusCode);   // on the pavement
+        await bot.EnterAsync(lot); Assert.Equal(System.Net.HttpStatusCode.Conflict, (await p.Http.SendAsync(Basket(c, "ca_phe", 1, 700, key))).StatusCode);   // sold in cafés only
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, (await p.Http.SendAsync(Basket(c, "nuoc_suoi", 2, 1, key))).StatusCode); Assert.Equal(before, await CashAsync(c));
+        foreach (var r in await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => p.Http.SendAsync(Basket(c, "nuoc_suoi", 2, 500, key))))) r.EnsureSuccessStatusCode();
+        Assert.Equal(before - 500, await CashAsync(c)); var bag = await p.Http.GetAsync($"/api/v1/characters/{c}/bag").DataAsync(200); Assert.Equal(2, bag.EnumerateArray().Single(g => g.GetProperty("code").GetString() == "nuoc_suoi").GetProperty("quantity").GetInt32());
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, (await p.Http.SendAsync(Basket(c, "nuoc_suoi", 19, 4750, Guid.NewGuid().ToString()))).StatusCode); Assert.Equal(before - 500, await CashAsync(c));   // the bag is full: nothing is paid
+        var other = await realm.RegisterAsync(); Assert.NotEqual(System.Net.HttpStatusCode.OK, (await other.Http.GetAsync($"/api/v1/characters/{c}/bag")).StatusCode);
+        await bot.SendAsync(new { t = "take", code = "nuoc_suoi" }); var needs = await bot.UntilAsync("needs", m => m.GetProperty("v")[1].GetDouble() > 90); Assert.InRange(needs.GetProperty("v")[0].GetDouble(), 70, 81);
+        await bot.SendAsync(new { t = "take", code = "com_hop" }); await bot.UntilAsync("act"); Assert.Contains("hết", (await bot.UntilAsync("notice")).GetProperty("text").GetString());
+        await bot.CloseAsync(); await Task.Delay(400); Assert.InRange(await StatAsync(c, "hydration"), 90, 100);
+    }
+
+    [Fact]
+    public async Task A_courier_brings_parcels_to_the_right_door_and_is_paid()
+    {
+        await SqlAsync("UPDATE job_types SET tasks = 1, task_seconds = 1 WHERE code = 'courier'"); var shop = Map.Lots.First(l => l.Kind == "shop" && l.Building is not null); var (bot, p, c) = await ArriveAsync(shop); using var _b = bot; var before = await CashAsync(c);
+        await bot.EnterAsync(shop); await bot.SendAsync(new { t = "w", a = "courier" }); var shift = await bot.UntilAsync("shift"); Assert.Equal(-1, shift.GetProperty("station").GetInt32()); Assert.True(shift.GetProperty("seconds").GetDouble() > 25);
+        await bot.SendAsync(new { t = "u" }); Assert.Equal(JsonValueKind.Null, (await bot.UntilAsync("room")).GetProperty("room").ValueKind);   // the way out does not end this shift
+        var target = shift.GetProperty("target"); StandAt(c, target.GetProperty("x").GetDouble(), target.GetProperty("z").GetDouble());
+        await bot.SendAsync(new { t = "u" }); var paid = await bot.UntilAsync("paid"); Assert.Equal(1, paid.GetProperty("good").GetInt32()); Assert.Equal(7440, paid.GetProperty("gross").GetInt64()); Assert.Equal(before + 7440 - 744, await CashAsync(c)); _ = p;
+    }
+
+    /// <summary>Saves a test the walk across town.</summary>
+    private void StandAt(Guid character, double x, double z)
+    {
+        var clients = (System.Collections.Concurrent.ConcurrentDictionary<Guid, Realm.Api.Realtime.Client>)typeof(Realm.Api.Realtime.WorldServer).GetField("clients", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(realm.App.Services.GetRequiredService<Realm.Api.Realtime.WorldServer>())!;
+        var a = clients.Values.Single(k => k.CharacterId == character).Actor; (a.X, a.Z) = (x, z);
+    }
+
+    [Fact]
+    public async Task Some_trades_ask_for_experience()
+    {
+        var c = await RealmFixture.CreateCharacterAsync(await realm.RegisterAsync()); var jobs = realm.App.Services.GetRequiredService<JobService>();
+        Assert.Contains("bậc nghề 4", (await Assert.ThrowsAnyAsync<Exception>(() => jobs.StartAsync(c, "nurse_aide"))).Message); await SqlAsync($"UPDATE character_stats SET value = 150 WHERE stat_key = 'career_xp' AND character_id = '{c}'"); Assert.Equal(4, (await jobs.StartAsync(c, "nurse_aide")).Level);
     }
 
     [Fact]

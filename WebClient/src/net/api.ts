@@ -5,7 +5,8 @@ export interface CharacterDetail { character: CharacterSummary; appearance: Reco
 export interface Parameter { key: string; category: string; min: number; max: number; default: number; step: number }
 export interface Outfit { id: string; name: string; isEquipped: boolean; items: string[] }
 export interface Parcel { parcelId: string; parcelCode: string; placeName: string | null; kind: string; address: string; position: { x: number; z: number }; areaM2: number; zoningCode: string; referencePrice: number; owner: { type: string; name: string | null; mine: boolean }; listing: { id?: string; listingId?: string; price: number } | null }
-export interface Work { level: number; xp: number; nextLevelXp: number | null; shiftsToday: number; maxShifts: number; mealPrice: number; taxBps: number; jobs: { code: string; title: string; wage: number; tasks: number; taskSeconds: number; energyCost: number }[] }
+export interface Work { level: number; xp: number; nextLevelXp: number | null; shiftsToday: number; maxShifts: number; mealPrice: number; taxBps: number; jobs: { code: string; title: string; wage: number; tasks: number; taskSeconds: number; energyCost: number; minLevel: number; about: string }[]; care: number }
+export interface Good { code: string; name: string; about: string; kind: 'food' | 'drink' | 'care'; price: number; satiety: number; hydration: number; hygiene: number; mood: number; energy: number; raw: boolean; inCafe: boolean; inShop: boolean; quantity: number }
 export interface Home { parcelId: string; parcelCode: string; address: string; areaM2: number; referencePrice: number; setting: string; terrain: string; level: number; lightsOn: boolean; builtAt: string; gate: { x: number; z: number }; buildings: unknown[]; expansion: { maxFloors: number; maxCoveragePct: number; freeM2: number }; furniture: { id: string; code: string; name: string; referencePrice: number; parcelId: string | null; x: number | null; z: number | null; turn: number | null; floor: number; color: number }[]; look: { wall: number; roof: number; door: number; fence: number; floorStyle: number; roomColor: number }; /** Inner walls of every floor. */ plans: { walls: [number, number, number, number][]; doors: [number, number][] }[]; work: { level: number; startedAt: string; endsAt: string; /** The server's clock. */ now: string } | null }
 /** What can be built and bought for a home, with prices. */
 export interface Catalogue { levels: { level: number; name: string; description: string; price: number; minutes: number }[]; items: { code: string; name: string; description: string; price: number; category: string }[]; resalePercent: number; prices: { wall: number; doorway: number; wallPaint: number; roofPaint: number; doorPaint: number; fence: number; floorCover: number; roomPaint: number } }
@@ -16,12 +17,14 @@ export interface Garage { models: { code: string; name: string; description: str
 /** One plot in the order of the map: owner (0 city, 1 private, 2 the player, 3 kept for newcomers), land value, asking price. */
 export type LotRow = [owner: number, value: number, price: number | null];
 export interface WardView { name: string; district: string; population: number; housing: number; jobs: number; quality: number; occupancy: number; value: number; coverage: Record<string, number>; levels: Record<string, number>; capacity: number; users: number }
-export interface ProposalView { id: string; kind: 'rezone' | 'public' | 'service'; title: string; reason: string; cost: number; ward: number; parcelId: string | null; proposer: string | null; office: boolean; status: string; outcome: string; closesIn: number; residentsYes: number; yes: number; no: number; vote: boolean | null }
+export interface ProposalView { id: string; kind: 'rezone' | 'public' | 'service' | 'lane'; title: string; reason: string; cost: number; ward: number; parcelId: string | null; proposer: string | null; office: boolean; status: string; outcome: string; closesIn: number; residentsYes: number; yes: number; no: number; vote: boolean | null }
 export interface CityView {
   day: number; population: number; treasury: number; quality: number; employment: number; housing: number; jobs: number; asked: number; fee: number; levelCost: number; wards: WardView[]; zones: { code: string; name: string; about: string; maxFloors: number; coverage: number; valuePct: number; open: boolean }[];
   me: { rank: 'resident' | 'investor' | 'developer' | 'manager'; plots: number; built: number; invested: number; needBuilt: number; needInvested: number }; proposals: ProposalView[]; days: { day: number; population: number; housing: number; jobs: number; quality: number; treasury: number }[]; news: { id: number; body: string; parcelId: string | null; createdAt: string }[];
 }
-export interface Estate { land: number; building: number; people: number; jobs: number; daily: number; due: number; keeps: number; isProtected: boolean; reason: string | null }
+export interface Estate { land: number; building: number; people: number; jobs: number; daily: number; due: number; keeps: number; isProtected: boolean; reason: string | null; /** The lane that could be opened here, or why there is none. */ lane: { x: number; z0: number; z1: number; cost: number; from: string; to: string } | null; noLane: string | null }
+/** A road between two junctions as the simulation measured it: ends, vehicles on it, metres per second. */
+export type Stretch = [x0: number, z0: number, x1: number, z1: number, vehicles: number, speed: number];
 export interface BuildOrder { type: string; floors: number; x0: number; z0: number; x1: number; z1: number; expectedPrice: number }
 export interface Wallet { balance: number; entries: { id: number; description: string; amount: number; balanceAfter: number; createdAt: string }[] }
 
@@ -99,12 +102,15 @@ export class Api {
   fetchCar(id: string, to: 'here' | 'home', key: string) { return this.order(id, 'fetch', { to }, key); }
   async city(character: string) { return (await this.call<CityView>('GET', `/city?character=${character}`)).data; }
   async lots() { return (await this.call<LotRow[]>('GET', '/city/lots')).data; }
+  async traffic() { return (await this.call<Stretch[]>('GET', '/city/traffic')).data; }
   async estate(id: string, parcel: string) { return (await this.call<Estate>('GET', `/characters/${id}/estate/${parcel}`)).data; }
   async construct(id: string, parcel: string, order: BuildOrder, key: string) { await this.call('POST', `/characters/${id}/estate/${parcel}/build`, order, { 'Idempotency-Key': key }); }
   async collectRent(id: string, parcel: string, key: string) { return (await this.call<{ amount: number }>('POST', `/characters/${id}/estate/${parcel}/rent`, {}, { 'Idempotency-Key': key })).data.amount; }
   async propose(characterId: string, p: { kind: ProposalView['kind']; parcelId?: string; zone?: string; building?: BuildOrder; ward?: number; service?: string; reason: string }, key: string) { await this.call('POST', '/city/proposals', { characterId, ...p }, { 'Idempotency-Key': key }); }
   async vote(proposal: string, inFavour: boolean) { await this.call('POST', `/city/proposals/${proposal}/vote`, { inFavour }); }
   async veto(proposal: string) { await this.call('POST', `/city/proposals/${proposal}/veto`, {}); }
+  async bag(id: string) { return (await this.call<Good[]>('GET', `/characters/${id}/bag`)).data; }
+  async buyGoods(id: string, items: { code: string; quantity: number }[], expectedTotal: number, key: string) { await this.call('POST', `/characters/${id}/bag`, { items, expectedTotal }, { 'Idempotency-Key': key }); }
   async work(id: string) { return (await this.call<Work>('GET', `/characters/${id}/work`)).data; }
   async ticket(characterId: string) { return (await this.call<{ ticket: string }>('POST', '/realtime/tickets', { characterId })).data.ticket; }
 }

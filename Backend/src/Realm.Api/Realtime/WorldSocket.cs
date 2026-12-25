@@ -14,7 +14,7 @@ namespace Realm.Api.Realtime;
 public static class WorldSocket
 {
     private const int MaxMessage = 1024, MaxMessagesPerSecond = 60;
-    private sealed record PlayerRow { public Guid UserId { get; init; } public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Items { get; init; } = []; public double? LastX { get; init; } public double? LastZ { get; init; } public decimal Energy { get; init; } }
+    private sealed record PlayerRow { public Guid UserId { get; init; } public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Items { get; init; } = []; public double? LastX { get; init; } public double? LastZ { get; init; } public decimal Energy { get; init; } public decimal[] Needs { get; init; } = []; }
 
     public static void MapWorldSocket(this WebApplication app) => app.Map("/ws", async (HttpContext http, string? ticket, IEphemeralStore store, NpgsqlDataSource source, WorldServer world, WorldMap map, HomeService homes, TutorialService tutorial, ILogger<WorldServer> logger) =>
     {
@@ -27,15 +27,16 @@ public static class WorldSocket
             row = await db.QuerySingleOrDefaultAsync<PlayerRow>("""
                 SELECT c.user_id, c.name::text, c.display_gender AS gender, a.parameters::text AS appearance, c.last_x, c.last_z,
                   coalesce((SELECT value FROM character_stats s WHERE s.character_id = c.id AND s.stat_key = 'energy'), 100) AS energy,
+                  (SELECT array_agg(s.value ORDER BY array_position(@keys, s.stat_key)) FROM character_stats s WHERE s.character_id = c.id AND s.stat_key = ANY(@keys)) AS needs,
                   coalesce((SELECT array_agg(i.item_code) FROM character_outfits o JOIN character_outfit_items i ON i.outfit_id = o.id WHERE o.character_id = c.id AND o.is_equipped), '{}') AS items
                 FROM characters c JOIN character_appearances a ON a.character_id = c.id JOIN users u ON u.id = c.user_id WHERE c.id = @id AND c.deleted_at IS NULL AND u.status = 'active'
-                """, new { id = Guid.Parse(characterId) }) ?? throw AppException.NotFound("Character");
+                """, new { id = Guid.Parse(characterId), keys = Needs.Keys }) ?? throw AppException.NotFound("Character");
         using var socket = await http.WebSockets.AcceptWebSocketAsync();
         // The first day begins in front of one's own house.
         var arrival = (X: WorldMap.SpawnX, Z: WorldMap.SpawnZ); if (row.LastX is null && await homes.LotAsync(row.UserId) is { } own) arrival = HomeService.Gate(own);
         var (x, z) = map.Resolve(row.LastX ?? arrival.X, row.LastZ ?? arrival.Z);
         var actor = world.NewActor(row.Name, new(row.Gender, JsonDocument.Parse(row.Appearance).RootElement, row.Items), x, z);
-        var client = new Client(actor, row.UserId, Guid.Parse(characterId), socket) { Energy = (double)row.Energy };
+        var client = new Client(actor, row.UserId, Guid.Parse(characterId), socket) { Energy = (double)row.Energy, Needs = row.Needs is [var a, var b, var h, var m] ? new((double)a, (double)b, (double)h, (double)m) : Needs.Fresh };
         if (!world.Join(client)) { await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "full", CancellationToken.None); return; }
         var sending = SendLoop(client);
         try { await tutorial.OpenAsync(client); await ReceiveLoop(client, world, tutorial, http.RequestAborted); }
@@ -77,7 +78,9 @@ public static class WorldSocket
                 case "i" when Number(m, "q") is { } q && Number(m, "x") is { } x && Number(m, "z") is { } z && Number(m, "p") is >= 0 and <= 3 and var p:
                     c.Inputs.Enqueue(new((int)Math.Clamp(q, 0, int.MaxValue), Math.Clamp(x, -1, 1), Math.Clamp(z, -1, 1), (int)p)); break;
                 case "u" when c.Commands.Count < 4: c.Commands.Enqueue("use"); break;
-                case "w" when c.Commands.Count < 4 && m.TryGetProperty("a", out var a) && a.ValueKind == JsonValueKind.String && a.GetString() is "start" or "stop": c.Commands.Enqueue(a.GetString()!); break;
+                case "w" when c.Commands.Count < 4 && m.TryGetProperty("a", out var a) && a.ValueKind == JsonValueKind.String && a.GetString() is "start" or "stop" or "courier": c.Commands.Enqueue(a.GetString()!); break;
+                case "answer" when c.Commands.Count < 4 && m.TryGetProperty("picks", out var picks) && picks.ValueKind == JsonValueKind.Array && picks.GetArrayLength() <= 12 && picks.EnumerateArray().All(p => p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out _)): c.Commands.Enqueue("answer:" + string.Join(',', picks.EnumerateArray().Select(p => p.GetInt32()))); break;
+                case "take" when c.Commands.Count < 4 && m.TryGetProperty("code", out var good) && good.ValueKind == JsonValueKind.String && good.GetString()!.Length <= 40: c.Commands.Enqueue("take:" + good.GetString()); break;
                 case "v" when c.Commands.Count < 4 && m.TryGetProperty("a", out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is "lock" or "horn": c.Commands.Enqueue(v.GetString()!); break;
                 case "t" when c.Talks.Count < 4 && Number(m, "id") is { } who && m.TryGetProperty("topic", out var topic) && topic.ValueKind == JsonValueKind.String: c.Talks.Enqueue(((int)Math.Clamp(who, 0, int.MaxValue), topic.GetString()!)); break;
                 case "e" when m.TryGetProperty("name", out var e) && e.ValueKind == JsonValueKind.String: if (c.Activity is null) c.Emote = WorldServer.Emotes.Contains(e.GetString()!) ? e.GetString() : null; if (c.Emote == "wave") tutorial.Note(c, "wave"); break;

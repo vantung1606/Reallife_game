@@ -33,6 +33,17 @@ public sealed class FootwaysTests : CityTraffic
     }
 
     [Fact]
+    public void A_new_lane_shortens_the_way_and_changes_nothing_else()
+    {
+        var roads = WithLanes(); var old = new Footways(roads); var ways = new Footways(roads, [new(300, 115, 345), new(420, 115, 345)]); var random = new Random(7); var shorter = 0;
+        // From the middle of one street to the middle of the next: through the lane instead of around the block.
+        var (from, to) = (ways.At(300, 140, -1), ways.At(310, 320, 1)); var way = Footways.KeepRight(ways.Route(from, to), 0.6); Assert.InRange(Stroll.Length(way), 225, 235); Assert.True(Stroll.Length(old.Route(from, to)) > 500);
+        for (var i = 1; i < way.Count; i++) if (Math.Abs(way[i].Z - way[i - 1].Z) > 100) Assert.InRange(way[i].X, 300 + 3.6, 300 + 6);   // on its pavement
+        for (var n = 0; n < 800; n++) { var (a, b) = (SomeDoor(old, random), SomeDoor(old, random)); double was = Length(old, a, b), now = Length(ways, a, b); Assert.True(now < was + 0.01); if (now < was - 1) shorter++; }
+        Assert.InRange(shorter, 5, 500); static double Length(Footways w, Doorstep a, Doorstep b) { var r = w.Route(a, b); return Stroll.Length(r) + r.Count(p => p.Over is not null) * 12; }
+    }
+
+    [Fact]
     public void People_wait_for_the_light_and_reach_the_other_side_before_it_changes()
     {
         var roads = WithLanes(); var ways = new Footways(roads); var random = new Random(9); var crossings = 0;

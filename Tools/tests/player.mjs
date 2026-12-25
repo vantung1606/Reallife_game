@@ -8,6 +8,8 @@ export const letters = n => Array.from({ length: n }, () => String.fromCharCode(
 const root = fileURLToPath(new URL('../../', import.meta.url));
 /** Newcomers live far apart; on the development machine a test may put a character who is not playing somewhere else. */
 export function place(name, x, z) { const password = /^REALM_OWNER_PASSWORD=(.*)$/m.exec(readFileSync(root + '.env', 'utf8'))[1].trim(); execFileSync(root + '.runtime/pgsql/bin/psql.exe', ['-h', '127.0.0.1', '-p', '5433', '-U', 'realm_owner', '-d', 'realm', '-v', 'ON_ERROR_STOP=1', '-v', 'who=' + name, '-v', 'x=' + x, '-v', 'z=' + z, '-q'], { env: { ...process.env, PGPASSWORD: password }, input: "UPDATE realm.characters SET last_x = :x, last_z = :z WHERE name = :'who';" }); }
+/** Makes the player of a test character a city manager, on the development machine only. */
+export function appoint(name) { const password = /^REALM_OWNER_PASSWORD=(.*)$/m.exec(readFileSync(root + '.env', 'utf8'))[1].trim(); execFileSync(root + '.runtime/pgsql/bin/psql.exe', ['-h', '127.0.0.1', '-p', '5433', '-U', 'realm_owner', '-d', 'realm', '-v', 'ON_ERROR_STOP=1', '-v', 'who=' + name, '-q'], { env: { ...process.env, PGPASSWORD: password }, input: "INSERT INTO realm.user_roles(user_id, role_code) SELECT user_id, 'moderator' FROM realm.characters WHERE name = :'who' ON CONFLICT DO NOTHING;" }); }
 /** Money for a test character on the development machine, booked like the starting grant. */
 export function fund(name, cents) { const password = /^REALM_OWNER_PASSWORD=(.*)$/m.exec(readFileSync(root + '.env', 'utf8'))[1].trim(); execFileSync(root + '.runtime/pgsql/bin/psql.exe', ['-h', '127.0.0.1', '-p', '5433', '-U', 'realm_owner', '-d', 'realm', '-v', 'ON_ERROR_STOP=1', '-v', 'who=' + name, '-v', 'amount=' + cents, '-q'], { env: { ...process.env, PGPASSWORD: password }, input: "SET search_path = realm; WITH t AS (INSERT INTO ledger_transactions(kind, idempotency_scope, idempotency_key, description) VALUES ('starting_grant', 'test', gen_random_uuid()::text, 'test') RETURNING id) INSERT INTO ledger_entries(transaction_id, account_id, amount, balance_after) SELECT t.id, a.id, CASE a.code WHEN 'ISSUANCE' THEN -:amount::bigint ELSE :amount::bigint END, 0 FROM t, ledger_accounts a WHERE a.code = 'ISSUANCE' OR a.id = (SELECT w.ledger_account_id FROM wallets w JOIN characters c ON c.id = w.character_id WHERE c.name = :'who');" }); }
 export async function play(prefix, channel = 'chrome', screen = 'desktop') {
@@ -34,6 +36,17 @@ async function walk(x, z, near) {
   const ok = await p.evaluate(([path, near]) => new Promise(done => { let k = 0; window.way = path; const t0 = performance.now(), end = path.at(-1), timer = setInterval(() => { const g = window.realm, me = g.player; while (k < path.length - 1 && Math.hypot(path[k][0] - me.x, path[k][1] - me.z) < 0.3) k++; if (Math.hypot(end[0] - me.x, end[1] - me.z) < near) { clearInterval(timer); done(true); } if (performance.now() - t0 > (window.realm.room ? 20000 : 100000)) { clearInterval(timer); done(false); } g.view.yaw = Math.atan2(me.x - path[k][0], me.z - path[k][1]); }, 16); }), [path, near]);
   await p.keyboard.up('KeyW'); await p.waitForTimeout(350); return ok;
 }
+/** Answers the task that lies open the way a player finds out: by trying, keeping what was right. Returns the number of tries. */
+async function solve() {
+  await p.locator('.workcard').waitFor({ timeout: 5000 }); const { ordered, picks: need, options } = await p.evaluate(() => window.realm.task), tried = new Set(); let right = [], tries = 0;
+  while (tries < 40) {
+    const free = options.map((_, k) => k).filter(k => !right.includes(k)), fresh = free.filter(k => !tried.has(k)), next = [...fresh, ...free.filter(k => tried.has(k))].slice(0, need - right.length); tries++;
+    await p.evaluate(() => { window.told = null; window.realm.on('answer', a => { window.told ??= a; }); }); for (const k of next) await p.locator('.picks button').nth(k).click();
+    const told = await (await p.waitForFunction(() => window.told, null, { timeout: 5000 })).jsonValue(); if (told.done) return tries;
+    if (ordered) { if (told.right.length > right.length) tried.clear(); else tried.add(next[0]); } else for (const k of next) tried.add(k); right = told.right; await p.waitForTimeout(80);
+  }
+  throw Error('no answer found');
+}
 async function join(guided = false) {
   const user = 'play' + letters(9); await p.goto(url); await p.getByRole('button', { name: 'Tạo tài khoản mới' }).click(); await p.getByLabel('Tên đăng nhập').fill(user); await p.getByLabel('Email').fill(user + '@test.local'); await p.getByLabel('Mật khẩu mới').fill('e2e-Password-1'); await p.getByLabel('Nhập lại').fill('e2e-Password-1'); await p.locator('.sign form .primary').click();
   await p.getByRole('button', { name: 'Tạo nhân vật' }).click({ timeout: 40000 }); await p.locator('.creator .slider').first().waitFor({ timeout: 40000 }); const name = 'Hoa ' + letters(9); await p.getByLabel('Tên nhân vật').fill(name); await p.getByRole('button', { name: 'Bắt đầu cuộc sống' }).click(); await p.locator('.who').waitFor({ timeout: 60000 }); await p.locator('.arrival dl').waitFor({ timeout: 20000 }); await shot('arrival'); await p.getByRole('button', { name: 'Bắt đầu', exact: true }).click(); await p.locator('.quest').waitFor({ timeout: 5000 });
@@ -56,5 +69,5 @@ async function run(scenario, near, guided = false) {
   try { const name = await join(guided); if (near) await moveNear(name, near); await scenario(name); } catch (e) { check('scenario finished', false, e.message.slice(0, 500)); await shot('error').catch(() => {}); }
   check('no browser errors', !problems.length, [...new Set(problems)].slice(0, 5).join(' | ')); await browser.close(); console.log(`${results.filter(Boolean).length}/${results.length} passed`); process.exit(results.every(Boolean) ? 0 : 1);
 }
-return { p, check, shot, walk, rise, visit, join, leave, enter, run };
+return { p, check, shot, solve, walk, rise, visit, join, leave, enter, run };
 }

@@ -46,6 +46,8 @@ public static class CityEndpoints
             var rows = (await db.QueryAsync<LotRow>("SELECT p.id, o.owner_type, coalesce(c.user_id = @user, false) AS mine, p.reference_price AS reference, p.founded_as, pl.price FROM land_parcels p JOIN parcel_ownership o ON o.parcel_id = p.id AND o.released_at IS NULL LEFT JOIN characters c ON c.id = o.character_id LEFT JOIN property_listings pl ON pl.parcel_id = p.id AND pl.status = 'active'", new { user = h.User.UserId() })).ToDictionary(r => r.Id);
             return Reply.Ok(map.Lots.Select(l => { var r = rows[l.ParcelId]; return new object?[] { r.Mine ? 2 : r.OwnerType != "government" ? 1 : l.Starter ? 3 : 0, city.LandValue(r.Reference, l, r.FoundedAs, reports[l.Ward]), r.Price }; }));
         });
+        // What the simulation measured on every road between two junctions: [x0, z0, x1, z1, vehicles, metres per second].
+        api.MapGet("/city/traffic", async (Vehicles.Garage garage) => Reply.Ok(await garage.Ask(() => garage.Flow.Report().Select(s => new[] { s.X0, s.Z0, s.X1, s.Z1, Math.Round(s.Vehicles, 2), Math.Round(s.Speed, 2) }).ToArray())));
         api.MapGet("/characters/{id:guid}/estate/{parcel:guid}", async (Guid id, Guid parcel, CityState city, CityOffice office, WorldMap map, NpgsqlDataSource source, HttpContext h) => { await office.Ready; await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, h.User.UserId(), id); return Reply.Ok((await EstateAsync(db, city, map, id, parcel)).View); });
         api.MapPost("/characters/{id:guid}/estate/{parcel:guid}/build", async (Guid id, Guid parcel, BuildRequest r, Developments works, CityState city, CityOffice office, HttpContext h) => { await office.Ready; await works.BuildAsync(h.User.UserId(), id, parcel, r, h.Request.Headers["Idempotency-Key"].ToString(), city.Shortage, h.Ip()); return Reply.Ok(null); });
         api.MapPost("/characters/{id:guid}/estate/{parcel:guid}/rent", async (Guid id, Guid parcel, CityState city, CityOffice office, WorldMap map, NpgsqlDataSource source, HttpContext h) =>
@@ -72,6 +74,7 @@ public static class CityEndpoints
             """, new { character, parcel }) ?? throw AppException.NotFound("Parcel");
         var lot = map.Lots[map.IndexOf(parcel)]; var r = city.Reports()[lot.Ward]; var use = CityState.Use(lot.Building, lot.Kind); var land = city.LandValue(row.Reference, lot, row.FoundedAs, r); var rents = !row.Starter && lot.Building is not null && lot.Name is null; var daily = rents ? WardModel.Rent(use.Worth, r) : 0;
         var days = Math.Clamp((DateTime.UtcNow - row.Since).TotalSeconds / city.DaySeconds, 0, RentDays); var due = row.Mine ? (long)(daily * days) : 0;
-        return (new { land, building = use.Worth, people = (int)use.People, jobs = (int)use.Jobs, daily, due, keeps = RentDays, isProtected = Developments.Protected(lot), row.Reason }, row.Mine, due);
+        var (lane, noLane) = await Proposals.LaneAsync(db, map, lot);
+        return (new { lane = lane is null ? null : new { lane.X, lane.Z0, lane.Z1, lane.Cost, from = lane.North.Street, to = lane.South.Street }, noLane, land, building = use.Worth, people = (int)use.People, jobs = (int)use.Jobs, daily, due, keeps = RentDays, isProtected = Developments.Protected(lot), row.Reason }, row.Mine, due);
     }
 }

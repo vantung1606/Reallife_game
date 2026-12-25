@@ -13,14 +13,16 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Xây và sửa nhà mình: 5 cấp nhà (thêm gian sau, tầng hai, mái bằng, biệt thự ba tầng), tường, cửa đi, 21 loại đồ, màu sơn, mái, cửa, hàng rào, sàn | có; tính giá, kiểm tra lối đi, va chạm và quyền sở hữu, trả tiền qua sổ cái; nâng cấp mất 8–36 phút thật | có; bản vẽ kéo thả bằng chuột hoặc ngón tay, hoàn tác, xem trước, xem từ trên và ngang, bản nháp được giữ lại; thợ dựng giàn giáo ngoài nhà. Chưa sửa được cửa sổ và cây trong vườn; chưa thấy công nhân đứng làm |
 | Ngân hàng: gửi, rút, chuyển khoản, lịch sử, thu chi 7 ngày | có | có |
 | Máy quay: theo sau, mắt nhân vật, điện ảnh, bay trên thành phố, bốn góc khi ngồi xe, tùy chỉnh được lưu | không cần | có; thêm máy quay riêng khi xây nhà |
-| Điện thoại trong game | không cần | 8 ứng dụng: Nhiệm vụ, Ngân hàng, Việc làm, Bản đồ, Nhà đất, Xe, Hồ sơ, Cài đặt. Cửa hàng, Tin nhắn, Bạn bè chưa có nên chưa hiện |
+| Điện thoại trong game | không cần | 11 ứng dụng: Nhiệm vụ, Ngân hàng, Việc làm, Túi đồ, Mua sắm, Bản đồ, Nhà đất, Thành phố, Xe, Hồ sơ, Cài đặt |
 | Hướng dẫn người mới | có; 7 bài, 28 bước, tính theo việc người chơi thật sự làm, quà 20 RC cho mỗi bài từ bài 2, mỗi tài khoản một lần | có; thẻ của Hạnh, cột sáng chỉ đường, vòng vàng trên đồ vật, bỏ qua và làm lại. Bài cuối là sửa nhà mình. Hạnh mới chỉ nói qua thẻ, chưa có mặt trong thành phố |
 | Đi lại nhiều người, cử chỉ, chat gần | có | có |
 | Tìm địa chỉ, chỉ đường, mua, bán, lịch sử, ví | có | có |
 | Cư dân | 1.000 người có tên, gương mặt, nhà riêng, phần lớn có việc làm và lịch theo giờ: đi làm, ăn trưa, đi chợ, ra công viên, đứng sân, về ngủ. Quầy của 23 nơi công cộng có người trực ba ca | có; đi trên vỉa hè, chờ đèn, tránh nhau, ngồi ghế trong quán, ngồi ghế đá, đứng nói chuyện theo cặp. Hỏi được 5 chủ đề, kể đúng nhà, chỗ làm và giờ ca của mình. Mỗi người chơi thấy nhiều nhất 60 người gần nhất. Câu chuyện vẫn theo chủ đề có sẵn; đường xa vẫn đi bộ, chưa đi xe buýt |
 | Xe cộ trong thành phố: 230 xe con, xe tải, xe buýt; đèn giao thông, dừng trạm, nhường người đi bộ và xe người chơi, bấm còi | có | có; xe có nội thất, người lái, đèn phanh và xi nhan. Chưa lên được xe buýt, chưa có xe máy |
 | Xe của người chơi: 4 mẫu, 7 màu, mua, bán lại 60%, gọi xe tới, đưa về nhà, khóa, lái, cho bạn ngồi ghế bên | có; mỗi người một xe, tiền qua sổ cái, server tính chuyển động nên client không tự đặt được tốc độ hay vị trí | có; bàn phím hoặc vô lăng và bàn đạp cảm ứng, 4 góc máy, còi, đồng hồ tốc độ. Cửa xe chưa mở ra khi lên xuống, chưa có xăng, bảo dưỡng, hư hỏng |
-| Việc làm: 8 nghề, làm từng việc tại chỗ, lương, thuế, bậc nghề, tối đa 12 ca mỗi ngày | có; mọi nghề đều do thành phố thuê | có |
+| Việc làm: 9 nghề, mỗi nghề có việc riêng phải đọc và chọn đúng (pha đồ uống theo công thức, xếp kệ, soạn đơn, chia thư theo phường, xếp hồ sơ, chấm bài, chăm bệnh theo phiếu, đối chiếu số liệu, giao hàng tận cửa), lương, thuế, bậc nghề, tối đa 12 ca mỗi ngày | có; server ra đề và chấm, đúng ngay lần đầu thưởng tới 20%. Gia sư cần bậc 3, điều dưỡng cần bậc 4. Mọi nghề vẫn do thành phố thuê; nghề xây dựng chưa có | có; giao hàng có cột sáng chỉ đường và đồng hồ |
+| Nhu cầu: no, nước, vệ sinh, tinh thần | có; chỉ giảm khi đang chơi và không về 0. Đói, khát, bẩn làm lương giảm 5–20%, tinh thần tốt tăng 5% | có; bốn vạch cạnh thể lực. Tắm, uống nước, nấu ăn, xem tivi, đọc sách ở nhà |
+| Mua đồ ăn uống và mang theo: 11 món | có; chỉ mua được khi đứng trong quán hoặc cửa hàng, mỗi món mang tối đa 20 | có |
 | Ăn và nghỉ hồi thể lực | có; chỉ ngủ được ở nhà mình | có |
 | Ngày đêm: một ngày dài 48 phút thật, đèn đường, cửa sổ sáng đèn, trăng sao | có | có |
 | Âm thanh tổng hợp: bước chân, gió, tiếng phố, chim, dế, nút bấm | không cần | có; chưa có nhạc, chưa nghe thấy bước chân người khác |
@@ -30,17 +32,18 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Cho thuê công trình | có; tiền thuê theo giá trị, chất lượng khu và số người ở, giữ tối đa 10 ngày trong game | có; thu tiền ở bảng lô đất |
 | Đề xuất và bỏ phiếu: đổi loại khu, xây công viên, trường, bệnh viện, nâng cấp 6 mạng hạ tầng | có; 20 cư dân được hỏi ý kiến theo nhu cầu thật của phường, người chơi mỗi tài khoản một phiếu, chi từ ngân sách thành phố; bốn bậc quyền | có |
 | Thành phố tự phát triển | có; mỗi ngày tính lại dân số, việc làm, thuế, giá đất; chỉ xây thêm nhà khi nhà gần kín, thêm chỗ làm khi thiếu việc, và không vượt sức hạ tầng. Không có người chơi thì đứng yên | có; bảng Thành phố với biểu đồ 30 ngày và tin tức |
-| Vẽ, xóa, nâng cấp đường; bảng giao thông | chưa | chưa |
+| Mở đường mới nối hai phố, qua hai lô đất công tựa lưng nhau | có; đề xuất và bỏ phiếu, tháo nhà cũ, người đi bộ dùng đường mới ngay | có; xem trước, công trường, mặt đường, cọc và ghế đá. Đường chỉ cho người đi bộ. Chưa vẽ đường tự do, chưa xóa, mở rộng, đổi một chiều |
+| Bảng giao thông | có; đo tốc độ thật của từng đoạn phố | có; tô màu đoạn kẹt và liệt kê năm đoạn chậm nhất |
 | Doanh nghiệp, bầu cử, pháp luật, sự kiện | chỉ có bảng | chưa |
-| 15 chỉ số nhân vật | thể lực, kinh nghiệm nghề và kỹ năng liên quan đến nghề thay đổi khi chơi; các chỉ số khác chưa | mới hiện thể lực và bậc nghề |
+| 19 chỉ số nhân vật | thể lực, bốn nhu cầu, kinh nghiệm nghề và kỹ năng liên quan đến nghề thay đổi khi chơi; các chỉ số khác chưa | hiện thể lực, nhu cầu và bậc nghề |
 
 ## Kiểm thử
 
 | Bài | Kết quả |
 |---|---|
-| Unit test server | 79/79 |
-| Integration test, PostgreSQL chạy trực tiếp trên Windows | 83/83 |
-| Test client (hình khối nhà, nội thất, xe và cây, chỗ có cỏ, đèn giao thông, va chạm, dự đoán khi đi và khi lái, ánh sáng trong ngày, luật đất, công trường) | 61/61 |
+| Unit test server | 92/92 |
+| Integration test, PostgreSQL chạy trực tiếp trên Windows | 87/87 |
+| Test client (hình khối nhà, nội thất, xe và cây, chỗ có cỏ, đèn giao thông, va chạm, dự đoán khi đi và khi lái, ánh sáng trong ngày, luật đất, công trường, đường mới) | 62/62 |
 | Hai người đăng ký, gặp nhau, nói chuyện, tìm địa chỉ, đổi áo, tải lại trang | 10/10 trên Chrome |
 | Những phút đầu của người mới: nhà, đồ đạc, đèn, ngủ, điện thoại, ngân hàng | 16/16 trên Chrome |
 | Bốn kiểu nhìn, tùy chỉnh máy quay, tải lại cài đặt | 12/12 trên Chrome |
@@ -49,7 +52,9 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Biệt thự ba tầng: lên xuống cầu thang, xếp đồ trên lầu | 10/10 trên Chrome |
 | Client và server tính cùng một kết quả cho 276 bản vẽ nhà và cho các phương án xây trên đất | giống nhau (unit test hai bên) |
 | Quy hoạch: xem lớp bản đồ, mua đất, đặt công trình, trả tiền, xem công trường, nhà mọc lên, đề xuất, bỏ phiếu | Chrome: máy tính 22/22, điện thoại 22/22 |
-| Vào tạp hóa, làm hai việc, nhận lương, sang quán mua suất ăn | 11/11 trên Chrome |
+| Vào tạp hóa, làm hai việc, nhận lương, sang quán mua suất ăn | 11/11 trên Chrome, 11/11 ở khung điện thoại |
+| Mua đồ, uống nước, giao một món hàng tận cửa, tắm, nấu ăn ở nhà | 11/11 ở khung điện thoại |
+| Xem giao thông, đề xuất đường mới, bỏ phiếu, công trường, đi bộ trên đường mới | Chrome: máy tính 8/8, điện thoại 8/8 |
 | Xe chạy và dừng trước người chơi, hỏi chuyện cư dân, chỉ đường | 9/9 trên Chrome |
 | Mua xe, lái ra khỏi sân, chạy trên phố, xuống xe, khóa, gọi xe, đưa về nhà, bán | 12/12 trên Chrome máy tính, 16/16 ở khung điện thoại 390×844 (giữ ga bằng một ngón, xoay vô lăng bằng ngón kia) |
 | Các bài trên với Edge sau khi có khu mới và phần xây nhà | **chưa chạy lại** |

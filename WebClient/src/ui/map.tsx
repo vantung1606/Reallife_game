@@ -1,6 +1,7 @@
 import type { CameraMode } from '../game/camera';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Game } from '../game/game';
+import { laneArea } from '../world/sites';
 import type { Rect } from '../world/types';
 
 /** A place the player is being shown the way to. */
@@ -12,7 +13,7 @@ function drawCity(game: Game, S: number) {
   const { x0, z0, x1, z1 } = game.map.limits, M = 60, base = document.createElement('canvas'), g = base.getContext('2d')!, px = (x: number) => (x - x0 + M) * S, pz = (z: number) => (z - z0 + M) * S; base.width = (x1 - x0 + M * 2) * S; base.height = (z1 - z0 + M * 2) * S; g.fillStyle = '#93a878'; g.fillRect(0, 0, base.width, base.height);
   const box = (r: Rect, c: string) => { g.fillStyle = c; g.fillRect(px(r.x0), pz(r.z0), (r.x1 - r.x0) * S, (r.z1 - r.z0) * S); };
   for (const l of game.map.lots) box(l.bounds, l.kind === 'park' ? '#6f9a57' : l.starter && !l.building ? '#b3bb8c' : l.setting ? '#b9c49a' : '#cfccc0'); for (const l of game.map.lakes) { g.fillStyle = '#5f93a0'; g.beginPath(); g.ellipse(px(l.x), pz(l.z), l.rx * S, l.rz * S, 0, 0, 7); g.fill(); }
-  g.strokeStyle = '#f7f4ea'; for (const r of game.map.roads) { g.lineWidth = r.width * S; g.beginPath(); g.moveTo(px(r.x0), pz(r.z0)); g.lineTo(px(r.x1), pz(r.z1)); g.stroke(); } for (const l of game.map.lots) if (l.building) box(l.building.footprint, COLORS[l.building.style] ?? '#999');
+  g.strokeStyle = '#f7f4ea'; for (const r of game.map.roads) { g.lineWidth = r.width * S; g.beginPath(); g.moveTo(px(r.x0), pz(r.z0)); g.lineTo(px(r.x1), pz(r.z1)); g.stroke(); } for (const l of game.map.lots) if (l.grounds?.style === 'lane') box(laneArea(l, l.grounds), '#f7f4ea'); for (const l of game.map.lots) if (l.building) box(l.building.footprint, COLORS[l.building.style] ?? '#999');
   return { base, px, pz };
 }
 

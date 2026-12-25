@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Realm.Api.Common;
+using Realm.Api.Goods;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
 using Realm.Api.Tutorials;
@@ -13,7 +14,7 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, TutorialService tutorial, Garage garage, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     /// <summary>The space of a building is its lot's number plus one; each floor above adds this much.</summary>
@@ -47,6 +48,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
 
     private void Handle(Client c, string command)
     {
+        if (command.StartsWith("answer:")) { Answer(c, command[7..]); return; } if (command.StartsWith("take:")) { Take(c, command[5..]); return; }
         switch (command)
         {
             case "use": Use(c); break;
@@ -54,6 +56,8 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
             case "horn": garage.SoundHorn(c); break;
             case "start" when c.Room?.Job is { } job && c.Shift is null:
                 Run(c, async () => { var shift = await jobs.StartAsync(c.CharacterId, job); return () => { if (c.Gone) return; c.Shift = shift; NextTask(c, shift); tutorial.Note(c, "shift"); }; }); break;
+            case "courier" when c.Room is { Style: "cafe" or "mall" or "post" } && c.Shift is null:
+                Run(c, async () => { var shift = await jobs.StartAsync(c.CharacterId, Courier); return () => { if (c.Gone) return; c.Shift = shift; NextDrop(c, shift); tutorial.Note(c, "shift"); }; }); break;
             case "stop" when c.Shift is not null: Cancel(c); Settle(c); break;
         }
     }
@@ -63,11 +67,16 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         if (c.Activity is not null) return;
         var a = c.Actor;
         if (c.Car is not null) { garage.Leave(c); return; }
-        if (c.Room is not { } room) { if (!garage.TryEnter(c)) Enter(c); return; }
+        if (c.Room is not { } room) { if (!Deliver(c) && !garage.TryEnter(c)) Enter(c); return; }
         if (room.StationAt(a.X, a.Z) is { } s)
         {
-            if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { Begin(c, s, shift.Job.TaskSeconds, "fix", () => FinishTask(c, shift)); return; }
-            if (s.Action == "eat") { Begin(c, s, EatSeconds, "eat", () => Run(c, async () => { var energy = await jobs.EatAsync(c.UserId, c.CharacterId, Guid.NewGuid()); return () => { SetEnergy(c, energy); c.Send(new { t = "money" }); tutorial.Note(c, "meal"); }; })); return; }
+            if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { shift.Open ??= WorkTasks.For(shift.Job.Code, Random.Shared, streets); c.Send(new { t = "task", shift.Open.Text, shift.Open.Hint, shift.Open.Options, shift.Open.Ordered, picks = shift.Open.Answer.Length, place = s.Label }); return; }
+            if (s.Action == "eat") { Begin(c, s, EatSeconds, "eat", () => Run(c, async () => { var energy = await jobs.EatAsync(c.UserId, c.CharacterId, Guid.NewGuid()); return () => { SetEnergy(c, energy); Feel(c, c.Needs.Plus(satiety: 50, hydration: 25, mood: 6)); c.Send(new { t = "money" }); tutorial.Note(c, "meal"); }; })); return; }
+            if (s.Action == "wash") { Begin(c, s, 8, "idle", () => Feel(c, c.Needs.Plus(hygiene: 100, mood: 5))); return; }
+            if (s.Action == "drink") { Begin(c, s, 2, "eat", () => Feel(c, c.Needs.Plus(hydration: 45))); return; }
+            if (s.Action == "watch") { Begin(c, s, 12, "idle", () => Feel(c, c.Needs.Plus(mood: 20))); return; }
+            if (s.Action == "read") { Begin(c, s, 10, "idle", () => Feel(c, c.Needs.Plus(mood: 13))); return; }
+            if (s.Action == "cook") { Begin(c, s, 7, "fix", () => Run(c, async () => { var (skill, energy) = await goods.CookAsync(c.CharacterId); return () => { SetEnergy(c, energy); Feel(c, c.Needs.Plus(satiety: 55 + skill * 0.3, hydration: 10, mood: 8 + skill * 0.1)); c.Send(new { t = "bag" }); }; })); return; }
             if (s.Action == "sit") { var seat = room.Seat(s); (a.X, a.Z, a.Yaw) = seat; c.Rise = (s.X, s.Z); c.Emote = "sit"; c.Inputs.Clear(); c.Send(new { t = "seat", x = seat.X, z = seat.Z, yaw = seat.Yaw, rise = new[] { s.X, s.Z } }); tutorial.Note(c, "sit"); return; }
             if (s.Action is "up" or "down") { Climb(c, s.Action == "up" ? 1 : -1); return; }
             if (s.Action == "wardrobe" && c.OwnsRoom) { c.Send(new { t = "open", panel = "wardrobe" }); return; }
@@ -75,7 +84,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
             if (s.Action == "rest")
             {
                 if (!c.OwnsRoom) { c.Send(new { t = "notice", text = "Bạn chỉ ngủ được trong nhà của mình." }); return; }
-                Begin(c, s, RestSeconds, "sit", () => Run(c, async () => { var energy = await jobs.RestAsync(c.CharacterId); return () => { SetEnergy(c, energy); tutorial.Note(c, "rest"); }; })); return;
+                Begin(c, s, RestSeconds, "sit", () => Run(c, async () => { var energy = await jobs.RestAsync(c.CharacterId); return () => { SetEnergy(c, energy); Feel(c, c.Needs.Plus(mood: 6)); tutorial.Note(c, "rest"); }; })); return;
             }
         }
         if (room.AtDoor(a.X, a.Z)) { Leave(c); return; }
@@ -140,8 +149,47 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     /// <summary>Back to the pavement in front of the door.</summary>
     public void Leave(Client c)
     {
-        Settle(c); var a = c.Actor; (a.X, a.Z) = (c.DoorX, c.DoorZ); a.Space = 0; a.Yaw = c.Room!.Front > 0 ? 0 : Math.PI; c.Room = null; c.Rise = null; c.OwnsRoom = false; c.Inputs.Clear();
+        if (c.Shift?.Job.Code != Courier) Settle(c); var a = c.Actor; (a.X, a.Z) = (c.DoorX, c.DoorZ); a.Space = 0; a.Yaw = c.Room!.Front > 0 ? 0 : Math.PI; c.Room = null; c.Rise = null; c.OwnsRoom = false; c.Inputs.Clear();
         c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); tutorial.Note(c, "leave");
+    }
+
+    public const string Courier = "courier";
+    private readonly (string Street, string Ward)[] streets = [.. map.Lots.Select(l => (l.Street, map.Wards[l.Ward].Name)).Distinct()];
+    /// <summary>The answer to the task that lies open. Right: the hands do it. Wrong: what was right stays, and the worker tries again.</summary>
+    private void Answer(Client c, string picks)
+    {
+        if (c.Shift is not { Open: { } task } shift || c.Activity is not null || c.Room?.StationAt(c.Actor.X, c.Actor.Z) is not { } s || s.Id != shift.Station) return;
+        var (done, right) = task.Judge(picks.Length == 0 ? [] : [.. picks.Split(',').Select(int.Parse)]); c.Send(new { t = "answer", done, right }); if (!done) { shift.Slipped = true; return; }
+        Begin(c, s, shift.Job.TaskSeconds, "fix", () => { if (!shift.Slipped) shift.Good++; (shift.Open, shift.Slipped) = (null, false); FinishTask(c, shift); });
+    }
+    /// <summary>Eats, drinks or uses something from the bag, wherever one stands.</summary>
+    private void Take(Client c, string code)
+    {
+        if (c.Activity is not null || c.Car is not null) { c.Send(new { t = "notice", text = c.Car is null ? "Hãy làm xong việc đang làm đã." : "Hãy xuống xe rồi hãy ăn uống." }); return; }
+        Run(c, async () =>
+        {
+            var known = (await goods.CatalogueAsync()).GetValueOrDefault(code) ?? throw AppException.NotFound("Good"); if (known.Raw) throw AppException.Conflict("raw", "Món này phải nấu ở bếp nhà bạn.");
+            return () => Begin(c, new(-1, "take", c.Actor.X, c.Actor.Z, c.Actor.Yaw, known.Name), known.Kind == "food" ? 3 : 2, known.Kind == "care" ? "idle" : "eat", () => Run(c, async () =>
+            {
+                var (good, energy) = await goods.UseAsync(c.CharacterId, code); return () => { if (energy is { } e) SetEnergy(c, e); Feel(c, c.Needs.Plus(good.Satiety, good.Hydration, good.Hygiene, good.Mood)); c.Send(new { t = "bag" }); };
+            }));
+        });
+    }
+    private const double DropNear = 60, DropFar = 380, CourierPace = 2.3, DropSlack = 25;
+    /// <summary>The next address: near enough to walk, and not one that was served before.</summary>
+    private void NextDrop(Client c, Shift shift)
+    {
+        var (x, z) = c.Room is null ? (c.Actor.X, c.Actor.Z) : (c.DoorX, c.DoorZ); double Way(int i) { var f = map.Lots[i].Building!.Footprint; return Math.Abs((f.X0 + f.X1) / 2 - x) + Math.Abs((f.Z0 + f.Z1) / 2 - z); }
+        var all = Enumerable.Range(0, map.Lots.Count).Where(i => map.Lots[i].Building is not null && map.Stands(i) && !shift.Visited.Contains(i)).ToArray(); var near = all.Where(i => Way(i) is > DropNear and < DropFar).ToArray(); if (near.Length == 0) near = [all.MinBy(Way)];
+        shift.Target = near[Random.Shared.Next(near.Length)]; shift.Visited.Add(shift.Target); var seconds = Way(shift.Target) / CourierPace + DropSlack; shift.Due = DateTimeOffset.UtcNow.AddSeconds(seconds); var lot = map.Lots[shift.Target]; var b = lot.Building!;
+        c.Send(new { t = "shift", title = shift.Job.Title, done = shift.Done, total = shift.Job.Tasks, station = -1, label = $"Giao tới {lot.Number} {lot.Street}", wage = shift.Wage, level = shift.Level, seconds = Math.Round(seconds), target = new { x = Math.Round((b.Footprint.X0 + b.Footprint.X1) / 2, 1), z = Math.Round(b.Facing > 0 ? b.Footprint.Z1 + 1.2 : b.Footprint.Z0 - 1.2, 1) } });
+    }
+    /// <summary>Hands the parcel over when the courier stands in front of the right door.</summary>
+    private bool Deliver(Client c)
+    {
+        if (c.Shift is not { Target: >= 0 } shift || map.Lots[shift.Target].Building is not { } b || !InteriorPlan.AtFront(b, c.Actor.X, c.Actor.Z)) return false;
+        Begin(c, new(-1, "deliver", c.Actor.X, c.Actor.Z, b.Facing > 0 ? Math.PI : 0, "Trao hàng"), shift.Job.TaskSeconds, "talk", () => { if (c.Shift != shift) return; if (DateTimeOffset.UtcNow <= shift.Due) shift.Good++; shift.Target = -1; shift.Done++; tutorial.Note(c, "task"); if (shift.Done < shift.Job.Tasks) NextDrop(c, shift); else Settle(c); });
+        return true;
     }
 
     private static void NextTask(Client c, Shift shift)
@@ -158,15 +206,17 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void Settle(Client c)
     {
         if (c.Shift is not { } shift) return;
-        c.Shift = null; var energy = c.Energy;
-        Run(c, async () => { var slip = await jobs.PayAsync(c.UserId, c.CharacterId, shift, energy); return () => { c.Send(new { t = "paid", gross = slip?.Gross ?? 0, tax = slip?.Tax ?? 0, level = slip?.Level ?? shift.Level, done = shift.Done, total = shift.Job.Tasks }); if (slip is not null) { SetEnergy(c, slip.Energy); tutorial.Note(c, "paid"); } }; });
+        c.Shift = null; var energy = c.Energy; var feeling = c.Needs.PayPercent;
+        Run(c, async () => { var slip = await jobs.PayAsync(c.UserId, c.CharacterId, shift, energy, feeling); return () => { c.Send(new { t = "paid", gross = slip?.Gross ?? 0, tax = slip?.Tax ?? 0, level = slip?.Level ?? shift.Level, done = shift.Done, total = shift.Job.Tasks, good = shift.Good, extra = slip?.Extra ?? 0 }); if (slip is not null) { SetEnergy(c, slip.Energy); tutorial.Note(c, "paid"); } }; });
     }
     /// <summary>A closed browser does not lose finished work.</summary>
     public async Task SettleLeavingAsync(Client c)
     {
         c.Gone = true; if (Interlocked.Exchange(ref c.Shift, null) is not { } shift) return;
-        try { await jobs.PayAsync(c.UserId, c.CharacterId, shift, c.Energy); } catch (Exception e) { logger.LogError(e, "Shift {Shift} could not be paid", shift.Id); }
+        try { await jobs.PayAsync(c.UserId, c.CharacterId, shift, c.Energy, c.Needs.PayPercent); } catch (Exception e) { logger.LogError(e, "Shift {Shift} could not be paid", shift.Id); }
     }
+    internal static void Feel(Client c, Needs next) { c.Needs = next; TellNeeds(c); }
+    internal static void TellNeeds(Client c) => c.Send(new { t = "needs", v = c.Needs.Values.Select(v => Math.Round(v, 1)) });
     private static void SetEnergy(Client c, double energy) { c.Energy = energy; c.Send(new { t = "energy", value = Math.Round(energy, 1) }); }
 
     private void Run(Client c, Func<Task<Action>> work)

@@ -7,11 +7,14 @@ public sealed record Footstep(double X, double Z, Crossing? Over = null);
 /// <summary>A door or gate, and the place on the pavement in front of it.</summary>
 public sealed record Doorstep(double X, double Z, int Column, double Row, int Side);
 
+/// <summary>A lane that joins the streets at Z0 and Z1.</summary>
+public readonly record struct Passage(double X, double Z0, double Z1);
+
 /// <summary>Pavements and zebra crossings of the city as a graph, derived from the same roads as the traffic.</summary>
 public sealed class Footways
 {
     // The zebra crossings painted by streets.ts: 3.75 m from the edge of the avenue, and 14.5 m from the middle of the street.
-    private const double Zebra = 3.75, AvenueZebra = 14.5, Main = 10, FromKerb = 3, FromLaneKerb = 2;
+    private const double Zebra = 3.75, AvenueZebra = 14.5, Main = 10, FromKerb = 3, FromLaneKerb = 2, LaneWalk = 4.7;
     private sealed record Edge(int To, double Length, Crossing? Over);
     private readonly record struct Section(double Row, double Half, bool Main);
     private readonly TrafficRoad[] columns;
@@ -19,8 +22,11 @@ public sealed class Footways
     private readonly List<(double X, double Z)> nodes = [];
     private readonly List<List<Edge>> edges = [];
     private readonly Dictionary<(int Column, double Row, int Side, int End), int> corners = [];
+    /// <summary>All places where one can leave a pavement: both corners and the lanes in between.</summary>
+    private readonly Dictionary<(int Column, double Row, int Side), List<int>> exits = [];
 
-    public Footways(IReadOnlyList<TrafficRoad> roads)
+    /// <param name="lanes">Lanes from one street to the next, opened after the city was founded.</param>
+    public Footways(IReadOnlyList<TrafficRoad> roads, IReadOnlyList<Passage>? lanes = null)
     {
         columns = roads.Where(r => r.X0 == r.X1).OrderBy(r => r.X0).ToArray(); var across = roads.Where(r => r.Z0 == r.Z1).ToArray();
         sections = Enumerable.Range(0, columns.Length - 1).Select(c => { var middle = (columns[c].X0 + columns[c + 1].X0) / 2; return across.Where(r => r.X0 < middle && r.X1 > middle).OrderBy(r => r.Z0).Select(r => new Section(r.Z0, r.Width / 2, r.Width >= Main)).ToArray(); }).ToArray();
@@ -33,7 +39,15 @@ public sealed class Footways
                 var corner = corners[(c, s.Row, side, end)] = Add(s.Main ? road.X0 + out_ * (road.Width / 2 + Zebra) : walk, s.Row + side * Line(s));
                 turns[(c, s.Row, side, end)] = s.Main ? Add(walk, s.Row + side * AvenueZebra) : corner; if (s.Main) Join(corner, turns[(c, s.Row, side, end)], null);
             }
-            Join(corners[(c, s.Row, side, 0)], corners[(c, s.Row, side, 1)], null);
+            Join(corners[(c, s.Row, side, 0)], corners[(c, s.Row, side, 1)], null); exits[(c, s.Row, side)] = [corners[(c, s.Row, side, 0)], corners[(c, s.Row, side, 1)]];
+        }
+        foreach (var lane in lanes ?? [])
+        {
+            var c = 0; while (c + 2 < columns.Length && lane.X > columns[c + 1].X0) c++; int Mouth(double row, int side)
+            {
+                var n = Add(lane.X + LaneWalk, row + side * Line(sections[c].First(s => s.Row == row))); var here = exits[(c, row, side)]; foreach (var other in here) Join(n, other, null); here.Add(n); return n;
+            }
+            Join(Mouth(lane.Z0, 1), Mouth(lane.Z1, -1), null);
         }
         for (var c = 0; c < sections.Length; c++) for (var end = 0; end < 2; end++) for (var i = 0; i < sections[c].Length; i++)
         {
@@ -67,14 +81,13 @@ public sealed class Footways
         var way = new List<Footstep> { new(from.X, from.Z) }; var (a, b) = (Before(from), Before(to)); way.Add(new(a.X, a.Z));
         if ((from.Column, from.Row, from.Side) == (to.Column, to.Row, to.Side)) { way.Add(new(b.X, b.Z)); way.Add(new(to.X, to.Z)); return way; }
         var far = new double[nodes.Count]; Array.Fill(far, double.MaxValue); var back = new (int Node, Crossing? Over)[nodes.Count]; var queue = new PriorityQueue<int, double>();
-        foreach (var end in new[] { 0, 1 }) { var n = corners[(from.Column, from.Row, from.Side, end)]; far[n] = Math.Abs(nodes[n].X - a.X); back[n] = (-1, null); queue.Enqueue(n, far[n]); }
-        int left = corners[(to.Column, to.Row, to.Side, 0)], right = corners[(to.Column, to.Row, to.Side, 1)];
+        foreach (var n in exits[(from.Column, from.Row, from.Side)]) { far[n] = Math.Abs(nodes[n].X - a.X); back[n] = (-1, null); queue.Enqueue(n, far[n]); }
         while (queue.TryDequeue(out var n, out var d))
         {
             if (d > far[n]) continue;
             foreach (var e in edges[n]) if (d + e.Length < far[e.To]) { far[e.To] = d + e.Length; back[e.To] = (n, e.Over); queue.Enqueue(e.To, far[e.To]); }
         }
-        var last = far[left] + Math.Abs(nodes[left].X - b.X) < far[right] + Math.Abs(nodes[right].X - b.X) ? left : right;
+        var last = exits[(to.Column, to.Row, to.Side)].MinBy(n => far[n] == double.MaxValue ? far[n] : far[n] + Math.Abs(nodes[n].X - b.X));
         if (far[last] == double.MaxValue) throw new InvalidOperationException("No way on foot.");
         var turns = new List<Footstep>(); for (var n = last; n >= 0; n = back[n].Node) turns.Add(new(nodes[n].X, nodes[n].Z, back[n].Over)); turns.Reverse(); way.AddRange(turns);
         way.Add(new(b.X, b.Z)); way.Add(new(to.X, to.Z)); return way;

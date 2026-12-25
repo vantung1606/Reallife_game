@@ -56,6 +56,13 @@ public sealed class Proposals(NpgsqlDataSource source, WorldMap map, CityState c
             if (ward is not { } n || n < 0 || n >= map.Wards.Count || !WardModel.Services.Contains(service)) throw AppException.Invalid("Unknown ward or service."); w = n; parcelId = null; var level = city.Levels(w)[service!]; if (level >= WardModel.MaxLevel) throw AppException.Conflict("top_level", "Mạng lưới này đã ở mức cao nhất.");
             plan = new(null, null, null, service); cost = WardModel.LevelCost; title = $"Nâng cấp {CityState.Name(service!)} cho {map.Wards[w].Name}"; var load = WardModel.Users(reports[w].Population, reports[w].Stock.Jobs) / (level * WardModel.UsersPerLevel); need = Math.Clamp((load - 0.7) / 0.3, 0, 1);
         }
+        else if (kind == "lane")
+        {
+            if (parcelId is not { } id || !await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM land_parcels WHERE id = @id)", new { id })) throw AppException.NotFound("Parcel"); var (lane, problem) = await LaneAsync(db, map.Lots[map.IndexOf(id)]);
+            if (lane is null) throw AppException.Conflict("land_rule", problem!); w = lane.North.Ward; parcelId = lane.North.ParcelId; plan = new(null, null, null, null); cost = lane.Cost; title = $"Mở đường nối {lane.North.Street} với {lane.South.Street}, qua số {lane.North.Number}";
+            // The longer the way around, the more people want it.
+            var ways = map.Roads.Where(r => r.X0 == r.X1).Select(r => r.X0).Concat(map.Passages().Where(p => p.Z0 == lane.Z0).Select(p => p.X)); need = Math.Clamp((ways.Min(o => Math.Abs(o - lane.X)) - 40) / 200, 0, 1);
+        }
         else if (kind is "rezone" or "public")
         {
             if (parcelId is not { } id || !await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM land_parcels WHERE id = @id)", new { id })) throw AppException.NotFound("Parcel"); var lot = map.Lots[map.IndexOf(id)]; w = lot.Ward; var r = reports[w]; var at = $"{lot.Number} {lot.Street}";
@@ -82,6 +89,18 @@ public sealed class Proposals(NpgsqlDataSource source, WorldMap map, CityState c
         }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation) { throw AppException.Conflict("already_open", "Đã có một đề xuất đang chờ cho nơi này."); }
     }
+    /// <summary>The lane through a plot, if the city owns both plots it needs and nothing on them is protected.</summary>
+    public static async Task<(LanePlan? Lane, string? Problem)> LaneAsync(NpgsqlConnection db, WorldMap map, Lot lot)
+    {
+        var (lane, problem) = Lanes.Find(map, lot); if (lane is null) return (null, problem);
+        foreach (var l in new[] { lane.North, lane.South })
+        {
+            if (Developments.Protected(l)) return (null, "Đường phải đi qua một lô đất được bảo vệ."); if (l.Site is not null) return (null, "Một trong hai lô đất đang được xây.");
+            if (!await CityOwnsAsync(db, l.ParcelId)) return (null, "Đường phải đi qua đất tư nhân. Thành phố không lấy đất của dân.");
+        }
+        return (lane, null);
+    }
+    private Task<(LanePlan? Lane, string? Problem)> LaneAsync(NpgsqlConnection db, Lot lot) => LaneAsync(db, map, lot);
     private static Task<bool> CityOwnsAsync(NpgsqlConnection db, Guid id) => db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM parcel_ownership WHERE parcel_id = @id AND owner_type = 'government' AND released_at IS NULL) AND NOT EXISTS (SELECT 1 FROM starter_plots WHERE parcel_id = @id)", new { id });
     /// <summary>How much the ward misses what the zone would bring.</summary>
     private double Wants(string zone, WardReport r, WardReport[] all) => zone switch { "R1" or "RM" or "R2" => Math.Clamp((r.Occupancy - 0.7) / 0.25, 0, 1), "G1" or "P1" => 1 - r.Coverage["park"], "I1" => 0.6 * (1 - city.Employment(all)), _ => 0.25 + 0.75 * (1 - city.Employment(all)) };
@@ -106,7 +125,7 @@ public sealed class Proposals(NpgsqlDataSource source, WorldMap map, CityState c
     }
     private async Task DecideAsync(NpgsqlConnection db, Guid id)
     {
-        Row? p; Plan plan; var (status, outcome) = ("accepted", "Đã được thông qua.");
+        Row? p; Plan plan; LanePlan? laid = null; var (status, outcome) = ("accepted", "Đã được thông qua.");
         await using (var tx = await db.BeginTransactionAsync())
         {
             p = await db.QuerySingleOrDefaultAsync<Row>("SELECT id, kind, ward_id, parcel_id, plan::text, title, cost, residents_yes::int, (SELECT count(*) FROM proposal_votes v WHERE v.proposal_id = p.id AND in_favour)::int AS yes, (SELECT count(*) FROM proposal_votes v WHERE v.proposal_id = p.id AND NOT in_favour)::int AS no FROM city_proposals p WHERE id = @id AND status = 'open' FOR UPDATE", new { id }); if (p is null) return;
@@ -115,9 +134,14 @@ public sealed class Proposals(NpgsqlDataSource source, WorldMap map, CityState c
             else
                 try
                 {
+                    if (p.Kind == "lane")
+                    {
+                        var (lane, problem) = await LaneAsync(db, map.Lots[map.IndexOf(p.ParcelId!.Value)]); if (lane is null) throw AppException.Conflict("land_rule", problem!); await developments.StartLaneAsync(db, lane, p.Title); laid = lane;
+                    }
                     if (p.Kind == "rezone") await db.ExecuteAsync("UPDATE land_parcels SET zoning_code = @Zone WHERE id = @ParcelId", new { plan.Zone, p.ParcelId });
                     else
                     {
+                        // Everything but a new zone costs the city money.
                         if (p.Kind == "public") await developments.StartAsync(db, p.ParcelId!.Value, null, BuildingType.Of(plan.Building!.Type!)!, plan.Building.Ground, plan.Building.Floors, p.Title, (_, _, _, _) => null);
                         if (!await CityLedger.MoveAsync(db, -p.Cost, "construction", $"proposal:{id}", p.Title)) throw AppException.Conflict("budget", "Ngân sách thành phố không đủ.");
                     }
@@ -129,6 +153,7 @@ public sealed class Proposals(NpgsqlDataSource source, WorldMap map, CityState c
             await tx.CommitAsync();
         }
         logger.LogInformation("Proposal {Title}: {Status}", p.Title, status); if (status != "accepted") return;
+        if (laid is not null) foreach (var half in new[] { laid.North, laid.South }) await developments.OpenAsync(half.ParcelId);
         if (p.Kind == "rezone") await developments.RezoneAsync(p.ParcelId!.Value, plan.Zone!); if (p.Kind == "public") await developments.OpenAsync(p.ParcelId!.Value);
     }
 }

@@ -1,0 +1,80 @@
+using Dapper;
+using Npgsql;
+using Realm.Api.Characters;
+using Realm.Api.Common;
+using Realm.Api.Jobs;
+using Realm.Api.Realtime;
+
+namespace Realm.Api.Goods;
+
+public sealed record Good
+{
+    public string Code { get; init; } = ""; public string Name { get; init; } = ""; public string About { get; init; } = ""; public string Kind { get; init; } = ""; public long Price { get; init; }
+    public int Satiety { get; init; } public int Hydration { get; init; } public int Hygiene { get; init; } public int Mood { get; init; } public int Energy { get; init; } public bool Raw { get; init; } public bool InCafe { get; init; } public bool InShop { get; init; }
+}
+public sealed record BasketLine(string? Code, int Quantity);
+public sealed record BasketRequest(BasketLine[]? Items, long ExpectedTotal);
+
+/// <summary>Food, drink and small things: bought at a counter, carried along, used up.</summary>
+public sealed class GoodsService(NpgsqlDataSource source)
+{
+    public const int Carry = 20; public const string Groceries = "thuc_pham";
+    private const string Columns = "g.code, g.name, g.about, g.kind, g.price, g.satiety::int, g.hydration::int, g.hygiene::int, g.mood::int, g.energy::int, g.raw, g.in_cafe, g.in_shop";
+    private Dictionary<string, Good>? catalogue;
+
+    /// <summary>The catalogue changes only with a migration, so it is read once.</summary>
+    public async Task<IReadOnlyDictionary<string, Good>> CatalogueAsync()
+    {
+        if (catalogue is { } known) return known; await using var db = await source.OpenConnectionAsync();
+        return catalogue = (await db.QueryAsync<Good>($"SELECT {Columns} FROM goods g ORDER BY sort_order")).ToDictionary(g => g.Code);
+    }
+    public async Task<IReadOnlyDictionary<string, int>> BagAsync(Guid characterId)
+    {
+        await using var db = await source.OpenConnectionAsync(); return (await db.QueryAsync<(string, int)>("SELECT good_code, quantity::int FROM character_goods WHERE character_id = @characterId AND quantity > 0", new { characterId })).ToDictionary(p => p.Item1, p => p.Item2);
+    }
+
+    /// <param name="style">The kind of room the character stands in, or null outside.</param>
+    public async Task BuyAsync(Guid userId, Guid characterId, BasketRequest r, string? style, string key, string? ip)
+    {
+        if (key.Length is < 8 or > 100) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-100 characters.");
+        var lines = r.Items ?? []; if (lines.Length is 0 or > 20 || lines.Any(l => l.Quantity is < 1 or > Carry) || lines.Select(l => l.Code).Distinct().Count() != lines.Length) throw AppException.Invalid("The basket is not valid.");
+        var all = await CatalogueAsync(); var goods = lines.Select(l => (Good: all.GetValueOrDefault(l.Code ?? "") ?? throw AppException.NotFound("Good"), l.Quantity)).ToArray();
+        if (goods.Any(g => !(style == "cafe" && g.Good.InCafe || style == "mall" && g.Good.InShop))) throw AppException.Conflict("not_here", "Hãy đứng trong quán hoặc cửa hàng có bán món này.");
+        var total = goods.Sum(g => g.Good.Price * g.Quantity); if (total != r.ExpectedTotal) throw AppException.Conflict("price_changed", "Giá vừa thay đổi. Hãy xem lại.");
+        await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId); await using var tx = await db.BeginTransactionAsync();
+        await db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @characterId FOR UPDATE", new { characterId });
+        if (await JobService.TransferAsync(db, userId, characterId, -total, "purchase", key, goods.Length == 1 ? $"{goods[0].Good.Name} × {goods[0].Quantity}" : $"Mua {goods.Length} món") is null) return;
+        foreach (var (good, quantity) in goods)
+            if (await db.ExecuteScalarAsync<int>("INSERT INTO character_goods(character_id, good_code, quantity) VALUES (@characterId, @Code, @quantity) ON CONFLICT (character_id, good_code) DO UPDATE SET quantity = least(50, character_goods.quantity + excluded.quantity) RETURNING quantity::int", new { characterId, good.Code, quantity }) > Carry)
+                throw AppException.Conflict("bag_full", $"Bạn chỉ mang được {Carry} món {good.Name.ToLowerInvariant()}.");
+        await Audit.WriteAsync(db, userId, "goods.buy", "character", characterId.ToString(), ip, new { total }); await tx.CommitAsync();
+    }
+
+    /// <summary>Takes one out of the bag. Energy is a stored value; everything else is felt at once by the running game.</summary>
+    public async Task<(Good Good, double? Energy)> UseAsync(Guid characterId, string code)
+    {
+        var good = (await CatalogueAsync()).GetValueOrDefault(code) ?? throw AppException.NotFound("Good"); await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync();
+        if (await db.ExecuteAsync("UPDATE character_goods SET quantity = quantity - 1 WHERE character_id = @characterId AND good_code = @code AND quantity > 0", new { characterId, code }) == 0) throw AppException.Conflict("none_left", $"Bạn hết {good.Name.ToLowerInvariant()} rồi.");
+        double? energy = good.Energy == 0 ? null : (double)await JobService.ChangeStatAsync(db, characterId, "energy", good.Energy); await tx.CommitAsync(); return (good, energy);
+    }
+    /// <summary>A meal from one bag of groceries; good cooks make a better one.</summary>
+    public async Task<(double Skill, double Energy)> CookAsync(Guid characterId)
+    {
+        await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync();
+        if (await db.ExecuteAsync("UPDATE character_goods SET quantity = quantity - 1 WHERE character_id = @characterId AND good_code = @Groceries AND quantity > 0", new { characterId, Groceries }) == 0) throw AppException.Conflict("none_left", "Cần một túi thực phẩm. Siêu thị và tạp hóa có bán.");
+        var skill = (double)await JobService.ChangeStatAsync(db, characterId, "cooking", 0.4m); var energy = (double)await JobService.ChangeStatAsync(db, characterId, "energy", 15); await tx.CommitAsync(); return (skill, energy);
+    }
+}
+
+public static class GoodsEndpoints
+{
+    public static void MapGoods(this RouteGroupBuilder api)
+    {
+        api.MapGet("/characters/{id:guid}/bag", async (Guid id, GoodsService goods, NpgsqlDataSource source, HttpContext h) =>
+        {
+            await using (var db = await source.OpenConnectionAsync()) await CharacterService.EnsureOwnedAsync(db, h.User.UserId(), id); var bag = await goods.BagAsync(id);
+            return Reply.Ok((await goods.CatalogueAsync()).Values.Select(g => new { g.Code, g.Name, g.About, g.Kind, g.Price, g.Satiety, g.Hydration, g.Hygiene, g.Mood, g.Energy, g.Raw, g.InCafe, g.InShop, quantity = bag.GetValueOrDefault(g.Code) }));
+        });
+        api.MapPost("/characters/{id:guid}/bag", async (Guid id, BasketRequest r, GoodsService goods, WorldServer world, HttpContext h) => { await goods.BuyAsync(h.User.UserId(), id, r, world.RoomOf(id), h.Request.Headers["Idempotency-Key"].ToString(), h.Ip()); return Reply.Ok(null); });
+    }
+}

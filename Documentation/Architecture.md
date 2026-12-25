@@ -49,7 +49,10 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 - `Interior.cs` sinh đồ đạc, vật cản và chỗ làm việc của từng phòng; client chỉ dựng hình theo danh sách đó. Phòng nằm đúng trong chân đế công trình.
 - Người trong phòng và người ngoài phố là hai không gian: ngoài không thấy và không nghe được trong. Nhà của người chơi khác thì khóa cửa.
 - Ca làm nằm trong bộ nhớ server. Server kiểm tra người chơi đứng đúng chỗ và tự tính giờ từng việc. Tiền chỉ trả cho việc đã xong, một lần cho mỗi ca (mã ca là khóa chống lặp của sổ cái).
-- Rời phòng, mất mạng hay thoát game đều kết thúc ca và trả phần đã làm. Nếu tiến trình server bị tắt đột ngột, ca đang dở mất và không được trả.
+- `WorkTasks.cs` ra đề cho từng nghề và giữ đáp án. Client chỉ nhận câu hỏi và các lựa chọn (`{t:'task'}`), gửi số thứ tự đã chọn (`{t:'answer'}`); trả lời sai thì server cho biết phần nào đúng.
+- Người giao hàng đi ngoài phố: server chọn địa chỉ và giờ hẹn, và chỉ nhận hàng khi người chơi đứng trước đúng cửa.
+- `Needs.cs` là phép tính nhu cầu, không đọc database. Vòng mô phỏng trừ dần, báo client vài giây một lần và lưu cùng vị trí.
+- Rời phòng, mất mạng hay thoát game đều kết thúc ca và trả phần đã làm. Riêng ca giao hàng tiếp tục khi ra khỏi phòng. Nếu tiến trình server bị tắt đột ngột, ca đang dở mất và không được trả.
 
 ## Xây và sửa nhà
 
@@ -64,6 +67,7 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 - `Proposals.cs`: không ai đổi thành phố một mình. Đề xuất được kiểm tra như thể làm ngay, rồi chờ phiếu. Khi hết giờ, luật và ngân sách được kiểm tra lại trước khi làm.
 - `CityOffice.cs` là vòng lặp một giây: hoàn thành công trình tới hạn, đếm phiếu, qua ngày. Mỗi ngày nó làm nhiều nhất một việc, và ghi lý do bằng số liệu ngày đó. Đồng hồ này chỉ chạy khi có người chơi.
 - Bậc quyền: cư dân (bỏ phiếu) → chủ đầu tư (có đất) → nhà phát triển (xây xong 2 công trình, đầu tư 5.000 RC) → quản lý (vai trò moderator, admin).
+- `Lanes.cs` tìm cặp lô công tựa lưng nhau có thể mở đường. Đường xong thì `Footways` thêm lối đi và cư dân được tính lại đường đi. `TrafficFlow.cs` đo tốc độ xe trên từng đoạn cho bảng giao thông.
 - Lô khởi đầu, địa danh có tên và lô của cư dân được bảo vệ, không ai xây đè.
 - Rút ngắn thời gian để thử: `Tools/dev.ps1 start -BuildSeconds 20 -VoteSeconds 25 -DaySeconds 60`.
 

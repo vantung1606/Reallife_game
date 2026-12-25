@@ -1,7 +1,7 @@
 // The guided first days from the first step to the last, the way a newcomer plays them.
 // Usage: node Tools/tests/tutorial.mjs <screenshot-prefix> [chrome|msedge]
 import { play } from './player.mjs';
-const { p, check, shot, walk, rise, run } = await play(...process.argv.slice(2));
+const { p, check, shot, solve, walk, rise, run } = await play(...process.argv.slice(2));
 const quest = () => p.evaluate(() => { const q = window.realm.currentQuest; return { mission: q.mission, step: q.step, status: q.status, station: q.station, target: q.target }; });
 const at = (mission, step, timeout = 8000) => p.waitForFunction(([m, s]) => { const q = window.realm.currentQuest; return q.mission === m && q.step === s; }, [mission, step], { timeout });
 const app = async name => { if (!await p.locator('.phone').count()) await p.keyboard.press('KeyP'); else if (await p.locator('.phone .back').count()) await p.locator('.phone .back').click(); await p.locator('.app', { hasText: name }).click(); }, away = () => p.keyboard.press('KeyP');
@@ -18,7 +18,7 @@ await run(async () => {
   for (let k = 0; k < 12 && (await quest()).mission === 3; k++) { const who = await p.evaluate(() => { const g = window.realm, r = g.actors.resident(g.player.x, g.player.z, 90); return r && { x: r.x, z: r.z, near: !!g.near }; }); if (who?.near) { await p.keyboard.press('KeyT'); await p.waitForTimeout(900); } else if (who) await walk(who.x, who.z, 2.2); else await p.waitForTimeout(1500); }
   check('mission 3: the neighbourhood, asking the shopkeeper', (await quest()).mission === 4); await p.keyboard.press('Escape');
   await app('Việc làm'); await at(4, 2); await away(); await p.getByRole('button', { name: 'Vào ca' }).click(); await at(4, 3);
-  while ((await quest()).mission === 4) { const s = await p.evaluate(() => { const g = window.realm; return g.shift && { ...g.room.stations[g.shift.station], done: g.shift.done }; }); if (!s) { await p.waitForTimeout(300); continue; } await walk(s.x, s.z, 0.45); await p.keyboard.press('KeyE'); await p.waitForFunction(d => !window.realm.shift || window.realm.shift.done > d, s.done, { timeout: 20000 }); }
+  while ((await quest()).mission === 4) { const s = await p.evaluate(() => { const g = window.realm; return g.shift && { ...g.room.stations[g.shift.station], done: g.shift.done }; }); if (!s) { await p.waitForTimeout(300); continue; } await walk(s.x, s.z, 0.45); await p.keyboard.press('KeyE'); await solve(); await p.waitForFunction(d => !window.realm.shift || window.realm.shift.done > d, s.done, { timeout: 20000 }); }
   await p.waitForTimeout(800); await shot('paid'); check('mission 4: the first wage', await cash() > 660, String(await cash()));
   await p.locator('.cash').click(); await at(5, 1); await p.getByLabel('Số tiền').fill('50'); await p.locator('.pay .primary').click(); await at(5, 3); await away(); await ring(); await at(5, 4, 12000); await app('Ngân hàng'); await p.getByRole('tab', { name: 'Tiền mặt' }).click(); await at(6, 0); await p.waitForTimeout(500); await shot('ledger'); check('mission 5: the bank and a meal', true);
   await app('Hồ sơ'); await at(6, 1); await app('Bản đồ'); await p.getByPlaceholder(/Số nhà/).fill('Bệnh viện'); await p.locator('.phone .rows button').first().click(); await at(6, 2); await p.keyboard.press('Escape'); await p.keyboard.press('Digit1'); await at(7, 0); check('mission 6: a look at what one owns', true);

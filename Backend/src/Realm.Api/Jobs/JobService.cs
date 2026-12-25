@@ -5,7 +5,7 @@ using Realm.Domain;
 
 namespace Realm.Api.Jobs;
 
-public sealed record JobType { public string Code { get; init; } = ""; public string Title { get; init; } = ""; public long HourlyWage { get; init; } public int Tasks { get; init; } public int TaskSeconds { get; init; } public int EnergyCost { get; init; } public string? SkillKey { get; init; } }
+public sealed record JobType { public string Code { get; init; } = ""; public string Title { get; init; } = ""; public long HourlyWage { get; init; } public int Tasks { get; init; } public int TaskSeconds { get; init; } public int EnergyCost { get; init; } public string? SkillKey { get; init; } public int MinLevel { get; init; } = 1; public string About { get; init; } = ""; }
 /// <summary>A shift in progress. Lives in server memory; only finished work is paid.</summary>
 public sealed class Shift(Guid id, Guid employmentId, JobType job, int level, long wage, DateTimeOffset started)
 {
@@ -16,9 +16,15 @@ public sealed class Shift(Guid id, Guid employmentId, JobType job, int level, lo
     public long Wage { get; } = wage;
     public DateTimeOffset Started { get; } = started;
     public int Done;
+    /// <summary>Tasks that were right at the first attempt.</summary>
+    public int Good;
     public int Station = -1;
+    /// <summary>What has to be answered at the station now, and whether a wrong answer was given.</summary>
+    public WorkTask? Open; public bool Slipped;
+    /// <summary>The plot a parcel has to be brought to, when it should be there, and where the courier has been.</summary>
+    public int Target = -1; public DateTimeOffset Due; public List<int> Visited { get; } = [];
 }
-public sealed record Payslip(long Gross, long Tax, double Energy, int Level);
+public sealed record Payslip(long Gross, long Tax, double Energy, int Level, int Extra);
 
 /// <summary>Everything about work, food and rest that changes money or character stats.</summary>
 public sealed class JobService(NpgsqlDataSource source, TimeProvider time)
@@ -28,7 +34,7 @@ public sealed class JobService(NpgsqlDataSource source, TimeProvider time)
     public async Task<JobType?> FindAsync(string code)
     {
         await using var db = await source.OpenConnectionAsync();
-        return await db.QuerySingleOrDefaultAsync<JobType>("SELECT code, title, hourly_wage, tasks::int, task_seconds::int, energy_cost::int, skill_key FROM job_types WHERE code = @code", new { code });
+        return await db.QuerySingleOrDefaultAsync<JobType>("SELECT code, title, hourly_wage, tasks::int, task_seconds::int, energy_cost::int, skill_key, min_level::int, about FROM job_types WHERE code = @code", new { code });
     }
 
     /// <summary>True when the building belongs to another player, so its private rooms are closed to this one.</summary>
@@ -53,6 +59,7 @@ public sealed class JobService(NpgsqlDataSource source, TimeProvider time)
         var limit = await db.ExecuteScalarAsync<int>("SELECT (value #>> '{}')::int FROM system_configs WHERE key = 'max_shifts_per_day'");
         if (worked >= limit) throw AppException.Conflict("shift_limit", $"Hôm nay bạn đã làm đủ {limit} ca. Hãy quay lại vào ngày mai.");
         var level = ShiftPay.Level(await db.ExecuteScalarAsync<decimal>("SELECT value FROM character_stats WHERE character_id = @characterId AND stat_key = 'career_xp'", new { characterId }));
+        if (level < job.MinLevel) throw AppException.Conflict("level", $"{job.Title} cần bậc nghề {job.MinLevel}. Bạn đang ở bậc {level}.");
         var wage = ShiftPay.Wage(job.HourlyWage, level);
         var employment = await db.ExecuteScalarAsync<Guid>("""
             -- now() is when this transaction began, which can be before the contract it waited for; clock_timestamp() is not.
@@ -65,12 +72,13 @@ public sealed class JobService(NpgsqlDataSource source, TimeProvider time)
     }
 
     /// <summary>Pays for the finished tasks. Safe to call twice: the shift's id is the ledger's idempotency key.</summary>
-    public async Task<Payslip?> PayAsync(Guid userId, Guid characterId, Shift shift, double energy)
+    public async Task<Payslip?> PayAsync(Guid userId, Guid characterId, Shift shift, double energy, int feeling = 0)
     {
         var done = Math.Min(shift.Done, shift.Job.Tasks); if (done == 0) return null;
         await using var db = await source.OpenConnectionAsync();
         await using var tx = await db.BeginTransactionAsync();
-        var (gross, tax) = ShiftPay.For(shift.Wage, done, shift.Job.Tasks, energy < ShiftPay.Tired, await db.ExecuteScalarAsync<int>("SELECT rate_bps FROM taxes WHERE code = 'income'"));
+        var extra = ShiftPay.Care * Math.Min(shift.Good, done) / done + feeling;
+        var (gross, tax) = ShiftPay.For(shift.Wage, done, shift.Job.Tasks, energy < ShiftPay.Tired, await db.ExecuteScalarAsync<int>("SELECT rate_bps FROM taxes WHERE code = 'income'"), extra);
         if (await TransferAsync(db, userId, characterId, gross - tax, "salary", $"shift:{shift.Id}", $"Lương {shift.Job.Title.ToLowerInvariant()}, {done}/{shift.Job.Tasks} việc") is not { } ledger) return null;
         await db.ExecuteAsync("INSERT INTO salaries(employment_id, period_start, period_end, gross, tax, ledger_transaction_id) VALUES (@EmploymentId, @start, greatest(@end, @start + interval '1 second'), @gross, @tax, @ledger)",
             new { shift.EmploymentId, start = shift.Started, end = time.GetUtcNow(), gross, tax, ledger });
@@ -80,7 +88,7 @@ public sealed class JobService(NpgsqlDataSource source, TimeProvider time)
         var left = await ChangeStatAsync(db, characterId, "energy", -shift.Job.EnergyCost * part);
         var level = ShiftPay.Level(await db.ExecuteScalarAsync<decimal>("SELECT value FROM character_stats WHERE character_id = @characterId AND stat_key = 'career_xp'", new { characterId }));
         await tx.CommitAsync();
-        return new(gross, tax, (double)left, level);
+        return new(gross, tax, (double)left, level, extra);
     }
 
     public async Task<double> EatAsync(Guid userId, Guid characterId, Guid key)
@@ -100,7 +108,7 @@ public sealed class JobService(NpgsqlDataSource source, TimeProvider time)
         return (double)await ChangeStatAsync(db, characterId, "energy", (decimal)RestEnergy);
     }
 
-    private static Task<decimal> ChangeStatAsync(NpgsqlConnection db, Guid characterId, string key, decimal amount) => db.ExecuteScalarAsync<decimal>("""
+    internal static Task<decimal> ChangeStatAsync(NpgsqlConnection db, Guid characterId, string key, decimal amount) => db.ExecuteScalarAsync<decimal>("""
         UPDATE character_stats s SET value = least(d.max_value, greatest(d.min_value, s.value + @amount)), updated_at = now() FROM stat_definitions d
         WHERE s.character_id = @characterId AND s.stat_key = @key AND d.key = s.stat_key RETURNING s.value
         """, new { characterId, key, amount });

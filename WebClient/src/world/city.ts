@@ -9,7 +9,7 @@ import { Grass } from './grass';
 import { footprintAt, HOME_SHAPES } from './homes';
 import { KERB, StreetPlan } from './streets';
 import { SignalLights } from './traffic';
-import { buildJib, craneOf, PAVED, planting, stageOf } from './sites';
+import { avenue, buildJib, craneOf, laneArea, PAVED, planting, stageOf } from './sites';
 import { rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
 
 export interface Quality { detail: number; release: number; props: number; shadow: number; shadowRadius: number; pixelRatio: number }
@@ -68,7 +68,7 @@ export class City {
   /** Something else stands on a plot, or nothing does. True when anything changed. */
   showLot({ i, ...next }: LotState): boolean {
     const l = this.map.lots[i], key = JSON.stringify([next.kind, next.zone, next.building, next.grounds, next.site]); if (this.stages.get(`lot ${l.code}`) === key) return false; this.stages.set(`lot ${l.code}`, key);
-    const same = JSON.stringify(standing(l)) === JSON.stringify(standing({ ...l, ...next })) && !l.site === !next.site; Object.assign(l, next); if (same) return true; l.made = true;
+    const same = JSON.stringify(standing(l)) === JSON.stringify(standing({ ...l, ...next })) && !l.site === !next.site; Object.assign(l, next); if (same) return true; l.made = true; if (l.grounds?.style === 'lane') { const r = this.map.roads.find(q => q.name === l.street)!; l.mouth = Math.abs(r.z0 - (l.grounds.facing > 0 ? l.bounds.z1 : l.bounds.z0)) - r.width / 2; }
     const now = standing(l), id = this.farIds.get(l.code), n = this.near.get(l.code); if (n) this.drop(l.code, n); if (id !== undefined) { const old = this.far.getGeometryIdAt(id); this.far.deleteInstance(id); this.far.deleteGeometry(old); this.farIds.delete(l.code); } this.queue = this.queue.filter(q => q !== l); this.props.clear(l.code);
     const at = this.built.indexOf(l); if (!now) { if (at >= 0) this.built.splice(at, 1); } else { if (at < 0) this.built.push(l); this.place(l, this.shape(l, false).build()); }
     this.turnGround(l, now); this.crane(l); this.last.set(1e9, 0, 0); return true;
@@ -76,8 +76,8 @@ export class City {
   /** Grass, paths and trees of a plot that was rebuilt. */
   private turnGround(l: Lot, now: BuildingInfo | null) {
     const { lawns } = this.plan, f = now?.footprint; if (!now || !f) return; const b = l.bounds, cx = (f.x0 + f.x1) / 2, cz = (f.z0 + f.z1) / 2; this.props.clear(l.code, l.site ? { x0: f.x0 - 3, x1: f.x1 + 3, z0: f.z0 - 3, z1: f.z1 + 3 } : l.building ? { x0: f.x0 - 2, x1: f.x1 + 2, z0: f.z0 - 2, z1: f.z1 + 2 } : b);
-    if (now.style === 'industrial') lawns.cover(b); else { lawns.grow(b, KERB + 0.09); if (now.style !== 'garden' && now.style !== 'house') lawns.cover(now.facing > 0 ? { ...b, z0: f.z0 - PAVED } : { ...b, z1: f.z1 + PAVED }); } lawns.cover(l.site ? { x0: f.x0 - 1.6, x1: f.x1 + 1.6, z0: f.z0 - 1.6, z1: f.z1 + 1.6 } : l.building ? f : { x0: cx - 1.5, x1: cx + 1.5, z0: b.z0, z1: b.z1 });
-    if (l.grounds && !l.site) { const r = Math.min(f.x1 - f.x0, f.z1 - f.z0) * 0.24; lawns.cover({ x0: f.x0, x1: f.x1, z0: cz - 1.3, z1: cz + 1.3 }); lawns.cover({ x0: cx - r, x1: cx + r, z0: cz - r, z1: cz + r }); this.props.plant(l.code, planting(l.grounds)); } this.grass.renew();
+    if (now.style === 'industrial') lawns.cover(b); else { lawns.grow(b, KERB + 0.09); if (now.style !== 'garden' && now.style !== 'house' && now.style !== 'lane') lawns.cover(now.facing > 0 ? { ...b, z0: f.z0 - PAVED } : { ...b, z1: f.z1 + PAVED }); } lawns.cover(l.site ? { x0: f.x0 - 1.6, x1: f.x1 + 1.6, z0: f.z0 - 1.6, z1: f.z1 + 1.6 } : l.building ? f : { x0: cx - 1.5, x1: cx + 1.5, z0: b.z0, z1: b.z1 });
+    if (l.grounds?.style === 'lane' && !l.site) { const a = laneArea(l, l.grounds); lawns.cover(a); this.props.clear(l.code, a); this.props.plant(l.code, avenue(l.grounds)); } else if (l.grounds && !l.site) { const r = Math.min(f.x1 - f.x0, f.z1 - f.z0) * 0.24; lawns.cover({ x0: f.x0, x1: f.x1, z0: cz - 1.3, z1: cz + 1.3 }); lawns.cover({ x0: cx - r, x1: cx + r, z0: cz - r, z1: cz + r }); this.props.plant(l.code, planting(l.grounds)); } this.grass.renew();
   }
   /** The arm of the tower crane turns, so it is a thing of its own. */
   private crane(l: Lot) {

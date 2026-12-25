@@ -29,7 +29,7 @@ public sealed class Conversations(Realm.Api.Tutorials.TutorialService tutorial, 
             try
             {
                 var answer = await AnswerAsync(c, r, topic, x, z, online); c.Talking = false;   // before the answer leaves, so a quick next question is not lost
-                c.Send(new { t = "talk", id = n.Id, name = n.Name, text = answer.Text, @goto = answer.Goto, topics = Topics.Where(t => t.Id != topic).Select(t => new { id = t.Id, label = t.Label }) }); tutorial.Note(c, "talk");
+                Activities.Feel(c, c.Needs.Plus(mood: 3)); c.Send(new { t = "talk", id = n.Id, name = n.Name, text = answer.Text, @goto = answer.Goto, topics = Topics.Where(t => t.Id != topic).Select(t => new { id = t.Id, label = t.Label }) }); tutorial.Note(c, "talk");
             }
             catch (Exception e) { c.Talking = false; logger.LogError(e, "Conversation failed"); c.Send(new { t = "notice", text = "Có lỗi, hãy thử lại." }); }
         });

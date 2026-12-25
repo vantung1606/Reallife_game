@@ -78,13 +78,20 @@ public sealed class WorldMap
     public void Replace(int index, Lot lot)
     {
         foreach (var cell in solids.Keys) if (solids[cell].Any(s => s.Lot == index)) solids[cell] = [.. solids[cell].Where(s => s.Lot != index)];
-        Volatile.Write(ref lots[index], lot); if (Solid(lot) is { } f) Block(f, index); Volatile.Write(ref standing[index], Solid(lot) is not null);
+        Volatile.Write(ref lots[index], lot); passages = null; if (Solid(lot) is { } f) Block(f, index); Volatile.Write(ref standing[index], Solid(lot) is not null);
     }
     public const double SiteFence = 1.5;
     /// <summary>What nobody can walk through: the building, or the fence around the work.</summary>
     public static Rect? Solid(Lot lot) => lot.Site is { } s ? new(s.Plan.Footprint.X0 - SiteFence, s.Plan.Footprint.Z0 - SiteFence, s.Plan.Footprint.X1 + SiteFence, s.Plan.Footprint.Z1 + SiteFence) : lot.Building?.Footprint;
     /// <summary>1 when the street runs along the high-Z side of the plot, otherwise -1; and how wide that street is.</summary>
     public (int Facing, double Width) Street(Lot lot) { var road = Roads.First(r => r.Name == lot.Street); return (road.Z0 > lot.Bounds.Z0 ? 1 : -1, road.Width); }
+    private volatile Passage[]? passages;
+    /// <summary>Lanes that were opened between two streets. Both halves must be finished.</summary>
+    public IReadOnlyList<Passage> Passages(IReadOnlyList<Lot>? of = null)
+    {
+        if (of is null && passages is { } known) return known; var halves = (of ?? Lots).Where(l => l.Grounds is { Style: "lane" }).ToArray(); double Row(Lot l) => Roads.First(r => r.Name == l.Street).Z0;
+        Passage[] found = [.. from a in halves from b in halves let f = a.Grounds!.Footprint let g = b.Grounds!.Footprint where f.X0 == g.X0 && f.Z1 == g.Z0 select new Passage((f.X0 + f.X1) / 2, Row(a), Row(b))]; if (of is null) passages = found; return found;
+    }
     public int IndexOf(Guid parcelId) => indexes[parcelId];
     public bool Stands(int lot) => Volatile.Read(ref standing[lot]);
     /// <summary>A house of this level now stands on the plot. It grows to the back, so the gate, the fence and the drive stay where they are.</summary>

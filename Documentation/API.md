@@ -17,7 +17,9 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | PUT | `/characters/{id}/appearance` | |
 | GET, PUT | `/characters/{id}/wardrobe`, `/characters/{id}/outfits` | |
 | GET | `/characters/{id}/wallet?before=` | số dư và 50 bút toán gần nhất |
-| GET | `/characters/{id}/work` | danh sách nghề, bậc nghề, số ca đã làm hôm nay |
+| GET | `/characters/{id}/work` | danh sách nghề, bậc cần có, bậc nghề, số ca đã làm hôm nay |
+| GET | `/characters/{id}/bag` | mọi món hàng, giá, tác dụng và số đang mang |
+| POST | `/characters/{id}/bag` | `{items: [{code, quantity}], expectedTotal}`, cần `Idempotency-Key`; nhân vật phải đang đứng trong nơi bán |
 | GET | `/addresses/search?q=&owner=&page=&limit=` | không phân biệt dấu; `owner` chỉ tìm người cho phép công khai |
 | GET | `/characters/{id}/home` | nhà khởi đầu: lô đất, khu, cấp nhà, cổng, đồ đạc; `null` nếu chưa có |
 | GET | `/world/home-catalogue` | năm cấp nhà, đồ đạc và giá |
@@ -35,7 +37,8 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | GET | `/characters/{id}/estate/{parcel}` | giá đất, công trình, tiền thuê mỗi ngày và số đang chờ thu |
 | POST | `/characters/{id}/estate/{parcel}/build` | loại, chân đế, số tầng, `expectedPrice`; cần `Idempotency-Key`. Server tự kiểm tra luật và tính giá |
 | POST | `/characters/{id}/estate/{parcel}/rent` | thu tiền thuê, cần `Idempotency-Key` |
-| POST | `/city/proposals` | `kind`: `rezone`, `public` hoặc `service`; lệ phí 50 RC, cần `Idempotency-Key` |
+| GET | `/city/traffic` | số xe và tốc độ trung bình của từng đoạn phố |
+| POST | `/city/proposals` | `kind`: `rezone`, `public`, `service` hoặc `lane`; lệ phí 50 RC, cần `Idempotency-Key` |
 | POST | `/city/proposals/{id}/vote`, `/veto` | `{inFavour}`, mỗi tài khoản một phiếu; bác bỏ cần vai trò `moderator` hoặc `admin` |
 | GET | `/parcels/{id}`, `/parcels/{id}/history` | |
 | POST, DELETE | `/parcels/{id}/listings`, `/listings/{id}` | đăng bán, hủy đăng |

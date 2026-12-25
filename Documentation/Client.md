@@ -40,6 +40,11 @@ Server gửi kiểu nhà cho mọi lô trống, nhưng nhà chỉ được dựn
 
 Mỗi ứng dụng là một component trong khung điện thoại. Chỉ thêm biểu tượng khi ứng dụng đã làm được việc thật.
 
+## Việc làm, nhu cầu và túi đồ
+
+- `ui/task.tsx` là thẻ việc: chạm để chọn, đủ số món thì tự gửi. Sai thì phần đúng vẫn sáng. Đi khỏi chỗ làm thì thẻ đóng.
+- `ui/goods.tsx` gồm vạch nhu cầu trên màn hình, túi đồ và quầy bán hàng trong điện thoại. Phím I mở túi.
+
 ## Nội thất
 
 `furniture.ts` chứa mẫu đồ vật, `interior.ts` dựng tường, cửa sổ và va chạm của phòng. `RoomCollision` phải giống `Interior.Resolve` trên server. Xem nhanh một phòng khi phát triển: trang preview với `?room=<mã lô>&side=-1&hour=21`.

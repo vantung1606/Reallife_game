@@ -10,7 +10,7 @@ const FIRST = 4.2, STEEL = rgb(0x9aa3a8), YELLOW = rgb(0xe9b02c), EARTH = rgb(0x
 export interface Stage { phase: 'dig' | 'frame' | 'shell'; /** Floors that already stand. */ floors: number }
 export function stageOf(site: SiteInfo, now: number): Stage {
   const part = Math.min(1, Math.max(0, (now - site.start) / Math.max(1, site.end - site.start))), floors = site.plan.floors;
-  if (part < 0.12 || site.plan.style === 'garden') return { phase: 'dig', floors: 0 }; if (part >= 0.72) return { phase: 'shell', floors };
+  if (part < 0.12 || site.plan.style === 'garden' || site.plan.style === 'lane') return { phase: 'dig', floors: 0 }; if (part >= 0.72) return { phase: 'shell', floors };
   // At most ten steps, so that a tall building is not drawn anew all the time.
   const step = Math.max(1, Math.ceil(floors / 10)); return { phase: 'frame', floors: Math.min(floors, Math.ceil(Math.max(1, (part - 0.12) / 0.6 * floors) / step) * step) };
 }
@@ -21,7 +21,7 @@ const heightOf = (floors: number) => (floors ? FIRST + (floors - 1) * STOREY : 0
 /** The ground of a plot that was rebuilt; what was painted there at the founding of the city lies under it. */
 export function yard(b: Builder, r: Rect, style: string, depth: number) {
   const lay = (z0: number, y: number, surface: 'grass' | 'plaza' | 'concrete') => b.face([[r.x0, y, r.z1], [r.x1, y, r.z1], [r.x1, y, z0], [r.x0, y, z0]], SURFACE[surface], surface === 'grass' ? rgb(0xe6f0d8) : rgb(0xf4f4f4));
-  if (style === 'industrial') lay(r.z0, 0.09, 'concrete'); else { lay(r.z0, 0.09, 'grass'); if (style !== 'house' && style !== 'garden') lay(Math.max(r.z0, -depth / 2 - PAVED), 0.1, 'plaza'); }
+  if (style === 'industrial') lay(r.z0, 0.09, 'concrete'); else { lay(r.z0, 0.09, 'grass'); if (style !== 'house' && style !== 'garden' && style !== 'lane') lay(Math.max(r.z0, -depth / 2 - PAVED), 0.1, 'plaza'); }
 }
 /** How far the paving of a plot reaches behind the building; lawn follows. */
 export const PAVED = 3;
@@ -133,6 +133,29 @@ export function garden(b: Builder, i: BuildingInfo, front: number, near: boolean
   for (const [a, c] of [[-x, -1.9], [1.9, x]]) { hedge(a, c, z - 0.6, z); hedge(a, c, -z, -z + 0.6); } for (const s of [-1, 1]) for (const [a, c] of [[-z + 0.6, -1.7], [1.7, z - 0.6]]) hedge(s > 0 ? x - 0.6 : -x, s > 0 ? x : -x + 0.6, a, c);
   if (near) for (const s of [-1, 1]) for (const u of [-1, 1]) planter(b, s * 2.1, u * (r + 0.9), 0.1, 0.36, random);
   if (z - r > 7 && x > 11) { const px = x * 0.55, pz = -z + 4.4; b.box(px - 2.6, px + 2.6, 0.1, 0.4, pz - 2.1, pz + 2.1, SURFACE.tile, STONE); for (const u of [-2.3, 2.3]) for (const v of [-1.8, 1.8]) { b.column(px + u, pz + v, 0.4, 2.9, 0.11, SURFACE.oak, rgb(0x9b6a45), 10); } b.box(px - 2.5, px + 2.5, 2.9, 3.05, pz - 2, pz + 2, SURFACE.oak, rgb(0x9b6a45), 'ftblrk'); hipRoof(b, px - 3, px + 3, pz - 2.5, pz + 2.5, 3.05, 1.35, rgb(0xa14e35)); if (near) b.box(px - 1.9, px + 1.9, 0.75, 0.82, pz - 1.6, pz - 1.1, SURFACE.oak, rgb(0xc08a58), 'ftblrk'); }
+}
+/** Half of the width of a lane: roadway, gutter, pavement. */
+const LANE = { road: 3.7, gutter: 4, walk: 5.9 };
+/** What a lane covers in city coordinates, from the middle of the block to the kerb. */
+export function laneArea(lot: Lot, i: BuildingInfo): Rect { const f = i.footprint, m = lot.mouth ?? 0; return i.facing > 0 ? { ...f, z1: f.z1 + m } : { ...f, z0: f.z0 - m }; }
+/** Trees, lamps and benches along a lane. */
+export function avenue(i: BuildingInfo): Planting {
+  const f = i.footprint, cx = (f.x0 + f.x1) / 2, out: Planting = { trees: [], benches: [], lamps: [] }, length = f.z1 - f.z0, n = Math.max(1, Math.floor(length / 10));
+  for (let k = 0; k < n; k++) for (const s of [-1, 1]) { const z = f.z0 + (k + 0.5) * length / n, x = cx + s * 7.6; out.trees.push({ x, z, kind: i.seed % 3 }); if ((k + (s > 0 ? 1 : 0)) % 3 === 0) out.lamps.push({ x: cx + s * 6.4, z: z + length / n / 2 - 0.4, turn: s > 0 ? -Math.PI / 2 : Math.PI / 2 }); if ((k + (s > 0 ? 2 : 0)) % 4 === 1) out.benches.push({ x: cx + s * 6.5, z: z - 2.6, turn: s > 0 ? -Math.PI / 2 : Math.PI / 2 }); }
+  return out;
+}
+/** Half of a shared street: asphalt between paved gutters, pavements at the same height, and a ramp down to the street at +z. */
+export function lane(b: Builder, i: BuildingInfo, mouth: number, near: boolean) {
+  const z = (i.footprint.z1 - i.footprint.z0) / 2, Y = 0.1, low = 0.02, end = z + mouth, { road, gutter, walk } = LANE;
+  const strip = (x0: number, x1: number, up: number, surface: 'asphalt' | 'concrete' | 'sidewalk' | 'plaza', color: Rgb, from = -z, to = z) => { for (let a = from; a < to - 0.01; a += 12) { const c = Math.min(to, a + 12); b.face([[x0, Y + up, c], [x1, Y + up, c], [x1, Y + up, a], [x0, Y + up, a]], SURFACE[surface], color); } if (to === z && mouth > 0) b.face([[x0, low + up, end], [x1, low + up, end], [x1, Y + up, z], [x0, Y + up, z]], SURFACE[surface], color); };
+  const grey = rgb(0xdedede), light = rgb(0xf5efe4); strip(-road, road, 0.012, 'asphalt', grey); for (const s of [-1, 1]) { const [g0, g1] = s > 0 ? [road, gutter] : [-gutter, -road], [w0, w1] = s > 0 ? [gutter, walk] : [-walk, -gutter]; strip(g0, g1, 0.014, 'concrete', STONE); strip(w0, w1, 0.014, 'sidewalk', light); }
+  // The edges, so that the paving does not float over the lawn, and the ramp over the kerb.
+  for (const s of [-1, 1]) { const x = s * walk, a = s > 0 ? z : -z, c = -a; b.face([[x, 0, a], [x, 0, c], [x, Y + 0.014, c], [x, Y + 0.014, a]], SURFACE.concrete, STONE); } if (mouth > 0) b.face([[-road, -0.14, end + 0.8], [road, -0.14, end + 0.8], [road, low + 0.012, end], [-road, low + 0.012, end]], SURFACE.concrete, STONE);
+  // Where the lane begins: a band of setts, and a table that slows cars down in the middle.
+  strip(-road, road, 0.02, 'plaza', rgb(0xd9b99a), z - 2.6, z - 0.01); strip(-road, road, 0.02, 'plaza', rgb(0xd9b99a), -2.2, 2.2);
+  if (!near) return; for (let u = -z + 3; u < z - 1; u += 5) for (const s of [-1, 1]) { const x = s * (gutter + 0.22); b.column(x, u, Y, Y + 0.82, 0.075, SURFACE.metal, DARK, 10); b.lathe(x, u, [[0.09, Y + 0.7], [0.09, Y + 0.76], [0.05, Y + 0.86], [0.001, Y + 0.88]], 10, SURFACE.metal, STEEL); }
+  // The sign at the entrance: a shared street, 20 km/h.
+  const sx = walk - 0.25; b.column(sx, z - 1, Y, 2.9, 0.04, SURFACE.metal, STEEL, 10); b.box(sx - 0.36, sx + 0.36, 2, 2.75, z - 0.96, z - 0.93, SURFACE.plain, rgb(0x2867b2), 'ftblr'); b.box(sx - 0.3, sx + 0.3, 2.06, 2.69, z - 0.93, z - 0.925, SURFACE.plain, WHITE, 'f'); b.box(sx - 0.27, sx + 0.27, 2.09, 2.66, z - 0.925, z - 0.92, SURFACE.plain, rgb(0x2867b2), 'f'); b.box(sx - 0.17, sx - 0.09, 2.17, 2.45, z - 0.92, z - 0.915, SURFACE.plain, WHITE, 'f'); b.box(sx - 0.16, sx - 0.1, 2.48, 2.55, z - 0.92, z - 0.915, SURFACE.plain, WHITE, 'f'); b.box(sx - 0.02, sx + 0.22, 2.17, 2.3, z - 0.92, z - 0.915, SURFACE.plain, WHITE, 'f'); b.box(sx + 0.03, sx + 0.16, 2.3, 2.39, z - 0.92, z - 0.915, SURFACE.plain, WHITE, 'f');
 }
 /** Small flowers of one colour family over a bed. */
 function blooms(b: Builder, x: number, z: number, r: number, y: number, random: Random, count: number) {

@@ -38,6 +38,9 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
     private readonly ConcurrentQueue<Action> requests = new();
     private double sinceSave;
 
+    /// <summary>How busy every road is, measured while somebody plays.</summary>
+    public TrafficFlow Flow => flow ??= new(Traffic.Lanes);
+    private TrafficFlow? flow;
     public Traffic Traffic { get; } = new(map.Roads.Where(r => r.Width >= 10).Select(r => new TrafficRoad(r.X0, r.Z0, r.X1, r.Z1, r.Width)).ToArray(), VehicleCount, 2026);
     public IReadOnlyCollection<OwnedCar> Cars => cars.Values;
     /// <summary>Everyone on foot in the open city, as of the last step.</summary>

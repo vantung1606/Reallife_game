@@ -3,7 +3,7 @@ import { cottageYard } from './cottage';
 import { home } from './homes';
 import { SURFACE, type Surface } from './material';
 import { curtain, DARK, edges, flatRoof, FRAME, pane, pick, planter, RAIL, rectangle, roofPlant, rounded, shopfront, shrub, STONE, STOREY, wall, WHITE, type Point, type Random, type WallStyle, hipRoof } from './facade';
-import { buildSite, garden, localBounds, yard, type Stage } from './sites';
+import { buildSite, garden, lane, localBounds, yard, type Stage } from './sites';
 import { mix, randomFrom, rgb, standing, type Lot, type Rgb } from './types';
 
 /** near = full detail, built only around the player; far = the same shape with windows computed in the shader. */
@@ -167,6 +167,7 @@ export function buildLot(lot: Lot, near: boolean, stage?: Stage): Builder {
     case 'hospital': ribbon(s, { color: rgb(0xf3f4f2), accent: rgb(0x4aa0a8), glazed: false, canopy: 'cross' }); break; case 'school': ribbon(s, { color: rgb(0xf1dc9a), accent: rgb(0xb8543a), glazed: false, canopy: 'flag' }); break; case 'mall': ribbon(s, { color: rgb(0xe6e2da), accent: rgb(0x8c2f3e), glazed: true, canopy: '' }); break;
     case 'cottage': home(b, i, near, s.random); if (near) cottageYard(b, lot, randomFrom(i.seed + 9)); return b;
     case 'garden': { const whole = localBounds(lot, i); yard(b, whole, i.style, d); garden(b, i, whole.z1, near, s.random); return b; }
+    case 'lane': yard(b, { ...localBounds(lot, i) }, i.style, d); lane(b, i, lot.mouth ?? 0, near); return b;
     default: throw new Error(`Unknown building style ${i.style}`);
   }
   if (lot.made) { const whole = localBounds(lot, i); yard(b, whole, i.style, d); if (i.style === 'house') { const c = Math.max(whole.x0 + 3.5, -w * 0.17); b.face([[c - 1.3, 0.115, whole.z1], [c + 1.3, 0.115, whole.z1], [c + 1.3, 0.115, d / 2 - 3], [c - 1.3, 0.115, d / 2 - 3]], SURFACE.plaza, rgb(0xffffff)); } }

@@ -67,6 +67,22 @@ public sealed partial class WorkTests
     }
 
     [Fact]
+    public async Task A_new_lane_opens_when_people_agree()
+    {
+        var (p, c, _) = await LandlordAsync("R1", "house"); var user = await RealmFixture.ScalarAsync<Guid>("SELECT user_id FROM characters WHERE id = $1", c); await SqlAsync($"INSERT INTO user_roles(user_id, role_code) VALUES ('{user}', 'moderator') ON CONFLICT DO NOTHING"); Set("Realm:VoteSeconds", "2"); Set("Realm:BuildSeconds", "1");
+        var home = Map.Lots.First(l => l.Kind == "home"); await PostAsync(p, "/city/proposals", new { characterId = c, kind = "lane", parcelId = home.ParcelId }).FailsAsync(409, "land_rule"); LanePlan? lane = null;
+        await using (var db = await Get<Npgsql.NpgsqlDataSource>().OpenConnectionAsync()) foreach (var l in Map.Lots.Where(l => l.Zone == "R1")) if ((lane = (await Proposals.LaneAsync(db, Map, l)).Lane) is not null) break; Assert.NotNull(lane);
+        var estate = await p.Http.GetAsync($"/api/v1/characters/{c}/estate/{lane.South.ParcelId}").DataAsync(); Assert.Equal(lane.Cost, estate.GetProperty("lane").GetProperty("cost").GetInt64()); var land = estate.GetProperty("land").GetInt64(); var residents = Get<WorldServer>().Residents; Assert.Empty(Map.Passages());
+        var id = (await PostAsync(p, "/city/proposals", new { characterId = c, kind = "lane", parcelId = lane.South.ParcelId }).DataAsync(201)).GetProperty("id").GetGuid(); await SqlAsync($"UPDATE city_proposals SET residents_yes = 15 WHERE id = '{id}'");
+        await UntilAsync(() => Map.Passages().Count == 1, "The lane was not opened."); Assert.Equal((lane.X, lane.Z0, lane.Z1), (Map.Passages()[0].X, Map.Passages()[0].Z0, Map.Passages()[0].Z1));
+        // Nothing is in the way from one street to the other, people on foot know the lane, and the land beside it is worth more.
+        for (var z = lane.Z0; z <= lane.Z1; z += 0.5) Assert.Equal((lane.X, z), Map.Resolve(lane.X, z, 1.2)); var ways = residents.Population.Ways; var way = ways.Route(ways.At(lane.X, lane.Z0 + 20, -1), ways.At(lane.X, lane.Z1 - 20, 1)); Assert.True(Realm.Domain.Stroll.Length(way) < lane.Length + 40);
+        Assert.True((await p.Http.GetAsync($"/api/v1/characters/{c}/estate/{lane.South.ParcelId}").DataAsync()).GetProperty("land").GetInt64() > land); Assert.All(residents.All, r => Assert.NotNull(Map.Lots[r.Life.Home].Building));
+        await PostAsync(p, "/city/proposals", new { characterId = c, kind = "public", parcelId = lane.North.ParcelId, building = new { type = "park", floors = 0, x0 = 0, z0 = 0, x1 = 1, z1 = 1 } }).FailsAsync(409, "protected"); Assert.Equal(0, await RealmFixture.ScalarAsync<int>("SELECT count(*)::int FROM property_listings WHERE parcel_id = $1 AND status = 'active'", lane.North.ParcelId));
+        Assert.Single((await WorldMap.LoadAsync(Get<Npgsql.NpgsqlDataSource>())).Passages()); var flow = await p.Http.GetAsync("/api/v1/city/traffic").DataAsync(); Assert.True(flow.GetArrayLength() > 40); Assert.Equal(0m, await RealmFixture.ScalarAsync<decimal>("SELECT sum(balance) FROM ledger_accounts")); Set("Realm:VoteSeconds", "1200");
+    }
+
+    [Fact]
     public async Task Days_pass_and_the_city_builds_where_people_need_it()
     {
         var office = Get<CityOffice>(); await office.Ready; var state = Get<CityState>(); Set("Realm:BuildSeconds", "0"); Set("Realm:VoteSeconds", "0.01"); var p = await realm.RegisterAsync(); var c = await RealmFixture.CreateCharacterAsync(p); var day = state.Day; const string finished = "SELECT count(*)::int FROM developments WHERE finished_at IS NOT NULL"; var before = await RealmFixture.ScalarAsync<int>(finished);

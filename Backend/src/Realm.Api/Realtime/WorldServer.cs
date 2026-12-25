@@ -47,6 +47,9 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     /// <summary>The free spot in front of the seat, from which the first step after sitting starts.</summary>
     public (double X, double Z)? Rise;
     public double Energy = 100;
+    /// <summary>Changed by the simulation loop only, saved with the position.</summary>
+    public Needs Needs = Needs.Fresh;
+    internal double NeedsTold;
     // Used by the simulation loop only, except for the queues.
     public Interior? Room;
     public bool OwnsRoom, Busy;
@@ -97,7 +100,7 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
         if (clients.Count >= MaxClients && !clients.ContainsKey(client.UserId)) return false;
         // One live connection per account: a new one replaces the old.
         clients.AddOrUpdate(client.UserId, client, (_, old) => { old.Send(new { t = "bye", reason = "replaced" }); old.Outbox.Writer.TryComplete(); return client; });
-        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }), homes = homes.All.Select(h => h.Message()), now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lots = map.Lots.Select((l, i) => (l, i)).Where(p => !p.l.Starter && !ReferenceEquals(p.l, map.Founded[p.i])).Select(p => LotMessage(p.i)) });
+        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), needs = client.Needs.Values.Select(v => Math.Round(v, 1)), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }), homes = homes.All.Select(h => h.Message()), now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lots = map.Lots.Select((l, i) => (l, i)).Where(p => !p.l.Starter && !ReferenceEquals(p.l, map.Founded[p.i])).Select(p => LotMessage(p.i)) });
         return true;
     }
 
@@ -140,14 +143,14 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
             try
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart();
-                foreach (var c in clients.Values) { activities.Tick(c, dt); Talk(c); Move(c, dt); }
+                foreach (var c in clients.Values) { activities.Tick(c, dt); Talk(c); Move(c, dt); Feel(c, dt); }
                 garage.Tick(dt);
                 if (!clients.IsEmpty)
                 {
                     var minute = CityClock.Minute(DateTimeOffset.UtcNow); var onFoot = clients.Values.Where(c => c.Car is null).Select(c => c.Actor).ToArray();
                     residents.Tick(dt, minute, onFoot);
                     garage.People = onFoot.Where(a => a.Space == 0).Concat(residents.Outdoors).Select(OnFoot).ToArray();
-                    traffic.Step(dt, minute, garage.People);
+                    traffic.Step(dt, minute, garage.People); garage.Flow.Watch(dt);
                     foreach (var v in traffic.Horns) Honk(v.X, v.Z);
                 }
                 else residents.Sleep(dt);
@@ -160,6 +163,11 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken) { await base.StopAsync(cancellationToken); await garage.SaveAllAsync(); }
+    /// <summary>The kind of room a character is in, or null in the open city.</summary>
+    public string? RoomOf(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId)?.Room?.Style;
+    private const double TellNeedsEvery = 20;
+    /// <summary>Time makes people hungry; the screen is told now and then.</summary>
+    private static void Feel(Client c, double dt) { c.Needs = c.Needs.After(dt / 3600); if ((c.NeedsTold += dt) >= TellNeedsEvery) { c.NeedsTold = 0; Activities.TellNeeds(c); } }
     private void Honk(double x, double z) { foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - x) + Math.Abs(c.Actor.Z - z) < HornDistance) c.Send(new { t = "horn", x = Math.Round(x, 1), z = Math.Round(z, 1) }); }
     /// <summary>Where a player is in the open city, or the door of the building they are in.</summary>
     public (double X, double Z)? WhereIs(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is { } c ? c.Actor.Space == 0 ? (c.Actor.X, c.Actor.Z) : (c.DoorX, c.DoorZ) : null;
@@ -224,6 +232,7 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
         try
         {
             await using var db = await source.OpenConnectionAsync();
+            foreach (var c in list) await db.ExecuteAsync("UPDATE character_stats s SET value = v.value, updated_at = now() FROM unnest(@keys, @values) AS v(key, value) WHERE s.character_id = @CharacterId AND s.stat_key = v.key", new { keys = Needs.Keys, values = c.Needs.Values.Select(v => Math.Round((decimal)v, 2)).ToArray(), c.CharacterId });
             foreach (var c in list) await db.ExecuteAsync("UPDATE characters SET last_x = @X, last_z = @Z WHERE id = @CharacterId", c.Actor.Space == 0 ? c.Car is { } car && garage.Beside(c, car) is var at ? new { at.X, at.Z, c.CharacterId } : new { c.Actor.X, c.Actor.Z, c.CharacterId } : new { X = c.DoorX, Z = c.DoorZ, c.CharacterId });
         }
         catch (Exception e) { logger.LogError(e, "Positions could not be saved"); }

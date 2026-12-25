@@ -5,7 +5,7 @@ namespace Realm.Api.World;
 
 /// <summary>A piece of furniture in world coordinates; Turn counts quarter turns.</summary>
 public sealed record Furniture(string Kind, double X, double Z, int Turn, int Color = 0);
-/// <summary>A spot where a player can do something. Action: work, eat, rest, sit, light, wardrobe, up or down.</summary>
+/// <summary>A spot where a player can do something. Action: work, eat, rest, sit, light, wardrobe, wash, drink, cook, watch, read, up or down.</summary>
 public sealed record Station(int Id, string Action, double X, double Z, double Yaw, string Label);
 
 /// <summary>The ground floor of one building. The server owns the layout, uses it for collision and sends it to the player who enters.</summary>
@@ -52,7 +52,7 @@ public sealed class Interior(string style, string name, string? job, bool isPriv
     {
         foreach (var i in list)
         {
-            var (action, label) = i.Kind switch { "singlebed" or "bed" => ("rest", "Nằm nghỉ"), "chair" or "sofa" or "bench" => ("sit", "Ngồi xuống"), "wardrobe" => ("wardrobe", "Mở tủ quần áo"), _ => ("", "") }; if (action == "") continue;
+            var (action, label) = i.Kind switch { "singlebed" or "bed" => ("rest", "Nằm nghỉ"), "chair" or "sofa" or "bench" => ("sit", "Ngồi xuống"), "wardrobe" => ("wardrobe", "Mở tủ quần áo"), "shower" => ("wash", "Tắm"), "fridge" => ("drink", "Uống nước"), "kitchen" => ("cook", "Nấu ăn"), "tv" => ("watch", "Xem tivi"), "shelf" => ("read", "Đọc sách"), _ => ("", "") }; if (action == "") continue;
             var (w, d) = Sizes[i.Kind]; const double reach = 0.42;
             // In front of the piece where possible, otherwise beside it: whichever place is free.
             (double U, double V, int Look)[] spots = action == "rest" ? [(w / 2 + reach, 0.1, 3), (-w / 2 - reach, 0.1, 1), (0, d / 2 + reach, 2)] : [(0, d / 2 + reach, 2), (w / 2 + reach, 0, 3), (-w / 2 - reach, 0, 1)];

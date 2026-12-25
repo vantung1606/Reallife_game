@@ -10,7 +10,7 @@ public sealed class CityState(NpgsqlDataSource source, WorldMap map, IConfigurat
 {
     /// <summary>Seconds of real time in one city day.</summary>
     public double DaySeconds => settings.GetValue<double?>("Realm:CityDaySeconds") ?? 1440 / CityClock.Rate;
-    private const double Slack = 1.12;
+    private const double Slack = 1.12, LaneReach = 120, LaneWorth = 1.06;
     private Guid[] ids = []; private int[] population = []; private Dictionary<string, int>[] levels = [];
     private Dictionary<string, int> value = [];
     public int Day { get; private set; }
@@ -65,8 +65,8 @@ public sealed class CityState(NpgsqlDataSource source, WorldMap map, IConfigurat
         var open = stocks.Sum(s => s.School) / 2; return [.. stocks.Select((s, w) => WardModel.Report(population[w], s with { School = s.School / 2 + open * population[w] / all }, levels[w], hospital))];
     }
     public double Employment(WardReport[] reports) => WardModel.Employment(reports.Sum(r => r.Stock.Jobs), Population);
-    /// <summary>Price of the bare land today, in cents.</summary>
-    public long LandValue(long reference, Lot lot, string foundedAs, WardReport r) => (long)(reference * r.Value * value.GetValueOrDefault(lot.Zone, 100) / Math.Max(1, value.GetValueOrDefault(foundedAs, 100)));
+    /// <summary>Price of the bare land today, in cents. A lane close by makes a plot easier to reach.</summary>
+    public long LandValue(long reference, Lot lot, string foundedAs, WardReport r) => (long)(reference * r.Value * (map.Passages().Any(p => lot.Bounds.Z1 > p.Z0 && lot.Bounds.Z0 < p.Z1 && Math.Abs((lot.Bounds.X0 + lot.Bounds.X1) / 2 - p.X) < LaneReach) ? LaneWorth : 1) * value.GetValueOrDefault(lot.Zone, 100) / Math.Max(1, value.GetValueOrDefault(foundedAs, 100)));
 
     /// <summary>Which networks of the ward cannot carry another building; null when all can.</summary>
     public string? Shortage(Lot lot, BuildingType type, Ground area, int floors)

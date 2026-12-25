@@ -36,7 +36,7 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
     {
         var type = BuildingType.Of(r.TypeCode)!; var plan = new Building(type.Style, new(r.X0, r.Z0, r.X1, r.Z1), r.Floors, BuildingPlan.Seed(r.Id.ToString()), map.Street(lot).Facing);
         if (r.FinishedAt is null) return lot with { Building = null, Grounds = null, Site = new(r.TypeCode, plan, Ms(r.StartedAt), Ms(r.EndsAt)) };
-        return type.Style == "garden" ? lot with { Building = null, Site = null, Grounds = plan, Kind = type.Kind } : lot with { Building = plan, Site = null, Grounds = null, Kind = type.Kind };
+        return type.Style is "garden" or "lane" ? lot with { Building = null, Site = null, Grounds = plan, Kind = type.Kind } : lot with { Building = plan, Site = null, Grounds = null, Kind = type.Kind };
     }
     private static long Ms(DateTime at) => new DateTimeOffset(DateTime.SpecifyKind(at, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
 
@@ -45,7 +45,7 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
 
     public Plot PlotOf(Lot lot) { var b = lot.Bounds; var (facing, width) = map.Street(lot); return new(new(b.X0, b.Z0, b.X1, b.Z1), facing, width); }
     /// <summary>Plots with a public place, a player's first home or a lake view for everybody are not building land.</summary>
-    public static bool Protected(Lot lot) => lot.Name is not null || lot.Kind is "park" or "parking" or "home" || lot.Starter;
+    public static bool Protected(Lot lot) => lot.Name is not null || lot.Kind is "park" or "parking" or "home" or "lane" || lot.Starter;
 
     public static string Explain(string problem, ZoneRule zone) => problem switch
     {
@@ -106,6 +106,25 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
             catch (Exception e) when (e is not OperationCanceledException) { logger.LogError(e, "Building on {Parcel} could not be finished", due.ParcelId); }
     }
 
+    private static bool Lane(Lot lot) => lot.Grounds is { Style: "lane" };
+    /// <summary>Work begins on both halves of a new lane. The caller pays and commits, then calls OpenAsync for both plots.</summary>
+    public async Task StartLaneAsync(NpgsqlConnection db, LanePlan lane, string reason)
+    {
+        var seconds = settings.GetValue<double?>("Realm:BuildSeconds") ?? LandRules.Minutes(lane.NorthPart, 1) * 120;
+        foreach (var (lot, part) in new[] { (lane.North, lane.NorthPart), (lane.South, lane.SouthPart) })
+        {
+            if (Protected(lot)) throw AppException.Conflict("protected", "Đường phải đi qua một lô đất được bảo vệ."); if (lot.Site is not null) throw AppException.Conflict("already_building", "Một trong hai lô đất đang được xây.");
+            try
+            {
+                await db.ExecuteAsync("INSERT INTO developments(parcel_id, type_code, floors, footprint, price, reason, ends_at) VALUES (@ParcelId, @Code, 0, box(point(@X0, @Z0), point(@X1, @Z1)), @price, @reason, now() + make_interval(secs => @seconds))",
+                    new { lot.ParcelId, BuildingType.Lane.Code, part.X0, part.Z0, part.X1, part.Z1, price = lane.Cost / 2, reason, seconds });
+            }
+            catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation) { throw AppException.Conflict("already_building", "Một trong hai lô đất đang được xây."); }
+            // A street is not for sale.
+            await db.ExecuteAsync("UPDATE property_listings SET status = 'cancelled', closed_at = now() WHERE parcel_id = @ParcelId AND status = 'active'", new { lot.ParcelId });
+        }
+    }
+
     public Task RezoneAsync(Guid parcelId, string zone) => ChangeAsync(parcelId, lot => lot with { Zone = zone });
 
     /// <summary>Changes one plot for everybody at once: map, people, rooms, cars and screens. What people will do next is worked out before the simulation is touched.</summary>
@@ -114,7 +133,7 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
         await changing.WaitAsync();
         try
         {
-            var index = map.IndexOf(parcelId); var old = map.Lots[index]; var next = change(old); var stands = old.Building != next.Building; Lot[] lots = [.. map.Lots]; lots[index] = next;
+            var index = map.IndexOf(parcelId); var old = map.Lots[index]; var next = change(old); var stands = old.Building != next.Building || Lane(old) != Lane(next); Lot[] lots = [.. map.Lots]; lots[index] = next;
             var (city, lives) = stands ? await Task.Run(() => world.Residents.Imagine(lots)) : (world.Residents.Population, new Dictionary<int, Residents.Life>());
             await garage.Ask(() =>
             {

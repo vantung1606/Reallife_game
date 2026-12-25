@@ -24,9 +24,10 @@ public sealed class Population
     private readonly int[] cottages, houses, flats, dwellings, workplaces, posts, cafes, shops, parks;
     private readonly (int Lot, double Share)[] added;
 
-    public Population(WorldMap map) : this(map, [.. map.Lots], new Footways(map.Roads.Select(r => new TrafficRoad(r.X0, r.Z0, r.X1, r.Z1, r.Width)).ToList())) { }
-    /// <summary>The same streets with other buildings along them.</summary>
-    public Population With(Lot[] next) => new(map, next, ways);
+    public Population(WorldMap map) : this(map, [.. map.Lots], Paths(map, map.Lots)) { }
+    private static Footways Paths(WorldMap map, IReadOnlyList<Lot> lots) => new(map.Roads.Select(r => new TrafficRoad(r.X0, r.Z0, r.X1, r.Z1, r.Width)).ToList(), map.Passages(lots));
+    /// <summary>The city with something else on some plots, and with the lanes that were opened there.</summary>
+    public Population With(Lot[] next) => new(map, next, map.Passages(next).SequenceEqual(map.Passages(lots)) ? ways : Paths(map, next));
     private Population(WorldMap map, Lot[] lots, Footways ways)
     {
         (this.map, this.lots, this.ways) = (map, lots, ways); var founded = map.Founded;
