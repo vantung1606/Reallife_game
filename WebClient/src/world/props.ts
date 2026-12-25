@@ -6,7 +6,8 @@ import { DARK, planter, RAIL, STONE } from './facade';
 import { SURFACE } from './material';
 import { nightLight, paintLamps, type Spill } from './night';
 import { parkGate, type StreetPlan } from './streets';
-import { MAIN_WIDTH, mix, randomFrom, rgb, type WorldMap } from './types';
+import type { Planting } from './sites';
+import { MAIN_WIDTH, mix, randomFrom, rgb, type Rect, type WorldMap } from './types';
 
 function lamp(): Builder {
   const b = new Builder(), c = rgb(0x4b5258), path: V3[] = [[0, 0.5, 0], [0, 7.2, 0]]; for (let k = 1; k <= 6; k++) { const q = k / 6 * 1.4; path.push([0, 7.2 + Math.sin(q) * 1.1, (1 - Math.cos(q)) * 1.6]); }
@@ -33,8 +34,9 @@ function busStop(): Builder {
   b.box(-1.85, 1.85, 0.25, 2.3, -0.62, -0.6, SURFACE.glass, rgb(0x5d7a83), 'fk'); b.box(-1.4, 1.4, 0.44, 0.5, -0.45, -0.05, SURFACE.wood, rgb(0xc08a58), 'ftblrk'); for (const x of [-1.2, 1.2]) b.box(x - 0.03, x + 0.03, 0, 0.44, -0.4, -0.1, SURFACE.metal, DARK); b.block(FLAT, -2, 2, 2.55, 2.85, 0.8, 0.9, SURFACE.plain, rgb(0x1f5f7a), 'ftblrk'); return b;
 }
 
-const PALM = 3;
-interface Kind { /** Shapes from the closest view to the most distant one, and how far each is used. */ levels: [BufferGeometry, Material][][]; reach: number[]; places: { x: number; z: number; turn: number; scale: number }[]; shadow: boolean }
+/** Room for trees and benches of gardens that are laid out while the game is open. */
+const PALM = 3, SPARE = 400;
+interface Kind { /** Shapes from the closest view to the most distant one, and how far each is used. */ levels: [BufferGeometry, Material][][]; reach: number[]; places: { x: number; z: number; turn: number; scale: number; /** The garden it was planted for. */ of?: string }[]; shadow: boolean }
 /** Street furniture and trees: each kind is drawn with instancing, only near the viewer, simpler when distant. */
 export class Props {
   readonly object = new Group(); readonly signals: { x: number; z: number; turn: number; node: { x: number; z: number }; eastWest: boolean }[] = [];
@@ -61,7 +63,7 @@ export class Props {
     // Gardens between the rows of lots.
     for (const k of plan.blocks) for (let x = k.x0 + 16; x < k.x1 - 14; x += 13) for (let z = k.z0 + 20; z < k.z1 - 18; z += 13) { const px = x + (random() - 0.5) * 9, pz = z + (random() - 0.5) * 9; if (random() < 0.42 && !map.lots.some(l => px > l.bounds.x0 - 2.5 && px < l.bounds.x1 + 2.5 && pz > l.bounds.z0 - 2.5 && pz < l.bounds.z1 + 2.5)) plant(Math.floor(random() * 3), px, pz, false); }
     this.light(map, lamps);
-    const matrixCount = (k: Kind) => k.places.length;
+    const matrixCount = (k: Kind) => k.places.length + SPARE; [this.trees, this.benches, this.lamps] = [trees, benches, lamps];
     for (const k of this.kinds) for (const [i, set] of k.levels.entries()) k.meshes[i] = set.map(([g, m]) => { const mesh = new InstancedMesh(g, m, Math.max(1, matrixCount(k))); mesh.count = 0; mesh.castShadow = k.shadow && i < 2; mesh.receiveShadow = true; mesh.frustumCulled = false; this.object.add(mesh); return mesh; });
   }
   /** Light pools on the ground, shop light on the pavement, and a soft halo around every bulb. */
@@ -74,6 +76,10 @@ export class Props {
     const map2 = new CanvasTexture(c); map2.colorSpace = SRGBColorSpace; const shape = new BufferGeometry(); shape.setAttribute('position', new BufferAttribute(new Float32Array(bulbs.flatMap(b => [b.x, HEIGHT, b.z])), 3));
     this.halo = new Points(shape, new PointsMaterial({ map: map2, size: 3.4, transparent: true, depthWrite: false, blending: AdditiveBlending })); this.halo.frustumCulled = false; this.object.add(this.halo);
   }
+  private readonly trees: Kind['places'][]; private readonly benches: Kind['places']; private readonly lamps: Kind['places'];
+  plant(of: string, p: Planting) { for (const t of p.trees) this.trees[t.kind].push({ x: t.x, z: t.z, turn: (t.x * 7 + t.z) % 6, scale: 0.7 + (t.x * 13 + t.z * 7) % 1 * 0.3, of }); for (const q of p.benches) this.benches.push({ ...q, scale: 1, of }); for (const q of p.lamps) this.lamps.push({ ...q, scale: 0.62, of }); }
+  /** Takes away what was planted for a garden, or everything that stands inside an area. */
+  clear(of: string, area?: Rect) { for (const k of this.kinds) for (let i = k.places.length - 1; i >= 0; i--) { const p = k.places[i]; if (p.of === of || (area && p.x > area.x0 && p.x < area.x1 && p.z > area.z0 && p.z < area.z1)) k.places.splice(i, 1); } }
   tick(time: number) { this.time.value = time; const n = nightLight.night.value; this.halo.visible = n > 0.02; this.halo.material.opacity = n * 0.8; }
   /** Chooses what is drawn around a point. wide = looking at the city from above. */
   select(x: number, z: number, height: (x: number, z: number) => number, wide: boolean) {

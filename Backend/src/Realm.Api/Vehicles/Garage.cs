@@ -62,6 +62,12 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
         return answer.Task.WaitAsync(TimeSpan.FromSeconds(5));
     }
     public Task AddAsync(int number, Guid id, Guid owner, Lot? home, string model, int color, Spot at) => Ask(() => { Put(Make(number, id, owner, home, model, color, at, true)); Refresh(); return true; });
+    /// <summary>Building work starts here: parked cars go home.</summary>
+    public void Clear(Rect? ground)
+    {
+        if (ground is not { } g) return;
+        foreach (var car in cars.Values) if (car.Body.X > g.X0 - 2.6 && car.Body.X < g.X1 + 2.6 && car.Body.Z > g.Z0 - 2.6 && car.Body.Z < g.Z1 + 2.6) PutDown(car, HomeSpot(car.Home, car.Body.Model, car.Id));
+    }
     public OwnedCar? Of(Guid owner) => cars.GetValueOrDefault(owner);
     public void Remove(Guid owner) { if (Of(owner) is { } car) { Empty(car); cars.Remove(owner); Refresh(); } }
     public void PutDown(OwnedCar car, Spot at) { Empty(car); (car.Body.X, car.Body.Z, car.Body.Yaw, car.Body.Speed, car.Body.Steer, car.Idle, car.Unsaved) = (at.X, at.Z, at.Yaw, 0, 0, 0, true); Refresh(); }

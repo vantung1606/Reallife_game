@@ -16,7 +16,6 @@ public sealed record Activity(double Seconds, Action Finish);
 public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, TutorialService tutorial, Garage garage, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
-    private readonly Dictionary<Guid, (Lot Lot, int Space)> places = map.Lots.Select((l, i) => (l, i + 1)).Where(p => p.l.Building is not null).ToDictionary(p => p.l.ParcelId, p => p);
     /// <summary>The space of a building is its lot's number plus one; each floor above adds this much.</summary>
     private const int Storey = 10_000;
     private readonly ConcurrentDictionary<int, Interior> rooms = new(); private readonly ConcurrentDictionary<int, HomeDesign> designs = new();
@@ -29,7 +28,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     public static int LotOf(int space) => (space - 1) % Storey;
 
     public Interior Room(int space) => rooms.TryGetValue(space, out var room) ? room : rooms[space] = InteriorPlan.For(map.Lots[LotOf(space)], designs.GetValueOrDefault(LotOf(space)), (space - 1) / Storey);
-    public int SpaceOf(Lot lot) => places[lot.ParcelId].Space;
+    public int SpaceOf(Lot lot) => map.IndexOf(lot.ParcelId) + 1;
 
     public void Tick(Client c, double dt)
     {
@@ -125,6 +124,8 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void Show(Client c, Interior room, bool again) => c.Send(new { t = "room", x = c.Actor.X, z = c.Actor.Z, yaw = c.Actor.Yaw, mine = c.OwnsRoom, again, lights = !(darkened.TryGetValue(c.Actor.Space, out var dark) && dark), room = room.View() });
     /// <summary>The owner changed the house. Call on the simulation loop.</summary>
     public void Rebuild(int lot, HomeDesign design) { designs[lot] = design; for (var f = 0; f < HomePlan.Levels; f++) rooms.TryRemove(lot + 1 + f * Storey, out _); Rebuilt?.Invoke(lot); }
+    /// <summary>The building is gone or another one stands there: its rooms are planned anew when somebody enters.</summary>
+    public void Forget(int lot) { designs.TryRemove(lot, out _); foreach (var space in rooms.Keys.Where(s => LotOf(s) == lot)) { rooms.TryRemove(space, out _); darkened.TryRemove(space, out _); } }
     /// <summary>Someone inside sees the new rooms, and steps out of whatever stands where they stood.</summary>
     public void Reenter(Client c)
     {
@@ -136,7 +137,8 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         var a = c.Actor; (c.DoorX, c.DoorZ) = (a.X, a.Z); (a.X, a.Z) = room.Inside; a.Space = space; a.Yaw = room.Front > 0 ? Math.PI : 0;
         c.Room = room; c.Rise = null; c.OwnsRoom = mine; c.Inputs.Clear(); Show(c, room, false); tutorial.Note(c, "enter");
     }
-    private void Leave(Client c)
+    /// <summary>Back to the pavement in front of the door.</summary>
+    public void Leave(Client c)
     {
         Settle(c); var a = c.Actor; (a.X, a.Z) = (c.DoorX, c.DoorZ); a.Space = 0; a.Yaw = c.Room!.Front > 0 ? 0 : Math.PI; c.Room = null; c.Rise = null; c.OwnsRoom = false; c.Inputs.Clear();
         c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); tutorial.Note(c, "leave");

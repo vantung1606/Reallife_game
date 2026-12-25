@@ -1,7 +1,7 @@
 import type { CharacterLook } from '../character/character';
 import type { Room } from '../world/interior';
 import type { VehicleState } from '../world/traffic';
-import type { HomeState } from '../world/types';
+import type { HomeState, LotState } from '../world/types';
 /** A shift in progress; station is where the next task waits. */
 export interface Shift { title: string; done: number; total: number; station: number; label: string; wage: number; level: number }
 /** Where the player is in the guided first days. mission and the step fields are null when nothing is active. */
@@ -12,7 +12,8 @@ export interface Talk { id: number; name: string; text: string; goto: Place | nu
 export type OwnedState = [id: number, model: number, color: number, x: number, z: number, yaw: number, lamps: number, driver: number, passenger: number, flags: number];
 export type ActorState = [id: number, x: number, z: number, yaw: number, motion: string];
 export type ServerMessage =
-  | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; tired: number; vehicles: [number, number][]; homes: HomeState[] }
+  | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; tired: number; vehicles: [number, number][]; homes: HomeState[]; now: number; lots: LotState[] }
+  | { t: 'lots'; now: number; lots: LotState[] } | { t: 'city' }
   | ({ t: 'quest' } & Quest) | { t: 'step'; amount: number } | { t: 'reward'; amount: number; title: string }
   | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number }
   | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; /** The same visit goes on: the owner changed the house. */ again?: boolean; lights?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }

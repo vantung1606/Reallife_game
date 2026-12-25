@@ -38,6 +38,8 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 - 1.024 lô trong seed là địa chính ban đầu; mô hình 3D của thành phố phải dựng theo tọa độ này.
 - `starter_plots` là các lô để cấp cho người mới, `starter_grants` ghi mỗi tài khoản nhận một lần và không sửa được. `homes` là cấp và màu của căn nhà, `character_furniture` là từng món đồ người chơi sở hữu.
 - `home_layouts` chỉ có dòng cho tầng mà chủ nhà đã sửa tường; tầng khác dùng phòng mẫu theo cấp. `home_works` là lần nâng cấp: tiền trả lúc bắt đầu, `homes.level` chỉ đổi khi xong. Giá và thời gian nằm trong `home_levels`.
+- `developments` là từng lần xây trên một lô; công trình đang đứng là dòng mới nhất chưa có `replaced_at`. `land_parcels.founded_as` giữ loại khu ban đầu để tính giá sau khi đổi quy hoạch.
+- `city_days` có một dòng cho mỗi ngày trong game. Tiền của thành phố nằm trong sổ cái như mọi tài khoản khác; không có cột ngân sách riêng.
 - `vehicle_models` là giá và mô tả; cách xe chạy nằm trong mã (`CarModel`). `vehicles` có một xe chưa bán cho mỗi nhân vật (unique index một phần); xe đã bán giữ lại với `sold_at`. Tiền bán lại dùng loại giao dịch `vehicle_sale`.
 - `npc_profiles.arrival`: 0–999 theo thứ tự chuyển đến, không trùng. `npc_schedules` và `work_location_id` chưa dùng vì lịch do server tính.
 - Migration và seed có checksum, mỗi file chỉ chạy một lần. Muốn đổi dữ liệu thì thêm file mới.

@@ -2,7 +2,7 @@
 #   Tools\dev.ps1 setup    first time: secrets, database cluster, roles, npm packages, build
 #   Tools\dev.ps1 start    database + API; the API also serves the built game at http://127.0.0.1:8090
 #   Tools\dev.ps1 stop | status | database | migrate | build | test | backup
-param([Parameter(Position = 0)][ValidateSet('setup','database','start','stop','status','migrate','build','test','backup')][string]$Command = 'start', [switch]$LoadTest, [string]$Only, [int]$Residents, [double]$Hour = -1, [int]$BuildSeconds)
+param([Parameter(Position = 0)][ValidateSet('setup','database','start','stop','status','migrate','build','test','backup')][string]$Command = 'start', [switch]$LoadTest, [string]$Only, [int]$Residents, [double]$Hour = -1, [int]$BuildSeconds, [int]$DaySeconds, [int]$VoteSeconds)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $runtime = Join-Path $root '.runtime'; $data = Join-Path $runtime 'pgdata'; $logs = Join-Path $runtime 'logs'; $pg = Join-Path $runtime 'pgsql\bin'
@@ -74,6 +74,8 @@ function Start-Api($s) {
   Set-ApiEnvironment $s 'realm'; if ($LoadTest) { $env:Realm__AuthRequestsPerMinute = '1000'; $env:Realm__RequestsPerMinute = '10000' }   # sign-up limits raised for Tools\tests\crowd.mjs only
   if ($Residents) { $env:Realm__Residents = "$Residents" }   # start -Residents 1000: another size of the population
   if ($BuildSeconds) { $env:Realm__BuildSeconds = "$BuildSeconds" }   # start -BuildSeconds 20: houses grow quickly, for Tools\tests\build.mjs only
+  if ($DaySeconds) { $env:Realm__CityDaySeconds = "$DaySeconds" }   # start -DaySeconds 5: the city grows quickly
+  if ($VoteSeconds) { $env:Realm__VoteSeconds = "$VoteSeconds" }
   if ($Hour -ge 0) { $env:Realm__Hour = $Hour.ToString([Globalization.CultureInfo]::InvariantCulture) }   # start -Hour 17: the city begins at five in the afternoon
   $env:Realm__WebRoot = Join-Path $root 'WebClient\dist'
   $p = Start-Process $dotnet -ArgumentList "`"$(Join-Path $root 'Backend\src\Realm.Api\bin\Release\net10.0\Realm.Api.dll')`"" -WorkingDirectory (Join-Path $root 'Backend\src\Realm.Api') -WindowStyle Hidden -PassThru -RedirectStandardOutput "$logs\api.log" -RedirectStandardError "$logs\api.err.log"

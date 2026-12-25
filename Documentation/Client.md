@@ -30,6 +30,12 @@ Server gửi kiểu nhà cho mọi lô trống, nhưng nhà chỉ được dựn
 - `draft.ts` giữ bản nháp, hoàn tác và giá; `session.ts` nối bản nháp với cảnh 3D; `stage.ts` dựng cảnh; `src/ui/build.tsx` là bảng bên cạnh.
 - Bản nháp nằm trong localStorage cho tới khi trả tiền hoặc bấm Bỏ bản vẽ.
 
+## Quy hoạch (`src/city`, `src/ui/city.tsx`)
+
+- `rules.ts` phải cho cùng kết quả với `LandRules.cs`: cả hai đọc chung `tests/land.json`. **Đổi luật thì đổi cả hai.**
+- `planner.ts` giữ phương án đang vẽ, mẫu xem trước và lớp màu trên bản đồ. Mẫu xem trước đi qua đúng `buildLot` mà thành phố dùng, nên thứ nhìn thấy là thứ sẽ mọc lên.
+- `world/sites.ts` dựng công trường theo tiến độ. `city.ts` thay từng lô mà không dựng lại cả khu.
+
 ## Điện thoại (`src/ui/phone.tsx`)
 
 Mỗi ứng dụng là một component trong khung điện thoại. Chỉ thêm biểu tượng khi ứng dụng đã làm được việc thật.

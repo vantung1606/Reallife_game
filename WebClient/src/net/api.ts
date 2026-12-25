@@ -13,6 +13,16 @@ export interface DesignBody { floor: number; items: { id?: string; code?: string
 export interface Bank { accountNumber: string; balance: number; status: string; entries: { id: number; kind: string; description: string; amount: number; balanceAfter: number; createdAt: string }[]; week: { income: number; spending: number } }
 /** Cars for sale and the one the player owns. */
 export interface Garage { models: { code: string; name: string; description: string; price: number; topKmh: number; length: number }[]; deliveryFee: number; car: { number: number; model: string; name: string; color: number; acquiredAt: string; resale: number; position: { x: number; z: number } | null; locked: boolean; inUse: boolean } | null }
+/** One plot in the order of the map: owner (0 city, 1 private, 2 the player, 3 kept for newcomers), land value, asking price. */
+export type LotRow = [owner: number, value: number, price: number | null];
+export interface WardView { name: string; district: string; population: number; housing: number; jobs: number; quality: number; occupancy: number; value: number; coverage: Record<string, number>; levels: Record<string, number>; capacity: number; users: number }
+export interface ProposalView { id: string; kind: 'rezone' | 'public' | 'service'; title: string; reason: string; cost: number; ward: number; parcelId: string | null; proposer: string | null; office: boolean; status: string; outcome: string; closesIn: number; residentsYes: number; yes: number; no: number; vote: boolean | null }
+export interface CityView {
+  day: number; population: number; treasury: number; quality: number; employment: number; housing: number; jobs: number; asked: number; fee: number; levelCost: number; wards: WardView[]; zones: { code: string; name: string; about: string; maxFloors: number; coverage: number; valuePct: number; open: boolean }[];
+  me: { rank: 'resident' | 'investor' | 'developer' | 'manager'; plots: number; built: number; invested: number; needBuilt: number; needInvested: number }; proposals: ProposalView[]; days: { day: number; population: number; housing: number; jobs: number; quality: number; treasury: number }[]; news: { id: number; body: string; parcelId: string | null; createdAt: string }[];
+}
+export interface Estate { land: number; building: number; people: number; jobs: number; daily: number; due: number; keeps: number; isProtected: boolean; reason: string | null }
+export interface BuildOrder { type: string; floors: number; x0: number; z0: number; x1: number; z1: number; expectedPrice: number }
 export interface Wallet { balance: number; entries: { id: number; description: string; amount: number; balanceAfter: number; createdAt: string }[] }
 
 const MESSAGES: Record<string, string> = {
@@ -87,6 +97,14 @@ export class Api {
   buyCar(id: string, model: string, color: number, key: string) { return this.order(id, 'buy', { model, color }, key); }
   sellCar(id: string, key: string) { return this.order(id, 'sell', {}, key); }
   fetchCar(id: string, to: 'here' | 'home', key: string) { return this.order(id, 'fetch', { to }, key); }
+  async city(character: string) { return (await this.call<CityView>('GET', `/city?character=${character}`)).data; }
+  async lots() { return (await this.call<LotRow[]>('GET', '/city/lots')).data; }
+  async estate(id: string, parcel: string) { return (await this.call<Estate>('GET', `/characters/${id}/estate/${parcel}`)).data; }
+  async construct(id: string, parcel: string, order: BuildOrder, key: string) { await this.call('POST', `/characters/${id}/estate/${parcel}/build`, order, { 'Idempotency-Key': key }); }
+  async collectRent(id: string, parcel: string, key: string) { return (await this.call<{ amount: number }>('POST', `/characters/${id}/estate/${parcel}/rent`, {}, { 'Idempotency-Key': key })).data.amount; }
+  async propose(characterId: string, p: { kind: ProposalView['kind']; parcelId?: string; zone?: string; building?: BuildOrder; ward?: number; service?: string; reason: string }, key: string) { await this.call('POST', '/city/proposals', { characterId, ...p }, { 'Idempotency-Key': key }); }
+  async vote(proposal: string, inFavour: boolean) { await this.call('POST', `/city/proposals/${proposal}/vote`, { inFavour }); }
+  async veto(proposal: string) { await this.call('POST', `/city/proposals/${proposal}/veto`, {}); }
   async work(id: string) { return (await this.call<Work>('GET', `/characters/${id}/work`)).data; }
   async ticket(characterId: string) { return (await this.call<{ ticket: string }>('POST', '/realtime/tickets', { characterId })).data.ticket; }
 }

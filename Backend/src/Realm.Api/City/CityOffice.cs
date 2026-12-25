@@ -1,0 +1,104 @@
+using Dapper;
+using Npgsql;
+using Realm.Api.Common;
+using Realm.Api.Realtime;
+using Realm.Api.World;
+using Realm.Domain;
+
+namespace Realm.Api.City;
+
+/// <summary>The city's own work: buildings are finished, votes are counted, days pass, and the city grows where people need it.</summary>
+public sealed class CityOffice(NpgsqlDataSource source, WorldMap map, CityState city, Developments developments, Proposals proposals, WorldServer world, ILogger<CityOffice> logger) : BackgroundService
+{
+    private const double Full = 0.92, Missing = 0.35; private const int MaxSites = 4, Pace = 2, SmallWard = 250;
+    private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    /// <summary>Completes when the numbers of the city are loaded.</summary>
+    public Task Ready => ready.Task;
+
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        try { await city.LoadAsync(); await developments.ResumeAsync(); ready.SetResult(); } catch (Exception e) { ready.TrySetException(e); throw; }
+        var length = city.DaySeconds; double spent = 0; using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        while (await timer.WaitForNextTickAsync(stop))
+            try
+            {
+                await developments.FinishDueAsync(); if (await proposals.DecideDueAsync()) world.Tell(new { t = "city" });
+                // The city waits for its people: nothing grows while nobody plays.
+                if (world.Online > 0) spent++; if (spent < length) continue; spent = 0; await PassDayAsync();
+            }
+            catch (Exception e) when (e is not OperationCanceledException) { logger.LogError(e, "The city office could not finish its round"); }
+    }
+
+    public async Task PassDayAsync()
+    {
+        await using var db = await source.OpenConnectionAsync(); var reports = await city.PassDayAsync(db); await PriceAsync(db, reports); await GrowAsync(db, reports); world.Tell(new { t = "city" });
+        logger.LogInformation("City day {Day}: {People} people, quality {Quality:0.00}", city.Day, city.Population, CityState.Quality(reports));
+    }
+
+    /// <summary>The city asks today's price for its own land.</summary>
+    private async Task PriceAsync(NpgsqlConnection db, WardReport[] reports)
+    {
+        var offers = await db.QueryAsync<(Guid Listing, Guid Parcel, long Reference, string Founded)>("SELECT pl.id, p.id, p.reference_price, p.founded_as FROM property_listings pl JOIN parcel_ownership o ON o.id = pl.ownership_id AND o.owner_type = 'government' JOIN land_parcels p ON p.id = pl.parcel_id WHERE pl.status = 'active'");
+        var next = offers.Select(o => { var lot = map.Lots[map.IndexOf(o.Parcel)]; return (o.Listing, Price: Math.Max(100, city.LandValue(o.Reference, lot, o.Founded, reports[lot.Ward]) / 100 * 100)); }).ToArray();
+        await db.ExecuteAsync("UPDATE property_listings l SET price = n.price FROM unnest(@ids, @prices) AS n(id, price) WHERE l.id = n.id AND l.status = 'active' AND l.price <> n.price", new { ids = next.Select(n => n.Listing).ToArray(), prices = next.Select(n => n.Price).ToArray() });
+    }
+
+    /// <summary>Homes are added where nearly all are taken, workplaces when work is short, public places where most people miss them. One decision a day.</summary>
+    private async Task GrowAsync(NpgsqlConnection db, WardReport[] reports)
+    {
+        if (developments.Open >= MaxSites) return; var employment = city.Employment(reports);
+        // Networks first: without them nothing else may be built. The office proposes, people decide.
+        for (var w = 0; w < reports.Length; w++) foreach (var s in WardModel.Services) if (reports[w].Coverage[s] < 0.97)
+        {
+            if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM city_proposals WHERE ward_id = @id AND kind = 'service' AND plan ->> 'service' = @s AND (status = 'open' OR decided_at > now() - interval '1 day' AND status <> 'accepted'))", new { id = city.WardId(w), s })) continue;
+            await proposals.WriteAsync(db, null, "service", null, null, null, w, s, $"Mạng lưới chỉ đáp ứng {Percent(reports[w].Coverage[s])} nhu cầu của phường."); return;
+        }
+        if (await ProposePublicAsync(db, reports) || city.Day % Pace != 0) return;
+        foreach (var w in Enumerable.Range(0, reports.Length).Where(w => reports[w].Stock.Housing > 0).OrderByDescending(w => reports[w].Occupancy))
+        {
+            var r = reports[w]; var homes = r.Occupancy >= Full; if (!homes && employment >= 0.95) break;
+            foreach (var code in homes ? new[] { "apartments", "house" } : ["office", "factory"]) if (await InfillAsync(db, w, BuildingType.Of(code)!, homes ? $"{Percent(r.Occupancy)} nhà ở của phường đã có người, nên thành phố xây thêm." : $"Cả thành phố chỉ đủ việc cho {Percent(employment)} người đi làm.")) return;
+        }
+    }
+    private static string Percent(double part) => $"{part * 100:0}%";
+    /// <summary>A park or a school for the largest ward that has next to none, on the city's own land. People vote on it; a no is respected for a while.</summary>
+    private async Task<bool> ProposePublicAsync(NpgsqlConnection db, WardReport[] reports)
+    {
+        foreach (var w in Enumerable.Range(0, reports.Length).Where(w => reports[w].Population >= SmallWard).OrderByDescending(w => reports[w].Population))
+            foreach (var (code, what) in new[] { ("park", "mảng xanh"), ("school", "chỗ học") })
+            {
+                if (reports[w].Coverage[code] >= Missing || await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM city_proposals WHERE ward_id = @id AND kind = 'public' AND (status = 'open' OR decided_at > now() - interval '1 day'))", new { id = city.WardId(w) })) continue;
+                var type = BuildingType.Of(code)!; var own = await OwnAsync(db, type);
+                foreach (var lot in map.Lots.Where(l => l.Ward == w && own.Contains(l.ParcelId) && !Developments.Protected(l) && l.Site is null && l.Grounds is null).OrderBy(l => Floor(l.Building)).Take(4))
+                {
+                    var plot = developments.PlotOf(lot); var b = plot.Bounds; var plan = code == "park" ? (new Ground(b.X0 + 3, b.Z0 + 3, b.X1 - 3, b.Z1 - 3), 0) : Best(plot, await Developments.ZoneAsync(db, lot.ParcelId), type); if (plan is not { } fit) continue;
+                    try { await proposals.WriteAsync(db, null, "public", lot.ParcelId, null, new(code, fit.Item2, fit.Item1.X0, fit.Item1.Z0, fit.Item1.X1, fit.Item1.Z1, 0), null, null, $"Phường mới có {Percent(reports[w].Coverage[code])} {what} cần thiết."); return true; }
+                    catch (AppException e) { logger.LogInformation("No {Type} on {Code}: {Why}", code, lot.Code, e.Message); }
+                }
+            }
+        return false;
+    }
+    private static async Task<HashSet<Guid>> OwnAsync(NpgsqlConnection db, BuildingType type) => (await db.QueryAsync<Guid>("SELECT o.parcel_id FROM parcel_ownership o JOIN land_parcels p ON p.id = o.parcel_id WHERE o.owner_type = 'government' AND o.released_at IS NULL AND p.zoning_code = ANY(@Zones) AND NOT EXISTS (SELECT 1 FROM starter_plots s WHERE s.parcel_id = p.id)", new { type.Zones })).ToHashSet();
+    /// <summary>Replaces one of the city's own small buildings by the largest one the rules allow. False when there is no place for it.</summary>
+    private async Task<bool> InfillAsync(NpgsqlConnection db, int ward, BuildingType type, string reason)
+    {
+        var own = await OwnAsync(db, type);
+        foreach (var lot in map.Lots.Where(l => l.Ward == ward && own.Contains(l.ParcelId) && !Developments.Protected(l) && l.Site is null && l.Grounds is null).OrderBy(l => Floor(l.Building)).Take(6))
+        {
+            var zone = await Developments.ZoneAsync(db, lot.ParcelId); if (Best(developments.PlotOf(lot), zone, type) is not { } best || LandRules.Floor(best.Ground, best.Floors) < Floor(lot.Building) * 1.25 || city.Shortage(lot, type, best.Ground, best.Floors) is not null) continue;
+            await using var tx = await db.BeginTransactionAsync(); long price;
+            try { price = await developments.StartAsync(db, lot.ParcelId, null, type, best.Ground, best.Floors, reason, city.Shortage); } catch (AppException e) { logger.LogInformation("Nothing is built on {Code}: {Why}", lot.Code, e.Message); continue; }
+            if (!await CityLedger.MoveAsync(db, -price, "construction", $"city-growth:{city.Day}", $"Xây {type.Name.ToLowerInvariant()} tại {lot.Number} {lot.Street}")) return false;
+            await db.ExecuteAsync("INSERT INTO city_news(body, parcel_id) VALUES (@body, @ParcelId)", new { body = $"Khởi công {type.Name.ToLowerInvariant()} {best.Floors} tầng tại {lot.Number} {lot.Street}. {reason}", lot.ParcelId }); await tx.CommitAsync(); await developments.OpenAsync(lot.ParcelId); return true;
+        }
+        return false;
+    }
+    private static double Floor(Building? b) => b is null ? 0 : b.Footprint.Width * b.Footprint.Depth * b.Floors;
+    /// <summary>A roomy building in the middle of the plot, with as many floors as the zone gives.</summary>
+    public static (Ground Ground, int Floors)? Best(Plot plot, ZoneRule zone, BuildingType type)
+    {
+        var b = plot.Bounds; double width = Math.Floor(Math.Min(b.Width - 8, type.Code == "house" ? 24 : 60)), depth = Math.Floor(Math.Min(b.Depth - 12, type.Code == "house" ? 16 : 26)), x = Math.Round((b.X0 + b.X1 - width) / 2, 1);
+        var g = plot.Facing > 0 ? new Ground(x, Math.Round(b.Z1 - 6 - depth, 1), x + width, Math.Round(b.Z1 - 6, 1)) : new Ground(x, Math.Round(b.Z0 + 6, 1), x + width, Math.Round(b.Z0 + 6 + depth, 1));
+        for (var floors = Math.Min(type.MaxFloors, zone.MaxFloors); floors >= type.MinFloors; floors--) if (LandRules.Problem(plot, zone, type, g, floors) is null) return (g, floors); return null;
+    }
+}

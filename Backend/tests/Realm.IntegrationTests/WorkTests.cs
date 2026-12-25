@@ -32,7 +32,7 @@ internal static class Walk
 }
 
 [Collection("realm")]
-public sealed partial class WorkTests(RealmFixture realm)
+public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITestOutputHelper output)
 {
     private WorldMap Map => realm.App.Services.GetRequiredService<WorldMap>();
 

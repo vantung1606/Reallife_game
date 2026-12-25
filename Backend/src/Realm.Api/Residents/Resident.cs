@@ -10,7 +10,7 @@ public sealed class Resident(int number, Guid id, Actor actor, Life life)
     public int Number { get; } = number;
     public Guid Id { get; } = id;
     public Actor Actor { get; } = actor;
-    public Life Life { get; } = life;
+    public Life Life { get; set; } = life;
     /// <summary>The way being walked, in the street, in a park or inside a building.</summary>
     internal Stroll? Stroll;
     /// <summary>The errand being done or being walked to, and the place where the resident is now; -1 in the street.</summary>

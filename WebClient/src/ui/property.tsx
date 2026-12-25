@@ -8,7 +8,7 @@ export function Owned({ api, id, onPick }: { api: Api; id: string; onPick: (p: P
   return list.length ? <><h3>Đất của bạn</h3><ul class="rows">{list.map(p => <li key={p.parcelId}><button onClick={() => onPick(p)}><span>{p.address.split(',')[0]}<small>{p.areaM2.toLocaleString('vi-VN')} m²</small></span>{p.listing && <b>Đang bán</b>}</button></li>)}</ul></> : null;
 }
 
-export function ParcelCard({ api, id, me, home, balance, onGuide, onChange, onClose }: { api: Api; id: string; me: CharacterDetail; home: boolean; balance: number; onGuide: (p: Parcel) => void; onChange: () => void; onClose: () => void }) {
+export function ParcelCard({ onPlan, api, id, me, home, balance, onGuide, onChange, onClose }: { onPlan: () => void; api: Api; id: string; me: CharacterDetail; home: boolean; balance: number; onGuide: (p: Parcel) => void; onChange: () => void; onClose: () => void }) {
   const [p, setP] = useState<Parcel | null>(null), [past, setPast] = useState<Awaited<ReturnType<Api['history']>>>([]), [asking, setAsking] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), key = useRef(crypto.randomUUID());
   const load = () => Promise.all([api.parcel(id).then(setP), api.history(id).then(setPast)]).catch(e => setError(e.message)); useEffect(() => { void load(); }, [id]);
   if (!p) return <aside class="panel parcel">{error ? <p class="error">{error}</p> : <p>Đang tải…</p>}</aside>;
@@ -17,7 +17,7 @@ export function ParcelCard({ api, id, me, home, balance, onGuide, onChange, onCl
   return <aside class="panel parcel"><button class="close" aria-label="Đóng" onClick={onClose}>×</button><h2>{p.placeName ?? p.address.split(',')[0]}</h2><p>{p.address}</p>
     <dl><dt>Mã thửa</dt><dd>{p.parcelCode}</dd><dt>Diện tích</dt><dd>{p.areaM2.toLocaleString('vi-VN')} m²</dd><dt>Quy hoạch</dt><dd>{ZONES[p.zoningCode] ?? p.zoningCode}</dd><dt>Chủ sở hữu</dt><dd>{mine ? 'Bạn' : p.owner.name ?? PRIVATE}</dd><dt>Giá tham khảo</dt><dd>{money(p.referencePrice)}</dd></dl>
     {message && <p class="note" role="status">{message}</p>}{error && <p class="error" role="alert">{error}</p>}
-    <div class="row"><button onClick={() => onGuide(p)}>Chỉ đường</button>
+    <div class="row"><button onClick={() => onGuide(p)}>Chỉ đường</button><button onClick={onPlan}>{mine && !home ? 'Xây trên đất này' : 'Xem quy hoạch'}</button>
       {listing && !mine && !asking && <button class="primary" disabled={balance < listing.price} onClick={() => setAsking(true)}>{balance < listing.price ? `Giá ${money(listing.price)}, chưa đủ tiền` : `Mua với giá ${money(listing.price)}`}</button>}</div>
     {asking && listing && <div class="confirm"><p>Mua thửa đất này với giá {money(listing.price)}? Bạn sẽ còn {money(balance - listing.price)}.</p><div class="row"><button onClick={() => setAsking(false)}>Để sau</button><button class="primary" disabled={busy} onClick={() => act(() => api.buy(listing.id!, me.character.id, listing.price, key.current), 'Đã mua. Giấy chứng nhận đứng tên bạn.')}>Mua đất</button></div></div>}
     {mine && !listing && !home && <form class="row" onSubmit={e => { e.preventDefault(); const v = Number(new FormData(e.currentTarget as HTMLFormElement).get('price')); void act(() => api.sell(p.parcelId, me.character.id, Math.round(v * 100)), 'Đã đăng bán.'); }}><input name="price" type="number" min={1} step="0.01" placeholder="Giá bán (RC)" required /><button class="primary" disabled={busy}>Đăng bán</button></form>}

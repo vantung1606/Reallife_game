@@ -11,7 +11,7 @@ public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic
     public const int Away = -1;
     private const double Pause = 20, Overtime = 120;
     private readonly List<Resident> all = [];
-    private readonly Population population = new(map);
+    private Population population = new(map); private readonly Dictionary<int, int?> records = [];
     private readonly Dictionary<int, List<Perch>> perches = [];
     private readonly Dictionary<int, Park> parks = [];
     private readonly HashSet<(int Lot, int Spot)> taken = [];
@@ -24,7 +24,23 @@ public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic
     public Population Population => population;
     public Resident? Find(int actor) => all.Find(r => r.Actor.Id == actor);
     public IEnumerable<Actor> Outdoors => all.Where(r => r.Actor.Space == 0).Select(r => r.Actor);
-    public void Add(int number, Guid id, Actor actor, int? home) { var r = new Resident(number, id, actor, population.Plan(number, home)); actor.Space = Away; all.Add(r); }
+    public void Add(int number, Guid id, Actor actor, int? home) { records[number] = home; var r = new Resident(number, id, actor, population.Plan(number, home)); actor.Space = Away; all.Add(r); }
+
+    /// <summary>The lives people would lead in a city with these buildings. Takes a while, so it runs outside the loop.</summary>
+    public (Population City, IReadOnlyDictionary<int, Life> Lives) Imagine(Lot[] lots) { var city = population.With(lots); return (city, records.ToArray().ToDictionary(p => p.Key, p => city.Plan(p.Key, p.Value))); }
+    /// <summary>One plot has changed. Whoever lives, works or shops elsewhere from now on starts that life; whoever was there leaves at once.</summary>
+    public void Adopt(Population city, IReadOnlyDictionary<int, Life> lives, int lot, double minute)
+    {
+        population = city; List<Resident> gone = [];
+        foreach (var r in all)
+        {
+            var was = r.Lot == lot || r.Errand.Lot == lot; var life = lives.GetValueOrDefault(r.Number) ?? r.Life; var same = life.Home == r.Life.Home && life.Work == r.Life.Work && life.Day.SequenceEqual(r.Life.Day);
+            if (was) { Vacate(r); gone.Add(r); } if (!same) r.Life = life;
+        }
+        perches.Remove(lot); parks.Remove(lot); foreach (var r in gone) Settle(r, minute);
+    }
+    /// <summary>Takes back the place somebody holds, while the old rooms are still known.</summary>
+    private void Vacate(Resident r) { if (r.Lot >= 0) { Release(r); if (r.Spot >= 0) taken.Remove((r.Lot, r.Spot)); } else if (r.Spot >= 0) taken.Remove((r.Errand.Lot, r.Spot)); r.Lot = -1; r.Spot = -1; }
 
     /// <summary>Nobody is in the city: time goes on, but nobody needs to be moved.</summary>
     public void Sleep(double dt) => asleep += dt;

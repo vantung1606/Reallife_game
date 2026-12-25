@@ -3,7 +3,8 @@ import { cottageYard } from './cottage';
 import { home } from './homes';
 import { SURFACE, type Surface } from './material';
 import { curtain, DARK, edges, flatRoof, FRAME, pane, pick, planter, RAIL, rectangle, roofPlant, rounded, shopfront, shrub, STONE, STOREY, wall, WHITE, type Point, type Random, type WallStyle, hipRoof } from './facade';
-import { mix, randomFrom, rgb, type Lot, type Rgb } from './types';
+import { buildSite, garden, localBounds, yard, type Stage } from './sites';
+import { mix, randomFrom, rgb, standing, type Lot, type Rgb } from './types';
 
 /** near = full detail, built only around the player; far = the same shape with windows computed in the shader. */
 interface Site { b: Builder; w: number; d: number; floors: number; random: Random; near: boolean }
@@ -146,27 +147,30 @@ function industrial(s: Site) {
 }
 
 /** Fences, hedges and planting between the pavement and the building. z runs toward the street. */
-function forecourt(s: Site, style: string, lotWidth: number, setback: number) {
-  const { b, w, d, random } = s, street = d / 2 + setback - 0.4, half = lotWidth / 2 - 0.5;
+function forecourt(s: Site, style: string, whole: { x0: number; x1: number; z1: number }) {
+  const { b, w, random } = s, street = whole.z1 - 0.4, left = whole.x0 + 0.5, right = whole.x1 - 0.5;
   if (style === 'house') {
-    const gate = -Math.min(half - 3, w * 0.17), f = new Frame(-half, street, 1, 0), wallColor = pick([WHITE, rgb(0xe3d8c2)], random);
-    for (const [a, c] of [[0, gate + half - 1.5], [gate + half + 1.5, half * 2]]) { b.block(f, a, c, 0, 0.65, -0.24, 0, SURFACE.plaster, wallColor, 'ftlrk'); for (let u = a + 0.1; u < c; u += 0.17) b.block(f, u, u + 0.025, 0.65, 1.6, -0.14, -0.115, SURFACE.metal, RAIL, 'flrk'); b.block(f, a, c, 1.52, 1.57, -0.15, -0.1, SURFACE.metal, RAIL, 'ftk'); for (let u = a; u <= c + 0.01; u += Math.max(2.6, (c - a) / Math.max(1, Math.round((c - a) / 3.2)))) { b.block(f, u - 0.17, u + 0.17, 0, 1.75, -0.3, 0.06, SURFACE.plaster, wallColor, 'flrk'); b.block(f, u - 0.23, u + 0.23, 1.75, 1.85, -0.36, 0.12, SURFACE.concrete, STONE, 'ftblrk'); } }
+    const gate = Math.max(left + 3, -w * 0.17), f = new Frame(left, street, 1, 0), wallColor = pick([WHITE, rgb(0xe3d8c2)], random);
+    for (const [a, c] of [[0, gate - left - 1.5], [gate - left + 1.5, right - left]]) { b.block(f, a, c, 0, 0.65, -0.24, 0, SURFACE.plaster, wallColor, 'ftlrk'); for (let u = a + 0.1; u < c; u += 0.17) b.block(f, u, u + 0.025, 0.65, 1.6, -0.14, -0.115, SURFACE.metal, RAIL, 'flrk'); b.block(f, a, c, 1.52, 1.57, -0.15, -0.1, SURFACE.metal, RAIL, 'ftk'); for (let u = a; u <= c + 0.01; u += Math.max(2.6, (c - a) / Math.max(1, Math.round((c - a) / 3.2)))) { b.block(f, u - 0.17, u + 0.17, 0, 1.75, -0.3, 0.06, SURFACE.plaster, wallColor, 'flrk'); b.block(f, u - 0.23, u + 0.23, 1.75, 1.85, -0.36, 0.12, SURFACE.concrete, STONE, 'ftblrk'); } }
     for (let u = gate - 1.3; u <= gate + 1.3; u += 0.14) b.block(FLAT, u, u + 0.03, 0.1, 1.7, street - 0.14, street - 0.11, SURFACE.metal, DARK, 'flrk'); for (const y of [0.15, 1.05, 1.66]) b.block(FLAT, gate - 1.35, gate + 1.35, y, y + 0.05, street - 0.15, street - 0.1, SURFACE.metal, DARK, 'ftbk');
-    for (let u = -half + 1; u < half; u += 1.05) if (Math.abs(u - gate) > 2.1) shrub(b, u, street - 0.9, 0, 0.55 + random() * 0.2, random);
+    for (let u = left + 1; u < right; u += 1.05) if (Math.abs(u - gate) > 2.1) shrub(b, u, street - 0.9, 0, 0.55 + random() * 0.2, random);
   } else if (style !== 'industrial') {
-    for (let u = -half + 3; u < half - 2; u += 7) if (Math.abs(u) > 5) { const z = street - 0.6; b.box(u - 1.5, u + 1.5, 0, 0.5, z - 0.5, z + 0.5, SURFACE.marble, STONE); for (let k = -1.1; k <= 1.2; k += 0.72) shrub(b, u + k, z, 0.48, 0.42, random, 34); }
+    for (let u = left + 3; u < right - 2; u += 7) if (Math.abs(u) > 5) { const z = street - 0.6; b.box(u - 1.5, u + 1.5, 0, 0.5, z - 0.5, z + 0.5, SURFACE.marble, STONE); for (let k = -1.1; k <= 1.2; k += 0.72) shrub(b, u + k, z, 0.48, 0.42, random, 34); }
   }
 }
 
-export function buildLot(lot: Lot, near: boolean): Builder {
-  const b = new Builder(), i = lot.building!, f = i.footprint, w = f.x1 - f.x0, d = f.z1 - f.z0, s: Site = { b, w, d, floors: i.floors, random: randomFrom(i.seed), near };
+export function buildLot(lot: Lot, near: boolean, stage?: Stage): Builder {
+  if (lot.site) { const b = new Builder(), i = lot.site.plan, whole = localBounds(lot, i); yard(b, whole, i.style, i.footprint.z1 - i.footprint.z0); buildSite(b, i, stage ?? { phase: 'dig', floors: 0 }, near, () => { b.append(buildLot({ ...lot, site: null, made: false, building: i }, false)); }); return b; }
+  const b = new Builder(), i = standing(lot)!, f = i.footprint, w = f.x1 - f.x0, d = f.z1 - f.z0, s: Site = { b, w, d, floors: i.floors, random: randomFrom(i.seed), near };
   switch (i.style) {
     case 'tower': tower(s); break; case 'shophouse': shophouses(s); break; case 'house': house(s); break; case 'apartment': apartment(s); break; case 'civic': civic(s); break; case 'industrial': industrial(s); break;
     case 'hospital': ribbon(s, { color: rgb(0xf3f4f2), accent: rgb(0x4aa0a8), glazed: false, canopy: 'cross' }); break; case 'school': ribbon(s, { color: rgb(0xf1dc9a), accent: rgb(0xb8543a), glazed: false, canopy: 'flag' }); break; case 'mall': ribbon(s, { color: rgb(0xe6e2da), accent: rgb(0x8c2f3e), glazed: true, canopy: '' }); break;
     case 'cottage': home(b, i, near, s.random); if (near) cottageYard(b, lot, randomFrom(i.seed + 9)); return b;
+    case 'garden': { const whole = localBounds(lot, i); yard(b, whole, i.style, d); garden(b, i, whole.z1, near, s.random); return b; }
     default: throw new Error(`Unknown building style ${i.style}`);
   }
-  if (near) { const setback = i.facing > 0 ? lot.bounds.z1 - f.z1 : f.z0 - lot.bounds.z0; forecourt({ ...s, random: randomFrom(i.seed + 9) }, i.style, lot.bounds.x1 - lot.bounds.x0, setback); }
+  if (lot.made) { const whole = localBounds(lot, i); yard(b, whole, i.style, d); if (i.style === 'house') { const c = Math.max(whole.x0 + 3.5, -w * 0.17); b.face([[c - 1.3, 0.115, whole.z1], [c + 1.3, 0.115, whole.z1], [c + 1.3, 0.115, d / 2 - 3], [c - 1.3, 0.115, d / 2 - 3]], SURFACE.plaza, rgb(0xffffff)); } }
+  if (near) forecourt({ ...s, random: randomFrom(i.seed + 9) }, i.style, localBounds(lot, i));
   return b;
 }
 

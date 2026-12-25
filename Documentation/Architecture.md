@@ -57,6 +57,16 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 - Mỗi lần bấm trả tiền gửi cả một tầng lên. `HomeWorks` khóa căn nhà, tính giá theo khác biệt với bản đang có, trừ tiền và ghi tất cả trong một transaction. Bán lại đồ theo tỷ lệ `ResalePercent`.
 - Nâng cấp chạy theo giờ thật và vẫn xong khi chủ nhà không chơi. Lúc xong, mọi người đang ở gần thấy nhà mới ngay. `Tools/dev.ps1 start -BuildSeconds 20` rút ngắn thời gian để thử.
 
+## Quy hoạch và thành phố lớn lên
+
+- `LandRules.cs` là luật xây dựng, `WardModel.cs` là phép tính của một phường: người ở, việc làm, sáu mạng hạ tầng, công viên, trường, bệnh viện → chất lượng sống → giá đất, tiền thuê, dân số ngày mai. Cả hai là hàm thuần, không đọc database.
+- `Developments.cs` bắt đầu và hoàn thành công trình. Khi xây, `WorldMap` đổi công trình của lô thành công trường có rào; khi xong thì đổi thành nhà mới. Mọi client nhận `{t:'lots'}` và dựng lại đúng lô đó. Khởi động lại server thì tiếp tục từ database.
+- `Proposals.cs`: không ai đổi thành phố một mình. Đề xuất được kiểm tra như thể làm ngay, rồi chờ phiếu. Khi hết giờ, luật và ngân sách được kiểm tra lại trước khi làm.
+- `CityOffice.cs` là vòng lặp một giây: hoàn thành công trình tới hạn, đếm phiếu, qua ngày. Mỗi ngày nó làm nhiều nhất một việc, và ghi lý do bằng số liệu ngày đó. Đồng hồ này chỉ chạy khi có người chơi.
+- Bậc quyền: cư dân (bỏ phiếu) → chủ đầu tư (có đất) → nhà phát triển (xây xong 2 công trình, đầu tư 5.000 RC) → quản lý (vai trò moderator, admin).
+- Lô khởi đầu, địa danh có tên và lô của cư dân được bảo vệ, không ai xây đè.
+- Rút ngắn thời gian để thử: `Tools/dev.ps1 start -BuildSeconds 20 -VoteSeconds 25 -DaySeconds 60`.
+
 ## NPC
 
 - `npc_profiles.arrival` là thứ tự chuyển đến. Server lấy N người đầu (`Realm:Residents`, mặc định 1.000), nên ai cũng giữ tên, mặt và ký ức khi đổi N.

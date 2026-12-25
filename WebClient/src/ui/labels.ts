@@ -5,7 +5,7 @@ export const LABELS: Record<string, string> = {
   'skin.tone': 'Màu da', 'skin.undertone': 'Sắc ấm / lạnh', 'skin.ageing': 'Dấu hiệu tuổi tác', 'skin.freckles': 'Tàn nhang', 'hair.style': 'Kiểu tóc', 'hair.color_hue': 'Tông màu tóc', 'hair.color_value': 'Độ sáng tóc', 'hair.beard_style': 'Râu quai nón', 'hair.moustache_style': 'Ria mép'
 };
 export const HAIR_NAMES = ['Ngắn gọn', 'Ngắn rẽ ngôi', 'Ngắn tém', 'Ngắn phồng', 'Bob ngang vai', 'Bob cong', 'Dài thả', 'Đuôi ngựa', 'Tết bím', 'Xoăn afro', 'Cạo trọc'];
-export const ZONES: Record<string, string> = { P1: 'Công trình công cộng', C1: 'Thương mại', R1: 'Nhà ở thấp tầng', R2: 'Nhà ở cao tầng', I1: 'Công nghiệp' };
+export const ZONES: Record<string, string> = { R1: 'Nhà ở mật độ thấp', RM: 'Nhà ở mật độ trung bình', R2: 'Nhà ở mật độ cao', C1: 'Thương mại', O1: 'Văn phòng', I1: 'Công nghiệp', S1: 'Dịch vụ', E1: 'Giải trí', G1: 'Công viên', P1: 'Công cộng', A1: 'Nông nghiệp' };
 export const BUILDING_NAMES: Record<string, string> = { tower: 'văn phòng', shophouse: 'quán cà phê', house: 'nhà', apartment: 'căn hộ', industrial: 'nhà xưởng', cottage: 'nhà' };
 export const SETTINGS: Record<string, string> = { central: 'Gần trung tâm', working: 'Khu lao động', lakeside: 'Ven hồ', suburb: 'Ngoại ô', growth: 'Khu đang phát triển' };
 /** Where each kind of work is done. */

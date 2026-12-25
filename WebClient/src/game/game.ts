@@ -10,7 +10,7 @@ import { Sky } from '../world/sky';
 import { Drivers, sitInCar } from '../world/cars/drivers';
 import { loadVehicles } from '../world/cars/models';
 import { pushOut, TrafficView } from '../world/traffic';
-import type { HomeState, Lot, WorldMap } from '../world/types';
+import type { HomeState, Lot, LotState, WorldMap } from '../world/types';
 import { cityMinute, CLOCK_RATE, clockText } from '../world/daylight';
 import { Actors, animate } from './actors';
 import { Sound } from './audio';
@@ -22,6 +22,7 @@ import { loadCamera, saveCamera, type CameraSettings } from './camera-settings';
 import { Collision, rayBox } from './collision';
 import { Input } from './input';
 import { Prediction, type Obstacles } from './prediction';
+import { PlanSession } from '../city/planner';
 import { BuildSession, type Side } from '../build/session';
 import { BuildStage, siteOf } from '../build/stage';
 import { boundsOf, floorsOf } from '../build/plan';
@@ -33,7 +34,7 @@ export type QualityName = keyof typeof QUALITY;
 export interface Line { id: number; name: string; text: string; system?: boolean }
 /** The car the player sits in. */
 export interface CarInfo { id: number; seat: 'driver' | 'passenger'; locked: boolean }
-export interface Events { car: CarInfo | null; lock: boolean; progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string; clock: string; prompt: string; room: Room | null; act: { seconds: number; label: string; sleep: boolean }; shift: Shift | null; paid: { gross: number; tax: number; level: number; done: number; total: number }; energy: number; money: void; near: { id: number; name: string } | null; talk: Talk | null; target: Place; quest: Quest; step: number; view: CameraMode; reward: { amount: number; title: string }; /** Houses were built somewhere in the city. */ homes: void; /** Something about the player's own house changed. */ house: void; /** Something in the world opens a window. */ open: string }
+export interface Events { /** A vote, a day or a plot of the city changed. */ city: void; car: CarInfo | null; lock: boolean; progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string; clock: string; prompt: string; room: Room | null; act: { seconds: number; label: string; sleep: boolean }; shift: Shift | null; paid: { gross: number; tax: number; level: number; done: number; total: number }; energy: number; money: void; near: { id: number; name: string } | null; talk: Talk | null; target: Place; quest: Quest; step: number; view: CameraMode; reward: { amount: number; title: string }; /** Houses were built somewhere in the city. */ homes: void; /** Something about the player's own house changed. */ house: void; /** Something in the world opens a window. */ open: string }
 type Handler<K extends keyof Events> = (value: Events[K]) => void;
 export const savedQuality = (): QualityName => { const q = localStorage.getItem('realm.quality'); return q === 'low' || q === 'medium' || q === 'high' ? q : 'medium'; };
 
@@ -54,7 +55,7 @@ export class Game {
   room: Room | null = null; shift: Shift | null = null; private inside: InteriorView | null = null; private outside!: Collision; private streets!: Obstacles; private energy = 100; private tired = 20; private prompt = ''; private marker: Mesh | null = null; private traffic!: TrafficView; private near: { id: number; name: string } | null = null; private talk: Talk | null = null;
   /** Where the player's own car was last known to stand. */
   parked: { x: number; z: number } | null = null; car: CarInfo | null = null; private driving: Driving | null = null;
-  building: BuildSession | null = null; private stage: BuildStage | null = null; private ownState: HomeState | null = null; private portraits: Portraits | null = null;
+  building: BuildSession | null = null; planning: PlanSession | null = null; private stage: BuildStage | null = null; private ownState: HomeState | null = null; private portraits: Portraits | null = null;
   private readonly handlers = new Map<keyof Events, Set<Handler<never>>>();
 
   constructor(canvas: HTMLCanvasElement, private readonly labels: HTMLElement) {
@@ -79,8 +80,8 @@ export class Game {
   }
   private bindInput() {
     this.input.onTurn = (dx, dy) => { if (this.mode === 'studio') this.modelTurn += dx * 0.01; else { this.view.turn(dx, dy); if (this.mode === 'play' && (this.turned += Math.abs(dx)) > 250) { this.turned = 0; this.saw('look'); } } }; this.input.onZoom = s => { if (this.mode === 'studio') this.studioZoom = Math.min(1, Math.max(0, this.studioZoom - s * 0.12)); else this.view.zoom(s); };
-    this.input.onGrab = (x, y, finger) => this.building?.grab(x, y, finger) ?? false; this.input.onDrag = (x, y) => this.building?.dragTo(x, y); this.input.onDrop = () => this.building?.drop(); this.input.onSlide = (dx, dy) => this.view.slide(dx, dy);
-    this.input.onTap = (x, y) => { if (this.building) this.building.tap(x, y); else if (this.mode === 'play') { const lot = this.pick(x, y); if (lot) this.emit('parcel', lot); } }; this.input.onKey = code => { if (this.building) { this.emit('key', code); return; } if (code === 'KeyC') this.input.walk = !this.input.walk; if (this.mode === 'play' && this.car && code === 'KeyV') this.nextCarView(); else if (this.mode === 'play') { if (code === 'KeyH') this.honk(); if (code === 'KeyL') this.toggleLock(); const wanted = ({ KeyV: 'eyes', KeyK: 'cinema', KeyG: 'sky' } as Record<string, CameraMode>)[code]; if (wanted) this.watch(this.view.mode === wanted ? 'follow' : wanted); this.emit('key', code); } };
+    this.input.onGrab = (x, y, finger) => this.table?.grab(x, y, finger) ?? false; this.input.onDrag = (x, y) => this.table?.dragTo(x, y); this.input.onDrop = () => this.table?.drop(); this.input.onSlide = (dx, dy) => this.view.slide(dx, dy);
+    this.input.onTap = (x, y) => { if (this.table) this.table.tap(x, y); else if (this.mode === 'play') { const lot = this.pick(x, y); if (lot) this.emit('parcel', lot); } }; this.input.onKey = code => { if (this.table) { this.emit('key', code); return; } if (code === 'KeyC') this.input.walk = !this.input.walk; if (this.mode === 'play' && this.car && code === 'KeyV') this.nextCarView(); else if (this.mode === 'play') { if (code === 'KeyH') this.honk(); if (code === 'KeyL') this.toggleLock(); const wanted = ({ KeyV: 'eyes', KeyK: 'cinema', KeyG: 'sky' } as Record<string, CameraMode>)[code]; if (wanted) this.watch(this.view.mode === wanted ? 'follow' : wanted); this.emit('key', code); } };
   }
   /** Finds the lot under the cursor from the map itself, so no triangle tests are needed. */
   private pick(x: number, y: number): Lot | null {
@@ -106,17 +107,17 @@ export class Game {
   private connect(api: Api, characterId: string) { this.socket = new WorldSocket(() => api.ticket(characterId), m => this.receive(m), s => { if (s !== 'online') this.actors.clear(); this.emit('state', s); }); }
   /** New clothes: the server reads the look when a connection starts, so everyone sees the change after a quick reconnect. */
   async wear(api: Api, characterId: string, look: CharacterLook) { this.look = look; await this.self?.setLook(look); await this.socket?.close(); this.connect(api, characterId); }
-  async leave() { this.stopBuilding(); this.currentQuest = null; this.setCar(null); this.parked = null; this.setShift(null); this.showRoom(null); this.view.room = null; const s = this.socket; this.socket = null; this.actors.clear(); this.self?.dispose(); this.self = null; this.guide(null); this.showTitle(); await s?.close(); }
+  async leave() { this.stopBuilding(); this.stopPlanning(); this.currentQuest = null; this.setCar(null); this.parked = null; this.setShift(null); this.showRoom(null); this.view.room = null; const s = this.socket; this.socket = null; this.actors.clear(); this.self?.dispose(); this.self = null; this.guide(null); this.showTitle(); await s?.close(); }
   private receive(m: ServerMessage) {
     const now = performance.now() / 1000;
     switch (m.t) {
-      case 'hello': this.selfId = m.id; if (this.car) { this.setCar(null); this.view.alight(this.player.yaw); } this.clock = { minute: m.minute, at: now }; this.showRoom(null); this.setShift(null); this.tired = m.tired; this.setEnergy(m.energy); this.traffic.announce(m.vehicles); this.settleHomes(m.homes); this.setTalk(null); this.motion.place(m.x, m.z, m.speeds); if (!this.settled) { this.settled = true; this.view.yaw = this.lookHome(m.x, m.z); this.view.focus.set(m.x, 1.5, m.z); this.city.settle(new Vector3(m.x, 0, m.z)); } break;
+      case 'hello': this.selfId = m.id; if (this.car) { this.setCar(null); this.view.alight(this.player.yaw); } this.clock = { minute: m.minute, at: now }; this.showRoom(null); this.setShift(null); this.tired = m.tired; this.setEnergy(m.energy); this.traffic.announce(m.vehicles); this.settleHomes(m.homes); this.settleLots(m.now, m.lots); this.setTalk(null); this.motion.place(m.x, m.z, m.speeds); if (!this.settled) { this.settled = true; this.view.yaw = this.lookHome(m.x, m.z); this.view.focus.set(m.x, 1.5, m.z); this.city.settle(new Vector3(m.x, 0, m.z)); } break;
       case 's': if (this.driving && m.c) this.driving.confirm(m.q, { x: m.c[0], z: m.c[1], yaw: m.c[2], speed: m.c[3], steer: m.c[4] }); else if (!this.car) this.motion.confirm(m.q, m.x, m.z); this.actors.receive(m.a, now); this.traffic.receive(m.v, now); this.traffic.receiveOwned(m.o, now); { const mine = m.o.find(o => o[9] & 2); if (mine) { this.parked = { x: mine[3], z: mine[4] }; this.setLocked(!!(mine[9] & 1)); } } this.emit('online', m.n); break;
-      case 'room': { const from = this.room; if (m.room) m.room.mine = m.mine; this.showRoom(m.room); this.motion.jump(m.x, m.z, m.room ? new RoomCollision(m.room) : this.streets); Object.assign(this.player, { x: m.x, z: m.z, yaw: m.yaw, y: this.ground(m.x, m.z) }); if (this.building) break; if (m.again) this.view.room = m.room && { ...m.room, floor: floorOf(m.room) }; else { this.enterView(m.yaw); const s = m.room?.front ?? 1; if (from && m.room && from.doorX === m.room.doorX && from.floor !== m.room.floor) this.view.yaw = (m.room.floor ?? 0) > (from.floor ?? 0) ? Math.atan2(-s, -0.5 * s) : Math.atan2(-0.35 * s, -s); else this.sound.door(); } this.lit = m.lights ?? true; this.inside?.lights(this.lit); if (!m.room) this.setShift(null); else this.placeMarker(); break; }
+      case 'room': { const from = this.room; if (m.room) m.room.mine = m.mine; this.showRoom(m.room); this.motion.jump(m.x, m.z, m.room ? new RoomCollision(m.room) : this.streets); Object.assign(this.player, { x: m.x, z: m.z, yaw: m.yaw, y: this.ground(m.x, m.z) }); if (this.table) break; if (m.again) this.view.room = m.room && { ...m.room, floor: floorOf(m.room) }; else { this.enterView(m.yaw); const s = m.room?.front ?? 1; if (from && m.room && from.doorX === m.room.doorX && from.floor !== m.room.floor) this.view.yaw = (m.room.floor ?? 0) > (from.floor ?? 0) ? Math.atan2(-s, -0.5 * s) : Math.atan2(-0.35 * s, -s); else this.sound.door(); } this.lit = m.lights ?? true; this.inside?.lights(this.lit); if (!m.room) this.setShift(null); else this.placeMarker(); break; }
       case 'car': if (m.id) this.board(m); else { this.setCar(null); this.motion.jump(m.x, m.z, this.streets); Object.assign(this.player, { x: m.x, z: m.z, yaw: m.yaw }); this.view.alight(m.yaw); this.sound.door(); } break;
       case 'lock': this.sound.click(); this.setLocked(m.locked); this.emit('chat', { id: now, name: '', text: m.locked ? 'Đã khóa xe.' : 'Đã mở khóa xe.', system: true }); break;
       case 'act': if (m.seconds) { this.player.yaw = m.yaw ?? this.player.yaw; this.emote = m.motion ?? ''; this.emoteUntil = now + m.seconds; } else this.emote = ''; this.emit('act', { seconds: m.seconds, label: m.label ?? '', sleep: m.motion === 'sit' }); break;
-      case 'home': this.settleHomes([m.home]); break; case 'light': this.lit = m.on; this.inside?.lights(m.on); this.sound.door(); break; case 'open': this.emit('open', m.panel); break;
+      case 'home': this.settleHomes([m.home]); break; case 'lots': this.settleLots(m.now, m.lots); break; case 'city': this.emit('city', undefined); break; case 'light': this.lit = m.on; this.inside?.lights(m.on); this.sound.door(); break; case 'open': this.emit('open', m.panel); break;
       case 'seat': if (this.room) { this.motion.sit(m.x, m.z, m.rise); this.player.yaw = m.yaw; this.emote = 'sit'; this.emoteUntil = Infinity; } break;
       case 'shift': if (this.shift) this.sound.success(); this.setShift(m); break;
       case 'paid': this.setShift(null); if (m.gross) this.sound.cash(); this.emit('paid', m); this.emit('money', undefined); break;
@@ -133,6 +134,7 @@ export class Game {
   /** Someone who arrives in front of a house looks at it. */
   private lookHome(x: number, z: number) { for (const l of this.map.lots) if (l.starter && l.building) { const f = l.building.footprint, dx = (f.x0 + f.x1) / 2 - x, dz = (f.z0 + f.z1) / 2 - z; if (Math.hypot(dx, dz) < 14) return Math.atan2(-dx, -dz); } return 0; }
   private settleHomes(list: HomeState[]) { let changed = false; for (const h of list) { const [index, level] = h, l = this.map.lots[index], had = l.building?.level; if (l.parcelId === this.home) { this.ownState = h; this.emit('house', undefined); } if (this.city.showHome(h)) this.outside.house(l); else if (had !== level && l.building) this.outside.add(l.building.footprint); changed ||= had !== level; } if (changed) this.emit('homes', undefined); }
+  private settleLots(now: number, list: LotState[]) { this.city.clock = now; let changed = false; for (const s of list) if (this.city.showLot(s)) { changed = true; this.outside.house(this.map.lots[s.i]); } if (changed) { this.emit('homes', undefined); this.emit('city', undefined); } }
   /** Height a foot stands on: the room's floor inside, the street or pavement outside. */
   private ground(x: number, z: number) { const r = this.room; return r && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 ? floorOf(r) : this.city.height(x, z); }
   private limit<T extends { pace: number }>(go: T): T { return go.pace === 3 && this.energy < this.tired ? { ...go, pace: 2 } : go; }
@@ -140,7 +142,7 @@ export class Game {
   private lit = true;
   private enterView(yaw: number) { this.view.enter(this.room && { ...this.room, floor: floorOf(this.room) }, yaw); }
   private showRoom(room: Room | null) {
-    if (this.building) { this.room = room; return; }
+    if (this.table) { this.room = room; return; }
     this.inside?.dispose(); this.inside = null; this.room = room; this.sky.indoors = !!room; const lot = room && this.map.lots.find(l => l.building && room.doorX > l.building.footprint.x0 && room.doorX < l.building.footprint.x1 && room.z0 >= l.building.footprint.z0 - 0.01 && room.z1 <= l.building.footprint.z1 + 0.01); this.city.hide(lot?.code ?? '');
     if (room) { this.inside = new InteriorView(room, this.city.surface); this.world.add(this.inside.object); } this.emit('room', room);
   }
@@ -229,7 +231,7 @@ export class Game {
     this.renderer.render(this.studio, this.studioCamera);
   }
   private framePlay(now: number, dt: number) {
-    if (this.car) return this.frameCar(now, dt); if (this.building) return this.frameBuilding(now, dt);
+    if (this.car) return this.frameCar(now, dt); if (this.building) return this.frameBuilding(now, dt); if (this.planning) return this.framePlanning(now, dt);
     const self = this.self!, v = this.view, wish = this.limit(this.input.read(v.yaw)), flying = v.mode === 'sky', go = flying ? { x: 0, z: 0, pace: 0 } : wish, online = this.settled; if (flying) v.pan(dt, wish.x, wish.z, wish.pace); if (go.pace && !this.motion.seated) this.stopEmote(); if (this.emote && now > this.emoteUntil) this.stopEmote();
     if (online) this.motion.update(dt, go, go.pace, i => this.socket?.send({ t: 'i', ...i })); const at = this.motion.view, p = this.player; this.sound.walk(Math.min(1, Math.hypot(at.x - p.x, at.z - p.z)), go.pace); p.x = at.x; p.z = at.z; p.y += (this.ground(at.x, at.z) - p.y) * (1 - Math.exp(-dt * 14));
     if (go.pace) { const want = Math.atan2(go.x, go.z); p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * (1 - Math.exp(-dt * 12)); }
@@ -246,6 +248,19 @@ export class Game {
     this.traffic.update(now, dt, v.camera.position); const at = d ? d.view : this.traffic.shown(id); if (at) { p.x = at.x; p.z = at.z; p.yaw = at.yaw; p.y = 0; }
     const rider = this.traffic.riders.get(this.selfId); self.headless = v.mode === 'eyes'; self.look = null; animate(self, this.look!.gender, d ? 'drive' : 'ride', 0); self.update(dt); self.object.visible = !!rider; if (rider) sitInCar(self, rider);
     const mode = v.mode; v.update(dt, this.carSubject()); if (v.mode !== mode || this.shownView !== v.mode) this.emit('view', this.shownView = v.mode); self.setLod(v.wide || v.distance > 40 ? 2 : 0); this.frameWorld(now, dt, v.wide, true);
+  }
+  // --- planning the city
+  /** Whatever takes the place of walking: the drawing board of the own house, or the planning table. */
+  private get table() { return this.building ?? this.planning; }
+  startPlanning(): PlanSession | null {
+    if (this.car || !this.city || this.building) return null; this.stopPlanning(); this.stopEmote(); this.inside?.dispose(); this.inside = null; this.sky.indoors = false; this.city.hide(''); this.input.building = true; const p = this.player, area = this.map.limits;
+    const home = { x: p.x, z: p.z }, s = this.planning = new PlanSession(this.map, this.city.surface, { camera: this.view.camera, tint: of => this.city.tint(of), hide: code => this.city.hide(code), pick: (x, y) => this.pick(x, y), clock: () => this.city.now, look: (l, at, close) => { const b = l.bounds, size = Math.max(b.x1 - b.x0, b.z1 - b.z0), tall = innerHeight > innerWidth ? 1.5 : 1; this.view.goTo((at.x0 + at.x1) / 2, (at.z0 + at.z1) / 2, close ? (size * 1.35 + 14) * tall : Math.min(this.view.place.distance, size * 4 * tall), close ? 0.75 : undefined); } });
+    this.world.add(s.object); this.view.survey(area, { x: home.x, y: 0, z: home.z }, 0, 0.95, 260, [18, 1500]); return s;
+  }
+  stopPlanning() { if (!this.planning) return; this.planning.dispose(); this.planning = null; this.input.building = false; this.view.alight(this.player.yaw); this.showRoom(this.room); this.inside?.lights(this.lit); this.enterView(this.player.yaw); this.placeMarker(); }
+  planAngle(angle: 'free' | 'top') { this.view.angle(angle === 'top' ? 1.5 : 0.75); }
+  private framePlanning(now: number, dt: number) {
+    const w = this.input.read(this.view.yaw), v = this.view; v.pan(dt, w.x, w.z, w.pace); if (this.settled) this.motion.update(dt, { x: 0, z: 0 }, 0, i => this.socket?.send({ t: 'i', ...i })); const self = this.self!, p = this.player; self.object.visible = !this.room; self.object.position.set(p.x, p.y, p.z); self.setLod(2); animate(self, this.look!.gender, 'idle', 0); self.update(dt); v.update(dt, this.subject(0)); this.frameWorld(now, dt, v.wide);
   }
   // --- building one's own house
   /** again: a new drawing of the same visit; the view and the floor stay. */
@@ -267,7 +282,7 @@ export class Game {
   /** How the view goes round the house: slanted, from above or from the side. */
   buildAngle(angle: 'free' | 'top' | 'side') { this.view.angle({ free: 0.95, top: 1.5, side: 0.12 }[angle]); }
   /** Tells the camera how much of the screen a panel covers. */
-  coverScreen(right: number, bottom: number) { this.view.inset = { right, bottom }; }
+  coverScreen(right: number, bottom: number, top = 0) { this.view.inset = { right, bottom, top }; }
   /** A small picture of a piece of furniture. */
   portrait(kind: string, color = 0): Promise<string> { this.portraits ??= new Portraits(this.city.surface, this.studio.environment!); return this.portraits.of(kind, color); }
   private frameBuilding(now: number, dt: number) {
@@ -277,7 +292,7 @@ export class Game {
   /** Everything around the player. */
   private frameWorld(now: number, dt: number, wide: boolean, moved = false) {
     const v = this.view, p = this.player, self = this.self!; seeThrough.value = v.mode === 'build' || (v.mode === 'follow' && v.distance < 40) ? v.camera.position.distanceTo(v.focus) : 0; const here = v.centre ? new Vector3(v.centre.x, 0, v.centre.z) : new Vector3(p.x, 0, p.z); this.city.update(here, now, wide);
-    const ahead = new Vector3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)).multiplyScalar(this.quality.shadowRadius * 0.55).add(here); const room = this.building ? null : this.room; this.sky.update(room ? new Vector3((room.x0 + room.x1) / 2, 0, (room.z0 + room.z1) / 2) : wide ? here : ahead, room ? Math.max(room.x1 - room.x0, room.z1 - room.z0) * 0.62 : wide ? Math.min(420, v.distance * 0.7) : this.quality.shadowRadius, now, v.camera.position.y); this.sound.surround(now, { night: this.sky.now.night, altitude: v.camera.position.y, indoors: !!room }); if (this.marker) { this.marker.position.y = (this.room ? floorOf(this.room) : FLOOR) + 1.9 + Math.sin(now * 3) * 0.08; this.marker.rotation.y = now * 2; } if (this.frames % 8 === 0 && !this.building) { this.findPrompt(); this.findPeople(); } this.city.setSignals(this.cityTime, p.x, p.z); if (!moved) this.traffic.update(now, dt, v.camera.position); const car = this.traffic.nearest(p.x, p.z); this.sound.engine(car && { ...this.earshot(p.x + car.dx, p.z + car.dz), speed: car.speed, heavy: car.heavy }, !!room); this.actors.update(now, dt, v.camera, here, wide, this.traffic.riders);
+    const ahead = new Vector3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)).multiplyScalar(this.quality.shadowRadius * 0.55).add(here); const room = this.table ? null : this.room; this.sky.update(room ? new Vector3((room.x0 + room.x1) / 2, 0, (room.z0 + room.z1) / 2) : wide ? here : ahead, room ? Math.max(room.x1 - room.x0, room.z1 - room.z0) * 0.62 : wide ? Math.min(420, v.distance * 0.7) : this.quality.shadowRadius, now, v.camera.position.y); this.sound.surround(now, { night: this.sky.now.night, altitude: v.camera.position.y, indoors: !!room }); if (this.marker) { this.marker.position.y = (this.room ? floorOf(this.room) : FLOOR) + 1.9 + Math.sin(now * 3) * 0.08; this.marker.rotation.y = now * 2; } if (this.frames % 8 === 0 && !this.table) { this.findPrompt(); this.findPeople(); } this.city.setSignals(this.cityTime, p.x, p.z); if (!moved) this.traffic.update(now, dt, v.camera.position); const car = this.traffic.nearest(p.x, p.z); this.sound.engine(car && { ...this.earshot(p.x + car.dx, p.z + car.dz), speed: car.speed, heavy: car.heavy }, !!room); this.actors.update(now, dt, v.camera, here, wide, this.traffic.riders);
     this.ownBubble.hidden = now > this.bubbleUntil || wide; if (!this.ownBubble.hidden) { const q = new Vector3(p.x, p.y + self.height + 0.22, p.z).project(v.camera); this.ownBubble.style.transform = `translate(${(q.x + 1) / 2 * innerWidth}px,${(1 - q.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
     if (this.frames % 30 === 0) { const w = this.map.wards.find(k => p.x >= k.bounds.x0 - 20 && p.x < k.bounds.x1 + 20 && p.z >= k.bounds.z0 - 20 && p.z < k.bounds.z1 + 20), road = this.map.roads.find(r => r.z0 === r.z1 ? Math.abs(p.z - r.z0) < 17 && p.x > r.x0 && p.x < r.x1 : Math.abs(p.x - r.x0) < 19), text = room ? room.name : [road?.name, w?.name, w?.district].filter(Boolean).join(', '); if (text !== this.place) this.emit('place', this.place = text); }
   }

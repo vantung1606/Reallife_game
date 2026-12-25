@@ -7,6 +7,7 @@ import { cityMaterial, SURFACE } from '../world/material';
 import { HOME_NAMES, HOME_SHAPES } from '../world/homes';
 import { nightLight } from '../world/night';
 import { lightSigns, signMesh } from '../world/signs';
+import { buildJib, craneOf, stageOf } from '../world/sites';
 import { Sky } from '../world/sky';
 import { Lawns } from '../world/streets';
 
@@ -14,7 +15,7 @@ import { treeModels } from '../world/trees';
 import { rgb, type Lot } from '../world/types';
 
 /** Name, width, depth and floors of each sample. */
-const STYLES: Record<string, [string, number, number, number]> = { cottage: ['Nhà người chơi', 9, 8, 1], house: ['Biệt thự', 22, 24, 2], shophouse: ['Nhà phố', 32, 18, 5], apartment: ['Chung cư', 40, 24, 9], tower: ['Cao ốc', 34, 34, 16], civic: ['Công sở', 46, 34, 3], school: ['Trường học', 40, 26, 3], hospital: ['Bệnh viện', 44, 28, 6], industrial: ['Nhà xưởng', 38, 26, 2], trees: ['Cây xanh', 34, 6, 3] };
+const STYLES: Record<string, [string, number, number, number]> = { cottage: ['Nhà người chơi', 9, 8, 1], house: ['Biệt thự', 22, 24, 2], shophouse: ['Nhà phố', 32, 18, 5], apartment: ['Chung cư', 40, 24, 9], tower: ['Cao ốc', 34, 34, 16], civic: ['Công sở', 46, 34, 3], school: ['Trường học', 40, 26, 3], hospital: ['Bệnh viện', 44, 28, 6], industrial: ['Nhà xưởng', 38, 26, 2], garden: ['Công viên', 40, 44, 0], site: ['Công trường', 34, 24, 12], trees: ['Cây xanh', 34, 6, 3] };
 const VIEWS: Record<string, [string, number, number, number]> = { front: ['Chính diện', 0.5, 0.12, 1.25], street: ['Từ vỉa hè', 0.95, 0.02, 0.85], door: ['Cửa vào', 0.22, 0.04, 0.34], roof: ['Mái', 0.7, 0.75, 1.5], back: ['Phía sau', 3.6, 0.15, 1.3] }, HOURS: Record<string, [string, number]> = { day: ['Ngày', 10], low: ['Chiều', 17], night: ['Đêm', 20] };
 let q = new URLSearchParams(location.search); const get = (k: string, d: string) => q.get(k) ?? d; if (q.has('bare')) document.body.classList.add('bare');
 const canvas = document.querySelector('canvas')!, renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.toneMapping = NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
@@ -26,7 +27,8 @@ function build() {
   const add = (m: Mesh) => { m.castShadow = m.receiveShadow = true; triangles += m.geometry.index!.count / 3; shown.add(m); };
   if (kind === 'trees') models.forEach((t, i) => { for (const [g, m] of [[t.bark[level], material], [t.leaves[level], t.material]] as const) { const one = new InstancedMesh(g, m, 1); one.setMatrixAt(0, new Matrix4().setPosition((i - 1.5) * 8.5, 0.14, 0)); one.frustumCulled = false; add(one); } });
   else {
-    const seed = +get('s', '3') * 7919, lot = { bounds: { x0: -w / 2 - 4, x1: w / 2 + 4, z0: -d / 2 - 4, z1: d / 2 + 7 }, building: { style: kind, footprint: { x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2 }, floors, seed, facing: 1, ...(own ? { level: stage, wall: +get('w', '0'), roof: +get('r', '0'), door: +get('o', '0'), fence: +get('f', '0'), target: +get('t', '0') } : {}) } } as unknown as Lot, b = buildLot(lot, level === 0), m = new Mesh(b.build(), material); m.position.y = 0.15; if (b.boards.length) m.add(signMesh(b.boards)); add(m);
+    const seed = +get('s', '3') * 7919, lot = { bounds: { x0: -w / 2 - 4, x1: w / 2 + 4, z0: -d / 2 - 4, z1: d / 2 + 7 }, building: { style: kind, footprint: { x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2 }, floors, seed, facing: 1, ...(own ? { level: stage, wall: +get('w', '0'), roof: +get('r', '0'), door: +get('o', '0'), fence: +get('f', '0'), target: +get('t', '0') } : {}) } } as unknown as Lot; if (kind === 'site') { const plan = { ...lot.building!, style: 'tower' }; lot.building = null; lot.site = { type: 'office', plan, start: 0, end: 100 }; }
+    const work = lot.site && stageOf(lot.site, [5, 45, 85][stage - 1] ?? 45), b = buildLot(lot, level === 0, work ?? undefined), m = new Mesh(b.build(), material); m.position.y = 0.15; if (b.boards.length) m.add(signMesh(b.boards)); add(m); if (work?.phase === 'frame') { const c = craneOf(lot.site!.plan)!, j = new Mesh(buildJib(c.reach).build(), material); j.position.set(c.x, c.y + 0.15, c.z); j.rotation.y = 0.5; add(j); }
   }
   document.getElementById('stats')!.textContent = `${triangles.toLocaleString('vi')} tam giác`;
 }

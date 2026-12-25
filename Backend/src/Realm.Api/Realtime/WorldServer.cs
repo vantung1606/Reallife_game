@@ -97,9 +97,17 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
         if (clients.Count >= MaxClients && !clients.ContainsKey(client.UserId)) return false;
         // One live connection per account: a new one replaces the old.
         clients.AddOrUpdate(client.UserId, client, (_, old) => { old.Send(new { t = "bye", reason = "replaced" }); old.Outbox.Writer.TryComplete(); return client; });
-        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }), homes = homes.All.Select(h => h.Message()) });
+        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }), homes = homes.All.Select(h => h.Message()), now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lots = map.Lots.Select((l, i) => (l, i)).Where(p => !p.l.Starter && !ReferenceEquals(p.l, map.Founded[p.i])).Select(p => LotMessage(p.i)) });
         return true;
     }
+
+    private object LotMessage(int i) { var l = map.Lots[i]; return new { i, l.Kind, l.Zone, l.Building, l.Grounds, l.Site }; }
+    /// <summary>Everybody sees what stands on a plot now.</summary>
+    public void ShowLot(int index) => Tell(new { t = "lots", now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lots = new[] { LotMessage(index) } });
+    public void Tell(object message) { foreach (var c in clients.Values) c.Send(message); }
+    public void Tell(Guid characterId, object message) { foreach (var c in clients.Values) if (c.CharacterId == characterId) c.Send(message); }
+    /// <summary>The building is about to be cleared: whoever is inside goes out.</summary>
+    public void TurnOut(int lot) { foreach (var c in clients.Values) if (c.Actor.Space > 0 && Activities.LotOf(c.Actor.Space) == lot) { activities.Leave(c); c.Send(new { t = "notice", text = "Tòa nhà này sắp được xây lại, mời bạn ra ngoài." }); } }
 
     public async Task LeaveAsync(Client client)
     {

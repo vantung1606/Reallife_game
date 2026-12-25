@@ -30,6 +30,13 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | POST | `/characters/{id}/vehicle/buy` | `{model, color}`, cần `Idempotency-Key`; mỗi nhân vật một xe |
 | POST | `/characters/{id}/vehicle/sell` | nhận 60% giá, cần `Idempotency-Key` |
 | POST | `/characters/{id}/vehicle/fetch` | `{to: "home" \| "here"}`, cần `Idempotency-Key`; `here` tốn 5 RC |
+| GET | `/city?character=` | dân số, ngân sách, phường, loại khu, loại công trình, đề xuất, 30 ngày gần nhất, tin tức, bậc quyền của người hỏi |
+| GET | `/city/lots` | mỗi lô một dòng theo thứ tự của `/world/map`: `[chủ, giá đất, giá rao]`; chủ: 0 thành phố, 1 tư nhân, 2 của tôi, 3 dành cho người mới |
+| GET | `/characters/{id}/estate/{parcel}` | giá đất, công trình, tiền thuê mỗi ngày và số đang chờ thu |
+| POST | `/characters/{id}/estate/{parcel}/build` | loại, chân đế, số tầng, `expectedPrice`; cần `Idempotency-Key`. Server tự kiểm tra luật và tính giá |
+| POST | `/characters/{id}/estate/{parcel}/rent` | thu tiền thuê, cần `Idempotency-Key` |
+| POST | `/city/proposals` | `kind`: `rezone`, `public` hoặc `service`; lệ phí 50 RC, cần `Idempotency-Key` |
+| POST | `/city/proposals/{id}/vote`, `/veto` | `{inFavour}`, mỗi tài khoản một phiếu; bác bỏ cần vai trò `moderator` hoặc `admin` |
 | GET | `/parcels/{id}`, `/parcels/{id}/history` | |
 | POST, DELETE | `/parcels/{id}/listings`, `/listings/{id}` | đăng bán, hủy đăng |
 | POST | `/listings/{id}/purchase` | bắt buộc header `Idempotency-Key`; `expectedPrice` chống đổi giá |

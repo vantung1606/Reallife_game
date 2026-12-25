@@ -11,7 +11,7 @@ powershell -ExecutionPolicy Bypass -File Tools\dev.ps1 start    # rồi mở htt
 powershell -ExecutionPolicy Bypass -File Tools\dev.ps1 stop     # tắt server và database, giữ nguyên dữ liệu
 ```
 
-Điều khiển: `W A S D` đi lại, `Shift` chạy nhanh, `C` đổi sang đi bộ, `E` vào nhà, ra ngoài và làm việc tại chỗ đang đứng, `T` nói chuyện với cư dân đứng gần, `B` sửa nhà khi đang ở trong nhà mình, kéo chuột để nhìn, lăn chuột để phóng từ gương mặt lên toàn thành phố, bấm vào tòa nhà để xem địa chỉ. Trên điện thoại: kéo ở góc trái dưới để đi, kéo chỗ khác để nhìn, hai ngón để phóng.
+Điều khiển: `W A S D` đi lại, `Shift` chạy nhanh, `C` đổi sang đi bộ, `E` vào nhà, ra ngoài và làm việc tại chỗ đang đứng, `T` nói chuyện với cư dân đứng gần, `B` sửa nhà khi đang ở trong nhà mình, `N` mở quy hoạch, kéo chuột để nhìn, lăn chuột để phóng từ gương mặt lên toàn thành phố, bấm vào tòa nhà để xem địa chỉ. Trên điện thoại: kéo ở góc trái dưới để đi, kéo chỗ khác để nhìn, hai ngón để phóng.
 
 ## Cài trên máy mới
 
@@ -35,6 +35,8 @@ Sau đó chạy `Tools\dev.ps1 setup` một lần: tạo `.env` với mật kh�
 | Vào nhà, làm một ca, nhận lương, mua suất ăn | `node Tools\tests\work.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
 | Xe cộ, dừng xe, hỏi chuyện cư dân | `node Tools\tests\street.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
 | Xây và sửa nhà | `Tools\dev.ps1 start -BuildSeconds 20`, rồi `node Tools\tests\build.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
+| Quy hoạch và xây trên đất của mình | `Tools\dev.ps1 start -BuildSeconds 20 -VoteSeconds 25`, rồi `node Tools\tests\plan.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
+| Thành phố tự lớn lên | `Tools\dev.ps1 start -DaySeconds 2 -BuildSeconds 4 -VoteSeconds 2`, rồi `node Tools\tests\growth.mjs` |
 | Màn hình điện thoại | `node Tools\tests\phone.mjs anh-` |
 | Cư dân: công viên, phố, hàng rào | `Tools\dev.ps1 start -Hour 17`, rồi `node Tools\tests\neighbours.mjs anh-` |
 | Cư dân tốn bao nhiêu sức server | `Tools\dev.ps1 start -Residents 1000 -Hour 17`, rồi `node Tools\tests\residents.mjs` |

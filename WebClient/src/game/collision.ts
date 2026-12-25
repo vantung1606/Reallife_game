@@ -1,16 +1,21 @@
 import { fences } from '../world/cottage';
+import { SITE_FENCE } from '../world/sites';
 import type { Lake, Lot, Rect, WorldMap } from '../world/types';
 const CELL = 32;
 /** Water as strips of four metres, exactly as WorldMap.Shore cuts it. */
 export function shore(l: Lake): Rect[] { const out: Rect[] = []; for (let z = -l.rz; z < l.rz; z += 4) { const half = l.rx * Math.sqrt(Math.max(0, 1 - ((z + 2) / l.rz) ** 2)); out.push({ x0: l.x - half, z0: l.z + z, x1: l.x + half, z1: l.z + z + 4 }); } return out; }
 /** The same rules as WorldMap.Resolve on the server, so a predicted step ends where the server puts it. */
 export class Collision {
-  private readonly cells = new Map<string, Rect[]>();
+  private readonly cells = new Map<string, (Rect & { of?: string })[]>();
   private readonly limit: Rect;
-  constructor(map: WorldMap) { this.limit = map.limits; for (const l of map.lots) if (l.building && !l.starter) this.house(l); for (const l of map.lakes) shore(l).forEach(r => this.add(r)); }
-  /** A building and the fence around its plot. */
-  house(l: Lot) { this.add(l.building!.footprint); if (l.building!.style === 'cottage') fences(l).forEach(r => this.add(r)); }
-  add(r: Rect) {
+  constructor(map: WorldMap) { this.limit = map.limits; for (const l of map.lots) if (!l.starter) this.house(l); for (const l of map.lakes) shore(l).forEach(r => this.add(r)); }
+  /** What stands on a plot now: the building with the fence round the plot, or the fence round the work. The same as WorldMap.Solid and WorldMap.Replace. */
+  house(l: Lot) {
+    for (const [k, list] of this.cells) if (list.some(r => r.of === l.code)) this.cells.set(k, list.filter(r => r.of !== l.code));
+    if (l.site) { const f = l.site.plan.footprint, e = SITE_FENCE; this.add({ x0: f.x0 - e, z0: f.z0 - e, x1: f.x1 + e, z1: f.z1 + e, of: l.code }); return; }
+    if (!l.building) return; this.add({ ...l.building.footprint, of: l.code }); if (l.building.style === 'cottage') fences(l).forEach(r => this.add({ ...r, of: l.code }));
+  }
+  add(r: Rect & { of?: string }) {
     for (let x = Math.floor(r.x0 / CELL); x <= Math.floor(r.x1 / CELL); x++) for (let z = Math.floor(r.z0 / CELL); z <= Math.floor(r.z1 / CELL); z++) { const k = `${x},${z}`; this.cells.set(k, [...(this.cells.get(k) ?? []), r]); }
   }
   resolve(x: number, z: number, radius = 0.35): [number, number] {

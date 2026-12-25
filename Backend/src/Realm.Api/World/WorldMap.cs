@@ -11,7 +11,9 @@ public readonly record struct Rect(double X0, double Z0, double X1, double Z1)
     public double Depth => Z1 - Z0;
 }
 public sealed record Building(string Style, Rect Footprint, int Floors, int Seed, int Facing);
-public sealed record Lot(Guid ParcelId, string Code, string Kind, string? Name, string Number, string Street, string Zone, Rect Bounds, int Ward, Building? Building, string? Setting = null, bool Starter = false);
+public sealed record Lot(Guid ParcelId, string Code, string Kind, string? Name, string Number, string Street, string Zone, Rect Bounds, int Ward, Building? Building, string? Setting = null, bool Starter = false, Site? Site = null, Building? Grounds = null);
+/// <summary>Building work on a plot. Plan is what will stand there; Start and End are milliseconds since 1970.</summary>
+public sealed record Site(string Type, Building Plan, long Start, long End);
 public sealed record Road(string Name, double X0, double Z0, double X1, double Z1, double Width);
 /// <summary>Water in the shape of an ellipse with half axes Rx and Rz.</summary>
 public sealed record Lake(string Name, double X, double Z, double Rx, double Rz);
@@ -26,6 +28,8 @@ public sealed class WorldMap
     public IReadOnlyList<Road> Roads { get; }
     public IReadOnlyList<Lot> Lots => lots;
     private readonly Lot[] lots;
+    /// <summary>The plots as the city was founded, before anybody rebuilt anything. This is what the map endpoint sends.</summary>
+    public IReadOnlyList<Lot> Founded { get; }
     public IReadOnlyList<Lake> Lakes { get; } = [new("Hồ Sen", 1480, -20, 140, 32)];
     private readonly ConcurrentDictionary<(int, int), (Rect Shape, int Lot)[]> solids = [];
     // Newcomers' plots are empty until a house is built on them; every other building always stands.
@@ -37,12 +41,12 @@ public sealed class WorldMap
     private sealed record LotRow
     {
         public Guid Id { get; init; } public string ParcelCode { get; init; } = ""; public string Kind { get; init; } = ""; public string? PlaceName { get; init; } public string HouseNumber { get; init; } = ""; public string Street { get; init; } = "";
-        public string ZoningCode { get; init; } = ""; public string? Setting { get; init; } public bool IsResident { get; init; } public Guid WardId { get; init; } public double X0 { get; init; } public double Z0 { get; init; } public double X1 { get; init; } public double Z1 { get; init; } public double StreetZ { get; init; }
+        public string ZoningCode { get; init; } = ""; public string FoundedAs { get; init; } = ""; public string? Setting { get; init; } public bool IsResident { get; init; } public Guid WardId { get; init; } public double X0 { get; init; } public double Z0 { get; init; } public double X1 { get; init; } public double Z1 { get; init; } public double StreetZ { get; init; }
     }
 
     public WorldMap(IReadOnlyList<Ward> wards, IReadOnlyList<Road> roads, IReadOnlyList<Lot> lots)
     {
-        (Wards, Roads, this.lots) = (wards, roads, [.. lots]);
+        (Wards, Roads, this.lots, Founded) = (wards, roads, [.. lots], lots);
         standing = lots.Select(l => l.Building is not null && !l.Starter).ToArray(); indexes = lots.Select((l, i) => (l.ParcelId, i)).ToDictionary(p => p.ParcelId, p => p.i);
         for (var i = 0; i < lots.Count; i++) if (lots[i].Building is { } b) { Block(b.Footprint, i); foreach (var f in Fence(lots[i])) Block(f, i); }
         foreach (var lake in Lakes) foreach (var r in Shore(lake)) Block(r, -1);
@@ -70,6 +74,17 @@ public sealed class WorldMap
     private const double DriveHalf = 1.55;
     /// <summary>The middle of the free strip beside a cottage, where its car stands.</summary>
     public static double DriveX(Lot lot) { var f = lot.Building!.Footprint; double left = f.X0 - lot.Bounds.X0, right = lot.Bounds.X1 - f.X1; return right > left ? f.X1 + right / 2 : f.X0 - left / 2; }
+    /// <summary>Something else now stands on the plot: a building site, a new building, or open grounds.</summary>
+    public void Replace(int index, Lot lot)
+    {
+        foreach (var cell in solids.Keys) if (solids[cell].Any(s => s.Lot == index)) solids[cell] = [.. solids[cell].Where(s => s.Lot != index)];
+        Volatile.Write(ref lots[index], lot); if (Solid(lot) is { } f) Block(f, index); Volatile.Write(ref standing[index], Solid(lot) is not null);
+    }
+    public const double SiteFence = 1.5;
+    /// <summary>What nobody can walk through: the building, or the fence around the work.</summary>
+    public static Rect? Solid(Lot lot) => lot.Site is { } s ? new(s.Plan.Footprint.X0 - SiteFence, s.Plan.Footprint.Z0 - SiteFence, s.Plan.Footprint.X1 + SiteFence, s.Plan.Footprint.Z1 + SiteFence) : lot.Building?.Footprint;
+    /// <summary>1 when the street runs along the high-Z side of the plot, otherwise -1; and how wide that street is.</summary>
+    public (int Facing, double Width) Street(Lot lot) { var road = Roads.First(r => r.Name == lot.Street); return (road.Z0 > lot.Bounds.Z0 ? 1 : -1, road.Width); }
     public int IndexOf(Guid parcelId) => indexes[parcelId];
     public bool Stands(int lot) => Volatile.Read(ref standing[lot]);
     /// <summary>A house of this level now stands on the plot. It grows to the back, so the gate, the fence and the drive stay where they are.</summary>
@@ -87,7 +102,7 @@ public sealed class WorldMap
         var wards = (await db.QueryAsync<WardRow>("SELECT w.id, w.name, d.name AS district, (w.bounds[1])[0] AS x0, (w.bounds[1])[1] AS z0, (w.bounds[0])[0] AS x1, (w.bounds[0])[1] AS z1 FROM wards w JOIN districts d ON d.id = w.district_id ORDER BY w.code")).ToList();
         var streets = await db.QueryAsync<StreetRow>("SELECT name, (centerline[0])[0] AS x0, (centerline[0])[1] AS z, (centerline[1])[0] AS x1, width_m::float8 AS width FROM streets ORDER BY code");
         var rows = await db.QueryAsync<LotRow>("""
-            SELECT p.id, p.parcel_code, l.kind, l.place_name, l.house_number, s.name AS street, p.zoning_code, sp.setting, coalesce(sp.is_resident, false) AS is_resident, s.ward_id, (s.centerline[0])[1] AS street_z,
+            SELECT p.id, p.parcel_code, l.kind, l.place_name, l.house_number, s.name AS street, p.zoning_code, p.founded_as, sp.setting, coalesce(sp.is_resident, false) AS is_resident, s.ward_id, (s.centerline[0])[1] AS street_z,
               (p.bounds[1])[0] AS x0, (p.bounds[1])[1] AS z0, (p.bounds[0])[0] AS x1, (p.bounds[0])[1] AS z1
             FROM land_parcels p JOIN locations l ON l.id = p.location_id JOIN streets s ON s.id = l.street_id LEFT JOIN starter_plots sp ON sp.parcel_id = p.id ORDER BY p.parcel_code
             """);
@@ -98,9 +113,9 @@ public sealed class WorldMap
         var lots = rows.Select(r =>
         {
             var bounds = new Rect(r.X0, r.Z0, r.X1, r.Z1);
-            return new Lot(r.Id, r.ParcelCode, r.Kind, r.PlaceName, r.HouseNumber, r.Street, r.ZoningCode, bounds, order[r.WardId], BuildingPlan.For(r.ParcelCode, r.Kind, r.ZoningCode, bounds, r.StreetZ < r.Z0), r.Setting, r.Setting is not null && !r.IsResident);
+            return new Lot(r.Id, r.ParcelCode, r.Kind, r.PlaceName, r.HouseNumber, r.Street, r.ZoningCode, bounds, order[r.WardId], BuildingPlan.For(r.ParcelCode, r.Kind, r.FoundedAs, bounds, r.StreetZ < r.Z0), r.Setting, r.Setting is not null && !r.IsResident);
         }).ToList();
-        return new(wards.Select(w => new Ward(w.Name, w.District, new(w.X0, w.Z0, w.X1, w.Z1))).ToList(), roads, lots);
+        var map = new WorldMap(wards.Select(w => new Ward(w.Name, w.District, new(w.X0, w.Z0, w.X1, w.Z1))).ToList(), roads, lots); await City.Developments.ApplyAsync(db, map); return map;
     }
 
     /// <summary>Where the path from the street reaches a park: in the middle, or through the gap between the houses in front of it. The same rule as parkGate in streets.ts.</summary>

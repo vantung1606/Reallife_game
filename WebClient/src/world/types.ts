@@ -1,6 +1,11 @@
 export interface Rect { x0: number; z0: number; x1: number; z1: number }
 export interface BuildingInfo { style: string; footprint: Rect; floors: number; seed: number; facing: number; /** Palette numbers of a player's house. */ wall?: number; roof?: number; level?: number; door?: number; fence?: number; /** The level being built, or 0. */ target?: number }
-export interface Lot { parcelId: string; code: string; kind: string; name: string | null; number: string; street: string; zone: string; bounds: Rect; ward: number; building: BuildingInfo | null; /** The kind of neighbourhood, for the small plots of the northern district. */ setting?: string | null; /** A newcomer's plot: empty until somebody lives there. */ starter?: boolean }
+export interface Lot { parcelId: string; code: string; kind: string; name: string | null; number: string; street: string; zone: string; bounds: Rect; ward: number; building: BuildingInfo | null; /** The kind of neighbourhood, for the small plots of the northern district. */ setting?: string | null; /** A newcomer's plot: empty until somebody lives there. */ starter?: boolean; /** Work in progress: what is being built, and its first and last moment by the server's clock. */ site?: SiteInfo | null; /** A public garden that lies on the plot. */ grounds?: BuildingInfo | null; /** Rebuilt since the founding of the city. */ made?: boolean }
+export interface SiteInfo { type: string; plan: BuildingInfo; start: number; end: number }
+/** What the server says about a plot that was rebuilt or rezoned. */
+export interface LotState { i: number; kind: string; zone: string; building: BuildingInfo | null; grounds: BuildingInfo | null; site: SiteInfo | null }
+/** What stands on a plot now: the building site, the building, or the garden. */
+export const standing = (l: Lot): BuildingInfo | null => l.site?.plan ?? l.building ?? l.grounds ?? null;
 export interface Road { name: string; x0: number; z0: number; x1: number; z1: number; width: number }
 export interface Ward { name: string; district: string; bounds: Rect }
 export interface Lake { name: string; x: number; z: number; rx: number; rz: number }
