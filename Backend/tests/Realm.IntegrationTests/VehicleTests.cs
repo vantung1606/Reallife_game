@@ -30,6 +30,20 @@ public sealed partial class WorldTests
     }
 
     [Fact]
+    public void A_fence_stops_people_and_the_gate_and_the_drive_let_them_in()
+    {
+        var map = realm.App.Services.GetRequiredService<WorldMap>(); var fenced = 0;
+        foreach (var lot in map.Lots.Where(l => l.Building?.Style == "cottage" && !l.Starter))
+        {
+            var fence = WorldMap.Fence(lot).ToArray(); if (fence.Length > 0) fenced++; var (b, f, out_) = (lot.Bounds, lot.Building!.Footprint, lot.Building.Facing); double street = out_ > 0 ? b.Z1 + 0.4 : b.Z0 - 0.4;
+            (double X, double Z) Enter(double x) { var z = street; for (var k = 0; k < 60; k++) (x, z) = map.Resolve(x, z - out_ * 0.05); return (x, z); }
+            foreach (var r in fence.Where(r => r.Width > 0.8)) Assert.True((Enter((r.X0 + r.X1) / 2).Z - (out_ > 0 ? r.Z1 : r.Z0)) * out_ > 0.3, lot.Code);
+            foreach (var x in new[] { (f.X0 + f.X1) / 2, WorldMap.DriveX(lot) }) { var at = Enter(x); Assert.Equal(x, at.X, 6); Assert.True((street - at.Z) * out_ > 2.5, lot.Code); }
+        }
+        Assert.True(fenced > 200);
+    }
+
+    [Fact]
     public async Task A_car_is_paid_for_once_and_sold_for_less()
     {
         var p = await realm.RegisterAsync(); var c = await RealmFixture.CreateCharacterAsync(p); var cash = await CashAsync(c); var key = Guid.NewGuid().ToString();

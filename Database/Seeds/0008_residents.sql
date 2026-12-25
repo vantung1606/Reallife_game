@@ -1,0 +1,22 @@
+-- 920 more residents: a thousand together. Homes, work and the hours of the day are planned by the server (Population.cs); here is who they are.
+-- Every value is drawn from the number of the resident, so the same people live in every copy of the city.
+CREATE FUNCTION pg_temp.draw(n int, salt text) RETURNS float8 LANGUAGE sql IMMUTABLE AS $$ SELECT ((get_byte(h, 0) * 65536 + get_byte(h, 1) * 256 + get_byte(h, 2)) / 16777216.0)::float8 FROM (SELECT decode(md5(n::text || '/' || salt), 'hex') AS h) x $$;
+CREATE FUNCTION pg_temp.one(list text[], n int, salt text) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT list[1 + floor(pg_temp.draw(n, salt) * array_length(list, 1))::int] $$;
+
+INSERT INTO npc_profiles(name, role, gender, appearance, clothing, arrival)
+SELECT CASE WHEN f THEN pg_temp.one(ARRAY['An','Anh','Ánh','Bích','Châu','Chi','Diễm','Diệp','Dung','Duyên','Giang','Hà','Hạnh','Hằng','Hiền','Hoa','Hồng','Huệ','Hương','Khánh','Lan','Liên','Linh','Loan','Ly','Mai','My','Nga','Ngân','Ngọc','Nhi','Như','Nhung','Oanh','Phương','Quyên','Quỳnh','Tâm','Thảo','Thu','Thủy','Trâm','Trang','Trinh','Tú','Tuyết','Uyên','Vân','Vy','Yến'], n, 'given')
+            ELSE pg_temp.one(ARRAY['An','Bảo','Bình','Cảnh','Công','Cường','Danh','Dũng','Duy','Đạt','Đức','Giang','Hải','Hậu','Hiếu','Hoàng','Hùng','Huy','Hưng','Khang','Khoa','Khôi','Kiên','Lâm','Long','Lộc','Lực','Minh','Nam','Nghĩa','Nhân','Phát','Phong','Phúc','Quân','Quang','Quốc','Sơn','Tài','Tâm','Thái','Thành','Thắng','Thiện','Thịnh','Tiến','Toàn','Trí','Trung','Tuấn','Tùng','Việt','Vinh','Vũ'], n, 'given') END
+       || ' ' || pg_temp.one(ARRAY['Nguyễn','Nguyễn','Nguyễn','Trần','Trần','Lê','Lê','Phạm','Hoàng','Huỳnh','Phan','Vũ','Võ','Đặng','Bùi','Đỗ','Hồ','Ngô','Dương','Lý','Đinh','Trịnh','Mai','Đoàn','Lương','Tạ','Châu','Tô'], n, 'family'),
+  'civilian', CASE WHEN f THEN 'female' ELSE 'male' END,
+  jsonb_build_object('body.height_cm', round((CASE WHEN f THEN 149 ELSE 160 END + pg_temp.draw(n, 'height') * 22)::numeric), 'body.weight_kg', round((CASE WHEN f THEN 43 ELSE 54 END + (pg_temp.draw(n, 'weight') + pg_temp.draw(n, 'weight2')) * 19)::numeric), 'body.muscle', round((pg_temp.draw(n, 'muscle') * 0.8)::numeric, 2),
+    'skin.tone', round((0.08 + pg_temp.draw(n, 'tone') * 0.6)::numeric, 2), 'skin.ageing', round((pg_temp.draw(n, 'age') * 0.9)::numeric, 2), 'hair.style', CASE WHEN f THEN 2 + floor(pg_temp.draw(n, 'hair') * 7)::int ELSE (ARRAY[0,1,3])[1 + floor(pg_temp.draw(n, 'hair') * 3)::int] END,
+    'hair.color_value', round((CASE WHEN pg_temp.draw(n, 'age') > 0.82 THEN 0.45 + pg_temp.draw(n, 'grey') * 0.3 ELSE pg_temp.draw(n, 'color') * 0.3 END)::numeric, 2))
+  || (SELECT jsonb_object_agg(k.key, round((k.low + (k.high - k.low) * pg_temp.draw(n, k.key))::numeric, 2)) FROM (VALUES
+    ('face.nose_width',-0.7,0.7),('face.jaw_width',-0.7,0.7),('face.eye_size',-0.6,0.6),('face.lip_fullness',-0.7,0.7),('face.cheekbones',-0.7,0.7),
+    ('eyes.color',0.0,0.5),('face.eyelid',-0.9,0.6),('face.eye_height',-0.7,0.6),('face.brow_angle',-0.7,0.7),('face.nose_bridge',-0.8,0.6),('face.nose_tip',-0.7,0.7),('face.nostrils',-0.6,0.8),('face.mouth_corner',-0.5,0.7),
+    ('face.cheeks',-0.8,0.9),('face.chin_height',-0.7,0.7),('face.chin',-0.7,0.7),('face.head_shape',-0.8,0.8),('face.forehead',-0.6,0.6),('face.brow_height',-0.6,0.6),('face.eye_spacing',-0.6,0.6),('face.eye_tilt',-0.6,0.7),('face.nose_length',-0.6,0.6),('face.mouth_width',-0.6,0.6),
+    ('skin.undertone',-0.5,0.7),('hair.color_hue',14.0,34.0),('body.shoulder_ratio',0.92,1.08),('body.hip_ratio',0.92,1.12),('body.waist_ratio',0.9,1.12),('body.neck_ratio',0.9,1.12)) AS k(key, low, high)),
+  CASE WHEN f THEN ARRAY[pg_temp.one(ARRAY['top_blouse','top_tee_f','top_elegant_f','top_sport_f'], n, 'top'), pg_temp.one(ARRAY['bottom_jeans_f','bottom_skirt','bottom_sport_f','bottom_shorts_f'], n, 'bottom'), pg_temp.one(ARRAY['shoes_01','shoes_02','shoes_05'], n, 'shoes')]
+       WHEN pg_temp.draw(n, 'suit') < 0.12 THEN ARRAY['top_suit','bottom_suit','shoes_01']
+       ELSE ARRAY[pg_temp.one(ARRAY['top_shirt','top_jacket','top_layered','top_polo','top_hoodie'], n, 'top'), pg_temp.one(ARRAY['bottom_jeans','bottom_chino'], n, 'bottom'), pg_temp.one(ARRAY['shoes_01','shoes_02','shoes_03','shoes_05'], n, 'shoes')] END, n
+FROM (SELECT n, pg_temp.draw(n, 'gender') < 0.5 AS f FROM generate_series((SELECT count(*)::int FROM npc_profiles WHERE arrival IS NOT NULL), 999) n) s;

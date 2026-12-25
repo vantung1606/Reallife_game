@@ -13,4 +13,9 @@ public static class Signals
         var t = (cityMinute / CityClock.Rate + Offset(x, z) + (eastWest ? 0 : Cycle / 2)) % Cycle;
         return t < Green ? Light.Green : t < Green + Amber ? Light.Amber : Light.Red;
     }
+    /// <summary>Seconds for which a direction stays red from now on; 0 when it is not red.</summary>
+    public static double RedFor(double cityMinute, double x, double z, bool eastWest)
+    {
+        var t = (cityMinute / CityClock.Rate + Offset(x, z) + (eastWest ? 0 : Cycle / 2)) % Cycle; return t < Green + Amber ? 0 : Cycle - t;
+    }
 }

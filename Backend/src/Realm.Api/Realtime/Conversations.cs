@@ -1,5 +1,6 @@
 using Dapper;
 using Npgsql;
+using Realm.Api.Residents;
 using Realm.Api.World;
 using Realm.Domain;
 
@@ -54,9 +55,9 @@ public sealed class Conversations(Realm.Api.Tutorials.TutorialService tutorial, 
 
     private Answer Introduce(Resident r)
     {
-        if (r.Post is { } post) return new($"Tôi trực quầy ở {Place(post)}, {Street(post)}. Bạn cần gì cứ hỏi.");
-        var ward = map.Wards.MinBy(w => Math.Pow((w.Bounds.X0 + w.Bounds.X1) / 2 - r.Actor.X, 2) + Math.Pow((w.Bounds.Z0 + w.Bounds.Z1) / 2 - r.Actor.Z, 2))!;
-        return new($"Tôi sống ở {ward.Name}, {ward.District}. Ngày nào tôi cũng đi bộ quanh mấy con phố này nên quen đường lắm.");
+        if (r.Post is { } post) return new($"Tôi trực quầy ở {Place(post)}, {Street(post)}, ca từ {r.Life.Hours.Start / 60} giờ. Bạn cần gì cứ hỏi.");
+        var home = map.Lots[r.Life.Home]; var lives = $"Tôi sống ở số {home.Number} {Street(home)}, {map.Wards[home.Ward].Name}."; var now = r.Errand.What switch { "work" => "Tôi đang đi làm đây.", "eat" => "Tôi ra quán ngồi một lát.", "shop" => "Tôi đi mua ít đồ.", "park" => "Tôi ra công viên hóng gió.", "yard" => "Xong việc rồi nên tôi ra sân đứng cho mát.", _ => "Tôi đang trên đường về nhà." };
+        return new(r.Life.Work < 0 ? $"{lives} Tôi không còn đi làm nữa. {now}" : $"{lives} Tôi làm ở {Place(map.Lots[r.Life.Work])}, ca từ {r.Life.Hours.Start / 60} giờ{(r.Life.Hours.Start % 60 == 0 ? "" : $" {r.Life.Hours.Start % 60}")}. {now}");
     }
 
     private async Task<Answer> WorkAsync(Resident r, double x, double z)

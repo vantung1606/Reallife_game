@@ -1,4 +1,5 @@
-import type { Lake, Rect, WorldMap } from '../world/types';
+import { fences } from '../world/cottage';
+import type { Lake, Lot, Rect, WorldMap } from '../world/types';
 const CELL = 32;
 /** Water as strips of four metres, exactly as WorldMap.Shore cuts it. */
 export function shore(l: Lake): Rect[] { const out: Rect[] = []; for (let z = -l.rz; z < l.rz; z += 4) { const half = l.rx * Math.sqrt(Math.max(0, 1 - ((z + 2) / l.rz) ** 2)); out.push({ x0: l.x - half, z0: l.z + z, x1: l.x + half, z1: l.z + z + 4 }); } return out; }
@@ -6,7 +7,9 @@ export function shore(l: Lake): Rect[] { const out: Rect[] = []; for (let z = -l
 export class Collision {
   private readonly cells = new Map<string, Rect[]>();
   private readonly limit: Rect;
-  constructor(map: WorldMap) { this.limit = map.limits; for (const l of map.lots) if (l.building && !l.starter) this.add(l.building.footprint); for (const l of map.lakes) shore(l).forEach(r => this.add(r)); }
+  constructor(map: WorldMap) { this.limit = map.limits; for (const l of map.lots) if (l.building && !l.starter) this.house(l); for (const l of map.lakes) shore(l).forEach(r => this.add(r)); }
+  /** A building and the fence around its plot. */
+  house(l: Lot) { this.add(l.building!.footprint); if (l.building!.style === 'cottage') fences(l).forEach(r => this.add(r)); }
   add(r: Rect) {
     for (let x = Math.floor(r.x0 / CELL); x <= Math.floor(r.x1 / CELL); x++) for (let z = Math.floor(r.z0 / CELL); z <= Math.floor(r.z1 / CELL); z++) { const k = `${x},${z}`; this.cells.set(k, [...(this.cells.get(k) ?? []), r]); }
   }

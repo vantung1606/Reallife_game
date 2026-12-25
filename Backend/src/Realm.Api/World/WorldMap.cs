@@ -41,7 +41,7 @@ public sealed class WorldMap
     {
         (Wards, Roads, Lots) = (wards, roads, lots);
         standing = lots.Select(l => l.Building is not null && !l.Starter).ToArray(); indexes = lots.Select((l, i) => (l.ParcelId, i)).ToDictionary(p => p.ParcelId, p => p.i);
-        for (var i = 0; i < lots.Count; i++) if (lots[i].Building is { } b) Block(b.Footprint, i);
+        for (var i = 0; i < lots.Count; i++) if (lots[i].Building is { } b) { Block(b.Footprint, i); foreach (var f in Fence(lots[i])) Block(f, i); }
         foreach (var lake in Lakes) foreach (var r in Shore(lake)) Block(r, -1);
     }
     private void Block(Rect r, int lot)
@@ -55,6 +55,18 @@ public sealed class WorldMap
     {
         for (var z = -lake.Rz; z < lake.Rz; z += 4) { var half = lake.Rx * Math.Sqrt(Math.Max(0, 1 - Math.Pow((z + 2) / lake.Rz, 2))); yield return new(lake.X - half, lake.Z + z, lake.X + half, lake.Z + z + 4); }
     }
+    /// <summary>The fence along the street side of a cottage's plot, with openings for the gate and the drive. The same rule as fences in cottage.ts, which draws it.</summary>
+    public static IEnumerable<Rect> Fence(Lot lot)
+    {
+        if (lot.Building is not { Style: "cottage" } house) yield break; var (b, f) = (lot.Bounds, house.Footprint); double gate = (f.X0 + f.X1) / 2, drive = DriveX(lot), z = house.Facing > 0 ? b.Z1 - 0.51 : b.Z0 + 0.35;
+        foreach (var (from, to) in new[] { (b.X0 + 0.35, gate - 0.95), (gate + 0.95, b.X1 - 0.35) })
+        {
+            var cut = drive > from && drive < to; if ((cut ? drive - DriveHalf : to) - from > 0.12) yield return new(from, z, cut ? drive - DriveHalf : to, z + 0.16); if (cut && to - (drive + DriveHalf) > 0.12) yield return new(drive + DriveHalf, z, to, z + 0.16);
+        }
+    }
+    private const double DriveHalf = 1.55;
+    /// <summary>The middle of the free strip beside a cottage, where its car stands.</summary>
+    public static double DriveX(Lot lot) { var f = lot.Building!.Footprint; double left = f.X0 - lot.Bounds.X0, right = lot.Bounds.X1 - f.X1; return right > left ? f.X1 + right / 2 : f.X0 - left / 2; }
     public int IndexOf(Guid parcelId) => indexes[parcelId];
     public bool Stands(int lot) => Volatile.Read(ref standing[lot]);
     /// <summary>A house now stands on this plot.</summary>
@@ -80,6 +92,14 @@ public sealed class WorldMap
             return new Lot(r.Id, r.ParcelCode, r.Kind, r.PlaceName, r.HouseNumber, r.Street, r.ZoningCode, bounds, order[r.WardId], BuildingPlan.For(r.ParcelCode, r.Kind, r.ZoningCode, bounds, r.StreetZ < r.Z0), r.Setting, r.Setting is not null && !r.IsResident);
         }).ToList();
         return new(wards.Select(w => new Ward(w.Name, w.District, new(w.X0, w.Z0, w.X1, w.Z1))).ToList(), roads, lots);
+    }
+
+    /// <summary>Where the path from the street reaches a park: in the middle, or through the gap between the houses in front of it. The same rule as parkGate in streets.ts.</summary>
+    public double ParkGate(Lot park)
+    {
+        var b = park.Bounds; double middle = (b.X0 + b.X1) / 2, street = Roads.First(r => r.Name == park.Street).Z0, z0 = Math.Min(street, b.Z0), z1 = Math.Max(street, b.Z0);
+        var front = Lots.Where(l => l != park && l.Bounds.Z1 > z0 && l.Bounds.Z0 < z1 && l.Bounds.X1 > b.X0 && l.Bounds.X0 < b.X1).Select(l => l.Bounds).ToArray(); bool Free(double x) => front.All(r => x < r.X0 - 0.9 || x > r.X1 + 0.9);
+        for (var k = 0; k < b.Width; k++) foreach (var s in new[] { 0.5, -0.5 }) if (Free(middle + s * k)) return middle + s * k; return middle;
     }
 
     /// <summary>Slides a body of the given radius out of buildings and keeps it inside the city.</summary>

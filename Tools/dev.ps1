@@ -2,7 +2,7 @@
 #   Tools\dev.ps1 setup    first time: secrets, database cluster, roles, npm packages, build
 #   Tools\dev.ps1 start    database + API; the API also serves the built game at http://127.0.0.1:8090
 #   Tools\dev.ps1 stop | status | database | migrate | build | test | backup
-param([Parameter(Position = 0)][ValidateSet('setup','database','start','stop','status','migrate','build','test','backup')][string]$Command = 'start', [switch]$LoadTest, [string]$Only)
+param([Parameter(Position = 0)][ValidateSet('setup','database','start','stop','status','migrate','build','test','backup')][string]$Command = 'start', [switch]$LoadTest, [string]$Only, [int]$Residents, [double]$Hour = -1)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $runtime = Join-Path $root '.runtime'; $data = Join-Path $runtime 'pgdata'; $logs = Join-Path $runtime 'logs'; $pg = Join-Path $runtime 'pgsql\bin'
@@ -72,6 +72,8 @@ function Start-Api($s) {
   if (Test-Port $apiPort) { throw "Port $apiPort is used by another program." }
   $env:ASPNETCORE_ENVIRONMENT = 'Development'; $env:ASPNETCORE_URLS = "http://127.0.0.1:$apiPort"; $env:DOTNET_gcServer = '0'
   Set-ApiEnvironment $s 'realm'; if ($LoadTest) { $env:Realm__AuthRequestsPerMinute = '1000'; $env:Realm__RequestsPerMinute = '10000' }   # sign-up limits raised for Tools\tests\crowd.mjs only
+  if ($Residents) { $env:Realm__Residents = "$Residents" }   # start -Residents 1000: another size of the population
+  if ($Hour -ge 0) { $env:Realm__Hour = $Hour.ToString([Globalization.CultureInfo]::InvariantCulture) }   # start -Hour 17: the city begins at five in the afternoon
   $env:Realm__WebRoot = Join-Path $root 'WebClient\dist'
   $p = Start-Process $dotnet -ArgumentList "`"$(Join-Path $root 'Backend\src\Realm.Api\bin\Release\net10.0\Realm.Api.dll')`"" -WorkingDirectory (Join-Path $root 'Backend\src\Realm.Api') -WindowStyle Hidden -PassThru -RedirectStandardOutput "$logs\api.log" -RedirectStandardError "$logs\api.err.log"
   Set-Content $pidFile $p.Id
@@ -102,9 +104,10 @@ switch ($Command) {
       $database = "realm_test_$(if ($part[0].EndsWith('-2')) { 2 } else { 1 })"
       $env:TEST_OWNER_CONNECTION = Get-Connection 'realm_owner' $s.REALM_OWNER_PASSWORD $database 10; Set-ApiEnvironment $s $database
       $filter = if ($part[2]) { " --filter `"$($part[2])`"" } else { '' }
-      Start-Process $dotnet -ArgumentList "test `"$root\Backend\tests\Realm.$($part[1])`" -c Release --no-build$filter" -NoNewWindow -PassThru -RedirectStandardOutput "$logs\$($part[0]).log"
+      $run = Start-Process $dotnet -ArgumentList "test `"$root\Backend\tests\Realm.$($part[1])`" -c Release --no-build --logger `"console;verbosity=normal`"$filter" -NoNewWindow -PassThru -RedirectStandardOutput "$logs\$($part[0]).log"
+      $null = $run.Handle; $run   # without the handle, the exit code of a part that ends early is lost
     }
-    foreach ($r in $runs) { $null = $r.Handle; $r.WaitForExit() }
+    foreach ($r in $runs) { $r.WaitForExit() }
     Get-Content "$logs\UnitTests.log", "$logs\IntegrationTests-1.log", "$logs\IntegrationTests-2.log" | Select-Object -Last 400
     if ($runs | Where-Object { $_.ExitCode -ne 0 }) { throw 'Tests failed.' }
   }

@@ -124,7 +124,7 @@ export class Game {
   }
   /** Someone who arrives in front of a house looks at it. */
   private lookHome(x: number, z: number) { for (const l of this.map.lots) if (l.starter && l.building) { const f = l.building.footprint, dx = (f.x0 + f.x1) / 2 - x, dz = (f.z0 + f.z1) / 2 - z; if (Math.hypot(dx, dz) < 14) return Math.atan2(-dx, -dz); } return 0; }
-  private settleHomes(list: HomeState[]) { const fresh = list.map(h => this.city.raiseHome(h)).filter(l => l !== null); for (const l of fresh) this.outside.add(l.building!.footprint); if (fresh.length) this.emit('homes', undefined); }
+  private settleHomes(list: HomeState[]) { const fresh = list.map(h => this.city.raiseHome(h)).filter(l => l !== null); for (const l of fresh) this.outside.house(l); if (fresh.length) this.emit('homes', undefined); }
   /** Height a foot stands on: the room's floor inside, the street or pavement outside. */
   private ground(x: number, z: number) { const r = this.room; return r && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 ? FLOOR : this.city.height(x, z); }
   private limit<T extends { pace: number }>(go: T): T { return go.pace === 3 && this.energy < this.tired ? { ...go, pace: 2 } : go; }

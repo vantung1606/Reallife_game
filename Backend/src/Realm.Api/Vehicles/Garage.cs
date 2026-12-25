@@ -157,8 +157,8 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
     /// <summary>The place beside a starter house, nose to the street. The client leaves an opening in the fence there.</summary>
     public static Spot Yard(Lot lot, CarModel model)
     {
-        var f = lot.Building!.Footprint; double left = f.X0 - lot.Bounds.X0, right = lot.Bounds.X1 - f.X1, x = right > left ? f.X1 + right / 2 : f.X0 - left / 2, back = model.Body.Length / 2 + 1.1;
-        return lot.Building.Facing > 0 ? new(x, lot.Bounds.Z1 - back, 0) : new(x, lot.Bounds.Z0 + back, Math.PI);
+        double x = WorldMap.DriveX(lot), back = model.Body.Length / 2 + 1.1;
+        return lot.Building!.Facing > 0 ? new(x, lot.Bounds.Z1 - back, 0) : new(x, lot.Bounds.Z0 + back, Math.PI);
     }
     private bool Fits(Spot s, CarModel model, int self)
     {

@@ -53,7 +53,13 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 
 ## NPC
 
-Hiện có 40 cư dân do server điều khiển: 30 người đi theo lộ trình vỉa hè cố định và dừng nghỉ, 10 người đứng quầy trong công trình công cộng. Họ chưa có lịch sinh hoạt. Hội thoại nằm trong `Conversations.cs`: chủ đề cố định, câu trả lời ghép từ dữ liệu thật; số lần gặp lưu ở `npc_acquaintances`.
+- `npc_profiles.arrival` là thứ tự chuyển đến. Server lấy N người đầu (`Realm:Residents`, mặc định 1.000), nên ai cũng giữ tên, mặt và ký ức khi đổi N.
+- `Population.cs` tính nhà, chỗ làm và lịch trong ngày từ số thứ tự và bản đồ, không lưu vào database. Cùng một số luôn ra cùng một cuộc sống. Mọi người đi bộ nên chỗ làm cách nhà không quá 620 m.
+- `Footways.cs` dựng mạng vỉa hè và vạch qua đường từ danh sách đường; `Stroll.cs` là một chuyến đi: chờ đèn, tránh người, không xuyên xe. `RoomWays.cs` tìm đường trong phòng, `Parks.cs` giữ ghế và chỗ đứng (phải khớp vị trí ghế trong `props.ts`).
+- `Neighbours.cs` chạy tất cả trong vòng mô phỏng. Không có người chơi thì không ai được tính; khi có người vào lại, mỗi người được đặt đúng chỗ theo giờ, kể cả đang đi giữa đường.
+- Người ở nhà hoặc ở phòng trong có `Space = -1` và không được gửi cho ai.
+
+Hội thoại nằm trong `Conversations.cs`: chủ đề cố định, câu trả lời lấy từ dữ liệu thật của thành phố và cuộc sống của chính người đó.
 
 ## Giao thông
 

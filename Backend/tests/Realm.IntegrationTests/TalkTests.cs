@@ -11,8 +11,8 @@ public sealed partial class WorkTests
     {
         var bank = Map.Lots.Single(l => l.Kind == "bank"); var (bot, _, c) = await ArriveAsync(bank); using var _b = bot; await bot.EnterAsync(bank);
         var clerk = await bot.UntilAsync("actor", m => m.GetProperty("npc").GetBoolean()); var id = clerk.GetProperty("id").GetInt32(); var snap = await bot.UntilAsync("s", m => m.GetProperty("a").EnumerateArray().Any(a => a[0].GetInt32() == id));
-        // The first resident seen may be a passer-by behind the window; take the one inside the room.
-        var b = bot.Room!.Bounds; var staff = snap.GetProperty("a").EnumerateArray().Single(a => a[1].GetDouble() > b.X0 && a[1].GetDouble() < b.X1 && a[2].GetDouble() > b.Z0 && a[2].GetDouble() < b.Z1); id = staff[0].GetInt32();
+        // Others may be seen too: people at the desks, or passers-by behind the window. Take the one at the counter.
+        var post = bot.Room!.Staff!.Value; var staff = snap.GetProperty("a").EnumerateArray().MinBy(a => Math.Abs(a[1].GetDouble() - post.X) + Math.Abs(a[2].GetDouble() - post.Z)); Assert.InRange(Math.Abs(staff[1].GetDouble() - post.X) + Math.Abs(staff[2].GetDouble() - post.Z), 0, 0.1); id = staff[0].GetInt32();
         await TalkAsync(bot, id, "hello");   // too far away: no answer
         await bot.ToAsync(staff[1].GetDouble(), staff[2].GetDouble(), 2.6);
         await TalkAsync(bot, id, "hello"); var hello = await bot.UntilAsync("talk"); Assert.Contains("chưa gặp nhau", hello.GetProperty("text").GetString()); Assert.True(hello.GetProperty("topics").GetArrayLength() >= 5);

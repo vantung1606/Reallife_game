@@ -1,7 +1,7 @@
 import { Builder } from './builder';
 import { SURFACE } from './material';
 import { rounded, slab, STONE, type Point } from './facade';
-import { MAIN_WIDTH, randomFrom, rgb, type Lake, type Rect, type WorldMap } from './types';
+import { MAIN_WIDTH, randomFrom, rgb, type Lake, type Lot, type Rect, type WorldMap } from './types';
 
 export const KERB = 0.15;
 const PAINT = rgb(0xe8e6de), YELLOW = rgb(0xdcae3c);
@@ -61,12 +61,19 @@ export class StreetPlan {
       const wards = map.wards.map((w, i) => ({ ...w, i })).filter(w => w.bounds.x0 >= x0 && w.bounds.x1 <= x1);
       for (const w of wards) {
         const lots = map.lots.filter(l => l.ward === w.i);
-        for (const l of lots) { const surface = l.kind === 'park' ? SURFACE.grass : l.kind === 'parking' ? SURFACE.asphalt : l.zone === 'I1' ? SURFACE.concrete : ['house', 'cottage'].includes(l.building?.style ?? 'house') ? SURFACE.grass : SURFACE.plaza; flat(b, l.bounds, KERB + 0.05, surface, surface === SURFACE.grass ? rgb(0xe6f0d8) : rgb(0xf4f4f4)); if (surface === SURFACE.grass) this.lawns.grow(l.bounds, KERB + 0.05); else this.lawns.cover(l.bounds); if (l.building) this.lawns.cover(l.building.footprint); if (l.kind === 'park') { const lake = map.lakes.find(w => w.x > l.bounds.x0 && w.x < l.bounds.x1 && w.z > l.bounds.z0 && w.z < l.bounds.z1); if (lake) { water(b, lake); this.lawns.pond(lake); } else { paths(b, l.bounds); const r = l.bounds, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, R = Math.min(r.x1 - r.x0, r.z1 - r.z0) * 0.2; this.lawns.cover({ ...r, z0: cz - 1.35, z1: cz + 1.35 }); this.lawns.cover({ ...r, x0: cx - 1.35, x1: cx + 1.35 }); this.lawns.pond({ name: '', x: cx, z: cz, rx: R - 5, rz: R - 5 }); } } if (l.starter) stakes(b, l.bounds); if (l.building?.style === 'house') this.lawns.cover(drive(b, l.bounds, l.building.footprint, l.building.facing)); }
+        for (const l of lots) { const surface = l.kind === 'park' ? SURFACE.grass : l.kind === 'parking' ? SURFACE.asphalt : l.zone === 'I1' ? SURFACE.concrete : ['house', 'cottage'].includes(l.building?.style ?? 'house') ? SURFACE.grass : SURFACE.plaza; flat(b, l.bounds, KERB + 0.05, surface, surface === SURFACE.grass ? rgb(0xe6f0d8) : rgb(0xf4f4f4)); if (surface === SURFACE.grass) this.lawns.grow(l.bounds, KERB + 0.05); else this.lawns.cover(l.bounds); if (l.building) this.lawns.cover(l.building.footprint); if (l.kind === 'park') { const way = parkGate(map, l), path = { x0: way.x - 0.95, x1: way.x + 0.95, z0: way.z0, z1: way.z1 + 1 }; flat(b, path, KERB + 0.07, SURFACE.sidewalk, rgb(0xf5efe4)); this.lawns.cover(path); const lake = map.lakes.find(w => w.x > l.bounds.x0 && w.x < l.bounds.x1 && w.z > l.bounds.z0 && w.z < l.bounds.z1); if (lake) { water(b, lake); this.lawns.pond(lake); } else { paths(b, l.bounds); const r = l.bounds, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, R = Math.min(r.x1 - r.x0, r.z1 - r.z0) * 0.2; this.lawns.cover({ ...r, z0: cz - 1.35, z1: cz + 1.35 }); this.lawns.cover({ ...r, x0: cx - 1.35, x1: cx + 1.35 }); this.lawns.pond({ name: '', x: cx, z: cz, rx: R - 5, rz: R - 5 }); } } if (l.starter) stakes(b, l.bounds); if (l.building?.style === 'house') this.lawns.cover(drive(b, l.bounds, l.building.footprint, l.building.facing)); }
       }
       out.push(b);
     }
     return out;
   }
+}
+/** Where the path from the street reaches a park: in the middle, or through the gap between the houses in front of it. The same rule as WorldMap.ParkGate on the server. */
+export function parkGate(map: WorldMap, park: Lot): { x: number; z0: number; z1: number } {
+  const b = park.bounds, middle = (b.x0 + b.x1) / 2, road = map.roads.find(r => r.name === park.street)!, z0 = Math.min(road.z0, b.z0), z1 = Math.max(road.z0, b.z0), front = map.lots.filter(l => l !== park && l.bounds.z1 > z0 && l.bounds.z0 < z1 && l.bounds.x1 > b.x0 && l.bounds.x0 < b.x1);
+  const free = (x: number) => front.every(({ bounds: r }) => x < r.x0 - 0.9 || x > r.x1 + 0.9), out = (x: number) => ({ x, z0: road.z0 + road.width / 2 + 1.8, z1: b.z0 });
+  for (let k = 0; k < b.x1 - b.x0; k++) for (const s of [0.5, -0.5]) if (free(middle + s * k)) return out(middle + s * k);
+  return out(middle);
 }
 /** Marks an empty plot: a red-topped boundary stone in each corner. */
 function stakes(b: Builder, r: Rect) { for (const x of [r.x0 + 0.3, r.x1 - 0.3]) for (const z of [r.z0 + 0.3, r.z1 - 0.3]) { b.box(x - 0.07, x + 0.07, KERB, KERB + 0.42, z - 0.07, z + 0.07, SURFACE.concrete, STONE, 'flrk'); b.box(x - 0.075, x + 0.075, KERB + 0.42, KERB + 0.55, z - 0.075, z + 0.075, SURFACE.plain, rgb(0xb8432a)); } }

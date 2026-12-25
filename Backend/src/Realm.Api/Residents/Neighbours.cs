@@ -1,0 +1,144 @@
+using Realm.Api.Realtime;
+using Realm.Api.World;
+using Realm.Domain;
+
+namespace Realm.Api.Residents;
+
+/// <summary>All residents together, moved by the simulation loop: who is where, who has which chair, and who relieves whom.</summary>
+public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic traffic)
+{
+    /// <summary>Not in the street and not in a room that players can see: at home, or in a back office.</summary>
+    public const int Away = -1;
+    private const double Pause = 20, Overtime = 120;
+    private readonly List<Resident> all = [];
+    private readonly Population population = new(map);
+    private readonly Dictionary<int, List<Perch>> perches = [];
+    private readonly Dictionary<int, Park> parks = [];
+    private readonly HashSet<(int Lot, int Spot)> taken = [];
+    private readonly Dictionary<int, int> working = [];   // people at work or waiting for the counter, by place
+    private readonly Crowd crowd = new();
+    private readonly Func<double, double, (double X, double Z)> solid = (x, z) => map.Resolve(x, z, 0.22);
+    private double asleep = double.MaxValue;   // seconds since the last tick with somebody watching
+
+    public IReadOnlyList<Resident> All => all;
+    public Population Population => population;
+    public Resident? Find(int actor) => all.Find(r => r.Actor.Id == actor);
+    public IEnumerable<Actor> Outdoors => all.Where(r => r.Actor.Space == 0).Select(r => r.Actor);
+    public void Add(int number, Guid id, Actor actor, int? home) { var r = new Resident(number, id, actor, population.Plan(number, home)); actor.Space = Away; all.Add(r); }
+
+    /// <summary>Nobody is in the city: time goes on, but nobody needs to be moved.</summary>
+    public void Sleep(double dt) => asleep += dt;
+    public void Tick(double dt, double minute, IEnumerable<Actor> players)
+    {
+        if (asleep > Pause) foreach (var r in all) Settle(r, minute); asleep = 0;
+        crowd.Clear(); foreach (var a in players) if (a.Space == 0) crowd.Add(Seen(a)); foreach (var r in all) if (r.Actor.Space == 0) crowd.Add(Seen(r.Actor));
+        foreach (var r in all) Live(r, dt, minute);
+    }
+    private static Passer Seen(Actor a) { var speed = a.Motion switch { "walk" => 1.4, "jog" => WorldServer.Speeds[2], "sprint" => WorldServer.Speeds[3], _ => 0 }; return new(a.Id, a.X, a.Z, Math.Sin(a.Yaw) * speed, Math.Cos(a.Yaw) * speed); }
+
+    private void Live(Resident r, double dt, double minute)
+    {
+        if (r.Attention > 0) { r.Attention -= dt; r.Speaking -= dt; r.Actor.Motion = r.Speaking > 0 ? "talk" : r.Spot >= 0 && r.Stroll is null && Sits(r) ? "sit" : "idle"; if (r.Attention > 0) return; if (r.Stroll is null) Pose(r); }
+        if (r.Stroll is { } walk)
+        {
+            walk.Advance(dt, minute, r.Actor.Space == 0 ? traffic : null, crowd, r.Actor.Space == 0 ? solid : null); (r.Actor.X, r.Actor.Z, r.Actor.Yaw, r.Actor.Motion) = (walk.X, walk.Z, walk.Yaw, walk.Walking ? "walk" : "idle");
+            if (walk.Done) { r.Stroll = null; if (r.Leaving) StepOut(r); else if (r.Lot < 0) Arrive(r); else Pose(r); }
+            return;
+        }
+        var wish = r.Life.At(minute); r.Stay -= dt;
+        if (wish != r.Errand && !(wish.Lot == r.Errand.Lot && wish.What == r.Errand.What) && !Waits(r, minute)) { Depart(r, wish); return; }
+        r.Errand = wish.Lot == r.Errand.Lot && wish.What == r.Errand.What ? wish : r.Errand;
+        if (r.Stay > 0) return;
+        // A colleague has left the counter, or the player who watched has gone; and people in a park do not stay on one bench for hours.
+        r.Stay = 2; if (r.Errand.What == "park") Move(r); else if (r.Errand.What == "work" && r.Post is null && Free(r.Lot, "staff") is >= 0 and var counter) Take(r, counter); else if (r.Errand.What == "shop" && r.Actor.Space > 0) Fidget(r);
+    }
+    /// <summary>Nobody leaves a counter that is open day and night before somebody else is there.</summary>
+    private bool Waits(Resident r, double minute)
+    {
+        if (r.Post is null || r.Errand.What != "work" || !population.Posts.Contains(r.Lot) || working.GetValueOrDefault(r.Lot) > 1) return false;
+        var over = ((minute - r.Life.Hours.End) % 1440 + 1440) % 1440; return over < Overtime;
+    }
+
+    private void Depart(Resident r, Errand to)
+    {
+        var from = r.Lot; r.Errand = to; Release(r);
+        // Inside a building the way leads to the door first.
+        if (r.Actor.Space > 0) { var way = perches[from][r.Spot].Way.Reverse().ToList(); taken.Remove((from, r.Spot)); r.Spot = -1; r.Stroll = new(r.Actor.Id, way, r.Speed); r.Leaving = true; return; }
+        if (r.Spot >= 0) taken.Remove((from, r.Spot)); var start = map.Lots[from].Kind == "park" && r.Spot >= 0 ? Back(r, from) : null; r.Spot = -1; Outside(r, from, start);
+    }
+    private List<Footstep> Back(Resident r, int lot) { var way = ParkOf(lot).Way(null, r.Spot); way.Reverse(); return way; }
+    private void Release(Resident r) { if (r.Lot >= 0 && r.Working) working[r.Lot] = working.GetValueOrDefault(r.Lot) - 1; r.Working = false; r.Post = null; }
+    private void StepOut(Resident r) { r.Leaving = false; Outside(r, r.Lot, null); }
+    private void Outside(Resident r, int from, List<Footstep>? first)
+    {
+        var start = r.Yard ? population.Door(from, 2.4) : population.Door(from); r.Yard = false; r.Lot = -1; r.Actor.Space = 0; if (from == r.Errand.Lot) { r.Lot = -1; Arrive(r); return; }
+        var way = Footways.KeepRight(population.Ways.Route(start, Goal(r)), r.Side); if (first is not null) way = [.. first, .. way]; r.Stroll = new(r.Actor.Id, way, r.Speed); (r.Actor.X, r.Actor.Z) = (way[0].X, way[0].Z);
+    }
+    private Doorstep Goal(Resident r) => population.Door(r.Errand.Lot, r.Errand.What == "yard" ? 2.4 : 0.5);
+
+    /// <summary>At the door of the place where the resident wanted to be.</summary>
+    private void Arrive(Resident r, bool already = false)
+    {
+        var (lot, what) = (r.Errand.Lot, r.Errand.What); r.Lot = lot; r.Spot = -1; r.Stay = 2; var a = r.Actor;
+        if (what == "work") { r.Working = true; working[lot] = working.GetValueOrDefault(lot) + 1; }
+        if (what == "park") { a.Space = 0; Move(r, already); return; }
+        if (what == "yard") { r.Yard = true; var d = population.Door(lot, 2.4); (a.X, a.Z, a.Space) = (d.X, d.Z, 0); Pose(r); return; }
+        var spot = what is "work" or "eat" or "shop" ? Free(lot, what == "work" ? "staff" : what) : -1; if (spot < 0 && what == "work") spot = Free(lot, "work");
+        if (spot < 0) { a.Space = Away; a.Motion = "idle"; return; }
+        Take(r, spot, already);
+    }
+    private void Take(Resident r, int spot, bool already = false)
+    {
+        var p = Perches(r.Lot)[spot]; if (r.Spot >= 0) taken.Remove((r.Lot, r.Spot)); taken.Add((r.Lot, spot)); var from = r.Actor.Space > 0 && r.Spot >= 0 ? Perches(r.Lot)[r.Spot].Way : null; r.Spot = spot; r.Actor.Space = r.Lot + 1; r.Post = p.Use == "staff" ? map.Lots[r.Lot] : null;
+        if (already) { Pose(r); return; }
+        var way = from is null ? p.Way.ToList() : [.. from.Reverse(), .. p.Way]; r.Stroll = new(r.Actor.Id, way, r.Speed); (r.Actor.X, r.Actor.Z) = (way[0].X, way[0].Z);
+    }
+    /// <summary>Goes to another free place in the park.</summary>
+    private void Move(Resident r, bool already = false)
+    {
+        var park = ParkOf(r.Lot); r.Stay = 50 + Random.Shared.NextDouble() * 140; var was = r.Spot; var next = -1; var start = Random.Shared.Next(park.Spots.Count);
+        // A free bench is popular; otherwise somebody standing alone at a meeting place is worth joining.
+        if (Random.Shared.NextDouble() < 0.5) for (var i = 0; i < park.Spots.Count && next < 0; i++) { var k = (start + i) % park.Spots.Count; if (park.Spots[k].Seat && !taken.Contains((r.Lot, k))) next = k; }
+        for (var i = 0; i < park.Spots.Count && next < 0; i++) { var k = (start + i) % park.Spots.Count; if (!taken.Contains((r.Lot, k)) && park.Spots[k].Mate is >= 0 and var mate && mate != was && taken.Contains((r.Lot, mate))) next = k; }
+        for (var i = 0; i < park.Spots.Count && next < 0; i++) { var k = (start + i) % park.Spots.Count; if (!taken.Contains((r.Lot, k))) next = k; }
+        if (next < 0) { if (was < 0) { r.Actor.Space = Away; r.Stay = 20; } return; }
+        if (was >= 0) taken.Remove((r.Lot, was)); taken.Add((r.Lot, next)); r.Spot = next; r.Actor.Space = 0; if (already) { Pose(r); return; }
+        var way = park.Way(was >= 0 ? was : null, next); r.Stroll = new(r.Actor.Id, way, r.Speed); (r.Actor.X, r.Actor.Z) = (way[0].X, way[0].Z);
+    }
+    private bool Sits(Resident r) => r.Errand.What == "park" ? ParkOf(r.Lot).Spots[r.Spot].Seat : r.Actor.Space > 0 && Perches(r.Lot)[r.Spot].Motion == "sit";
+    /// <summary>How somebody stands or sits at the place they have reached.</summary>
+    private void Pose(Resident r)
+    {
+        var a = r.Actor; if (r.Lot < 0) return;
+        if (r.Yard) { a.Yaw = map.Lots[r.Lot].Building!.Facing > 0 ? 0 : Math.PI; a.Motion = r.Number % 3 == 0 ? "phone" : "idle2"; return; }
+        if (r.Spot < 0) return;
+        if (r.Errand.What == "park")
+        {
+            var s = ParkOf(r.Lot).Spots[r.Spot]; (a.X, a.Z, a.Yaw) = (s.X, s.Z, s.Yaw); var company = s.Mate >= 0 && taken.Contains((r.Lot, s.Mate));
+            a.Motion = s.Seat ? "sit" : company ? r.Spot < s.Mate ? "talk" : "idle" : r.Number % 2 == 0 ? "phone" : "idle2"; return;
+        }
+        var p = Perches(r.Lot)[r.Spot]; (a.X, a.Z, a.Yaw) = (p.X, p.Z, p.Yaw); a.Motion = p.Use == "staff" && r.Number % 2 == 0 ? "idle2" : p.Motion;
+    }
+    /// <summary>Shoppers go from shelf to shelf.</summary>
+    private void Fidget(Resident r)
+    {
+        if (Free(r.Lot, "shop") is >= 0 and var other && Random.Shared.NextDouble() < 0.12) Take(r, other);
+    }
+    private int Free(int lot, string use) { var list = Perches(lot); var start = list.Count == 0 ? 0 : Random.Shared.Next(list.Count); for (var i = 0; i < list.Count; i++) { var k = (start + i) % list.Count; if (list[k].Use == use && !taken.Contains((lot, k))) return k; } return -1; }
+    private List<Perch> Perches(int lot) => perches.TryGetValue(lot, out var list) ? list : perches[lot] = RoomWays.For(roomOf(lot));
+    private Park ParkOf(int lot) => parks.TryGetValue(lot, out var p) ? p : parks[lot] = new(map.Lots[lot], population.Door(lot), map.Lakes);
+
+    /// <summary>Puts somebody where they would be by now: at the place, or on the way there.</summary>
+    private void Settle(Resident r, double minute)
+    {
+        if (r.Lot >= 0) { Release(r); if (r.Spot >= 0) taken.Remove((r.Lot, r.Spot)); } else if (r.Spot >= 0) taken.Remove((r.Errand.Lot, r.Spot));
+        (r.Stroll, r.Lot, r.Spot, r.Leaving, r.Yard, r.Attention, r.Post) = (null, -1, -1, false, false, 0, null); var day = r.Life.Day; var now = r.Life.At(minute); r.Errand = now;
+        var k = 0; while (day[k] != now) k++; var before = day[(k + day.Count - 1) % day.Count]; var gone = ((minute - now.From) % 1440 + 1440) % 1440 / CityClock.Rate * r.Speed;
+        if (before.Lot != now.Lot)
+        {
+            var way = Footways.KeepRight(population.Ways.Route(population.Door(before.Lot), Goal(r)), r.Side);
+            if (gone < Stroll.Length(way)) { r.Stroll = new(r.Actor.Id, way, r.Speed); r.Stroll.Skip(gone); r.Actor.Space = 0; (r.Actor.X, r.Actor.Z) = (r.Stroll.X, r.Stroll.Z); return; }
+        }
+        Arrive(r, true);
+    }
+}

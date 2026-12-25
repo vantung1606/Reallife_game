@@ -5,7 +5,7 @@ import { treeModels } from './trees';
 import { DARK, planter, RAIL, STONE } from './facade';
 import { SURFACE } from './material';
 import { nightLight, paintLamps, type Spill } from './night';
-import type { StreetPlan } from './streets';
+import { parkGate, type StreetPlan } from './streets';
 import { MAIN_WIDTH, mix, randomFrom, rgb, type WorldMap } from './types';
 
 function lamp(): Builder {
@@ -47,7 +47,7 @@ export class Props {
     const trees = treeModels(this.time).map(t => add({ levels: [0, 1, 2].map(i => [[t.bark[i], city], [t.leaves[i], t.material]] as [BufferGeometry, Material][]), reach: [15, 50, 700].map(d => d * density), shadow: true }));
     const pits = simple(pit(), 120), lamps = simple(lamp(), 260), benches = simple(bench(), 90), bins = simple(bin(), 90), signals = simple(signal(), 180), stops = simple(busStop(), 160); const pots = simple((() => { const b = new Builder(); planter(b, 0, 0, 0, 0.42, randomFrom(4)); return b; })(), 90);
     // Nothing stands where cars drive onto a plot.
-    const drives = map.lots.filter(l => l.setting && l.building).map(l => ({ x: driveway(l), z: l.building!.facing > 0 ? l.bounds.z1 : l.bounds.z0 })), blocked = (x: number, z: number) => drives.some(d => Math.abs(d.x - x) < 2.3 && Math.abs(d.z - z) < 12);
+    const drives = map.lots.filter(l => l.setting && l.building).map(l => ({ x: driveway(l), z: l.building!.facing > 0 ? l.bounds.z1 : l.bounds.z0 })), gates = map.lots.filter(l => l.kind === 'park').map(l => parkGate(map, l)), blocked = (x: number, z: number) => gates.some(g => Math.abs(g.x - x) < 1.6 && z > g.z0 - 2 && z < g.z1 + 6) || drives.some(d => Math.abs(d.x - x) < 2.3 && Math.abs(d.z - z) < 12);
     const random = randomFrom(2024), put = (list: Kind['places'], x: number, z: number, turn: number, scale = 1) => { if (!blocked(x, z)) list.push({ x, z, turn, scale }); };
     const plant = (kind: number, x: number, z: number, street: boolean) => { put(trees[kind], x, z, random() * 6.283, 0.85 + random() * 0.35); if (street) put(pits, x, z, 0); };
     const verticals = plan.northSouth, clear = (x: number) => verticals.every(v => Math.abs(x - v.x) > v.half + 9);

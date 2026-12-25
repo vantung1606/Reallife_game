@@ -35,6 +35,8 @@ Sau đó chạy `Tools\dev.ps1 setup` một lần: tạo `.env` với mật kh�
 | Vào nhà, làm một ca, nhận lương, mua suất ăn | `node Tools\tests\work.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
 | Xe cộ, dừng xe, hỏi chuyện cư dân | `node Tools\tests\street.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
 | Màn hình điện thoại | `node Tools\tests\phone.mjs anh-` |
+| Cư dân: công viên, phố, hàng rào | `Tools\dev.ps1 start -Hour 17`, rồi `node Tools\tests\neighbours.mjs anh-` |
+| Cư dân tốn bao nhiêu sức server | `Tools\dev.ps1 start -Residents 1000 -Hour 17`, rồi `node Tools\tests\residents.mjs` |
 | Tải thời gian thực | `Tools\dev.ps1 start -LoadTest`, rồi `node Tools\tests\crowd.mjs` |
 | Sao lưu | `Tools\dev.ps1 backup` |
 

@@ -9,6 +9,10 @@ test('a body cannot enter a building from any side and leaves by the nearest one
   expect(c.resolve(10.1, 0)).toEqual([expect.closeTo(9.65), 0]); expect(c.resolve(-999, 5000)).toEqual([-36, 996]); expect(c.resolve(0, -999)[1]).toBe(-400);
 });
 test('an empty plot is open ground until its house stands', () => { const c = new Collision(map); expect(c.resolve(101, 4)).toEqual([101, 4]); c.add({ x0: 100, z0: 0, x1: 109, z1: 8 }); expect(c.resolve(101, 4)[0]).toBeCloseTo(99.65); });
+test('a fence stops people, the gate and the drive let them in', () => {
+  const lot = { bounds: { x0: 0, z0: 40, x1: 19, z1: 62 }, building: { style: 'cottage', facing: 1, footprint: { x0: 1.6, z0: 48.5, x1: 10.6, z1: 56.5 } } }, c = new Collision({ ...map, lots: [lot] } as unknown as WorldMap), enter = (x: number) => { let z = 63; for (let k = 0; k < 70; k++) [x, z] = c.resolve(x, z - 0.05); return z; };
+  expect(enter(3)).toBeCloseTo(62); expect(enter(6.1)).toBeLessThan(60); expect(enter(14.8)).toBeLessThan(60); expect(enter(8.5)).toBeCloseTo(62);
+});
 test('nobody walks on the lake', () => { const c = new Collision(map); for (let z = -17; z < 17; z += 1.3) { let x = 230; for (let k = 0; k < 400; k++) [x] = c.resolve(x + 0.3, z); expect(x).toBeLessThan(300); } });
 test('prediction needs no correction when the server applies the same inputs', () => {
   const c = new Collision(map), client = new Prediction(c, speeds), sent: { q: number; x: number; z: number; p: number }[] = []; client.place(0, 0); let sx = 0, sz = 0, applied = 0;

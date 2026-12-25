@@ -58,7 +58,7 @@ Trang xem xe: `/vehicles.html`. `pushOut` và `signalAt` phải giống bản tr
 - Bảng lái: `src/ui/drive.tsx`. Vô lăng và bàn đạp chỉ hiện trên màn hình cảm ứng.
 - Phím: `V` đổi góc máy, `H` còi, `L` khóa, `E` lên xuống.
 - Lá cây nằm giữa máy quay và người chơi tự mờ đi (`seeThrough` trong `trees.ts`).
-- Chỗ đỗ cạnh nhà: `driveway` (`cottage.ts`) phải khớp `Garage.Yard` trên server.
+- Chỗ đỗ cạnh nhà: `driveway` (`cottage.ts`) phải khớp `WorldMap.DriveX`; hàng rào `fences` phải khớp `WorldMap.Fence`; lối vào công viên `parkGate` (`streets.ts`) phải khớp `WorldMap.ParkGate`.
 
 ## Máy quay (`src/game/camera.ts`)
 

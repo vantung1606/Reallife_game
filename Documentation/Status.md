@@ -16,7 +16,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Hướng dẫn người mới | có; 6 bài, 25 bước, tính theo việc người chơi thật sự làm, quà 20 RC cho mỗi bài từ bài 2, mỗi tài khoản một lần | có; thẻ của Hạnh, cột sáng chỉ đường, vòng vàng trên đồ vật, bỏ qua và làm lại. Bài "cải thiện nhà" chờ phần nâng cấp nhà. Hạnh mới chỉ nói qua thẻ, chưa có mặt trong thành phố |
 | Đi lại nhiều người, cử chỉ, chat gần | có | có |
 | Tìm địa chỉ, chỉ đường, mua, bán, lịch sử, ví | có | có |
-| Cư dân NPC | 80 người, 40 sống ở khu người mới: phần lớn đi theo lộ trình, số còn lại đứng quầy | có; hỏi được 5 chủ đề, câu trả lời lấy từ dữ liệu thật (việc đang tuyển, đất đang bán, chỗ ăn), nhớ người đã gặp. Câu chữ viết sẵn, không phải AI |
+| Cư dân | 1.000 người có tên, gương mặt, nhà riêng, phần lớn có việc làm và lịch theo giờ: đi làm, ăn trưa, đi chợ, ra công viên, đứng sân, về ngủ. Quầy của 23 nơi công cộng có người trực ba ca | có; đi trên vỉa hè, chờ đèn, tránh nhau, ngồi ghế trong quán, ngồi ghế đá, đứng nói chuyện theo cặp. Hỏi được 5 chủ đề, kể đúng nhà, chỗ làm và giờ ca của mình. Mỗi người chơi thấy nhiều nhất 60 người gần nhất. Câu chuyện vẫn theo chủ đề có sẵn; đường xa vẫn đi bộ, chưa đi xe buýt |
 | Xe cộ trong thành phố: 230 xe con, xe tải, xe buýt; đèn giao thông, dừng trạm, nhường người đi bộ và xe người chơi, bấm còi | có | có; xe có nội thất, người lái, đèn phanh và xi nhan. Chưa lên được xe buýt, chưa có xe máy |
 | Xe của người chơi: 4 mẫu, 7 màu, mua, bán lại 60%, gọi xe tới, đưa về nhà, khóa, lái, cho bạn ngồi ghế bên | có; mỗi người một xe, tiền qua sổ cái, server tính chuyển động nên client không tự đặt được tốc độ hay vị trí | có; bàn phím hoặc vô lăng và bàn đạp cảm ứng, 4 góc máy, còi, đồng hồ tốc độ. Cửa xe chưa mở ra khi lên xuống, chưa có xăng, bảo dưỡng, hư hỏng |
 | Việc làm: 8 nghề, làm từng việc tại chỗ, lương, thuế, bậc nghề, tối đa 12 ca mỗi ngày | có; mọi nghề đều do thành phố thuê | có |
@@ -31,9 +31,9 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 
 | Bài | Kết quả |
 |---|---|
-| Unit test server | 61/61 |
-| Integration test, PostgreSQL chạy trực tiếp trên Windows | 72/72 |
-| Test client (hình khối nhà, nội thất, xe và cây, chỗ có cỏ, đèn giao thông, va chạm, dự đoán khi đi và khi lái, ánh sáng trong ngày) | 48/48 |
+| Unit test server | 64/64 |
+| Integration test, PostgreSQL chạy trực tiếp trên Windows | 77/77 |
+| Test client (hình khối nhà, nội thất, xe và cây, chỗ có cỏ, đèn giao thông, va chạm, dự đoán khi đi và khi lái, ánh sáng trong ngày) | 49/49 |
 | Hai người đăng ký, gặp nhau, nói chuyện, tìm địa chỉ, đổi áo, tải lại trang | 10/10 trên Chrome |
 | Những phút đầu của người mới: nhà, đồ đạc, đèn, ngủ, điện thoại, ngân hàng | 16/16 trên Chrome |
 | Bốn kiểu nhìn, tùy chỉnh máy quay, tải lại cài đặt | 12/12 trên Chrome |
@@ -43,7 +43,9 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Mua xe, lái ra khỏi sân, chạy trên phố, xuống xe, khóa, gọi xe, đưa về nhà, bán | 12/12 trên Chrome máy tính, 16/16 ở khung điện thoại 390×844 (giữ ga bằng một ngón, xoay vô lăng bằng ngón kia) |
 | Bốn bài trên với Edge sau khi có khu mới | **chưa chạy lại** |
 | Mô phỏng 20 phút với 230 xe | không va chạm, không vượt đèn đỏ, không kẹt cứng (nằm trong unit test) |
-| Mô phỏng 90 phút với 230 xe và 80 cư dân đi bộ, có và không có người đứng cản giữa ngã tư | không va chạm, không kẹt dần (nằm trong unit test). Nếu nhiều người cùng đứng chặn một ngã tư, quanh đó vẫn ùn tạm thời |
+| Mô phỏng 90 phút với 230 xe và 120 người đi bộ khắp thành phố, có và không có người đứng cản giữa ngã tư | không va chạm, không kẹt dần (nằm trong unit test). Nếu nhiều người cùng đứng chặn một ngã tư, quanh đó vẫn ùn tạm thời |
+| Một ngày của 300 cư dân, tua nhanh | quầy luôn có người, không ai đi xuyên tường hay hàng rào, không ai nhảy chỗ, không hai người một ghế; đông nhất 17 giờ (khoảng 200 người ngoài đường), vắng nhất 1 giờ sáng (khoảng 50) |
+| Cư dân trong game thật: bên hồ, công viên nhỏ, góc phố trung tâm, hàng rào và cổng | 9/9 trên Chrome |
 | Khung điện thoại 390×844, giả lập trên máy tính, gồm 7 ứng dụng | 14/14 |
 | Firefox, Safari, điện thoại thật | **chưa thử** |
 | Khôi phục backup bản native | **chưa thử** |
@@ -78,12 +80,26 @@ Từ lúc mở trang đến màn hình tạo nhân vật: 4–7 giây trên máy
 | 30 | 112 ms | 66 ms | 17,6 KB/s | 0 |
 | 50 | 112 ms | 68 ms | 25,0 KB/s | 0 |
 
+### Cư dân tốn bao nhiêu
+
+Một người chơi, đo 60 giây mỗi mức. Vòng mô phỏng có 50 ms cho mỗi bước.
+
+| Cư dân | Giờ trong game | Đang ở ngoài | Mỗi bước, thường | Bộ nhớ API |
+|---|---|---|---|---|
+| 80 | đêm | | 0,63 ms | |
+| 300 | 17 giờ | 149 | 1,39 ms | 105 MB |
+| 1.000 | đêm | | 2,06 ms | |
+| 1.000 | 17 giờ | 515 | 3,24 ms, lâu nhất 19 ms | 112 MB |
+
+Trong trình duyệt, 15–35 người trong tầm mắt cho 41–54 hình/giây ở độ phân giải 53–68%. Mức 150 và 500 chưa đo riêng.
+
 Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này. API dùng 110 MB RAM khi đo. Chưa thử trên 50 người. Server từ chối người thứ 201; đó là giới hạn đặt sẵn, không phải số đã đo.
 
 ## Còn tồn tại
 
 - Khi ngủ, nhân vật ngồi bên giường vì chưa có động tác nằm.
-- Hàng rào chỉ để nhìn, người chơi vẫn đi xuyên qua.
+- Hàng rào chặn người và xe; cột, bồn hoa và bụi cây trong sân thì chưa.
+- Trong một công viên hoặc ở cửa ra vào, hai cư dân đôi lúc vẫn đứng sát hơn 0,3 m (dưới 1% số lần đo).
 - Xe đi xuyên qua cây, cột đèn và ghế ngoài phố; chỉ nhà, nước, người và xe khác là vật cản.
 - Xe người chơi để trên lòng đường quá 45 giây thì bị kéo về nhà (150 giây nếu có người lái), để không làm kẹt phố.
 - Mặt nhân vật chưa có biểu cảm và chưa mấp máy khi nói.

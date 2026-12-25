@@ -51,7 +51,7 @@ async function visit(kind) {
   await p.keyboard.down('Shift'); const there = await walk(...door, 0.8); await p.keyboard.up('Shift'); check('walks to ' + name, there); await p.locator('.prompt', { hasText: 'Vào ' + name }).waitFor({ timeout: 3000 }); await shot('door'); await p.keyboard.press('KeyE'); await p.waitForFunction(() => window.realm.room); await p.waitForTimeout(1500); return door;
 }
 async function run(scenario, near, guided = false) {
-  try { const name = await join(guided); if (near) await moveNear(name, near); await scenario(); } catch (e) { check('scenario finished', false, e.message.slice(0, 500)); await shot('error').catch(() => {}); }
+  try { const name = await join(guided); if (near) await moveNear(name, near); await scenario(name); } catch (e) { check('scenario finished', false, e.message.slice(0, 500)); await shot('error').catch(() => {}); }
   check('no browser errors', !problems.length, [...new Set(problems)].slice(0, 5).join(' | ')); await browser.close(); console.log(`${results.filter(Boolean).length}/${results.length} passed`); process.exit(results.every(Boolean) ? 0 : 1);
 }
 return { p, check, shot, walk, rise, visit, join, leave, enter, run };

@@ -100,17 +100,19 @@ public abstract class LongTraffic : CityTraffic
     /// <summary>Residents on foot once locked the whole city within an hour: someone waited for a vehicle that waited for them.</summary>
     protected static void NinetyMinutes(bool someoneStandsOnAJunction)
     {
-        var traffic = new Traffic(City(), 230, 2026); double[] tops = [-460, 0, 500]; var residents = Enumerable.Range(0, 80).Select(i => NpcRoute.Around(i % 4 * 600, tops[i / 4 % 3], i % 4 * 600 + 560, i)).ToArray();
-        Walker[] idle = someoneStandsOnAJunction ? [new(1176, 118.4, 0, 0)] : []; var still = new double[traffic.Vehicles.Count]; var crashes = 0;
+        var traffic = new Traffic(City(), 230, 2026); var ways = new Footways(City()); var random = new Random(11); var crowd = new Crowd(); double[] rows = [-345, -115, 115, 345, 615, 845];
+        Doorstep Door() { var side = random.Next(2) * 2 - 1; return ways.At(random.Next(4) * 600 + 20 + random.NextDouble() * 520, rows[random.Next(6)] + side * 24, -side); }
+        var at = Enumerable.Range(0, 120).Select(_ => Door()).ToArray(); var residents = new Stroll[at.Length]; void Next(int i) { var to = Door(); residents[i] = new(i, Footways.KeepRight(ways.Route(at[i], to), 0.2 + i % 5 * 0.1), 1.18 + i % 7 * 0.05); at[i] = to; } for (var i = 0; i < at.Length; i++) Next(i);
+        Walker[] idle = someoneStandsOnAJunction ? [new(1176, 118.4, 0, 0)] : []; var still = new double[traffic.Vehicles.Count]; var (crashes, arrived) = (0, 0);
         for (var tick = 0; tick < 108_000; tick++)
         {
-            foreach (var r in residents) r.Advance(Dt, traffic);
-            traffic.Step(Dt, Minute(tick * Dt), residents.Select(r => { var pace = r.Motion == "walk" ? 1.5 : 0; return new Walker(r.X, r.Z, Math.Sin(r.Yaw) * pace, Math.Cos(r.Yaw) * pace); }).Concat(idle).ToArray());
+            crowd.Clear(); foreach (var (r, i) in residents.Select((r, i) => (r, i))) crowd.Add(new(i, r.X, r.Z, 0, 0)); for (var i = 0; i < residents.Length; i++) { residents[i].Advance(Dt, Minute(tick * Dt), traffic, crowd); if (residents[i].Done) { arrived++; Next(i); } }
+            traffic.Step(Dt, Minute(tick * Dt), residents.Select(r => { var pace = r.Walking ? 1.5 : 0; return new Walker(r.X, r.Z, Math.Sin(r.Yaw) * pace, Math.Cos(r.Yaw) * pace); }).Concat(idle).ToArray());
             foreach (var v in traffic.Vehicles) still[v.Id] = v.Speed < 0.1 ? still[v.Id] + Dt : 0;
             if (tick % 40 == 0) for (var a = 0; a < traffic.Vehicles.Count; a++) for (var b = a + 1; b < traffic.Vehicles.Count; b++) if (Touch(traffic.Vehicles[a], traffic.Vehicles[b])) crashes++;
             if (tick % 6000 == 5999) Assert.True(still.Count(s => s > 200) <= (someoneStandsOnAJunction ? 12 : 0), $"{still.Count(s => s > 200)} vehicles stand after {tick * Dt / 60:0} min");
         }
-        Assert.Equal(0, crashes);
+        Assert.Equal(0, crashes); Assert.True(arrived > 300, $"{arrived} walks finished");
     }
 }
 public sealed class NinetyMinutesOfTrafficTests : LongTraffic

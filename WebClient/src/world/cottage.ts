@@ -1,7 +1,7 @@
 import { Builder, FLAT, Frame } from './builder';
 import { DARK, edges, FRAME, planter, RAIL, rectangle, shrub, STONE, wall, WHITE, type Random } from './facade';
 import { SURFACE } from './material';
-import { mix, rgb, type BuildingInfo, type Lot, type Rgb } from './types';
+import { mix, rgb, type BuildingInfo, type Lot, type Rect, type Rgb } from './types';
 
 /** The paints a house can have; the server stores the number. */
 export const HOME_WALLS = [0xf3e7cc, 0xe8c98f, 0xcfe0d2, 0xf1f0ea, 0xbfd3dc, 0xe9bfa5, 0xd9cfe0, 0xc7d3a8].map(rgb), HOME_ROOFS = [0xa8512f, 0x7d3f33, 0x4d5a63, 0x3f6158].map(rgb);
@@ -59,11 +59,17 @@ export function cottage(b: Builder, i: BuildingInfo, near: boolean, random: Rand
 
 /** Where a car drives onto a small plot: the middle of the free strip beside the house. */
 export function driveway(lot: Lot) { const f = lot.building!.footprint, left = f.x0 - lot.bounds.x0, right = lot.bounds.x1 - f.x1; return right > left ? f.x1 + right / 2 : f.x0 - left / 2; }
+const OPEN = 1.55;
+/** The fence along the street side of a plot, with openings for the gate and the drive. The same rule as WorldMap.Fence on the server. */
+export function fences(lot: Lot): Rect[] {
+  const f = lot.building!.footprint, b = lot.bounds, gate = (f.x0 + f.x1) / 2, drive = driveway(lot), z0 = lot.building!.facing > 0 ? b.z1 - 0.51 : b.z0 + 0.35;
+  return [[b.x0 + 0.35, gate - 0.95], [gate + 0.95, b.x1 - 0.35]].flatMap(([a, c]) => drive > a && drive < c ? [[a, drive - OPEN], [drive + OPEN, c]] : [[a, c]]).filter(([a, c]) => c - a > 0.12).map(([x0, x1]) => ({ x0, x1, z0, z1: z0 + 0.16 }));
+}
 /** Low fence, path and garden. left and right are the plot's edges as seen from the house; street is the plot's front. */
 export function cottageYard(b: Builder, lot: Lot, random: Random) {
   const i = lot.building!, f = i.footprint, cx = (f.x0 + f.x1) / 2, up = i.facing > 0, left = (up ? lot.bounds.x0 - cx : cx - lot.bounds.x1) + 0.35, right = (up ? lot.bounds.x1 - cx : cx - lot.bounds.x0) - 0.35, z = (f.z1 - f.z0) / 2, street = z + (up ? lot.bounds.z1 - f.z1 : f.z0 - lot.bounds.z0) - 0.35, x = (f.x1 - f.x0) / 2, wood = random() < 0.5, paint = wood ? WHITE : FRAME;
   // The wider side of the plot is the drive: an opening in the fence and two strips of paving, where Garage.Yard on the server parks the car.
-  const drive = driveway(lot), at = up ? drive - cx : cx - drive, open = 1.55, runs = [[left, -0.95], [0.95, right]].flatMap(([a, c]) => (at > a && at < c ? [[a, at - open], [at + open, c]] : [[a, c]])).filter(([a, c]) => c - a > 0.12);
+  const drive = driveway(lot), at = up ? drive - cx : cx - drive, open = OPEN, runs = fences(lot).map(r => up ? [r.x0 - cx, r.x1 - cx] : [cx - r.x1, cx - r.x0]);
   for (const s of [-1, 1]) for (let p = street + 0.2; p > street - 7.6; p -= 0.86) b.block(FLAT, at + s * 0.72 - 0.27, at + s * 0.72 + 0.27, 0.035, 0.075, p - 0.8, p, SURFACE.concrete, rgb(0xcfcac0));
   for (const s of [-1, 1]) { const u = at + s * (open + 0.1); if (u > left - 0.1 && u < right + 0.1) { b.box(u - 0.13, u + 0.13, 0, 1.12, street - 0.21, street + 0.05, SURFACE.brick, rgb(0xc98a68)); b.box(u - 0.17, u + 0.17, 1.12, 1.19, street - 0.25, street + 0.09, SURFACE.concrete, STONE); } }
   for (const [a, c] of runs) {
