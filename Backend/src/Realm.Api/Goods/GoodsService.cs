@@ -1,5 +1,6 @@
 using Dapper;
 using Npgsql;
+using Realm.Api.Business;
 using Realm.Api.Characters;
 using Realm.Api.Common;
 using Realm.Api.Jobs;
@@ -37,17 +38,25 @@ public sealed class GoodsService(NpgsqlDataSource source)
     public async Task BuyAsync(Guid userId, Guid characterId, BasketRequest r, string? style, string key, string? ip)
     {
         if (key.Length is < 8 or > 100) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-100 characters.");
-        var lines = r.Items ?? []; if (lines.Length is 0 or > 20 || lines.Any(l => l.Quantity is < 1 or > Carry) || lines.Select(l => l.Code).Distinct().Count() != lines.Length) throw AppException.Invalid("The basket is not valid.");
-        var all = await CatalogueAsync(); var goods = lines.Select(l => (Good: all.GetValueOrDefault(l.Code ?? "") ?? throw AppException.NotFound("Good"), l.Quantity)).ToArray();
+        var lines = Check(r); var all = await CatalogueAsync(); var goods = lines.Select(l => (Good: all.GetValueOrDefault(l.Code ?? "") ?? throw AppException.NotFound("Good"), l.Quantity)).ToArray();
         if (goods.Any(g => !(style == "cafe" && g.Good.InCafe || style == "mall" && g.Good.InShop))) throw AppException.Conflict("not_here", "Hãy đứng trong quán hoặc cửa hàng có bán món này.");
         var total = goods.Sum(g => g.Good.Price * g.Quantity); if (total != r.ExpectedTotal) throw AppException.Conflict("price_changed", "Giá vừa thay đổi. Hãy xem lại.");
         await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId); await using var tx = await db.BeginTransactionAsync();
         await db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @characterId FOR UPDATE", new { characterId });
         if (await JobService.TransferAsync(db, userId, characterId, -total, "purchase", key, goods.Length == 1 ? $"{goods[0].Good.Name} × {goods[0].Quantity}" : $"Mua {goods.Length} món") is null) return;
-        foreach (var (good, quantity) in goods)
-            if (await db.ExecuteScalarAsync<int>("INSERT INTO character_goods(character_id, good_code, quantity) VALUES (@characterId, @Code, @quantity) ON CONFLICT (character_id, good_code) DO UPDATE SET quantity = least(50, character_goods.quantity + excluded.quantity) RETURNING quantity::int", new { characterId, good.Code, quantity }) > Carry)
-                throw AppException.Conflict("bag_full", $"Bạn chỉ mang được {Carry} món {good.Name.ToLowerInvariant()}.");
+        foreach (var (good, quantity) in goods) await PutAsync(db, characterId, good, quantity);
         await Audit.WriteAsync(db, userId, "goods.buy", "character", characterId.ToString(), ip, new { total }); await tx.CommitAsync();
+    }
+
+    internal static BasketLine[] Check(BasketRequest r)
+    {
+        var lines = r.Items ?? []; return lines.Length is 0 or > 20 || lines.Any(l => l.Quantity is < 1 or > Carry) || lines.Select(l => l.Code).Distinct().Count() != lines.Length ? throw AppException.Invalid("The basket is not valid.") : lines;
+    }
+    /// <summary>Puts something into the bag, as part of the caller's transaction.</summary>
+    internal static async Task PutAsync(NpgsqlConnection db, Guid characterId, Good good, int quantity)
+    {
+        if (await db.ExecuteScalarAsync<int>("INSERT INTO character_goods(character_id, good_code, quantity) VALUES (@characterId, @Code, @quantity) ON CONFLICT (character_id, good_code) DO UPDATE SET quantity = least(50, character_goods.quantity + excluded.quantity) RETURNING quantity::int", new { characterId, good.Code, quantity }) > Carry)
+            throw AppException.Conflict("bag_full", $"Bạn chỉ mang được {Carry} món {good.Name.ToLowerInvariant()}.");
     }
 
     /// <summary>Takes one out of the bag. Energy is a stored value; everything else is felt at once by the running game.</summary>
@@ -70,11 +79,18 @@ public static class GoodsEndpoints
 {
     public static void MapGoods(this RouteGroupBuilder api)
     {
-        api.MapGet("/characters/{id:guid}/bag", async (Guid id, GoodsService goods, NpgsqlDataSource source, HttpContext h) =>
+        api.MapGet("/characters/{id:guid}/bag", async (Guid id, GoodsService goods, ShopService service, Shops shops, WorldServer world, NpgsqlDataSource source, HttpContext h) =>
         {
             await using (var db = await source.OpenConnectionAsync()) await CharacterService.EnsureOwnedAsync(db, h.User.UserId(), id); var bag = await goods.BagAsync(id);
-            return Reply.Ok((await goods.CatalogueAsync()).Values.Select(g => new { g.Code, g.Name, g.About, g.Kind, g.Price, g.Satiety, g.Hydration, g.Hygiene, g.Mood, g.Energy, g.Raw, g.InCafe, g.InShop, quantity = bag.GetValueOrDefault(g.Code) }));
+            // In a shop of a player its own prices count, and only what is on the shelf; elsewhere there is no stock to speak of.
+            var shelves = world.LotOf(id) is { } lot && shops.At(lot) is { } shop ? await service.ShelvesAsync(shop.Id) : null;
+            return Reply.Ok((await goods.CatalogueAsync()).Values.Select(g => new { g.Code, g.Name, g.About, g.Kind, price = shelves is not null && shelves.TryGetValue(g.Code, out var s) ? s.Price : g.Price, stock = shelves is null ? (int?)null : shelves.GetValueOrDefault(g.Code).Stock, g.Satiety, g.Hydration, g.Hygiene, g.Mood, g.Energy, g.Raw, g.InCafe, g.InShop, quantity = bag.GetValueOrDefault(g.Code) }));
         });
-        api.MapPost("/characters/{id:guid}/bag", async (Guid id, BasketRequest r, GoodsService goods, WorldServer world, HttpContext h) => { await goods.BuyAsync(h.User.UserId(), id, r, world.RoomOf(id), h.Request.Headers["Idempotency-Key"].ToString(), h.Ip()); return Reply.Ok(null); });
+        api.MapPost("/characters/{id:guid}/bag", async (Guid id, BasketRequest r, GoodsService goods, ShopService service, Shops shops, WorldServer world, HttpContext h) =>
+        {
+            var key = h.Request.Headers["Idempotency-Key"].ToString();
+            if (world.LotOf(id) is { } lot && shops.At(lot) is { } shop) { await service.SellAsync(h.User.UserId(), id, shop.Id, r, key, h.Ip()); world.Tell(shop.Owner, new { t = "business" }); } else await goods.BuyAsync(h.User.UserId(), id, r, world.RoomOf(id), key, h.Ip());
+            return Reply.Ok(null);
+        });
     }
 }

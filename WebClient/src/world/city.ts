@@ -10,7 +10,7 @@ import { footprintAt, HOME_SHAPES } from './homes';
 import { KERB, StreetPlan } from './streets';
 import { SignalLights } from './traffic';
 import { avenue, buildJib, craneOf, laneArea, PAVED, planting, stageOf } from './sites';
-import { rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
+import { placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
 
 export interface Quality { detail: number; release: number; props: number; shadow: number; shadowRadius: number; pixelRatio: number }
 export const QUALITY: Record<'low' | 'medium' | 'high', Quality> = {
@@ -73,6 +73,8 @@ export class City {
     const at = this.built.indexOf(l); if (!now) { if (at >= 0) this.built.splice(at, 1); } else { if (at < 0) this.built.push(l); this.place(l, this.shape(l, false).build()); }
     this.turnGround(l, now); this.crane(l); this.last.set(1e9, 0, 0); return true;
   }
+  /** Another shop is on the ground floor, or none is. */
+  showShop(l: Lot, shop: Lot['shop']) { if (l.shop?.name === shop?.name && l.shop?.style === shop?.style) return false; l.shop = shop; const n = this.near.get(l.code); if (n) { this.drop(l.code, n); this.raise(l); } return true; }
   /** Grass, paths and trees of a plot that was rebuilt. */
   private turnGround(l: Lot, now: BuildingInfo | null) {
     const { lawns } = this.plan, f = now?.footprint; if (!now || !f) return; const b = l.bounds, cx = (f.x0 + f.x1) / 2, cz = (f.z0 + f.z1) / 2; this.props.clear(l.code, l.site ? { x0: f.x0 - 3, x1: f.x1 + 3, z0: f.z0 - 3, z1: f.z1 + 3 } : l.building ? { x0: f.x0 - 2, x1: f.x1 + 2, z0: f.z0 - 2, z1: f.z1 + 2 } : b);
@@ -124,19 +126,22 @@ export class City {
 
   private raise(l: Lot) {
     const shape = this.shape(l, true), mesh = new Mesh(shape.build(), this.material); mesh.applyMatrix4(this.matrix(l)); mesh.castShadow = mesh.receiveShadow = true; this.object.add(mesh);
-    const entry: Near = { mesh }; if (shape.boards.length) { entry.shops = signMesh(shape.boards); mesh.add(entry.shops); } if (l.name && l.building) { entry.sign = sign(l); mesh.add(entry.sign); }
+    const entry: Near = { mesh }, middle = l.shop && shape.boards.length ? shape.boards.reduce((a, b) => Math.hypot(b.at[0], b.at[2] - front(l)) < Math.hypot(a.at[0], a.at[2] - front(l)) ? b : a) : null, boards = shape.boards.filter(b => b !== middle);
+    // The shop of a player hangs its own board over the door, in place of the painted one.
+    if (boards.length) { entry.shops = signMesh(boards); mesh.add(entry.shops); } if (placeName(l) && l.building) { entry.sign = sign(l); if (middle) { const k = Math.min(1.35, middle.width / entry.sign.geometry.boundingBox!.max.x / 2); entry.sign.position.set(middle.at[0], middle.at[1], middle.at[2] + 0.02); entry.sign.scale.set(k, k, 1); } mesh.add(entry.sign); }
     mesh.visible = l.code !== this.hidden; this.near.set(l.code, entry); this.far.setVisibleAt(this.farIds.get(l.code)!, false);
   }
   private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); n.shops?.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, code !== this.hidden); }
 }
 
 const PLAIN = new Color(1, 1, 1);
+const front = (l: Lot) => { const f = l.building!.footprint; return (f.z1 - f.z0) / 2; };
 /** Name over the entrance of public places, taken from the address register. */
 function sign(l: Lot): Mesh {
-  const c = document.createElement('canvas'), g = c.getContext('2d')!, font = '600 72px "Segoe UI", Arial, sans-serif'; g.font = font; const width = Math.ceil(g.measureText(l.name!).width) + 60; c.width = width; c.height = 112;
-  g.fillStyle = '#1b2a38'; g.fillRect(0, 0, width, 112); g.font = font; g.fillStyle = '#f7f3e8'; g.textBaseline = 'middle'; g.fillText(l.name!, 30, 58);
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, font = '600 72px "Segoe UI", Arial, sans-serif'; g.font = font; const width = Math.ceil(g.measureText(placeName(l)!).width) + 60; c.width = width; c.height = 112;
+  g.fillStyle = '#1b2a38'; g.fillRect(0, 0, width, 112); g.font = font; g.fillStyle = '#f7f3e8'; g.textBaseline = 'middle'; g.fillText(placeName(l)!, 30, 58);
   const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
   const h = 0.85, f = l.building!.footprint, mesh = new Mesh(new PlaneGeometry(h * width / 112, h), underLamps(new MeshStandardMaterial({ map, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0, roughness: 0.5 })) as never);
-  const style = l.building!.style, front = (f.z1 - f.z0) / 2, canopy = ['hospital', 'school', 'mall'].includes(style);
+  mesh.geometry.computeBoundingBox(); const style = l.building!.style, front = (f.z1 - f.z0) / 2, canopy = ['hospital', 'school', 'mall'].includes(style);
   if (style === 'civic') mesh.position.set(0, 0.9 + Math.min(l.building!.floors, 3) * 4 - 0.25, front + 0.03); else if (canopy) mesh.position.set(0, 4.36, front + 4.02); else mesh.position.set(0, 4.45, front + 0.6); return mesh;
 }

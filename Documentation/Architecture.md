@@ -77,6 +77,15 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 - Danh sách không nghe thấy nhau nằm trong bộ nhớ của từng kết nối, nạp lúc vào game; chat gần bỏ qua những người đó ở cả hai phía.
 - `Guests.cs` giữ lời mời vào nhà trong bộ nhớ, hết hạn sau 30 phút. Khởi động lại server thì phải mời lại.
 
+## Kinh doanh
+
+- `Realm.Domain/Trade.cs` là luật buôn bán thuần, có unit test: khách ghé, khả năng mua theo giá, sức phục vụ.
+- `ShopService.cs` làm mọi thay đổi trong database; `ShopOffice` cho một giờ buôn bán trôi qua mỗi khi đồng hồ thành phố điểm giờ, chỉ khi có người chơi.
+- Tiền của cư dân, nhà buôn sỉ và nhân viên đi qua tài khoản `ISSUANCE`; tiền thuê và giấy phép vào ngân sách.
+- `Shops.cs` giữ trong bộ nhớ lô đất nào đang có cửa hàng, để đổi nội thất và biển hiệu. Bản đồ không đổi, nên dân số và việc làm của phường cũng không đổi.
+- Đất đang có cửa hàng không xây lại, không mở đường qua và không bán được. Người thuê vẫn mua được chính ngôi nhà đó.
+- Thử nhanh: `Tools/dev.ps1 start -ShopSeconds 4 -Hour 9`, rồi `node Tools/tests/business.mjs anh- chrome`.
+
 ## NPC
 
 - `npc_profiles.arrival` là thứ tự chuyển đến. Server lấy N người đầu (`Realm:Residents`, mặc định 1.000), nên ai cũng giữ tên, mặt và ký ức khi đổi N.

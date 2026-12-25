@@ -27,7 +27,11 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | POST | `/characters/{id}/reports` | `category`: `insult`, `spam`, `cheating`, `name`, `other` |
 | GET, POST | `/moderation/reports`, `/moderation/reports/{id}` | chỉ `moderator` và `admin` |
 | GET | `/characters/{id}/bag` | mọi món hàng, giá, tác dụng và số đang mang |
-| POST | `/characters/{id}/bag` | `{items: [{code, quantity}], expectedTotal}`, cần `Idempotency-Key`; nhân vật phải đang đứng trong nơi bán |
+| POST | `/characters/{id}/bag` | `{items: [{code, quantity}], expectedTotal}`, cần `Idempotency-Key`; nhân vật phải đang đứng trong nơi bán. Trong cửa hàng của người chơi, giá và số còn lại (`stock`) là của cửa hàng đó |
+| GET | `/characters/{id}/business` | cửa hàng của mình (quỹ, hàng, giá, 7 ngày gần nhất) và mặt bằng còn trống |
+| POST | `/characters/{id}/business` | `{parcelId, name, style: cafe hoặc shop, capital, expectedCost}`, cần `Idempotency-Key` |
+| POST | `/business/{id}/order`, `/money` | nhập hàng `{items, expectedTotal}`; `{amount}` dương là góp vốn, âm là rút; cần `Idempotency-Key` |
+| POST | `/business/{id}/price`, `/staff`, `/close` | `{code, price}`; `{staff}`; đóng cửa, hoàn quỹ và nửa tiền hàng |
 | GET | `/addresses/search?q=&owner=&page=&limit=` | không phân biệt dấu; `owner` chỉ tìm người cho phép công khai |
 | GET | `/characters/{id}/home` | nhà khởi đầu: lô đất, khu, cấp nhà, cổng, đồ đạc; `null` nếu chưa có |
 | GET | `/world/home-catalogue` | năm cấp nhà, đồ đạc và giá |

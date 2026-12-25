@@ -29,7 +29,7 @@ public sealed class PropertyService(NpgsqlDataSource source)
             WHERE o.parcel_id = @parcelId AND o.character_id = @CharacterId AND o.released_at IS NULL AND p.status = 'active' AND z.is_tradable FOR UPDATE OF o
             """, new { parcelId, request.CharacterId }) ?? throw new AppException(403, "not_owner", "This character cannot sell this parcel.");
         if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM starter_grants WHERE parcel_id = @parcelId)", new { parcelId })) throw AppException.Conflict("starter_home", "The plot the city gave you to start with cannot be sold.");
-        Guid id;
+        await City.Developments.EnsureNoShopAsync(db, parcelId); Guid id;
         try { id = await db.ExecuteScalarAsync<Guid>("INSERT INTO property_listings(parcel_id, ownership_id, price) VALUES (@parcelId, @ownership, @Price) RETURNING id", new { parcelId, ownership, request.Price }); }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation) { throw AppException.Conflict("already_listed", "This parcel is already for sale."); }
         await Audit.WriteAsync(db, userId, "property.list", "parcel", parcelId.ToString(), ip, new { listingId = id, request.Price });
@@ -64,6 +64,10 @@ public sealed class PropertyService(NpgsqlDataSource source)
         if (!listing.Tradable) throw AppException.Conflict("not_tradable", "This parcel cannot be traded.");
         if (listing.Price != request.ExpectedPrice) throw AppException.Conflict("price_changed", "The price has changed. Review it and try again.");
         if (listing.SellerUserId == userId) throw AppException.Conflict("self_trade", "An account cannot buy from its own characters.");
+
+        // Tenants may buy the house their shop is in; for everybody else it is not free.
+        await db.ExecuteAsync("SELECT 1 FROM parcel_ownership WHERE id = @OwnershipId FOR UPDATE", listing);
+        if (await db.ExecuteAsync("UPDATE businesses SET leased = false WHERE parcel_id = @ParcelId AND status = 'active' AND founder_character_id = @CharacterId", new { listing.ParcelId, request.CharacterId }) == 0) await City.Developments.EnsureNoShopAsync(db, listing.ParcelId);
 
         var isGovernment = listing.OwnerType == "government";
         if (!isGovernment && listing.SellerAccountId is null) throw AppException.Conflict("seller_unavailable", "The seller cannot receive payment.");

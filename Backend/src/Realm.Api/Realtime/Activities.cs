@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Realm.Api.Common;
+using Realm.Api.Business;
 using Realm.Api.Goods;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
@@ -15,7 +16,7 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, Guests guests, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, Guests guests, Shops shops, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     /// <summary>The space of a building is its lot's number plus one; each floor above adds this much.</summary>
@@ -29,7 +30,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     public event Action<int>? Rebuilt;
     public static int LotOf(int space) => (space - 1) % Storey;
 
-    public Interior Room(int space) => rooms.TryGetValue(space, out var room) ? room : rooms[space] = InteriorPlan.For(map.Lots[LotOf(space)], designs.GetValueOrDefault(LotOf(space)), (space - 1) / Storey);
+    public Interior Room(int space) => rooms.TryGetValue(space, out var room) ? room : rooms[space] = InteriorPlan.For(shops.Furnished(LotOf(space)), designs.GetValueOrDefault(LotOf(space)), (space - 1) / Storey);
     public int SpaceOf(Lot lot) => map.IndexOf(lot.ParcelId) + 1;
 
     public void Tick(Client c, double dt)

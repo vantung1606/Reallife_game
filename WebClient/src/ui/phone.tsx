@@ -3,6 +3,7 @@ import { CAMERA_RANGE, DEFAULT_CAMERA } from '../game/camera-settings';
 import { savedQuality, type Game, type Person, type QualityName } from '../game/game';
 import { money, type Api, type CharacterDetail, type Home, type Parcel, type Wallet, type Work } from '../net/api';
 import { Bank } from './bank';
+import { Business } from './business';
 import { Cars } from './cars';
 import { Bag, Shop } from './goods';
 import { SETTINGS, WORKPLACES } from './labels';
@@ -12,11 +13,12 @@ import { Quests } from './quest';
 import { Friends, Letters, Messages, type useContacts } from './social';
 import type { Quest } from '../net/socket';
 
-export type AppName = 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are on the phone. */
 const APPS: { id: AppName; name: string; color: string; icon: string }[] = [
   { id: 'quests', name: 'Nhiệm vụ', color: '#8a3b5c', icon: 'M7 4h10v16H7zM10 9h4M10 12.500h4M10 16h2.500' },
   { id: 'bank', name: 'Ngân hàng', color: '#2c6b4f', icon: 'M4 10 12 5l8 5M5 10h14M6.5 10v7M10 10v7M14 10v7M17.5 10v7M4 19h16' }, { id: 'work', name: 'Việc làm', color: '#b8432a', icon: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16M12 12v2' },
+  { id: 'business', name: 'Kinh doanh', color: '#6b5a1e', icon: 'M4 9l1.500-5h13L20 9M4 9v1.500a2.500 2.500 0 0 0 5 0 2.500 2.500 0 0 0 5 0 2.500 2.500 0 0 0 6 0V9zM5.500 13v7h13v-7M10 20v-4h4v4' },
   { id: 'friends', name: 'Bạn bè', color: '#b04a6b', icon: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3.200 2.700 3.500 5.500' }, { id: 'messages', name: 'Tin nhắn', color: '#3a7ca5', icon: 'M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5' },
   { id: 'bag', name: 'Túi đồ', color: '#a4572c', icon: 'M5 9h14l-1 11H6zM9 9V7a3 3 0 0 1 6 0v2' }, { id: 'shop', name: 'Mua sắm', color: '#2d7d74', icon: 'M4 5h2l2 10h9l2-7H7M9.500 19h.01M16 19h.01' },
   { id: 'map', name: 'Bản đồ', color: '#2f6f8f', icon: 'M9 5 4 7v12l5-2 6 2 5-2V5l-5 2zM9 5v12M15 7v12' }, { id: 'property', name: 'Nhà đất', color: '#c27c1c', icon: 'M4 11 12 4l8 7M6 10v9h12v-9M10 19v-5h4v5' },
@@ -38,6 +40,7 @@ export function Phone(p: Props) {
       {app === 'messages' && (chat ? <Letters {...social} key={chat.key} person={chat} /> : <Messages contacts={p.contacts} onOpen={p.onPerson} />)}
       {app === 'bag' && <Bag game={p.game} api={p.api} id={p.me.character.id} onShop={() => onApp('shop')} />}
       {app === 'shop' && <Shop game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
+      {app === 'business' && <Business game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'work' && <Jobs {...p} />}
       {app === 'map' && <MapApp {...p} />}
       {app === 'property' && <Property {...p} />}

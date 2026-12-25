@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Dapper;
 using Npgsql;
+using Realm.Api.Business;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
 using Realm.Api.Residents;
@@ -77,7 +78,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities activities, Conversations conversations, TutorialService tutorial, Garage garage, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Conversations conversations, TutorialService tutorial, Garage garage, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
     public static readonly double[] Speeds = [0, 1.5, 3.4, 5.8];   // m/s: stand, walk, jog, sprint
@@ -104,7 +105,7 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
         if (clients.Count >= MaxClients && !clients.ContainsKey(client.UserId)) return false;
         // One live connection per account: a new one replaces the old.
         clients.AddOrUpdate(client.UserId, client, (_, old) => { old.Send(new { t = "bye", reason = "replaced" }); old.Outbox.Writer.TryComplete(); return client; });
-        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), needs = client.Needs.Values.Select(v => Math.Round(v, 1)), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }), homes = homes.All.Select(h => h.Message()), now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lots = map.Lots.Select((l, i) => (l, i)).Where(p => !p.l.Starter && !ReferenceEquals(p.l, map.Founded[p.i])).Select(p => LotMessage(p.i)) });
+        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), needs = client.Needs.Values.Select(v => Math.Round(v, 1)), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }), homes = homes.All.Select(h => h.Message()), shops = shops.List(), now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lots = map.Lots.Select((l, i) => (l, i)).Where(p => !p.l.Starter && !ReferenceEquals(p.l, map.Founded[p.i])).Select(p => LotMessage(p.i)) });
         return true;
     }
 
@@ -114,7 +115,9 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
     public void Tell(object message) { foreach (var c in clients.Values) c.Send(message); }
     public void Tell(Guid characterId, object message) { foreach (var c in clients.Values) if (c.CharacterId == characterId) c.Send(message); }
     /// <summary>The building is about to be cleared: whoever is inside goes out.</summary>
-    public void TurnOut(int lot) { foreach (var c in clients.Values) if (c.Actor.Space > 0 && Activities.LotOf(c.Actor.Space) == lot) { activities.Leave(c); c.Send(new { t = "notice", text = "Tòa nhà này sắp được xây lại, mời bạn ra ngoài." }); } }
+    /// <summary>The rooms on a plot get other furniture: whoever is inside steps out first.</summary>
+    public Task RefitAsync(int lot) => garage.Ask(() => { TurnOut(lot, "Nơi này đang được sắp xếp lại, mời bạn ra ngoài một chút."); activities.Forget(lot); residents.Adopt(residents.Population, new Dictionary<int, Residents.Life>(), lot, CityClock.Minute(DateTimeOffset.UtcNow)); return true; });
+    public void TurnOut(int lot, string why = "Tòa nhà này sắp được xây lại, mời bạn ra ngoài.") { foreach (var c in clients.Values) if (c.Actor.Space > 0 && Activities.LotOf(c.Actor.Space) == lot) { activities.Leave(c); c.Send(new { t = "notice", text = why }); } }
 
     public async Task LeaveAsync(Client client)
     {
@@ -180,6 +183,8 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
     }
     /// <summary>The kind of room a character is in, or null in the open city.</summary>
     public string? RoomOf(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId)?.Room?.Style;
+    /// <summary>The building a character is in, or null in the open city.</summary>
+    public int? LotOf(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is { Actor.Space: > 0 } c ? Activities.LotOf(c.Actor.Space) : null;
     private const double TellNeedsEvery = 20;
     /// <summary>Time makes people hungry; the screen is told now and then.</summary>
     private static void Feel(Client c, double dt) { c.Needs = c.Needs.After(dt / 3600); if ((c.NeedsTold += dt) >= TellNeedsEvery) { c.NeedsTold = 0; Activities.TellNeeds(c); } }

@@ -46,3 +46,4 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 - `goods` là danh mục hàng, chỉ đổi bằng migration; `character_goods` là số đang mang. Bốn nhu cầu nằm trong `character_stats`, loại `needs`, được lưu cùng lúc với vị trí.
 - Một đường mới là hai dòng `developments` loại `lane`, mỗi lô một nửa; đường thông khi cả hai xong.
 - Migration và seed có checksum, mỗi file chỉ chạy một lần. Muốn đổi dữ liệu thì thêm file mới.
+- `businesses` là cửa hàng của người chơi; mỗi lô một cửa hàng đang mở và tên không trùng trong số đang mở (unique index một phần). Tiền nằm trong tài khoản sổ cái loại `business`. `business_goods` giữ giá và tồn kho, `business_days` cộng dồn từng ngày trong game.

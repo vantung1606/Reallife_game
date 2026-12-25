@@ -17,7 +17,7 @@ public static class CityEndpoints
         public Guid Id { get; init; } public string Kind { get; init; } = ""; public string Title { get; init; } = ""; public string Reason { get; init; } = ""; public long Cost { get; init; } public Guid WardId { get; init; } public Guid? ParcelId { get; init; } public string? Proposer { get; init; } public bool Mine { get; init; } public bool Office { get; init; }
         public string Status { get; init; } = ""; public string Outcome { get; init; } = ""; public DateTime ClosesAt { get; init; } public int ResidentsYes { get; init; } public int Yes { get; init; } public int No { get; init; } public bool? Vote { get; init; }
     }
-    private sealed record EstateRow { public long Reference { get; init; } public string FoundedAs { get; init; } = ""; public Guid? Owner { get; init; } public bool Mine { get; init; } public bool Starter { get; init; } public DateTime Since { get; init; } public string? Reason { get; init; } }
+    private sealed record EstateRow { public long Reference { get; init; } public string FoundedAs { get; init; } = ""; public Guid? Owner { get; init; } public bool Mine { get; init; } public bool Starter { get; init; } public DateTime Since { get; init; } public string? Reason { get; init; } public string? Shop { get; init; } public bool OwnShop { get; init; } }
 
     public static void MapCity(this RouteGroupBuilder api)
     {
@@ -69,12 +69,15 @@ public static class CityEndpoints
         var row = await db.QuerySingleOrDefaultAsync<EstateRow>("""
             SELECT p.reference_price AS reference, p.founded_as, o.character_id AS owner, coalesce(o.character_id = @character, false) AS mine, EXISTS (SELECT 1 FROM starter_plots s WHERE s.parcel_id = p.id) AS starter,
               greatest(o.acquired_at, (SELECT max(collected_at) FROM rent_collections r WHERE r.parcel_id = p.id AND r.character_id = @character), (SELECT max(finished_at) FROM developments d WHERE d.parcel_id = p.id)) AS since,
-              (SELECT reason FROM developments d WHERE d.parcel_id = p.id AND d.replaced_at IS NULL ORDER BY started_at DESC LIMIT 1) AS reason
+              (SELECT reason FROM developments d WHERE d.parcel_id = p.id AND d.replaced_at IS NULL ORDER BY started_at DESC LIMIT 1) AS reason,
+              (SELECT b.name::text FROM businesses b WHERE b.parcel_id = p.id AND b.status = 'active') AS shop, EXISTS (SELECT 1 FROM businesses b WHERE b.parcel_id = p.id AND b.status = 'active' AND NOT b.leased) AS own_shop
             FROM land_parcels p JOIN parcel_ownership o ON o.parcel_id = p.id AND o.released_at IS NULL WHERE p.id = @parcel
             """, new { character, parcel }) ?? throw AppException.NotFound("Parcel");
         var lot = map.Lots[map.IndexOf(parcel)]; var r = city.Reports()[lot.Ward]; var use = CityState.Use(lot.Building, lot.Kind); var land = city.LandValue(row.Reference, lot, row.FoundedAs, r); var rents = !row.Starter && lot.Building is not null && lot.Name is null; var daily = rents ? WardModel.Rent(use.Worth, r) : 0;
+        // The owner's own shop uses the ground floor, so only the floors above are let.
+        if (row.OwnShop) daily = daily * (lot.Building!.Floors - 1) / Math.Max(1, lot.Building.Floors);
         var days = Math.Clamp((DateTime.UtcNow - row.Since).TotalSeconds / city.DaySeconds, 0, RentDays); var due = row.Mine ? (long)(daily * days) : 0;
         var (lane, noLane) = await Proposals.LaneAsync(db, map, lot);
-        return (new { lane = lane is null ? null : new { lane.X, lane.Z0, lane.Z1, lane.Cost, from = lane.North.Street, to = lane.South.Street }, noLane, land, building = use.Worth, people = (int)use.People, jobs = (int)use.Jobs, daily, due, keeps = RentDays, isProtected = Developments.Protected(lot), row.Reason }, row.Mine, due);
+        return (new { lane = lane is null ? null : new { lane.X, lane.Z0, lane.Z1, lane.Cost, from = lane.North.Street, to = lane.South.Street }, noLane, land, building = use.Worth, people = (int)use.People, jobs = (int)use.Jobs, daily, due, keeps = RentDays, isProtected = Developments.Protected(lot), row.Reason, row.Shop }, row.Mine, due);
     }
 }

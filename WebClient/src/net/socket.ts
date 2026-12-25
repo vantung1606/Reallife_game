@@ -12,10 +12,12 @@ export interface Place { x: number; z: number; label: string }
 export interface Talk { id: number; name: string; text: string; goto: Place | null; topics: { id: string; label: string }[] }
 /** A player's car. riders are actor numbers or 0; flags: 1 locked, 2 the receiver's own. */
 export type OwnedState = [id: number, model: number, color: number, x: number, z: number, yaw: number, lamps: number, driver: number, passenger: number, flags: number];
+/** A plot with a business of a player. */
+export type ShopState = [lot: number, name: string, style: 'cafe' | 'shop'];
 export type ActorState = [id: number, x: number, z: number, yaw: number, motion: string];
 export type ServerMessage =
-  | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; needs: number[]; tired: number; vehicles: [number, number][]; homes: HomeState[]; now: number; lots: LotState[] }
-  | { t: 'lots'; now: number; lots: LotState[] } | { t: 'city' }
+  | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; needs: number[]; tired: number; vehicles: [number, number][]; homes: HomeState[]; shops: ShopState[]; now: number; lots: LotState[] }
+  | { t: 'shops'; list: ShopState[] } | { t: 'business' } | { t: 'lots'; now: number; lots: LotState[] } | { t: 'city' }
   | ({ t: 'quest' } & Quest) | { t: 'step'; amount: number } | { t: 'reward'; amount: number; title: string }
   | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number }
   | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; /** The same visit goes on: the owner changed the house. */ again?: boolean; lights?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }
