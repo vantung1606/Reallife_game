@@ -3,18 +3,20 @@ import { CAMERA_RANGE, DEFAULT_CAMERA } from '../game/camera-settings';
 import { savedQuality, type Game, type QualityName } from '../game/game';
 import { money, type Api, type CharacterDetail, type Home, type Parcel, type Wallet, type Work } from '../net/api';
 import { Bank } from './bank';
+import { Cars } from './cars';
 import { SETTINGS, WORKPLACES } from './labels';
 import { CityMap, type Target } from './map';
 import { Owned } from './property';
 import { Quests } from './quest';
 import type { Quest } from '../net/socket';
 
-export type AppName = 'home' | 'quests' | 'bank' | 'work' | 'map' | 'property' | 'profile' | 'settings';
+export type AppName = 'home' | 'quests' | 'bank' | 'work' | 'map' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are on the phone. */
 const APPS: { id: AppName; name: string; color: string; icon: string }[] = [
   { id: 'quests', name: 'Nhiệm vụ', color: '#8a3b5c', icon: 'M7 4h10v16H7zM10 9h4M10 12.500h4M10 16h2.500' },
   { id: 'bank', name: 'Ngân hàng', color: '#2c6b4f', icon: 'M4 10 12 5l8 5M5 10h14M6.5 10v7M10 10v7M14 10v7M17.5 10v7M4 19h16' }, { id: 'work', name: 'Việc làm', color: '#b8432a', icon: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16M12 12v2' },
   { id: 'map', name: 'Bản đồ', color: '#2f6f8f', icon: 'M9 5 4 7v12l5-2 6 2 5-2V5l-5 2zM9 5v12M15 7v12' }, { id: 'property', name: 'Nhà đất', color: '#c27c1c', icon: 'M4 11 12 4l8 7M6 10v9h12v-9M10 19v-5h4v5' },
+  { id: 'cars', name: 'Xe', color: '#1f5c66', icon: 'M4 16v-4l2-5h12l2 5v4zM4 12h16M6.500 16v2.500M17.500 16v2.500M7.500 14h.01M16.500 14h.01' },
   { id: 'profile', name: 'Hồ sơ', color: '#5b4a78', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20c.6-4 3.6-6 7.5-6s6.900 2 7.500 6' }, { id: 'settings', name: 'Cài đặt', color: '#4b5b60', icon: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3M15 5v4M9 10v4M15 15v4' }
 ];
 interface Props { game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; onLeave: () => void }
@@ -31,6 +33,7 @@ export function Phone(p: Props) {
       {app === 'work' && <Jobs {...p} />}
       {app === 'map' && <MapApp {...p} />}
       {app === 'property' && <Property {...p} />}
+      {app === 'cars' && <Cars game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'profile' && <Profile {...p} />}
       {app === 'settings' && <Settings game={p.game} onLeave={p.onLeave} />}
     </div>

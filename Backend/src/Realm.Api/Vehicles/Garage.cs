@@ -1,0 +1,200 @@
+using System.Collections.Concurrent;
+using Dapper;
+using Npgsql;
+using Realm.Api.Realtime;
+using Realm.Api.World;
+using Realm.Domain;
+
+namespace Realm.Api.Vehicles;
+
+/// <summary>A player's car in the city. Changed only by the simulation loop.</summary>
+public sealed class OwnedCar(int id, Guid key, Guid owner, Lot? home, CarModel model, int color)
+{
+    public int Id { get; } = id;
+    public Guid Key { get; } = key;
+    public Guid Owner { get; } = owner;
+    /// <summary>The owner's plot, where the car is towed to.</summary>
+    public Lot? Home { get; } = home;
+    public int Color { get; } = color;
+    public DrivenCar Body { get; } = new(model);
+    public bool Locked = true;
+    public Client? Driver, Passenger;
+    /// <summary>Seconds without moving or being steered.</summary>
+    public double Idle;
+    public bool Braking, Unsaved;
+    internal long LastHorn;
+    public Body AsBody(bool inRoad) => new(Id, Body.Model.Body, Body.X, Body.Z, Body.Yaw, Body.Speed, inRoad);
+}
+public readonly record struct Spot(double X, double Z, double Yaw);
+
+/// <summary>All players' cars: getting in and out, driving, parking and towing. City traffic lives here too, because both have to avoid each other.</summary>
+public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage> logger)
+{
+    private const int VehicleCount = 230;
+    /// <summary>A car left on the carriageway is towed after this many seconds; with someone at the wheel later.</summary>
+    private const double TowEmpty = 45, TowDriven = 150, Reach = 1.4, KeyRange = 40, StopToLeave = 0.6;
+    private readonly TrafficRoad[] roads = map.Roads.Select(r => new TrafficRoad(r.X0, r.Z0, r.X1, r.Z1, r.Width)).ToArray();
+    private readonly Dictionary<Guid, OwnedCar> cars = [];
+    private readonly ConcurrentQueue<Action> requests = new();
+    private double sinceSave;
+
+    public Traffic Traffic { get; } = new(map.Roads.Where(r => r.Width >= 10).Select(r => new TrafficRoad(r.X0, r.Z0, r.X1, r.Z1, r.Width)).ToArray(), VehicleCount, 2026);
+    public IReadOnlyCollection<OwnedCar> Cars => cars.Values;
+    /// <summary>Everyone on foot in the open city, as of the last step.</summary>
+    public IReadOnlyList<Walker> People { get; set; } = [];
+    public event Action<OwnedCar>? Horn;
+
+    private sealed record Row { public Guid Id { get; init; } public int Number { get; init; } public Guid CharacterId { get; init; } public string ModelCode { get; init; } = ""; public int Color { get; init; } public double X { get; init; } public double Z { get; init; } public double Yaw { get; init; } public bool IsLocked { get; init; } public Guid? HomeParcel { get; init; } }
+    public async Task LoadAsync()
+    {
+        await using var db = await source.OpenConnectionAsync();
+        foreach (var r in await db.QueryAsync<Row>("SELECT v.id, v.number, v.character_id, v.model_code, v.color::int, v.x, v.z, v.yaw, v.is_locked, g.parcel_id AS home_parcel FROM vehicles v JOIN characters c ON c.id = v.character_id LEFT JOIN starter_grants g ON g.user_id = c.user_id WHERE v.sold_at IS NULL AND c.deleted_at IS NULL")) Put(Make(r.Number, r.Id, r.CharacterId, r.HomeParcel is { } p ? map.Lots[map.IndexOf(p)] : null, r.ModelCode, r.Color, new(r.X, r.Z, r.Yaw), r.IsLocked));
+        Refresh();
+    }
+    private static OwnedCar Make(int number, Guid id, Guid owner, Lot? home, string model, int color, Spot at, bool locked) { var c = new OwnedCar(number, id, owner, home, CarModel.Of(model), color) { Locked = locked }; (c.Body.X, c.Body.Z, c.Body.Yaw) = (at.X, at.Z, at.Yaw); return c; }
+    private void Put(OwnedCar car) => cars[car.Owner] = car;
+
+    /// <summary>Runs something on the simulation loop, where cars may be read and changed.</summary>
+    public Task<T> Ask<T>(Func<T> question)
+    {
+        var answer = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        requests.Enqueue(() => { try { answer.SetResult(question()); } catch (Exception e) { answer.SetException(e); } });
+        return answer.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+    public Task AddAsync(int number, Guid id, Guid owner, Lot? home, string model, int color, Spot at) => Ask(() => { Put(Make(number, id, owner, home, model, color, at, true)); Refresh(); return true; });
+    public OwnedCar? Of(Guid owner) => cars.GetValueOrDefault(owner);
+    public void Remove(Guid owner) { if (Of(owner) is { } car) { Empty(car); cars.Remove(owner); Refresh(); } }
+    public void PutDown(OwnedCar car, Spot at) { Empty(car); (car.Body.X, car.Body.Z, car.Body.Yaw, car.Body.Speed, car.Body.Steer, car.Idle, car.Unsaved) = (at.X, at.Z, at.Yaw, 0, 0, 0, true); Refresh(); }
+
+    // --- once per tick, after everybody's inputs
+    public void Tick(double dt)
+    {
+        while (requests.TryDequeue(out var request)) request();
+        foreach (var car in cars.Values)
+        {
+            if (car.Driver is { Gone: true }) car.Driver = null; if (car.Passenger is { Gone: true }) car.Passenger = null;
+            if (car.Driver is null && car.Body.Speed != 0) Advance(car, 0, 0, true);   // nobody at the wheel: it stops
+            car.Idle = Math.Abs(car.Body.Speed) > 0.3 ? 0 : car.Idle + dt;
+            if (car.Idle > (car.Driver is null ? TowEmpty : TowDriven) && InRoad(car)) Tow(car);
+            foreach (var c in new[] { car.Driver, car.Passenger }) if (c is not null) (c.Actor.X, c.Actor.Z, c.Actor.Yaw, c.Actor.Motion) = (car.Body.X, car.Body.Z, car.Body.Yaw, c == car.Driver ? "drive" : "ride");
+        }
+        Refresh();
+        if ((sinceSave += dt) > 10) { sinceSave = 0; var list = cars.Values.Where(c => c.Unsaved && c.Body.Speed == 0).ToArray(); foreach (var c in list) c.Unsaved = false; if (list.Length > 0) _ = SaveAsync(list.Select(c => (c.Key, c.Body.X, c.Body.Z, c.Body.Yaw, c.Locked)).ToArray()); }
+    }
+    private void Refresh() => Traffic.Others = cars.Values.Select(c => c.AsBody(InRoad(c))).ToArray();
+    private bool InRoad(OwnedCar car)
+    {
+        foreach (var p in car.AsBody(true).Outline()) foreach (var r in roads)
+            if (TrafficNetwork.KeepClear(r) is > 0 and var clear && (r.X0 == r.X1 ? Math.Abs(p.X - r.X0) < clear && p.Z > r.Z0 && p.Z < r.Z1 : Math.Abs(p.Z - r.Z0) < clear && p.X > r.X0 && p.X < r.X1)) return true;
+        return false;
+    }
+    private void Advance(OwnedCar car, double steer, double pedal, bool handbrake)
+    {
+        var b = car.Body; double x = b.X, z = b.Z, yaw = b.Yaw, was = b.Speed; var backwards = was < 0 || (was == 0 && pedal < 0);
+        b.Step(steer, pedal, handbrake, b.RoomFor(People, backwards), (px, pz, r) => { var (ax, az) = Traffic.PushOut(px, pz, r, car.Id); return map.Resolve(ax, az, r); });
+        // The last word: no movement that would touch somebody who stood free before.
+        if (was != 0 || b.Speed != 0) foreach (var p in People) if (Math.Abs(p.X - b.X) < 5 && Math.Abs(p.Z - b.Z) < 5 && b.Covers(p.X, p.Z, 0.25)) { (b.X, b.Z, b.Yaw, b.Speed) = (x, z, yaw, 0); break; }
+        car.Braking = handbrake || (pedal < 0 && was > 0) || (pedal > 0 && was < 0); if (x != b.X || z != b.Z) car.Unsaved = true;
+    }
+
+    // --- people and cars
+    public OwnedCar? Near(Client c)
+    {
+        var a = c.Actor; if (a.Space != 0) return null;
+        return cars.Values.Where(v => Math.Abs(v.Body.X - a.X) < 6 && Math.Abs(v.Body.Z - a.Z) < 6 && v.Body.Covers(a.X, a.Z, Reach)).OrderBy(v => v.Owner == c.CharacterId ? 0 : 1).ThenBy(v => Math.Pow(v.Body.X - a.X, 2) + Math.Pow(v.Body.Z - a.Z, 2)).FirstOrDefault();
+    }
+    /// <summary>True when the action key was about a car.</summary>
+    public bool TryEnter(Client c)
+    {
+        if (Near(c) is not { } car) return false; var mine = car.Owner == c.CharacterId;
+        if (!mine && car.Locked) return false;   // somebody else's locked car is only an object in the street
+        if (Math.Abs(car.Body.Speed) > StopToLeave) return true;
+        if (mine && car.Driver is null) car.Driver = c; else if (!mine && car.Passenger is null) car.Passenger = c; else { c.Send(new { t = "notice", text = "Xe đã đủ người." }); return true; }
+        c.Car = car; c.Emote = null; c.Rise = null; c.Inputs.Clear(); car.Idle = 0; var m = car.Body.Model;
+        c.Send(new { t = "car", id = car.Id, seat = mine ? "driver" : "passenger", model = Array.IndexOf(CarModel.All, m), top = m.Top, pull = m.Pull, x = car.Body.X, z = car.Body.Z, yaw = car.Body.Yaw, speed = car.Body.Speed, steer = car.Body.Steer }); return true;
+    }
+    public void Leave(Client c)
+    {
+        if (c.Car is not { } car) return;
+        if (Math.Abs(car.Body.Speed) > StopToLeave) { c.Send(new { t = "notice", text = "Dừng hẳn xe rồi mới xuống được." }); return; }
+        StepOut(c, car);
+    }
+    private void StepOut(Client c, OwnedCar car)
+    {
+        var at = Beside(c, car); if (car.Driver == c) { car.Driver = null; car.Body.Speed = 0; } if (car.Passenger == c) car.Passenger = null;
+        c.Car = null; c.Inputs.Clear(); (c.Actor.X, c.Actor.Z, c.Actor.Yaw, c.Actor.Motion) = (at.X, at.Z, at.Yaw, "idle"); car.Idle = 0; car.Unsaved = true; c.Send(new { t = "car", id = 0, x = at.X, z = at.Z, yaw = at.Yaw });
+    }
+    /// <summary>A free place next to the car, the own door first.</summary>
+    public Spot Beside(Client c, OwnedCar car)
+    {
+        var b = car.Body; double sin = Math.Sin(b.Yaw), cos = Math.Cos(b.Yaw), side = b.Model.Body.Width / 2 + 0.55, end = b.Model.Body.Length / 2 + 0.6; var door = car.Passenger == c ? 1 : -1;
+        foreach (var (along, across) in new[] { (0.2, door * side), (0.2, -door * side), (-end, 0), (end, 0) })
+        {
+            double x = b.X + sin * along - cos * across, z = b.Z + cos * along + sin * across; if (Free(x, z, 0.35)) return new(x, z, b.Yaw);
+        }
+        var (px, pz) = Traffic.PushOut(b.X, b.Z); var (rx, rz) = map.Resolve(px, pz); return new(rx, rz, b.Yaw);
+    }
+    private bool Free(double x, double z, double radius, int self = -1) => map.Resolve(x, z, radius) == (x, z) && Traffic.PushOut(x, z, radius, self) == (x, z);
+    private void Empty(OwnedCar car) { car.Body.Speed = 0; foreach (var c in new[] { car.Driver, car.Passenger }) if (c is not null) StepOut(c, car); }
+
+    /// <summary>Inputs of whoever is in a car. The same time budget as for walking.</summary>
+    public void Drive(Client c, OwnedCar car, double elapsed)
+    {
+        if (car.Driver != c) { c.Inputs.Clear(); return; }
+        if (c.Inputs.IsEmpty) { if ((c.Quiet += elapsed) > 0.3 && car.Body.Speed != 0) Advance(car, 0, 0, true); return; }   // a lost connection brakes
+        c.Quiet = 0;
+        while (c.Budget >= 1 && c.Inputs.TryDequeue(out var i)) { c.Budget--; c.LastSeq = i.Seq; if (i.Pace > 0) { car.Idle = i.Dz != 0 ? 0 : car.Idle; Advance(car, i.Dx, i.Dz, i.Pace == 2); } }
+    }
+    public void ToggleLock(Client c)
+    {
+        if (Of(c.CharacterId) is not { } car) return;
+        if (c.Car != car && (c.Actor.Space != 0 || Math.Abs(car.Body.X - c.Actor.X) + Math.Abs(car.Body.Z - c.Actor.Z) > KeyRange)) { c.Send(new { t = "notice", text = "Xe ở quá xa, chìa khóa không bắt được sóng." }); return; }
+        car.Locked = !car.Locked; car.Unsaved = true; c.Send(new { t = "lock", locked = car.Locked });
+    }
+    public void SoundHorn(Client c) { if (c.Car is { } car && car.Driver == c && Environment.TickCount64 - car.LastHorn > 700) { car.LastHorn = Environment.TickCount64; Horn?.Invoke(car); } }
+
+    // --- places to stand
+    /// <summary>The place beside a starter house, nose to the street. The client leaves an opening in the fence there.</summary>
+    public static Spot Yard(Lot lot, CarModel model)
+    {
+        var f = lot.Building!.Footprint; double left = f.X0 - lot.Bounds.X0, right = lot.Bounds.X1 - f.X1, x = right > left ? f.X1 + right / 2 : f.X0 - left / 2, back = model.Body.Length / 2 + 1.1;
+        return lot.Building.Facing > 0 ? new(x, lot.Bounds.Z1 - back, 0) : new(x, lot.Bounds.Z0 + back, Math.PI);
+    }
+    private bool Fits(Spot s, CarModel model, int self)
+    {
+        double r = model.Body.Width / 2 + 0.2, arm = model.Body.Length / 2 - r + 0.5; var test = new DrivenCar(model) { X = s.X, Z = s.Z, Yaw = s.Yaw }; if (People.Any(p => test.Covers(p.X, p.Z, 0.6))) return false;
+        foreach (var at in new[] { arm, 0, -arm }) if (!Free(s.X + Math.Sin(s.Yaw) * at, s.Z + Math.Cos(s.Yaw) * at, r, self)) return false;
+        return true;
+    }
+    public Spot HomeSpot(Lot? home, CarModel model, int self) { if (home is null) return Kerb(WorldMap.SpawnX, WorldMap.SpawnZ, model, self) ?? new(WorldMap.SpawnX, WorldMap.SpawnZ + 5, Math.PI / 2); var yard = Yard(home, model); return Fits(yard, model, self) ? yard : Kerb(yard.X, yard.Z, model, self) ?? yard; }
+    /// <summary>The nearest free place at the kerb, away from junctions and out of the way of traffic.</summary>
+    public Spot? Kerb(double x, double z, CarModel model, int self)
+    {
+        Spot? best = null; var near = 70d;
+        foreach (var r in roads)
+        {
+            var upright = r.X0 == r.X1; double at = upright ? r.X0 : r.Z0, cross = upright ? x : z, along = upright ? z : x, off = TrafficNetwork.KeepClear(r) is > 0 and var clear ? clear + model.Body.Width / 2 + 0.05 : r.Width / 2 - model.Body.Width / 2 - 0.15; if (Math.Abs(at - cross) > 60) continue;
+            foreach (var side in new[] { -1, 1 }) for (var k = -40; k <= 40; k += 2)
+            {
+                double a = along + k, c = at + side * off, away = Math.Sqrt(k * k + (c - cross) * (c - cross)); if (away >= near || a < (upright ? r.Z0 : r.X0) + 12 || a > (upright ? r.Z1 : r.X1) - 12) continue;
+                if (roads.Any(o => (o.X0 == o.X1) != upright && Math.Abs((upright ? o.Z0 : o.X0) - a) < o.Width / 2 + 14 && (upright ? c > o.X0 && c < o.X1 : c > o.Z0 && c < o.Z1))) continue;
+                // Traffic keeps right: +z side drives east, -x side drives south.
+                var s = upright ? new Spot(c, a, side < 0 ? 0 : Math.PI) : new Spot(a, c, side > 0 ? Math.PI / 2 : -Math.PI / 2); if (Fits(s, model, self)) (best, near) = (s, away);
+            }
+        }
+        return best;
+    }
+    private void Tow(OwnedCar car)
+    {
+        foreach (var c in new[] { car.Driver, car.Passenger }) c?.Send(new { t = "notice", text = "Xe đứng giữa đường quá lâu nên đã được kéo về chỗ đỗ của chủ xe." });
+        PutDown(car, HomeSpot(car.Home, car.Body.Model, car.Id));
+    }
+
+    private async Task SaveAsync((Guid Key, double X, double Z, double Yaw, bool Locked)[] list)
+    {
+        try { await using var db = await source.OpenConnectionAsync(); await db.ExecuteAsync("UPDATE vehicles SET x = @X, z = @Z, yaw = @Yaw, is_locked = @Locked WHERE id = @Key", list.Select(c => new { c.X, c.Z, c.Yaw, c.Locked, c.Key })); }
+        catch (Exception e) { logger.LogError(e, "Cars could not be saved"); }
+    }
+    /// <summary>When the server stops, cars stay where they are.</summary>
+    public Task SaveAllAsync() => SaveAsync(cars.Values.Where(c => c.Unsaved).Select(c => (c.Key, c.Body.X, c.Body.Z, c.Body.Yaw, c.Locked)).ToArray());
+}

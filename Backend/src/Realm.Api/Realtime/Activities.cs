@@ -3,6 +3,7 @@ using Realm.Api.Common;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
 using Realm.Api.Tutorials;
+using Realm.Api.Vehicles;
 using Realm.Api.World;
 using Realm.Domain;
 
@@ -12,7 +13,7 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, TutorialService tutorial, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, TutorialService tutorial, Garage garage, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     private readonly Dictionary<Guid, (Lot Lot, int Space)> places = map.Lots.Select((l, i) => (l, i + 1)).Where(p => p.l.Building is not null).ToDictionary(p => p.l.ParcelId, p => p);
@@ -44,6 +45,8 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         switch (command)
         {
             case "use": Use(c); break;
+            case "lock": garage.ToggleLock(c); break;
+            case "horn": garage.SoundHorn(c); break;
             case "start" when c.Room?.Job is { } job && c.Shift is null:
                 Run(c, async () => { var shift = await jobs.StartAsync(c.CharacterId, job); return () => { if (c.Gone) return; c.Shift = shift; NextTask(c, shift); tutorial.Note(c, "shift"); }; }); break;
             case "stop" when c.Shift is not null: Cancel(c); Settle(c); break;
@@ -54,7 +57,8 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     {
         if (c.Activity is not null) return;
         var a = c.Actor;
-        if (c.Room is not { } room) { Enter(c); return; }
+        if (c.Car is not null) { garage.Leave(c); return; }
+        if (c.Room is not { } room) { if (!garage.TryEnter(c)) Enter(c); return; }
         if (room.StationAt(a.X, a.Z) is { } s)
         {
             if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { Begin(c, s, shift.Job.TaskSeconds, "fix", () => FinishTask(c, shift)); return; }

@@ -1,6 +1,8 @@
 import { AdditiveBlending, CanvasTexture, CircleGeometry, Color, DynamicDrawUsage, Euler, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 import { glassMaterial, lampState, paintMaterial, trimMaterial, withLamps } from './cars/material';
-import type { Cab, Drivers } from './cars/drivers';
+import type { Cab, Drivers, Rider } from './cars/drivers';
+import type { OwnedState } from '../net/socket';
+import { CAR_MODELS } from '../game/driving';
 import type { Piece, VehicleParts } from './cars/models';
 import { nightLight } from './night';
 import { BUS_PAINT, farVehicle, PAINTS, VEHICLES } from './vehicles';
@@ -8,7 +10,7 @@ import { BUS_PAINT, farVehicle, PAINTS, VEHICLES } from './vehicles';
 const DELAY = 0.18, /** Metres: up to here a vehicle has every detail, and up to here its own wheels, glass and lamps. */ CLOSE = 15, STREET = 65, /** Drivers are visible up to here. */ CABIN = 24, MOST = 60, GREEN = 15, AMBER = 3, CYCLE = 40, RATE = 0.5;
 export type VehicleState = [id: number, x: number, z: number, yaw: number, lamps: number];
 interface Sample { at: number; x: number; z: number; yaw: number }
-interface Vehicle { id: number; kind: number; model: number; color: Color; samples: Sample[]; x: number; z: number; yaw: number; rolled: number; speed: number; seen: number; /** From the server: 1 left, 2 right, 4 brake. */ lamps: number; brake: number; dive: number; lean: number; steer: number }
+interface Vehicle { id: number; kind: number; model: number; color: Color; samples: Sample[]; x: number; z: number; yaw: number; rolled: number; speed: number; seen: number; /** From the server: 1 left, 2 right, 4 brake. */ lamps: number; brake: number; dive: number; lean: number; steer: number; /** Only players' cars: who sits in it, by actor number, and 1 locked, 2 one's own. */ owned?: { driver: number; passenger: number; flags: number } }
 
 /** 0 green, 1 amber, 2 red. The same rule as Signals.At on the server. */
 export function signalAt(minute: number, x: number, z: number, eastWest: boolean): 0 | 1 | 2 {
@@ -36,6 +38,10 @@ export class TrafficView {
   readonly object = new Group(); private fleet: Vehicle[] = []; private readonly live = new Set<Vehicle>();
   private readonly models: Model[]; private readonly far: InstancedMesh[]; private readonly beams: InstancedMesh<PlaneGeometry, MeshBasicMaterial>; private readonly contact: InstancedMesh; private readonly plates: InstancedMesh; private readonly plateNumber = new InstancedBufferAttribute(new Float32Array(MOST * 2), 1);
   drivers: Drivers | null = null;
+  /** The car the player steers, drawn where the prediction has it. */
+  own: { id: number; x: number; z: number; yaw: number; steer: number } | null = null;
+  /** People on seats of players' cars, by actor number. */
+  readonly riders = new Map<number, Rider>(); private readonly garage = new Map<number, Vehicle>();
   constructor(surface: Material, vehicles: VehicleParts[]) {
     const add = <T extends InstancedMesh>(m: T, shadow: boolean) => { m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.instanceMatrix.setUsage(DynamicDrawUsage); this.object.add(m); return m; };
     const materials = { paint: paintMaterial(), trim: trimMaterial(), glass: glassMaterial() };
@@ -54,35 +60,48 @@ export class TrafficView {
   announce(list: [number, number][]) {
     const named = (n: string) => this.models.findIndex(m => m.parts.name === n), sedan = named('sedan'), hatch = named('hatch');
     // Sedan and hatchback have the same size, so the server treats them as one kind.
-    this.live.clear(); this.fleet = list.map(([kind, color], id) => ({ id, kind, model: kind === 0 ? id % 3 === 0 ? hatch : sedan : named(VEHICLES[kind].name), color: new Color(kind === 3 ? BUS_PAINT : PAINTS[color]), samples: [], x: 0, z: 0, yaw: 0, rolled: 0, speed: 0, seen: 0, lamps: 0, brake: 0, dive: 0, lean: 0, steer: 0 }));
+    this.live.clear(); this.garage.clear(); this.riders.clear(); this.own = null; this.fleet = list.map(([kind, color], id) => ({ id, kind, model: kind === 0 ? id % 3 === 0 ? hatch : sedan : named(VEHICLES[kind].name), color: new Color(kind === 3 ? BUS_PAINT : PAINTS[color]), samples: [], x: 0, z: 0, yaw: 0, rolled: 0, speed: 0, seen: 0, lamps: 0, brake: 0, dive: 0, lean: 0, steer: 0 }));
   }
-  receive(states: VehicleState[], now: number) { for (const [id, x, z, yaw, lamps] of states) { const v = this.fleet[id]; if (!v) continue; if (now - v.seen > 1) v.samples = []; v.seen = now; v.lamps = lamps; v.samples.push({ at: now, x, z, yaw }); if (v.samples.length > 8) v.samples.shift(); this.live.add(v); } }
+  receive(states: VehicleState[], now: number) { for (const [id, x, z, yaw, lamps] of states) { const v = this.fleet[id]; if (v) this.sample(v, x, z, yaw, lamps, now); } }
+  private sample(v: Vehicle, x: number, z: number, yaw: number, lamps: number, now: number) { if (now - v.seen > 1) v.samples = []; v.seen = now; v.lamps = lamps; v.samples.push({ at: now, x, z, yaw }); if (v.samples.length > 8) v.samples.shift(); this.live.add(v); }
+  receiveOwned(states: OwnedState[], now: number) {
+    for (const [id, model, color, x, z, yaw, lamps, driver, passenger, flags] of states) {
+      let v = this.garage.get(id); if (!v) { v = { id, kind: CAR_MODELS[model].kind, model: this.models.findIndex(m => m.parts.name === CAR_MODELS[model].code), color: new Color(PAINTS[color]), samples: [], x: 0, z: 0, yaw: 0, rolled: 0, speed: 0, seen: 0, lamps: 0, brake: 0, dive: 0, lean: 0, steer: 0 }; this.garage.set(id, v); }
+      v.owned = { driver, passenger, flags }; const last = v.samples.at(-1); if (last && Math.hypot(last.x - x, last.z - z) > 8) { v.samples = []; v.x = v.z = 0; } this.sample(v, x, z, yaw, lamps, now);
+    }
+  }
+  /** The player's car within reach of someone standing at x, z: their own first. */
+  carAt(x: number, z: number, reach: number) { let best: Vehicle | null = null; for (const v of this.live) if (v.owned) { const s = v.samples.at(-1)!, k = VEHICLES[v.kind], sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), dx = x - s.x, dz = z - s.z; if (Math.abs(dx * sin + dz * cos) < k.length / 2 + reach && Math.abs(dz * sin - dx * cos) < k.width / 2 + reach && (!best || v.owned.flags & 2)) best = v; } return best && { id: best.id, mine: !!(best.owned!.flags & 2), locked: !!(best.owned!.flags & 1), full: !!best.owned!.passenger, x: best.x, z: best.z }; }
+  /** What the player's own car looks like from here, if it is near. */
+  mine() { for (const v of this.live) if (v.owned && v.owned.flags & 2) return { id: v.id, x: v.x, z: v.z, locked: !!(v.owned.flags & 1) }; return null; }
+  shown(id: number) { const v = this.garage.get(id); return v && { x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, kind: v.kind }; }
   /** Where the server last had them, for collision. */
-  *solid() { for (const v of this.live) { const s = v.samples.at(-1); if (s) yield { kind: v.kind, x: s.x, z: s.z, yaw: s.yaw }; } }
+  *solid(self = -1) { for (const v of this.live) { if (v.id === self) continue; const s = v.samples.at(-1); if (s) yield { kind: v.kind, x: s.x, z: s.z, yaw: s.yaw }; } }
   get count() { return this.live.size; }
   /** The nearest engine and how fast it runs, for sound. */
   nearest(x: number, z: number) { let best: Vehicle | null = null, near = Infinity; for (const v of this.live) { const d = Math.hypot(v.x - x, v.z - z); if (d < near) { near = d; best = v; } } return best && { distance: near, speed: best.speed, dx: best.x - x, dz: best.z - z, heavy: best.kind > 1 }; }
 
   /** Moves a vehicle to its place at the given time; the body dives when braking and leans in bends. */
   private drive(v: Vehicle, at: number, dt: number) {
-    const s = v.samples; let i = s.length - 1; while (i > 0 && s[i].at > at) i--; const a = s[i], b = s[i + 1] ?? a, t = a === b ? 0 : Math.min(1, Math.max(0, (at - a.at) / (b.at - a.at))), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, yaw = a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)) * t;
+    const s = v.samples; let i = s.length - 1; while (i > 0 && s[i].at > at) i--; const a = s[i], b = s[i + 1] ?? a, t = a === b ? 0 : Math.min(1, Math.max(0, (at - a.at) / (b.at - a.at))); let x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, yaw = a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)) * t; if (this.own?.id === v.id) ({ x, z, yaw } = this.own);
     const known = v.x !== 0 || v.z !== 0, moved = known ? (x - v.x) * Math.sin(yaw) + (z - v.z) * Math.cos(yaw) : 0, turned = known ? Math.atan2(Math.sin(yaw - v.yaw), Math.cos(yaw - v.yaw)) : 0, before = v.speed, soft = (rate: number) => 1 - Math.exp(-dt * rate), step = Math.max(dt, 0.004);
     v.speed += (Math.min(20, Math.abs(moved) / step) - v.speed) * Math.min(1, dt * 6); v.rolled += Math.abs(moved) < 5 ? moved : 0;
     const limit = (n: number, m: number) => Math.min(m, Math.max(-m, n)), size = v.kind > 1 ? 0.7 : 1; v.dive += (limit((v.speed - before) / step * -0.007, 0.03) * size - v.dive) * soft(5); v.lean += (limit(turned / step * v.speed * 0.006, 0.035) * size - v.lean) * soft(5);
-    v.steer += (limit(Math.abs(moved) > 0.004 ? Math.atan(turned / moved * VEHICLES[v.kind].length * 0.6) : v.steer, 0.6) - v.steer) * soft(8); v.brake += ((v.lamps & 4 ? 1 : 0) - v.brake) * soft(18); v.x = x; v.z = z; v.yaw = yaw;
+    if (this.own?.id === v.id) v.steer = -this.own.steer; else v.steer += (limit(Math.abs(moved) > 0.004 ? Math.atan(turned / moved * VEHICLES[v.kind].length * 0.6) : v.steer, 0.6) - v.steer) * soft(8); v.brake += ((v.lamps & 4 ? 1 : 0) - v.brake) * soft(18); v.x = x; v.z = z; v.yaw = yaw;
   }
   update(now: number, dt: number, eye: Vector3) {
     const at = now - DELAY, m = new Matrix4(), w = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1), p = new Vector3(), size = new Vector3(), spot = new Vector3(), tilt = new Euler(0, 0, 0, 'YXZ'), spin = new Euler(0, 0, 0, 'YXZ'), night = nightLight.night.value, far = VEHICLES.map(() => 0); const cabs: (Cab & { away: number })[] = []; let beam = 0, patch = 0, plate = 0;
-    for (const k of this.models) for (const l of k.levels) l.count = 0;
+    for (const k of this.models) for (const l of k.levels) l.count = 0; this.riders.clear();
     for (const v of this.live) {
       if (now - v.seen > 1) { this.live.delete(v); continue; }
       this.drive(v, at, dt); const away = Math.hypot(v.x - eye.x, v.z - eye.z, eye.y), long = VEHICLES[v.kind]; q.setFromAxisAngle(up, v.yaw); p.set(v.x, 0, v.z);
       if (patch < MOST) { w.compose(p, q, size.set(long.width, 1, long.length)); this.contact.setMatrixAt(patch++, w); }
-      if (night > 0.05 && beam < MOST) { spot.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)).multiplyScalar(long.length / 2 - 0.4); w.compose(p, q, one).setPosition(v.x + spot.x, 0, v.z + spot.z); this.beams.setMatrixAt(beam++, w); }
+      if (night > 0.05 && beam < MOST && (!v.owned || v.owned.driver)) { spot.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)).multiplyScalar(long.length / 2 - 0.4); w.compose(p, q, one).setPosition(v.x + spot.x, 0, v.z + spot.z); this.beams.setMatrixAt(beam++, w); }
       if (away > STREET) { if (far[v.kind] < MOST) { this.far[v.kind].setMatrixAt(far[v.kind], m.compose(p, q, one)); this.far[v.kind].setColorAt(far[v.kind]++, v.color); } continue; }
       const model = this.models[v.model], level = model.levels[away < CLOSE ? 0 : 1]; if (level.count >= MOST) continue; const n = level.count++, blink = (now * 1.45 + v.id * 0.37) % 1 < 0.5 ? 1 : 0, set = level.meshes;
       m.compose(p, q.setFromEuler(tilt.set(v.dive, v.yaw, v.lean)), one); set.paint.setMatrixAt(n, m); set.paint.setColorAt(n, v.color); set.trim.setMatrixAt(n, m); set.glass.setMatrixAt(n, m); level.lamps.setXYZW(n, v.brake, v.lamps & 1 ? blink : 0, v.lamps & 2 ? blink : 0, 0);
-      if (away < CABIN && this.drivers) cabs.push({ id: v.id, matrix: m.clone(), seat: model.parts.driver, lean: model.parts.lean, away });
+      if (v.owned) { const { driver, lean } = model.parts, matrix = m.clone(); if (v.owned.driver) this.riders.set(v.owned.driver, { matrix, seat: driver, lean }); if (v.owned.passenger) this.riders.set(v.owned.passenger, { matrix, seat: [-driver[0], driver[1], driver[2]], lean }); }
+      else if (away < CABIN && this.drivers) cabs.push({ id: v.id, matrix: m.clone(), seat: model.parts.driver, lean: model.parts.lean, away });
       if (away < CLOSE) for (const [i, side] of (['front', 'back'] as const).entries()) { if (plate >= MOST * 2) break; const o = model.parts.plates[side]; w.compose(spot.set(...o), q.setFromAxisAngle(up, i * Math.PI), one).premultiply(m); this.plates.setMatrixAt(plate, w); this.plateNumber.setX(plate++, v.id % PLATES); }
       // The wheels stay on the ground while the body moves on its springs.
       m.compose(p, q.setFromAxisAngle(up, v.yaw), one); model.parts.wheels.forEach((o, i) => { const left = o.x < 0, turn = o.z > 0 ? v.steer : 0; q.setFromEuler(spin.set(0, turn + (left ? Math.PI : 0), 0)).multiply(TURN.setFromAxisAngle(AXLE, (left ? -1 : 1) * v.rolled / o.radius)); w.compose(spot.set(o.x, o.radius, o.z), q, size.set(o.radius, o.radius, o.radius)).premultiply(m); set.wheel.setMatrixAt(n * 4 + i, w); });

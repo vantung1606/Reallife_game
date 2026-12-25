@@ -8,6 +8,7 @@ using Npgsql;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
 using Realm.Api.Tutorials;
+using Realm.Api.Vehicles;
 using Realm.Api.World;
 using Realm.Domain;
 
@@ -52,6 +53,8 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public volatile bool Gone;
     public double DoorX, DoorZ;
     public Shift? Shift;
+    /// <summary>The car this player sits in.</summary>
+    public OwnedCar? Car;
     public Activity? Activity;
     public Guide? Guide;
     public ConcurrentQueue<string> Commands { get; } = new();
@@ -66,7 +69,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities activities, Conversations conversations, TutorialService tutorial, NpgsqlDataSource source, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities activities, Conversations conversations, TutorialService tutorial, Garage garage, NpgsqlDataSource source, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
     public static readonly double[] Speeds = [0, 1.5, 3.4, 5.8];   // m/s: stand, walk, jog, sprint
@@ -76,8 +79,7 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
     private const int InputLimit = 40, MaxClients = 200;
     private readonly ConcurrentDictionary<Guid, Client> clients = new();
     private readonly List<Resident> npcs = [];
-    private readonly Traffic traffic = new(map.Roads.Where(r => r.Width >= 10).Select(r => new TrafficRoad(r.X0, r.Z0, r.X1, r.Z1, r.Width)).ToArray(), VehicleCount, 2026);
-    private const int VehicleCount = 230;
+    private readonly Traffic traffic = garage.Traffic;
     private const double VehicleView = 170, HornDistance = 70;
     private int nextId;
 
@@ -113,7 +115,7 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        await LoadNpcsAsync();
+        await LoadNpcsAsync(); await garage.LoadAsync(); garage.Horn += car => Honk(car.Body.X, car.Body.Z);
         activities.RoomMessage += (space, message) => { foreach (var c in clients.Values) if (c.Actor.Space == space) c.Send(message); };
         homes.Built += h => { foreach (var c in clients.Values) c.Send(new { t = "home", home = new[] { h.Lot, h.Level, h.Wall, h.Roof } }); };
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Step));
@@ -124,11 +126,13 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart();
                 foreach (var c in clients.Values) { activities.Tick(c, dt); Talk(c); Move(c, dt); }
+                garage.Tick(dt);
                 if (!clients.IsEmpty)
                 {
                     foreach (var r in npcs) r.Live(dt, traffic);
-                    traffic.Step(dt, CityClock.Minute(DateTimeOffset.UtcNow), clients.Values.Select(c => c.Actor).Concat(npcs.Select(n => n.Actor)).Where(a => a.Space == 0).Select(OnFoot).ToArray());
-                    foreach (var v in traffic.Horns) foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - v.X) + Math.Abs(c.Actor.Z - v.Z) < HornDistance) c.Send(new { t = "horn", x = Math.Round(v.X, 1), z = Math.Round(v.Z, 1) });
+                    garage.People = clients.Values.Where(c => c.Car is null).Select(c => c.Actor).Concat(npcs.Select(n => n.Actor)).Where(a => a.Space == 0).Select(OnFoot).ToArray();
+                    traffic.Step(dt, CityClock.Minute(DateTimeOffset.UtcNow), garage.People);
+                    foreach (var v in traffic.Horns) Honk(v.X, v.Z);
                 }
                 if (tick % 2 == 0) foreach (var c in clients.Values) Snapshot(c);
                 if (tick % 600 == 0) _ = SaveAsync(clients.Values.ToArray());
@@ -137,6 +141,10 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
         }
     }
 
+    public override async Task StopAsync(CancellationToken cancellationToken) { await base.StopAsync(cancellationToken); await garage.SaveAllAsync(); }
+    private void Honk(double x, double z) { foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - x) + Math.Abs(c.Actor.Z - z) < HornDistance) c.Send(new { t = "horn", x = Math.Round(x, 1), z = Math.Round(z, 1) }); }
+    /// <summary>Where a player is in the open city, or the door of the building they are in.</summary>
+    public (double X, double Z)? WhereIs(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is { } c ? c.Actor.Space == 0 ? (c.Actor.X, c.Actor.Z) : (c.DoorX, c.DoorZ) : null;
     private static Walker OnFoot(Actor a) { var speed = a.Motion switch { "walk" => Speeds[1], "jog" => Speeds[2], "sprint" => Speeds[3], _ => 0 }; return new(a.X, a.Z, Math.Sin(a.Yaw) * speed, Math.Cos(a.Yaw) * speed); }
 
     private void Talk(Client c)
@@ -148,6 +156,7 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
     {
         // Movement is paid for with real time, so sending inputs faster does not move a player faster.
         c.Budget = Math.Min(c.Budget + elapsed / Step, 8);
+        if (c.Car is { } car) { garage.Drive(c, car, elapsed); return; }
         // Clients send nothing while standing still.
         if (c.Inputs.IsEmpty) { c.Quiet += elapsed; if (c.Quiet > 0.25) c.Actor.Motion = c.Emote ?? "idle"; return; }
         c.Quiet = 0;
@@ -182,6 +191,8 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
         var live = clients.Values.Select(x => x.Actor.Id).Concat(npcs.Select(n => n.Actor.Id)).ToHashSet();
         foreach (var id in c.Known.Where(k => !live.Contains(k)).ToArray()) { c.Known.Remove(id); c.Send(new { t = "gone", id }); }
         c.Send(new { t = "s", q = c.LastSeq, x = Math.Round(c.Actor.X, 3), z = Math.Round(c.Actor.Z, 3), n = clients.Count, a = seen,
+            o = garage.Cars.Where(o => Math.Abs(o.Body.X - c.Actor.X) < VehicleView && Math.Abs(o.Body.Z - c.Actor.Z) < VehicleView).Select(o => new[] { o.Id, Array.IndexOf(CarModel.All, o.Body.Model), o.Color, Math.Round(o.Body.X, 2), Math.Round(o.Body.Z, 2), Math.Round(o.Body.Yaw, 3), o.Braking ? 4 : 0, o.Driver?.Actor.Id ?? 0, o.Passenger?.Actor.Id ?? 0, (o.Locked ? 1 : 0) + (o.Owner == c.CharacterId ? 2 : 0) }),
+            c = c.Car is { } mine ? new[] { mine.Body.X, mine.Body.Z, mine.Body.Yaw, mine.Body.Speed, mine.Body.Steer }.Select(n => Math.Round(n, 4)) : null,
             v = traffic.Vehicles.Where(v => Math.Abs(v.X - c.Actor.X) < VehicleView && Math.Abs(v.Z - c.Actor.Z) < VehicleView).Select(v => new[] { v.Id, Math.Round(v.X, 2), Math.Round(v.Z, 2), Math.Round(v.Yaw, 3), v.Lamps }) });
     }
 
@@ -194,7 +205,7 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
         try
         {
             await using var db = await source.OpenConnectionAsync();
-            foreach (var c in list) await db.ExecuteAsync("UPDATE characters SET last_x = @X, last_z = @Z WHERE id = @CharacterId", c.Actor.Space == 0 ? new { c.Actor.X, c.Actor.Z, c.CharacterId } : new { X = c.DoorX, Z = c.DoorZ, c.CharacterId });
+            foreach (var c in list) await db.ExecuteAsync("UPDATE characters SET last_x = @X, last_z = @Z WHERE id = @CharacterId", c.Actor.Space == 0 ? c.Car is { } car && garage.Beside(c, car) is var at ? new { at.X, at.Z, c.CharacterId } : new { c.Actor.X, c.Actor.Z, c.CharacterId } : new { X = c.DoorX, Z = c.DoorZ, c.CharacterId });
         }
         catch (Exception e) { logger.LogError(e, "Positions could not be saved"); }
     }

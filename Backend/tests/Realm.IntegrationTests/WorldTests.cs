@@ -9,7 +9,7 @@ using Realm.Api.World;
 namespace Realm.IntegrationTests;
 
 [Collection("realm")]
-public sealed class WorldTests(RealmFixture realm)
+public sealed partial class WorldTests(RealmFixture realm)
 {
     private async Task<string> TicketAsync(Player p, Guid character) => (await p.Http.PostAsJsonAsync("/api/v1/realtime/tickets", new { characterId = character }).DataAsync(201)).GetProperty("ticket").GetString()!;
     private Task<WebSocket> ConnectAsync(string ticket) => realm.App.Server.CreateWebSocketClient().ConnectAsync(new($"ws://localhost/ws?ticket={ticket}"), CancellationToken.None);
@@ -21,16 +21,17 @@ public sealed class WorldTests(RealmFixture realm)
     }
     private static Task SendAsync(WebSocket s, object m) => s.SendAsync(JsonSerializer.SerializeToUtf8Bytes(m), WebSocketMessageType.Text, true, CancellationToken.None);
 
-    private static async Task<JsonElement> UntilAsync(WebSocket s, Func<JsonElement, bool> match)
+    private static async Task<JsonElement> UntilAsync(WebSocket s, Func<JsonElement, bool> match, int seconds = 8)
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-        var buffer = new byte[64 * 1024];
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
+        var buffer = new byte[64 * 1024]; var last = "nothing";
         while (true)
         {
             var n = 0; ValueWebSocketReceiveResult r;
-            do { r = await s.ReceiveAsync(buffer.AsMemory(n), limit.Token); n += r.Count; } while (!r.EndOfMessage);
+            try { do { r = await s.ReceiveAsync(buffer.AsMemory(n), limit.Token); n += r.Count; } while (!r.EndOfMessage); }
+            catch (OperationCanceledException) { throw new TimeoutException($"Not received within {seconds} s. Last: {last}"); }
             if (r.MessageType == WebSocketMessageType.Close) throw new InvalidOperationException("closed");
-            var m = JsonDocument.Parse(Encoding.UTF8.GetString(buffer, 0, n)).RootElement;
+            last = Encoding.UTF8.GetString(buffer, 0, n); var m = JsonDocument.Parse(last).RootElement;
             if (match(m)) return m;
         }
     }

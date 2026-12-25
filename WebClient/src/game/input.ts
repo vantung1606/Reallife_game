@@ -1,6 +1,8 @@
+import type { Pedals } from './driving';
+
 /** Keyboard, mouse and touch. The left half of a touch screen is a stick; the rest turns the camera; two fingers zoom. */
 export class Input {
-  enabled = false; walk = false;
+  enabled = false; walk = false; /** At the wheel: the keys steer and the stick is not used. */ driving = false; readonly touch = { steer: 0, gas: 0, brake: 0, hand: 0 };
   private readonly keys = new Set<string>(); private readonly pointers = new Map<number, { x: number; y: number; stick: boolean; moved: number; at: number }>(); private stick = { x: 0, z: 0 }; private pinch = 0;
   onTurn: (dx: number, dy: number) => void = () => {}; onZoom: (steps: number) => void = () => {}; onTap: (x: number, y: number) => void = () => {}; onKey: (code: string) => void = () => {};
   constructor(target: HTMLElement) {
@@ -9,7 +11,7 @@ export class Input {
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
     target.addEventListener('contextmenu', e => e.preventDefault());
     target.addEventListener('wheel', e => { e.preventDefault(); if (this.enabled) this.onZoom(Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100)); }, { passive: false });
-    target.addEventListener('pointerdown', e => { if (!this.enabled) return; (document.activeElement as HTMLElement | null)?.blur?.(); target.setPointerCapture(e.pointerId); this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, stick: e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.4, moved: 0, at: performance.now() }); this.pinch = 0; });
+    target.addEventListener('pointerdown', e => { if (!this.enabled) return; (document.activeElement as HTMLElement | null)?.blur?.(); target.setPointerCapture(e.pointerId); this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, stick: !this.driving && e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.4, moved: 0, at: performance.now() }); this.pinch = 0; });
     target.addEventListener('pointermove', e => {
       const p = this.pointers.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y;
       if (p.stick) { const l = Math.hypot(dx, dy), k = l > 60 ? 60 / l : 1; this.stick = l < 8 ? { x: 0, z: 0 } : { x: dx * k / 60, z: dy * k / 60 }; return; }
@@ -19,9 +21,13 @@ export class Input {
     const end = (e: PointerEvent) => { const p = this.pointers.get(e.pointerId); if (!p) return; this.pointers.delete(e.pointerId); this.pinch = 0; if (p.stick) this.stick = { x: 0, z: 0 }; else if (e.type === 'pointerup' && p.moved < 6 && performance.now() - p.at < 350) this.onTap(e.clientX, e.clientY); };
     target.addEventListener('pointerup', end); target.addEventListener('pointercancel', end);
   }
+  pedals(): Pedals {
+    if (!this.enabled) return { steer: 0, pedal: 0, hand: true }; const down = (...c: string[]) => (c.some(k => this.keys.has(k)) ? 1 : 0), t = this.touch, limit = (n: number) => Math.min(1, Math.max(-1, n));
+    return { steer: limit(down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') + t.steer), pedal: limit(down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown') + t.gas - t.brake * 2), hand: !!(down('Space') || t.hand) };
+  }
   /** Direction on the ground for the camera's heading, and pace: 0 stand, 1 walk, 2 jog, 3 sprint. */
   read(yaw: number): { x: number; z: number; pace: number } {
-    if (!this.enabled) return { x: 0, z: 0, pace: 0 };
+    if (!this.enabled || this.driving) return { x: 0, z: 0, pace: 0 };
     const down = (...c: string[]) => (c.some(k => this.keys.has(k)) ? 1 : 0), right = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') + this.stick.x, back = down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp') + this.stick.z, l = Math.hypot(right, back);
     if (l < 0.15) return { x: 0, z: 0, pace: 0 };
     const s = Math.sin(yaw), c = Math.cos(yaw), touch = Math.hypot(this.stick.x, this.stick.z);

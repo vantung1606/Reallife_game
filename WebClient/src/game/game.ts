@@ -7,14 +7,17 @@ import { BUILDING_NAMES } from '../ui/labels';
 import { City, QUALITY } from '../world/city';
 import { FLOOR, InteriorView, RoomCollision, type Room } from '../world/interior';
 import { Sky } from '../world/sky';
-import { Drivers } from '../world/cars/drivers';
+import { Drivers, sitInCar } from '../world/cars/drivers';
 import { loadVehicles } from '../world/cars/models';
 import { pushOut, TrafficView } from '../world/traffic';
 import type { HomeState, Lot, WorldMap } from '../world/types';
 import { cityMinute, CLOCK_RATE, clockText } from '../world/daylight';
 import { Actors, animate } from './actors';
 import { Sound } from './audio';
-import { FollowCamera, type CameraMode } from './camera';
+import { CAR_VIEWS, FollowCamera, type CameraMode, type Subject } from './camera';
+import { CAR_MODELS, Driving } from './driving';
+import { VEHICLES } from '../world/vehicles';
+import { seeThrough } from '../world/trees';
 import { loadCamera, saveCamera, type CameraSettings } from './camera-settings';
 import { Collision, rayBox } from './collision';
 import { Input } from './input';
@@ -22,7 +25,9 @@ import { Prediction, type Obstacles } from './prediction';
 
 export type QualityName = keyof typeof QUALITY;
 export interface Line { id: number; name: string; text: string; system?: boolean }
-export interface Events { progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string; clock: string; prompt: string; room: Room | null; act: { seconds: number; label: string; sleep: boolean }; shift: Shift | null; paid: { gross: number; tax: number; level: number; done: number; total: number }; energy: number; money: void; near: { id: number; name: string } | null; talk: Talk | null; target: Place; quest: Quest; step: number; view: CameraMode; reward: { amount: number; title: string }; /** Houses were built somewhere in the city. */ homes: void; /** Something in the world opens a window. */ open: string }
+/** The car the player sits in. */
+export interface CarInfo { id: number; seat: 'driver' | 'passenger'; locked: boolean }
+export interface Events { car: CarInfo | null; lock: boolean; progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string; clock: string; prompt: string; room: Room | null; act: { seconds: number; label: string; sleep: boolean }; shift: Shift | null; paid: { gross: number; tax: number; level: number; done: number; total: number }; energy: number; money: void; near: { id: number; name: string } | null; talk: Talk | null; target: Place; quest: Quest; step: number; view: CameraMode; reward: { amount: number; title: string }; /** Houses were built somewhere in the city. */ homes: void; /** Something in the world opens a window. */ open: string }
 type Handler<K extends keyof Events> = (value: Events[K]) => void;
 export const savedQuality = (): QualityName => { const q = localStorage.getItem('realm.quality'); return q === 'low' || q === 'medium' || q === 'high' ? q : 'medium'; };
 
@@ -41,6 +46,8 @@ export class Game {
   private mode: 'title' | 'studio' | 'play' = 'title'; private self: Character | null = null; private model: Character | null = null; private look: CharacterLook | null = null; private modelTurn = 0; private studioZoom = 0; private studioShown = 0; private socket: WorldSocket | null = null; private selfId = 0; private emote = ''; private emoteUntil = 0; private shownView: CameraMode = 'follow';
   private readonly quality = QUALITY[savedQuality()]; private ratio = 1; private last = 0; private slow = 0; private frames = 0; private since = 0; private place = ''; private beacon: Mesh | null = null; private settled = false; private readonly ownBubble = document.createElement('div'); private bubbleUntil = 0;
   room: Room | null = null; shift: Shift | null = null; private inside: InteriorView | null = null; private outside!: Collision; private streets!: Obstacles; private energy = 100; private tired = 20; private prompt = ''; private marker: Mesh | null = null; private traffic!: TrafficView; private near: { id: number; name: string } | null = null; private talk: Talk | null = null;
+  /** Where the player's own car was last known to stand. */
+  parked: { x: number; z: number } | null = null; car: CarInfo | null = null; private driving: Driving | null = null;
   private readonly handlers = new Map<keyof Events, Set<Handler<never>>>();
 
   constructor(canvas: HTMLCanvasElement, private readonly labels: HTMLElement) {
@@ -65,7 +72,7 @@ export class Game {
   }
   private bindInput() {
     this.input.onTurn = (dx, dy) => { if (this.mode === 'studio') this.modelTurn += dx * 0.01; else { this.view.turn(dx, dy); if (this.mode === 'play' && (this.turned += Math.abs(dx)) > 250) { this.turned = 0; this.saw('look'); } } }; this.input.onZoom = s => { if (this.mode === 'studio') this.studioZoom = Math.min(1, Math.max(0, this.studioZoom - s * 0.12)); else this.view.zoom(s); };
-    this.input.onTap = (x, y) => { if (this.mode === 'play') { const lot = this.pick(x, y); if (lot) this.emit('parcel', lot); } }; this.input.onKey = code => { if (code === 'KeyC') this.input.walk = !this.input.walk; if (this.mode === 'play') { const wanted = ({ KeyV: 'eyes', KeyK: 'cinema', KeyG: 'sky' } as Record<string, CameraMode>)[code]; if (wanted) this.watch(this.view.mode === wanted ? 'follow' : wanted); this.emit('key', code); } };
+    this.input.onTap = (x, y) => { if (this.mode === 'play') { const lot = this.pick(x, y); if (lot) this.emit('parcel', lot); } }; this.input.onKey = code => { if (code === 'KeyC') this.input.walk = !this.input.walk; if (this.mode === 'play' && this.car && code === 'KeyV') this.nextCarView(); else if (this.mode === 'play') { if (code === 'KeyH') this.honk(); if (code === 'KeyL') this.toggleLock(); const wanted = ({ KeyV: 'eyes', KeyK: 'cinema', KeyG: 'sky' } as Record<string, CameraMode>)[code]; if (wanted) this.watch(this.view.mode === wanted ? 'follow' : wanted); this.emit('key', code); } };
   }
   /** Finds the lot under the cursor from the map itself, so no triangle tests are needed. */
   private pick(x: number, y: number): Lot | null {
@@ -91,13 +98,15 @@ export class Game {
   private connect(api: Api, characterId: string) { this.socket = new WorldSocket(() => api.ticket(characterId), m => this.receive(m), s => { if (s !== 'online') this.actors.clear(); this.emit('state', s); }); }
   /** New clothes: the server reads the look when a connection starts, so everyone sees the change after a quick reconnect. */
   async wear(api: Api, characterId: string, look: CharacterLook) { this.look = look; await this.self?.setLook(look); await this.socket?.close(); this.connect(api, characterId); }
-  async leave() { this.currentQuest = null; this.setShift(null); this.showRoom(null); this.view.room = null; const s = this.socket; this.socket = null; this.actors.clear(); this.self?.dispose(); this.self = null; this.guide(null); this.showTitle(); await s?.close(); }
+  async leave() { this.currentQuest = null; this.setCar(null); this.parked = null; this.setShift(null); this.showRoom(null); this.view.room = null; const s = this.socket; this.socket = null; this.actors.clear(); this.self?.dispose(); this.self = null; this.guide(null); this.showTitle(); await s?.close(); }
   private receive(m: ServerMessage) {
     const now = performance.now() / 1000;
     switch (m.t) {
-      case 'hello': this.selfId = m.id; this.clock = { minute: m.minute, at: now }; this.showRoom(null); this.setShift(null); this.tired = m.tired; this.setEnergy(m.energy); this.traffic.announce(m.vehicles); this.settleHomes(m.homes); this.setTalk(null); this.motion.place(m.x, m.z, m.speeds); if (!this.settled) { this.settled = true; this.view.yaw = this.lookHome(m.x, m.z); this.view.focus.set(m.x, 1.5, m.z); this.city.settle(new Vector3(m.x, 0, m.z)); } break;
-      case 's': this.motion.confirm(m.q, m.x, m.z); this.actors.receive(m.a, now); this.traffic.receive(m.v, now); this.emit('online', m.n); break;
+      case 'hello': this.selfId = m.id; if (this.car) { this.setCar(null); this.view.alight(this.player.yaw); } this.clock = { minute: m.minute, at: now }; this.showRoom(null); this.setShift(null); this.tired = m.tired; this.setEnergy(m.energy); this.traffic.announce(m.vehicles); this.settleHomes(m.homes); this.setTalk(null); this.motion.place(m.x, m.z, m.speeds); if (!this.settled) { this.settled = true; this.view.yaw = this.lookHome(m.x, m.z); this.view.focus.set(m.x, 1.5, m.z); this.city.settle(new Vector3(m.x, 0, m.z)); } break;
+      case 's': if (this.driving && m.c) this.driving.confirm(m.q, { x: m.c[0], z: m.c[1], yaw: m.c[2], speed: m.c[3], steer: m.c[4] }); else if (!this.car) this.motion.confirm(m.q, m.x, m.z); this.actors.receive(m.a, now); this.traffic.receive(m.v, now); this.traffic.receiveOwned(m.o, now); { const mine = m.o.find(o => o[9] & 2); if (mine) { this.parked = { x: mine[3], z: mine[4] }; this.setLocked(!!(mine[9] & 1)); } } this.emit('online', m.n); break;
       case 'room': this.showRoom(m.room); this.motion.jump(m.x, m.z, m.room ? new RoomCollision(m.room) : this.streets); Object.assign(this.player, { x: m.x, z: m.z, yaw: m.yaw, y: this.ground(m.x, m.z) }); this.view.enter(m.room && { ...m.room, floor: FLOOR }, m.yaw); this.inside?.lights(m.lights ?? true); this.sound.door(); if (!m.room) this.setShift(null); else this.placeMarker(); break;
+      case 'car': if (m.id) this.board(m); else { this.setCar(null); this.motion.jump(m.x, m.z, this.streets); Object.assign(this.player, { x: m.x, z: m.z, yaw: m.yaw }); this.view.alight(m.yaw); this.sound.door(); } break;
+      case 'lock': this.sound.click(); this.setLocked(m.locked); this.emit('chat', { id: now, name: '', text: m.locked ? 'Đã khóa xe.' : 'Đã mở khóa xe.', system: true }); break;
       case 'act': if (m.seconds) { this.player.yaw = m.yaw ?? this.player.yaw; this.emote = m.motion ?? ''; this.emoteUntil = now + m.seconds; } else this.emote = ''; this.emit('act', { seconds: m.seconds, label: m.label ?? '', sleep: m.motion === 'sit' }); break;
       case 'home': this.settleHomes([m.home]); break; case 'light': this.inside?.lights(m.on); this.sound.door(); break; case 'open': this.emit('open', m.panel); break;
       case 'seat': if (this.room) { this.motion.sit(m.x, m.z, m.rise); this.player.yaw = m.yaw; this.emote = 'sit'; this.emoteUntil = Infinity; } break;
@@ -137,6 +146,7 @@ export class Game {
     const p = this.player, r = this.room; let text = '';
     if (this.emote && performance.now() / 1000 < this.emoteUntil && (this.emote === 'sit' || Number.isFinite(this.emoteUntil))) text = '';
     else if (r) { const s = r.stations.map(q => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).filter(q => q.d < 1.1).sort((a, b) => a.d - b.d)[0]?.q; if (s && (s.action !== 'work' || this.shift?.station === s.id)) text = s.label; else if (Math.abs(p.x - r.doorX) < 1.3 && Math.abs(p.z - (r.front > 0 ? r.z1 : r.z0)) < 1.5) text = 'Ra ngoài'; }
+    else if (this.car) text = ''; else if (!this.view.wide && (this.beside = this.traffic.carAt(p.x, p.z, 1.35)) && (this.beside.mine || !this.beside.locked)) text = this.beside.mine ? 'Lên xe' : this.beside.full ? '' : 'Ngồi ghế bên';
     else if (!this.view.wide) { const l = this.map.lots.find(q => { const b = q.building; if (!b || (b.style === 'cottage' && !q.starter)) return false; const f = b.footprint, out = b.facing > 0 ? p.z - f.z1 : f.z0 - p.z; return out >= 0 && out <= 3.5 && p.x > f.x0 - 0.5 && p.x < f.x1 + 0.5; }); if (l) text = l.parcelId === this.home ? 'Vào nhà của bạn' : `Vào ${l.name ?? `${BUILDING_NAMES[l.building!.style] ?? 'nhà'} số ${l.number}`}`; }
     if (text !== this.prompt) this.emit('prompt', this.prompt = text);
   }
@@ -149,6 +159,24 @@ export class Game {
   private findPeople() {
     const p = this.player, r = this.view.wide ? null : this.actors.resident(p.x, p.z, 3); if (r?.id !== this.near?.id) { this.near = r; this.emit('near', r); }
     if (this.talk) { const w = this.actors.resident(p.x, p.z, 5); if (!w) this.setTalk(null); }
+  }
+  private beside: ReturnType<TrafficView['carAt']> = null;
+  private setCar(car: CarInfo | null) { this.car = car; if (!car) { this.driving = null; this.traffic.own = null; } this.input.driving = car?.seat === 'driver'; this.emit('car', car); }
+  private locked = true;
+  private setLocked(locked: boolean) { if (this.locked === locked) return; this.locked = locked; this.emit('lock', locked); if (this.car?.seat === 'driver') { this.car = { ...this.car, locked }; this.emit('car', this.car); } }
+  private board(m: Extract<ServerMessage, { t: 'car' }>) {
+    const kind = CAR_MODELS[m.model ?? 0].kind, size = VEHICLES[kind], id = m.id; this.setCar({ id, seat: m.seat!, locked: this.locked }); this.emote = ''; this.sound.door();
+    if (m.seat === 'driver') this.driving = new Driving({ x: m.x, z: m.z, yaw: m.yaw, speed: m.speed ?? 0, steer: m.steer ?? 0 }, { length: size.length, width: size.width, top: m.top!, pull: m.pull! }, (x, z, r) => this.outside.resolve(...pushOut(x, z, this.traffic.solid(id), r), r), () => this.actors.walkers());
+    this.view.ride(this.view.carView, this.carSubject());
+  }
+  get carSpeed() { return this.driving ? this.driving.state.speed : this.car ? this.traffic.shown(this.car.id)?.speed ?? 0 : 0; }
+  nextCarView() { if (!this.car) return; if (this.view.mode === 'sky' || this.view.mode === 'cinema') this.view.mode = 'follow'; this.view.ride((this.view.carView + 1) % CAR_VIEWS.length, this.carSubject()); this.emit('view', this.shownView = this.view.mode); }
+  honk() { if (this.car?.seat === 'driver') this.socket?.send({ t: 'v', a: 'horn' }); }
+  toggleLock() { this.socket?.send({ t: 'v', a: 'lock' }); }
+  press(what: 'steer' | 'gas' | 'brake' | 'hand', value: number) { this.input.touch[what] = value; }
+  private carSubject(): Subject {
+    const p = this.player, id = this.car!.id, at = this.traffic.shown(id), size = VEHICLES[at?.kind ?? 0], rider = this.traffic.riders.get(this.selfId), eye = rider ? new Vector3(...rider.seat).add(new Vector3(0, 0.64, 0.1)).applyMatrix4(rider.matrix) : new Vector3(p.x, 1.3, p.z);
+    return { x: p.x, y: 0, z: p.z, yaw: p.yaw, height: 1.5, pace: 0, car: { speed: Math.abs(this.carSpeed), long: size.length, eye } };
   }
   use() { this.socket?.send({ t: 'u' }); }
   /** The last thing the guide said; kept for screens that open later. */
@@ -175,7 +203,7 @@ export class Game {
   private subject(pace: number) { const p = this.player; return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, height: this.self?.height ?? 1.7, pace }; }
   get heading() { return this.view?.yaw ?? 0; }
   get distance() { return this.view?.distance ?? 0; }
-  get diagnostics() { const i = this.renderer.info; return { fps: this.fps, calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, actors: this.actors?.count ?? 0, vehicles: this.traffic?.count ?? 0, corrections: this.motion?.corrections ?? 0, ratio: this.ratio, ...this.city?.stats, player: this.player, mode: this.mode }; }
+  get diagnostics() { const i = this.renderer.info; return { fps: this.fps, calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, actors: this.actors?.count ?? 0, vehicles: this.traffic?.count ?? 0, corrections: (this.motion?.corrections ?? 0) + (this.driving?.corrections ?? 0), ratio: this.ratio, ...this.city?.stats, player: this.player, mode: this.mode }; }
 
   private frame(now: number) {
     const dt = Math.min(0.1, Math.max(0.001, now - this.last)); this.last = now; this.measure(now, dt);
@@ -190,13 +218,28 @@ export class Game {
     this.renderer.render(this.studio, this.studioCamera);
   }
   private framePlay(now: number, dt: number) {
+    if (this.car) return this.frameCar(now, dt);
     const self = this.self!, v = this.view, wish = this.limit(this.input.read(v.yaw)), flying = v.mode === 'sky', go = flying ? { x: 0, z: 0, pace: 0 } : wish, online = this.settled; if (flying) v.pan(dt, wish.x, wish.z, wish.pace); if (go.pace && !this.motion.seated) this.stopEmote(); if (this.emote && now > this.emoteUntil) this.stopEmote();
     if (online) this.motion.update(dt, go, go.pace, i => this.socket?.send({ t: 'i', ...i })); const at = this.motion.view, p = this.player; this.sound.walk(Math.min(1, Math.hypot(at.x - p.x, at.z - p.z)), go.pace); p.x = at.x; p.z = at.z; p.y += (this.ground(at.x, at.z) - p.y) * (1 - Math.exp(-dt * 14));
     if (go.pace) { const want = Math.atan2(go.x, go.z); p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * (1 - Math.exp(-dt * 12)); }
     const eyes = v.mode === 'eyes'; if (eyes && !go.pace && !this.emote) { const off = Math.atan2(Math.sin(v.yaw + Math.PI - p.yaw), Math.cos(v.yaw + Math.PI - p.yaw)); if (Math.abs(off) > 0.6) p.yaw += (off - Math.sign(off) * 0.6) * (1 - Math.exp(-dt * 10)); } self.headless = eyes;
-    animate(self, this.look!.gender, go.pace ? ['', 'walk', 'jog', 'sprint'][go.pace] : this.emote || 'idle', [0, 1.5, 3.4, 5.8][go.pace]); self.object.position.set(p.x, p.y, p.z); self.object.rotation.y = p.yaw; const ahead0 = v.yaw + Math.PI - p.yaw, turned = Math.atan2(Math.sin(ahead0), Math.cos(ahead0)); self.look = go.pace || this.emote || v.closeUp ? null : { yaw: Math.abs(turned) < 1.5 ? turned * 0.7 : 0, pitch: v.pitch * -0.2 }; self.mood = this.energy < this.tired ? 'tired' : this.talk ? 'happy' : 'calm'; self.update(dt);
-    const mode = v.mode; v.update(dt, this.subject(go.pace)); if (v.mode !== mode || this.shownView !== v.mode) this.emit('view', this.shownView = v.mode); this.inside?.clear(v.camera.position.x, v.camera.position.z, p.x, p.z); const wide = v.wide, here = v.centre ? new Vector3(v.centre.x, 0, v.centre.z) : new Vector3(p.x, 0, p.z); self.setLod(wide || (v.mode === 'follow' && v.distance > 40) ? 2 : 0); this.city.update(here, now, wide);
-    const ahead = new Vector3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)).multiplyScalar(this.quality.shadowRadius * 0.55).add(here); const room = this.room; this.sky.update(room ? new Vector3((room.x0 + room.x1) / 2, 0, (room.z0 + room.z1) / 2) : wide ? here : ahead, room ? Math.max(room.x1 - room.x0, room.z1 - room.z0) * 0.62 : wide ? Math.min(420, v.distance * 0.7) : this.quality.shadowRadius, now, v.camera.position.y); this.sound.surround(now, { night: this.sky.now.night, altitude: v.camera.position.y, indoors: !!this.room }); if (this.marker) { this.marker.position.y = FLOOR + 1.9 + Math.sin(now * 3) * 0.08; this.marker.rotation.y = now * 2; } if (this.frames % 8 === 0) { this.findPrompt(); this.findPeople(); } this.city.setSignals(this.cityTime, p.x, p.z); this.traffic.update(now, dt, v.camera.position); const car = this.traffic.nearest(p.x, p.z); this.sound.engine(car && { ...this.earshot(p.x + car.dx, p.z + car.dz), speed: car.speed, heavy: car.heavy }, !!room); this.actors.update(now, dt, v.camera, here, wide);
+    animate(self, this.look!.gender, go.pace ? ['', 'walk', 'jog', 'sprint'][go.pace] : this.emote || 'idle', [0, 1.5, 3.4, 5.8][go.pace]); self.object.position.set(p.x, p.y, p.z); self.object.visible = true; self.object.rotation.set(0, p.yaw, 0); const ahead0 = v.yaw + Math.PI - p.yaw, turned = Math.atan2(Math.sin(ahead0), Math.cos(ahead0)); self.look = go.pace || this.emote || v.closeUp ? null : { yaw: Math.abs(turned) < 1.5 ? turned * 0.7 : 0, pitch: v.pitch * -0.2 }; self.mood = this.energy < this.tired ? 'tired' : this.talk ? 'happy' : 'calm'; self.update(dt);
+    const mode = v.mode; v.update(dt, this.subject(go.pace)); if (v.mode !== mode || this.shownView !== v.mode) this.emit('view', this.shownView = v.mode); this.inside?.clear(v.camera.position.x, v.camera.position.z, p.x, p.z); const wide = v.wide; self.setLod(wide || (v.mode === 'follow' && v.distance > 40) ? 2 : 0); this.frameWorld(now, dt, wide);
+  }
+  /** At the wheel or beside the driver: the car moves, and the player with it. */
+  private frameCar(now: number, dt: number) {
+    const self = this.self!, v = this.view, p = this.player, d = this.driving, id = this.car!.id;
+    if (v.mode === 'sky') { const w = this.input.read(v.yaw); v.pan(dt, w.x, w.z, w.pace); }
+    if (d) { d.update(dt, this.input.pedals(), () => this.motion.number(), i => this.socket?.send({ t: 'i', ...i })); const at = d.view; this.traffic.own = { id, ...at }; }
+    // The car first, so the body and the camera are never a frame behind it.
+    this.traffic.update(now, dt, v.camera.position); const at = d ? d.view : this.traffic.shown(id); if (at) { p.x = at.x; p.z = at.z; p.yaw = at.yaw; p.y = 0; }
+    const rider = this.traffic.riders.get(this.selfId); self.headless = v.mode === 'eyes'; self.look = null; animate(self, this.look!.gender, d ? 'drive' : 'ride', 0); self.update(dt); self.object.visible = !!rider; if (rider) sitInCar(self, rider);
+    const mode = v.mode; v.update(dt, this.carSubject()); if (v.mode !== mode || this.shownView !== v.mode) this.emit('view', this.shownView = v.mode); self.setLod(v.wide || v.distance > 40 ? 2 : 0); this.frameWorld(now, dt, v.wide, true);
+  }
+  /** Everything around the player. */
+  private frameWorld(now: number, dt: number, wide: boolean, moved = false) {
+    const v = this.view, p = this.player, self = this.self!; seeThrough.value = v.mode === 'follow' && v.distance < 40 ? v.camera.position.distanceTo(v.focus) : 0; const here = v.centre ? new Vector3(v.centre.x, 0, v.centre.z) : new Vector3(p.x, 0, p.z); this.city.update(here, now, wide);
+    const ahead = new Vector3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)).multiplyScalar(this.quality.shadowRadius * 0.55).add(here); const room = this.room; this.sky.update(room ? new Vector3((room.x0 + room.x1) / 2, 0, (room.z0 + room.z1) / 2) : wide ? here : ahead, room ? Math.max(room.x1 - room.x0, room.z1 - room.z0) * 0.62 : wide ? Math.min(420, v.distance * 0.7) : this.quality.shadowRadius, now, v.camera.position.y); this.sound.surround(now, { night: this.sky.now.night, altitude: v.camera.position.y, indoors: !!this.room }); if (this.marker) { this.marker.position.y = FLOOR + 1.9 + Math.sin(now * 3) * 0.08; this.marker.rotation.y = now * 2; } if (this.frames % 8 === 0) { this.findPrompt(); this.findPeople(); } this.city.setSignals(this.cityTime, p.x, p.z); if (!moved) this.traffic.update(now, dt, v.camera.position); const car = this.traffic.nearest(p.x, p.z); this.sound.engine(car && { ...this.earshot(p.x + car.dx, p.z + car.dz), speed: car.speed, heavy: car.heavy }, !!room); this.actors.update(now, dt, v.camera, here, wide, this.traffic.riders);
     this.ownBubble.hidden = now > this.bubbleUntil || wide; if (!this.ownBubble.hidden) { const q = new Vector3(p.x, p.y + self.height + 0.22, p.z).project(v.camera); this.ownBubble.style.transform = `translate(${(q.x + 1) / 2 * innerWidth}px,${(1 - q.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
     if (this.frames % 30 === 0) { const w = this.map.wards.find(k => p.x >= k.bounds.x0 - 20 && p.x < k.bounds.x1 + 20 && p.z >= k.bounds.z0 - 20 && p.z < k.bounds.z1 + 20), road = this.map.roads.find(r => r.z0 === r.z1 ? Math.abs(p.z - r.z0) < 17 && p.x > r.x0 && p.x < r.x1 : Math.abs(p.x - r.x0) < 19), text = room ? room.name : [road?.name, w?.name, w?.district].filter(Boolean).join(', '); if (text !== this.place) this.emit('place', this.place = text); }
   }

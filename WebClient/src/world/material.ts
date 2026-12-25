@@ -50,7 +50,7 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
         // Age and use: nothing outdoors is evenly coloured. Rooms stay clean.
         if (indoors < 0.5) {
           vec3 here = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz; float upright = 1.0 - abs((vec4(normalize(vNormal), 0.0) * viewMatrix).y), wide = soft(here.xz * 0.23 + here.y * 0.31), sharp = 1.0 - smoothstep(0.006, 0.05, fwidth(here.x) + fwidth(here.z));
-          if (layer == 0) {
+          if (layer == 0) { diffuseColor.rgb = min(diffuseColor.rgb * 2.4 + vec3(0.012, 0.011, 0.009), vec3(1.0));
             // Asphalt: worn pale areas, square repairs with a tar seam, and cracks.
             diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(0.34, 0.4, 0.26))) * vec3(1.05, 1.02, 0.98) * (0.98 + 0.42 * wide + 0.22 * soft(here.xz * vec2(0.9, 0.9)));
             vec2 cell = here.xz / vec2(9.0, 7.0), f = fract(cell); float id = hash21(floor(cell)), w = 0.18 + 0.2 * hash21(floor(cell) + 3.7);

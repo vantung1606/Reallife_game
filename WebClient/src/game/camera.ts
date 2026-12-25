@@ -5,7 +5,9 @@ import { rayBox } from './collision';
 
 /** follow: behind the player, from the face up to the whole city. eyes: through the player's eyes. cinema: a camera operator picks shots. sky: free flight over the city. */
 export type CameraMode = 'follow' | 'eyes' | 'cinema' | 'sky';
-export interface Subject { x: number; y: number; z: number; height: number; yaw: number; pace: number }
+export interface Subject { x: number; y: number; z: number; height: number; yaw: number; pace: number; /** In a car: metres per second, and where the eyes are. */ car?: { speed: number; long: number; eye: { x: number; y: number; z: number } } }
+/** Behind a car: distance from its rear, height angle. The last view is through the eyes. */
+export const CAR_VIEWS = [{ name: 'Gần', back: 2.6, tilt: 0.17 }, { name: 'Xa', back: 4.8, tilt: 0.24 }, { name: 'Rộng', back: 9.5, tilt: 0.42 }, { name: 'Ghế lái', back: 0, tilt: 0 }] as const;
 const NEAR = 0.7, FAR = 1900, SHOT = 9, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 /** Camera angle from the player's face, height angle, distance, lens, share of body height in the middle, and how fast it travels round. */
 const SHOTS = [[0.5, 0.06, 2.1, 34, 0.86, 0.05], [2.6, 0.12, 5.5, 40, 0.6, -0.04], [-1.4, -0.05, 3.4, 30, 0.7, 0.06], [3.0, 0.62, 16, 36, 0.5, 0.05], [-0.6, 0.02, 1.3, 26, 0.92, -0.03]] as const;
@@ -16,6 +18,10 @@ export class FollowCamera {
   private shown: number; private reach: number; private readonly city: Vector3; private readonly over = new Vector3(); private untouched = 0; private step = 0; private shot = 0; private shotAge = 0; private shotYaw = 0; private readonly direction = new Vector3();
   constructor(private readonly map: WorldMap, public settings: CameraSettings = DEFAULT_CAMERA) { const l = map.limits; this.city = new Vector3((l.x0 + l.x1) / 2, 0, (l.z0 + l.z1) / 2); this.pitch = settings.tilt; this.distance = this.shown = this.reach = settings.distance; }
 
+  carView = 1; private drove = 0;
+  /** In and out of a car, and from one of its views to the next. */
+  ride(view: number, s: Subject) { this.carView = view; const v = CAR_VIEWS[view]; if (v.back) { this.mode = 'follow'; this.distance = v.back + (s.car?.long ?? 4.5) / 2; this.pitch = v.tilt; this.reach = Math.min(this.reach, this.distance); } else { this.mode = 'eyes'; this.yaw = s.yaw + Math.PI; this.pitch = 0.06; } this.drove = s.yaw; }
+  alight(yaw: number) { if (this.mode === 'sky') return; this.mode = 'follow'; this.distance = this.settings.distance; this.pitch = this.settings.tilt; this.yaw = yaw + Math.PI; }
   /** Walls and ceiling that hold the camera while the player is indoors. */
   room: (Rect & { floor: number; height: number }) | null = null;
   enter(room: FollowCamera['room'], yaw: number) { this.room = room; this.yaw = yaw + Math.PI; if (this.mode === 'sky') this.mode = 'follow'; if (room) this.distance = this.shown = Math.min(this.shown, this.settings.distance); this.pitch = 0.22; }
@@ -40,34 +46,36 @@ export class FollowCamera {
   private cut(yaw: number, shot: number) { this.shot = shot % SHOTS.length; this.shotAge = 0; this.shotYaw = yaw + SHOTS[this.shot][0]; }
 
   update(dt: number, s: Subject) {
-    this.untouched += dt; this.step += dt * [0, 7, 11, 15][s.pace]; let fov = this.settings.fov;
+    // In a car the view turns with it, so looking to the side stays looking to the side.
+    if (s.car) { if (this.mode === 'eyes') { this.yaw += wrap(s.yaw - this.drove); if (this.untouched > 1.5 && s.car.speed > 2) this.yaw += wrap(s.yaw + Math.PI - this.yaw) * (1 - Math.exp(-dt * 3)); } else if (this.mode === 'follow' && this.untouched > 1.4 && s.car.speed > 0.8) this.yaw += wrap(s.yaw + Math.PI - this.yaw) * (1 - Math.exp(-dt * 2.6)); this.drove = s.yaw; }
+    this.untouched += dt; this.step += dt * [0, 7, 11, 15][s.pace]; let fov = this.settings.fov + (s.car && this.mode === 'follow' ? Math.min(9, Math.max(0, s.car.speed - 5) * 0.8) : 0);
     if (this.mode === 'eyes') { fov = Math.min(95, fov + 16); this.lookThroughEyes(s); }
     else if (this.mode === 'cinema') { fov = SHOTS[this.shot][3]; this.film(dt, s); }
     else if (this.mode === 'sky') this.fly(dt);
     else this.follow(dt, s);
-    const near = this.mode === 'eyes' ? 0.05 : this.mode === 'sky' || this.shown > 60 ? this.shown * 0.03 : 0.08; if (Math.abs(this.camera.near - near) > near * 0.05 || this.camera.fov !== fov) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    const near = this.mode === 'eyes' ? 0.05 : this.mode === 'sky' || this.shown > 60 ? this.shown * 0.03 : 0.08; if (Math.abs(this.camera.near - near) > near * 0.05 || Math.abs(this.camera.fov - fov) > 0.01) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
   }
   private aim(yaw: number, pitch: number) { return this.direction.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); }
   private sway(pace: number) { return pace > 1 ? this.settings.shake * (pace - 1) : 0; }
 
   private lookThroughEyes(s: Subject) {
-    const f = s.yaw, bob = this.settings.shake * [0, 0.012, 0.022, 0.032][s.pace]; this.shown = this.reach = NEAR;
+    const f = s.yaw, bob = this.settings.shake * [0, 0.012, 0.022, 0.032][s.pace]; this.shown = this.reach = NEAR; if (s.car) { this.camera.position.set(s.car.eye.x, s.car.eye.y, s.car.eye.z); this.focus.copy(this.camera.position).sub(this.aim(this.yaw, this.pitch)); this.camera.lookAt(this.focus); return; }
     this.camera.position.set(s.x + Math.sin(f) * 0.13 + Math.cos(this.yaw) * Math.cos(this.step / 2) * bob * 0.5, s.y + s.height * 0.935 + Math.abs(Math.sin(this.step / 2)) * bob, s.z + Math.cos(f) * 0.13 - Math.sin(this.yaw) * Math.cos(this.step / 2) * bob * 0.5);
     this.focus.copy(this.camera.position).sub(this.aim(this.yaw, this.pitch)); this.camera.lookAt(this.focus);
   }
   private film(dt: number, s: Subject) {
     if ((this.shotAge += dt) > SHOT) { let next = this.shot + 1; if (this.room && SHOTS[next % SHOTS.length][2] > 6) next++; this.cut(s.yaw, next); }
-    const [, pitch, distance, , at, drift] = SHOTS[this.shot], goal = new Vector3(s.x, s.y + s.height * at, s.z); if (this.shotAge === 0) this.focus.copy(goal); else this.focus.lerp(goal, 1 - Math.exp(-dt * 5));
+    const [, pitch, near, , at, drift] = SHOTS[this.shot], distance = s.car ? near * 1.4 + s.car.long * 0.9 : near, goal = new Vector3(s.x, s.y + s.height * at, s.z); if (this.shotAge === 0) this.focus.copy(goal); else this.focus.lerp(goal, 1 - Math.exp(-dt * 5));
     const d = this.aim(this.shotYaw + this.shotAge * drift, pitch), push = distance * (1 - this.shotAge * 0.008); this.shown = push; this.camera.position.copy(this.focus).addScaledVector(d, this.free(this.focus, d, push, s)); this.stayInside(); this.camera.lookAt(this.focus);
   }
   private fly(dt: number) { this.shown += (this.distance - this.shown) * (1 - Math.exp(-dt * 6)); this.focus.lerp(this.over, 1 - Math.exp(-dt * 10)); this.camera.position.copy(this.focus).addScaledVector(this.aim(this.yaw, Math.max(0.12, this.pitch)), this.shown); this.camera.lookAt(this.focus); }
 
   private follow(dt: number, p: Subject) {
-    if (this.settings.auto && p.pace && this.untouched > 1.2 && this.shown < 30) { const behind = wrap(p.yaw + Math.PI - this.yaw); if (Math.abs(behind) < 2.2) this.yaw += behind * (1 - Math.exp(-dt * 0.9)); }
+    if (p.car) this.distance = Math.max(this.distance, p.car.long / 2 + 1.6); if (!p.car && this.settings.auto && p.pace && this.untouched > 1.2 && this.shown < 30) { const behind = wrap(p.yaw + Math.PI - this.yaw); if (Math.abs(behind) < 2.2) this.yaw += behind * (1 - Math.exp(-dt * 0.9)); }
     this.shown += (this.distance - this.shown) * (1 - Math.exp(-dt * 9));
     const s = this.shown, lift = clamp(Math.log(s / 12) / Math.log(20), 0, 1), pitch = Math.max(-0.35, this.pitch * (1 - lift) + (0.95 + this.pitch * 0.25) * lift);
     // Close to the face the camera looks at the eyes; further away at the chest.
-    this.focus.set(p.x, p.y + p.height * (0.93 - 0.13 * clamp((s - 1) / 3, 0, 1)), p.z);
+    this.focus.set(p.x, p.y + (p.car ? 1.25 + s * 0.045 : p.height * (0.93 - 0.13 * clamp((s - 1) / 3, 0, 1))), p.z);
     // From high up the view slides from the player to the middle of the city.
     this.focus.lerp(this.city, clamp((s - 350) / 900, 0, 1));
     const d = this.aim(this.yaw, pitch), open = this.free(this.focus, d, s, p);

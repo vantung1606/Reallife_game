@@ -2,7 +2,7 @@
 #   Tools\dev.ps1 setup    first time: secrets, database cluster, roles, npm packages, build
 #   Tools\dev.ps1 start    database + API; the API also serves the built game at http://127.0.0.1:8090
 #   Tools\dev.ps1 stop | status | database | migrate | build | test | backup
-param([Parameter(Position = 0)][ValidateSet('setup','database','start','stop','status','migrate','build','test','backup')][string]$Command = 'start', [switch]$LoadTest)
+param([Parameter(Position = 0)][ValidateSet('setup','database','start','stop','status','migrate','build','test','backup')][string]$Command = 'start', [switch]$LoadTest, [string]$Only)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $runtime = Join-Path $root '.runtime'; $data = Join-Path $runtime 'pgdata'; $logs = Join-Path $runtime 'logs'; $pg = Join-Path $runtime 'pgsql\bin'
@@ -96,6 +96,8 @@ switch ($Command) {
     Initialize-TestDatabases $s; $env:REALM_DATABASE_DIR = Join-Path $root 'Database'
     # The suites are already built; the three parts run at the same time and share nothing.
     $parts = @(@('UnitTests', 'UnitTests', ''), @('IntegrationTests-1', 'IntegrationTests', 'FullyQualifiedName~WorkTests'), @('IntegrationTests-2', 'IntegrationTests', 'FullyQualifiedName!~WorkTests'))
+    # One test while working on it: dev.ps1 test -Only Part_of_its_name
+    if ($Only) { $parts = @(, @('IntegrationTests-1', 'IntegrationTests', "FullyQualifiedName~$Only")) }
     $runs = foreach ($part in $parts) {
       $database = "realm_test_$(if ($part[0].EndsWith('-2')) { 2 } else { 1 })"
       $env:TEST_OWNER_CONNECTION = Get-Connection 'realm_owner' $s.REALM_OWNER_PASSWORD $database 10; Set-ApiEnvironment $s $database

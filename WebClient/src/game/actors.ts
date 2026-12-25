@@ -2,11 +2,12 @@ import { Group, type PerspectiveCamera, Vector3 } from 'three';
 import { Character, type CharacterLook } from '../character/character';
 import type { Mood } from '../character/face';
 import type { CharacterPack } from '../character/pack';
+import { sitInCar, type Rider } from '../world/cars/drivers';
 import type { ActorState, ServerMessage } from '../net/socket';
 
 const DELAY = 0.18;   // others are drawn slightly in the past, between two known positions
 export const animate = (c: Character, gender: string, motion: string, speed: number) => {
-  const clip = motion === 'walk' && gender !== 'male' ? 'walkF' : motion; c.play(clip);
+  const clip = motion === 'ride' ? 'sit' : motion === 'walk' && gender !== 'male' ? 'walkF' : motion; c.play(clip);
   const natural: Record<string, number> = { walk: 1.35, walkF: 1.35, jog: 3.1, sprint: 5.6 }; c.setRate(natural[clip] ? Math.min(1.35, Math.max(0.75, speed / natural[clip])) : 1);
 };
 /** The face a resident has when nothing special happens. */
@@ -28,6 +29,8 @@ export class Actors {
   receive(states: ActorState[], now: number) { for (const [id, x, z, yaw, motion] of states) { const a = this.all.get(id); if (!a) continue; a.samples.push({ at: now, x, z, yaw, motion }); if (a.samples.length > 12) a.samples.shift(); } }
   /** The closest resident within talking distance. */
   resident(x: number, z: number, reach: number) { let best: Actor | null = null, near = reach; for (const a of this.all.values()) { const d = Math.hypot(a.x - x, a.z - z); if (a.npc && a.ready && d < near) { near = d; best = a; } } return best && { id: best.id, name: best.name, x: best.x, z: best.z }; }
+  /** Everyone on foot in the open, for a car that must not touch them. */
+  walkers() { const out: { x: number; z: number }[] = []; for (const a of this.all.values()) { const s = a.samples.at(-1); if (s && s.motion !== 'drive' && s.motion !== 'ride') out.push(s); } return out; }
   say(id: number, text: string, now: number) { const a = this.all.get(id); if (a) { a.bubble.textContent = text; a.bubble.hidden = false; a.until = now + 6; } }
   /** Shapes at most one new person at a time, nearest first, to keep frames even. */
   private async prepare(from: Vector3) {
@@ -37,14 +40,15 @@ export class Actors {
     try { if (this.all.get(a.id) === a) { await a.body.setLook(a.look); if (this.all.get(a.id) === a) { a.ready = true; this.object.add(a.body.object); } } } catch (e) { console.error('Could not show a character', e); }
     this.busy = false;
   }
-  update(now: number, dt: number, camera: PerspectiveCamera, player: Vector3, wide: boolean) {
+  update(now: number, dt: number, camera: PerspectiveCamera, player: Vector3, wide: boolean, riders: ReadonlyMap<number, Rider>) {
     void this.prepare(player); const p = new Vector3(), at = now - DELAY;
     for (const a of this.all.values()) {
       const s = a.samples; if (!a.ready || !s.length) continue;
       let i = s.length - 1; while (i > 0 && s[i].at > at) i--; const from = s[i], to = s[i + 1] ?? from, t = to === from ? 0 : Math.min(1, Math.max(0, (at - from.at) / (to.at - from.at))), x = from.x + (to.x - from.x) * t, z = from.z + (to.z - from.z) * t;
       const speed = to === from ? 0 : Math.hypot(to.x - from.x, to.z - from.z) / Math.max(0.02, to.at - from.at), turn = Math.atan2(Math.sin(to.yaw - a.yaw), Math.cos(to.yaw - a.yaw)); a.x = x; a.z = z; a.yaw += turn * (1 - Math.exp(-dt * 10));
       const far = Math.hypot(x - camera.position.x, z - camera.position.z); a.body.object.visible = !wide; if (wide) { a.label.hidden = true; continue; }
-      a.body.object.position.set(x, this.height(x, z), z); a.body.object.rotation.y = a.yaw; animate(a.body, a.look.gender, from.motion, speed); const px = player.x - x, pz = player.z - z, close = Math.hypot(px, pz); a.body.look = close < 4.5 && close > 0.4 && from.motion !== 'sit' ? { yaw: Math.atan2(Math.sin(Math.atan2(px, pz) - a.yaw), Math.cos(Math.atan2(px, pz) - a.yaw)), pitch: 0 } : null; if (a.body.mood !== a.mood) a.body.mood = a.mood; if (a.npc) a.mood = a.until ? 'happy' : a.usual; a.body.setLod(far < 9 ? 0 : far < 32 ? 1 : 2);
+      const inCar = from.motion === 'drive' || from.motion === 'ride', seat = inCar ? riders.get(a.id) : undefined; if (inCar && !seat) { a.body.object.visible = false; a.label.hidden = true; continue; }
+      animate(a.body, a.look.gender, from.motion, speed); if (seat) sitInCar(a.body, seat); else { a.body.object.position.set(x, this.height(x, z), z); a.body.object.rotation.set(0, a.yaw, 0); } const px = player.x - x, pz = player.z - z, close = Math.hypot(px, pz); a.body.look = close < 4.5 && close > 0.4 && from.motion !== 'sit' ? { yaw: Math.atan2(Math.sin(Math.atan2(px, pz) - a.yaw), Math.cos(Math.atan2(px, pz) - a.yaw)), pitch: 0 } : null; if (a.body.mood !== a.mood) a.body.mood = a.mood; if (a.npc) a.mood = a.until ? 'happy' : a.usual; a.body.setLod(far < 9 ? 0 : far < 32 ? 1 : 2);
       // Distant people are animated less often.
       a.skipped += dt; if (far < 25 || a.skipped > (far < 60 ? 0.045 : 0.09)) { a.body.update(a.skipped); a.skipped = 0; }
       if (a.until && now > a.until) { a.until = 0; a.bubble.hidden = true; }

@@ -1,0 +1,22 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Game } from '../game/game';
+import { money, type Api, type Garage, type Wallet } from '../net/api';
+import { PAINTS } from '../world/vehicles';
+
+const PAINT_NAMES = ['Trắng', '', 'Đen', 'Bạc', 'Đỏ', 'Xanh dương', 'Xanh rêu', 'Vàng cát'];
+/** The dealer and the owner's key: buy, find, fetch, lock and sell a car. */
+export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: { game: Game; api: Api; id: string; wallet: Wallet | null; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onChange: () => void; onClose: () => void }) {
+  const [g, setG] = useState<Garage | null>(null), [error, setError] = useState(''), [done, setDone] = useState(''), [busy, setBusy] = useState(false), [pick, setPick] = useState<string | null>(null), [color, setColor] = useState(4), [selling, setSelling] = useState(false), key = useRef(crypto.randomUUID());
+  const take = (next: Garage) => { setG(next); game.parked = next.car?.position ?? null; }; useEffect(() => { api.garage(id).then(take, e => setError(e.message)); return game.on('lock', locked => setG(q => q?.car ? { ...q, car: { ...q.car, locked } } : q)); }, []);
+  if (!g) return error ? <p class="error">{error}</p> : <p>Đang tải…</p>;
+  const act = async (work: (key: string) => Promise<Garage>, text: string) => { setBusy(true); setError(''); setDone(''); try { take(await work(key.current)); setDone(text); setPick(null); setSelling(false); key.current = crypto.randomUUID(); onChange(); } catch (e) { setError((e as Error).message); key.current = crypto.randomUUID(); } setBusy(false); };
+  const note = <>{done && <p class="note" role="status">{done}</p>}{error && <p class="error" role="alert">{error}</p>}</>, car = g.car, cash = wallet?.balance ?? 0;
+  if (car) return <><h3 class="name">{car.name}</h3><p><i class="paint" style={{ background: `#${PAINTS[car.color].toString(16).padStart(6, '0')}` }} /> {PAINT_NAMES[car.color] || 'Trắng'}, {car.inUse ? 'đang có người ngồi' : car.locked ? 'đang khóa' : 'đang mở khóa'}</p>{note}
+    <div class="row">{car.position && <button class="primary" onClick={() => { onGuide({ label: car.name, position: car.position! }); onClose(); }}>Chỉ đường tới xe</button>}<button onClick={() => game.toggleLock()}>{car.locked ? 'Mở khóa' : 'Khóa xe'}</button></div>
+    <ul class="rows"><li><span>Giao xe tới chỗ bạn<small>Đỗ ở lề đường gần nhất, phí {money(g.deliveryFee)}</small></span><button disabled={busy || car.inUse || cash < g.deliveryFee} onClick={() => act(k => api.fetchCar(id, 'here', k), 'Xe đang đỗ ở lề đường gần bạn.')}>Gọi xe</button></li>
+      <li><span>Đưa xe về nhà<small>Miễn phí</small></span><button disabled={busy || car.inUse} onClick={() => act(k => api.fetchCar(id, 'home', k), 'Xe đã về chỗ đỗ cạnh nhà.')}>Về nhà</button></li>
+      <li><span>Bán lại cho đại lý<small>Nhận {money(car.resale)}</small></span>{selling ? <span class="row"><button onClick={() => setSelling(false)}>Thôi</button><button class="primary" disabled={busy} onClick={() => act(k => api.sellCar(id, k), 'Đã bán xe.')}>Bán</button></span> : <button disabled={car.inUse} onClick={() => setSelling(true)}>Bán xe</button>}</li></ul>
+    <small>Đứng cạnh xe rồi bấm “Lên xe” để lái. Mở khóa thì bạn bè ngồi được ghế bên. Xe để giữa đường quá lâu sẽ bị kéo về nhà.</small></>;
+  return <><p>Xe mới giao tới chỗ đỗ cạnh nhà bạn. Trả bằng tiền mặt.</p>{note}<ul class="rows cars">{g.models.map(m => <li key={m.code} class={pick === m.code ? 'open' : ''}><button aria-expanded={pick === m.code} onClick={() => setPick(pick === m.code ? null : m.code)}><span>{m.name}<small>{m.description} Tối đa {m.topKmh} km/h, dài {m.length.toLocaleString('vi-VN')} m.</small></span><b>{money(m.price)}</b></button>
+    {pick === m.code && <div class="order"><div class="paints" role="radiogroup" aria-label="Màu sơn">{PAINT_NAMES.map((n, i) => n && <button key={i} role="radio" aria-checked={color === i} aria-label={n} title={n} style={{ '--paint': `#${PAINTS[i].toString(16).padStart(6, '0')}` }} onClick={() => setColor(i)} />)}</div><button class="primary" disabled={busy || cash < m.price} onClick={() => act(k => api.buyCar(id, m.code, color, k), 'Đã mua. Xe đang ở chỗ đỗ cạnh nhà bạn.')}>{cash < m.price ? `Còn thiếu ${money(m.price - cash)}` : `Mua màu ${PAINT_NAMES[color].toLowerCase()}, còn lại ${money(cash - m.price)}`}</button></div>}</li>)}</ul></>;
+}

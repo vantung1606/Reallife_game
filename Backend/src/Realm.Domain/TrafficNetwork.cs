@@ -43,6 +43,9 @@ public static class TrafficNetwork
 {
     private const double LeaveEastWest = 14, StopEastWest = 15.5, LeaveNorthSouth = 16.5, StopNorthSouth = 17.5, BusStopFromRoadStart = 278;
 
+    /// <summary>Distance from the middle of the road up to which a standing car is in the way of traffic; 0 on lanes that have none.</summary>
+    public static double KeepClear(TrafficRoad road) => road.Width < 10 ? 0 : (road.Width > 20 ? 9 : road.X0 == road.X1 ? 3.9 : 3.4) + 1.85;
+
     public static List<Piece> Build(IReadOnlyList<TrafficRoad> roads)
     {
         var columns = roads.Where(r => r.X0 == r.X1).OrderBy(r => r.X0).ToArray(); var across = roads.Where(r => r.Z0 == r.Z1).ToArray(); var rows = across.Select(r => r.Z0).Distinct().Order().ToArray();

@@ -8,6 +8,8 @@ export interface Parcel { parcelId: string; parcelCode: string; placeName: strin
 export interface Work { level: number; xp: number; nextLevelXp: number | null; shiftsToday: number; maxShifts: number; mealPrice: number; taxBps: number; jobs: { code: string; title: string; wage: number; tasks: number; taskSeconds: number; energyCost: number }[] }
 export interface Home { parcelId: string; parcelCode: string; address: string; areaM2: number; referencePrice: number; setting: string; terrain: string; level: number; lightsOn: boolean; builtAt: string; gate: { x: number; z: number }; buildings: unknown[]; expansion: { maxFloors: number; maxCoveragePct: number; freeM2: number }; furniture: { id: string; code: string; name: string; referencePrice: number; parcelId: string | null }[] }
 export interface Bank { accountNumber: string; balance: number; status: string; entries: { id: number; kind: string; description: string; amount: number; balanceAfter: number; createdAt: string }[]; week: { income: number; spending: number } }
+/** Cars for sale and the one the player owns. */
+export interface Garage { models: { code: string; name: string; description: string; price: number; topKmh: number; length: number }[]; deliveryFee: number; car: { number: number; model: string; name: string; color: number; acquiredAt: string; resale: number; position: { x: number; z: number } | null; locked: boolean; inUse: boolean } | null }
 export interface Wallet { balance: number; entries: { id: number; description: string; amount: number; balanceAfter: number; createdAt: string }[] }
 
 const MESSAGES: Record<string, string> = {
@@ -74,6 +76,11 @@ export class Api {
   async bank(id: string, before?: number) { return (await this.call<Bank>('GET', `/characters/${id}/bank${before ? `?before=${before}` : ''}`)).data; }
   async moveMoney(id: string, way: 'deposit' | 'withdraw', amount: number, key: string) { return (await this.call<Bank>('POST', `/characters/${id}/bank/${way}`, { amount }, { 'Idempotency-Key': key })).data; }
   async transfer(id: string, accountNumber: string, amount: number, note: string, key: string) { return (await this.call<{ to: string }>('POST', `/characters/${id}/bank/transfer`, { accountNumber, amount, note }, { 'Idempotency-Key': key })).data.to; }
+  async garage(id: string) { return (await this.call<Garage>('GET', `/characters/${id}/vehicle`)).data; }
+  private async order(id: string, what: string, body: object, key: string) { return (await this.call<Garage>('POST', `/characters/${id}/vehicle/${what}`, body, { 'Idempotency-Key': key })).data; }
+  buyCar(id: string, model: string, color: number, key: string) { return this.order(id, 'buy', { model, color }, key); }
+  sellCar(id: string, key: string) { return this.order(id, 'sell', {}, key); }
+  fetchCar(id: string, to: 'here' | 'home', key: string) { return this.order(id, 'fetch', { to }, key); }
   async work(id: string) { return (await this.call<Work>('GET', `/characters/${id}/work`)).data; }
   async ticket(characterId: string) { return (await this.call<{ ticket: string }>('POST', '/realtime/tickets', { characterId })).data.ticket; }
 }

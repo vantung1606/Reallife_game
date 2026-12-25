@@ -23,6 +23,10 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | GET | `/characters/{id}/bank?before=` | số tài khoản, số dư, thu chi 7 ngày, 50 giao dịch |
 | POST | `/characters/{id}/bank/deposit`, `/withdraw` | `{amount}` tính bằng xu, cần `Idempotency-Key` |
 | POST | `/characters/{id}/bank/transfer` | `{accountNumber, amount, note}`, cần `Idempotency-Key` |
+| GET | `/characters/{id}/vehicle` | bốn mẫu xe đang bán, xe của nhân vật (vị trí, khóa, giá bán lại) hoặc `null` |
+| POST | `/characters/{id}/vehicle/buy` | `{model, color}`, cần `Idempotency-Key`; mỗi nhân vật một xe |
+| POST | `/characters/{id}/vehicle/sell` | nhận 60% giá, cần `Idempotency-Key` |
+| POST | `/characters/{id}/vehicle/fetch` | `{to: "home" \| "here"}`, cần `Idempotency-Key`; `here` tốn 5 RC |
 | GET | `/parcels/{id}`, `/parcels/{id}/history` | |
 | POST, DELETE | `/parcels/{id}/listings`, `/listings/{id}` | đăng bán, hủy đăng |
 | POST | `/listings/{id}/purchase` | bắt buộc header `Idempotency-Key`; `expectedPrice` chống đổi giá |

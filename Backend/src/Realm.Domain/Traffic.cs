@@ -36,6 +36,8 @@ public sealed class Traffic
     public IReadOnlyList<Piece> Lanes => lanes;
     /// <summary>Vehicles that sounded the horn during the last step.</summary>
     public List<Vehicle> Horns { get; } = [];
+    /// <summary>Players' cars, as they stand before the next step.</summary>
+    public IReadOnlyList<Body> Others { get; set; } = [];
 
     public Traffic(IReadOnlyList<TrafficRoad> roads, int count, int seed)
     {
@@ -58,7 +60,7 @@ public sealed class Traffic
 
     public void Step(double dt, double cityMinute, IReadOnlyList<Walker> people)
     {
-        Horns.Clear();
+        Horns.Clear(); if (Others.Any(o => o.InRoad)) people = [.. people, .. Others.Where(o => o.InRoad).SelectMany(o => o.Outline())];
         foreach (var v in Vehicles) Drive(v, dt, cityMinute, people);
     }
 
@@ -189,17 +191,19 @@ public sealed class Traffic
     }
     private static (double X, double Z) Point(Vehicle v, double s) => s >= 0 || v.Before is not { } b ? v.Piece.At(s) : b.At(Math.Max(0, b.Length + s));
 
-    /// <summary>Moves someone on foot out of a vehicle's body. The same rule as pushOut in the client's traffic.ts.</summary>
-    public (double X, double Z) PushOut(double x, double z, double radius = 0.35)
+    /// <summary>Moves someone on foot, or a circle of a player's car, out of every vehicle's body except the car with the number self. The same rule as pushOut in the client's traffic.ts.</summary>
+    public (double X, double Z) PushOut(double x, double z, double radius = 0.35, int self = -1)
     {
-        foreach (var v in Vehicles)
-        {
-            double dx = x - v.X, dz = z - v.Z; if (Math.Abs(dx) > 7 || Math.Abs(dz) > 7) continue;
-            double sin = Math.Sin(v.Yaw), cos = Math.Cos(v.Yaw), along = dx * sin + dz * cos, side = dz * sin - dx * cos, l = v.Kind.Length / 2 + radius - Math.Abs(along), w = v.Kind.Width / 2 + radius - Math.Abs(side);
-            if (l <= 0 || w <= 0) continue;
-            if (w <= l) side += side < 0 ? -w : w; else along += along < 0 ? -l : l;
-            x = v.X + along * sin - side * cos; z = v.Z + along * cos + side * sin;
-        }
+        foreach (var v in Vehicles) (x, z) = Out(x, z, radius, v.Kind, v.X, v.Z, v.Yaw);
+        foreach (var o in Others) if (o.Id != self) (x, z) = Out(x, z, radius, o.Kind, o.X, o.Z, o.Yaw);
         return (x, z);
+    }
+    private static (double X, double Z) Out(double x, double z, double radius, VehicleKind kind, double vx, double vz, double yaw)
+    {
+        double dx = x - vx, dz = z - vz; if (Math.Abs(dx) > 7 || Math.Abs(dz) > 7) return (x, z);
+        double sin = Math.Sin(yaw), cos = Math.Cos(yaw), along = dx * sin + dz * cos, side = dz * sin - dx * cos, l = kind.Length / 2 + radius - Math.Abs(along), w = kind.Width / 2 + radius - Math.Abs(side);
+        if (l <= 0 || w <= 0) return (x, z);
+        if (w <= l) side += side < 0 ? -w : w; else along += along < 0 ? -l : l;
+        return (vx + along * sin - side * cos, vz + along * cos + side * sin);
     }
 }

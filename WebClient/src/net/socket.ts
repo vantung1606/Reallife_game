@@ -8,6 +8,8 @@ export interface Shift { title: string; done: number; total: number; station: nu
 export interface Quest { status: 'active' | 'skipped' | 'finished'; guide: string; role: string; praise: string | null; mission: number | null; title: string | null; say: string | null; step: number; steps: number | null; text: string | null; hint: string | null; touch: string | null; amount: number; count: number | null; station: string | null; target: Place | null; missions: { id: number; title: string; steps: string[]; reward: number; done: boolean }[] }
 export interface Place { x: number; z: number; label: string }
 export interface Talk { id: number; name: string; text: string; goto: Place | null; topics: { id: string; label: string }[] }
+/** A player's car. riders are actor numbers or 0; flags: 1 locked, 2 the receiver's own. */
+export type OwnedState = [id: number, model: number, color: number, x: number, z: number, yaw: number, lamps: number, driver: number, passenger: number, flags: number];
 export type ActorState = [id: number, x: number, z: number, yaw: number, motion: string];
 export type ServerMessage =
   | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; tired: number; vehicles: [number, number][]; homes: HomeState[] }
@@ -15,7 +17,8 @@ export type ServerMessage =
   | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number }
   | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; lights?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }
   | { t: 'home'; home: HomeState } | { t: 'light'; on: boolean } | { t: 'open'; panel: string } | { t: 'seat'; x: number; z: number; yaw: number; rise: [number, number] }
-  | ({ t: 'shift' } & Shift) | { t: 'paid'; gross: number; tax: number; level: number; done: number; total: number } | { t: 'energy'; value: number } | { t: 'money' } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[]; v: VehicleState[] }
+  | ({ t: 'shift' } & Shift) | { t: 'paid'; gross: number; tax: number; level: number; done: number; total: number } | { t: 'energy'; value: number } | { t: 'money' } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[]; v: VehicleState[]; o: OwnedState[]; /** The car the player sits in: x, z, yaw, speed, steer. */ c: [number, number, number, number, number] | null }
+  | { t: 'car'; id: number; x: number; z: number; yaw: number; seat?: 'driver' | 'passenger'; model?: number; top?: number; pull?: number; speed?: number; steer?: number } | { t: 'lock'; locked: boolean }
   | { t: 'actor'; id: number; name: string; npc: boolean; look: CharacterLook } | { t: 'gone'; id: number } | { t: 'chat'; id: number; name: string; text: string } | { t: 'notice'; text: string } | { t: 'bye'; reason: string };
 
 /** Realtime connection. Reconnects by itself with growing pauses, using a fresh one-time ticket each time. */

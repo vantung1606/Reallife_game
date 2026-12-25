@@ -1,5 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Group, InstancedMesh, type Material, Matrix4, Points, PointsMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 import { Builder, FLAT, type V3 } from './builder';
+import { driveway } from './cottage';
 import { treeModels } from './trees';
 import { DARK, planter, RAIL, STONE } from './facade';
 import { SURFACE } from './material';
@@ -45,7 +46,9 @@ export class Props {
     const simple = (b: Builder, distance: number) => add({ levels: [[[b.build(), city]]], reach: [distance * density], shadow: true });
     const trees = treeModels(this.time).map(t => add({ levels: [0, 1, 2].map(i => [[t.bark[i], city], [t.leaves[i], t.material]] as [BufferGeometry, Material][]), reach: [15, 50, 700].map(d => d * density), shadow: true }));
     const pits = simple(pit(), 120), lamps = simple(lamp(), 260), benches = simple(bench(), 90), bins = simple(bin(), 90), signals = simple(signal(), 180), stops = simple(busStop(), 160); const pots = simple((() => { const b = new Builder(); planter(b, 0, 0, 0, 0.42, randomFrom(4)); return b; })(), 90);
-    const random = randomFrom(2024), put = (list: Kind['places'], x: number, z: number, turn: number, scale = 1) => list.push({ x, z, turn, scale });
+    // Nothing stands where cars drive onto a plot.
+    const drives = map.lots.filter(l => l.setting && l.building).map(l => ({ x: driveway(l), z: l.building!.facing > 0 ? l.bounds.z1 : l.bounds.z0 })), blocked = (x: number, z: number) => drives.some(d => Math.abs(d.x - x) < 2.3 && Math.abs(d.z - z) < 12);
+    const random = randomFrom(2024), put = (list: Kind['places'], x: number, z: number, turn: number, scale = 1) => { if (!blocked(x, z)) list.push({ x, z, turn, scale }); };
     const plant = (kind: number, x: number, z: number, street: boolean) => { put(trees[kind], x, z, random() * 6.283, 0.85 + random() * 0.35); if (street) put(pits, x, z, 0); };
     const verticals = plan.northSouth, clear = (x: number) => verticals.every(v => Math.abs(x - v.x) > v.half + 9);
     for (const r of map.roads.filter(q => q.z0 === q.z1)) for (const s of [-1, 1]) { const kerb = r.z0 + s * (r.width / 2 + 0.95), kind = r.x0 >= 1100 && r.x0 < 1700 && r.width >= MAIN_WIDTH ? PALM : Math.abs(Math.round(r.z0 / 100 + r.x0 / 600)) % 3; let n = 0; for (let x = r.x0 + 46; x < r.x1 - 44; x += 9.5, n++) { if (!clear(x) || (Math.abs(x - map.spawn.x) < 5 && Math.abs(kerb - map.spawn.z) < 4)) continue; if (n % 3 === 1) put(lamps, x, kerb - s * 0.35, s > 0 ? Math.PI : 0); else plant(kind, x, kerb, true); if (n % 6 === 4) { put(benches, x + 4.5, kerb + s * 0.2, s > 0 ? 0 : Math.PI); put(bins, x + 6.3, kerb, 0); } if (n === 24 && r.width >= MAIN_WIDTH) put(stops, x + 4, kerb + s * 0.6, s > 0 ? Math.PI : 0); } }

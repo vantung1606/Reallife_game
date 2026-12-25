@@ -2,21 +2,22 @@ using Realm.Domain;
 
 namespace Realm.UnitTests;
 
-public sealed class TrafficTests
+/// <summary>What the traffic tests share. Each long run is a class of its own, so that xUnit runs them side by side.</summary>
+public abstract class CityTraffic
 {
-    private const double Dt = 0.05;
-    private static readonly double[] Columns = [-20, 580, 1180, 1780, 2380];
+    protected const double Dt = 0.05;
+    protected static readonly double[] Columns = [-20, 580, 1180, 1780, 2380];
     /// <summary>The road layout of NOVA CITY.</summary>
-    private static List<TrafficRoad> City()
+    protected static List<TrafficRoad> City()
     {
         var roads = new List<TrafficRoad>(); double[] rows = [-345, -115, 115, 345, 615, 845];
         foreach (var z in rows) for (var c = 0; c < 4; c++) roads.Add(new(c * 600 - 40, z, c * 600 + 600, z, z is > 0 and < 400 && c < 2 ? 24 : 14));
         roads.AddRange(Columns.Select(x => new TrafficRoad(x, -400, x, 996, 16))); return roads;
     }
-    private static double Minute(double seconds) => seconds * CityClock.Rate % 1440;
+    protected static double Minute(double seconds) => seconds * CityClock.Rate % 1440;
 
     /// <summary>Overlap of two vehicle bodies by the separating axis test, with a little tolerance.</summary>
-    private static bool Touch(Vehicle a, Vehicle b)
+    protected static bool Touch(Vehicle a, Vehicle b)
     {
         double dx = b.X - a.X, dz = b.Z - a.Z; if (dx * dx + dz * dz > 121) return false;
         foreach (var yaw in new[] { a.Yaw, a.Yaw + Math.PI / 2, b.Yaw, b.Yaw + Math.PI / 2 })
@@ -26,6 +27,12 @@ public sealed class TrafficTests
         }
         return true;
     }
+}
+
+public sealed class TrafficTests : CityTraffic
+{
+    [Fact]
+    public void Lights_never_show_green_both_ways() { for (double m = 0; m < 1440; m += 0.1) foreach (var x in Columns) Assert.True(Signals.At(m, x, 345, true) == Signals.Light.Red || Signals.At(m, x, 345, false) == Signals.Light.Red); }
 
     [Fact]
     public void Every_lane_leads_somewhere_and_every_way_joins_smoothly()
@@ -33,7 +40,10 @@ public sealed class TrafficTests
         var lanes = TrafficNetwork.Build(City()); Assert.All(lanes, l => Assert.NotEmpty(l.Turns)); var reached = lanes.SelectMany(l => l.Turns).Select(t => t.To).ToHashSet(); Assert.All(lanes, l => Assert.Contains(l, reached));
         Assert.All(lanes.SelectMany(l => l.Turns), t => { Assert.Equal(t.From!.End, t.Start); Assert.Equal(t.To!.Start, t.End); });
     }
+}
 
+public sealed class TrafficForTwentyMinutesTests : CityTraffic
+{
     [Fact]
     public void Twenty_minutes_of_traffic_have_no_crash_no_red_light_run_and_no_standstill()
     {
@@ -50,7 +60,10 @@ public sealed class TrafficTests
         }
         Assert.True(crashes.Count == 0, $"{crashes.Count}: " + string.Join("; ", crashes.Take(6))); Assert.Equal(0, ran); Assert.True(driven.Average() / 1200 > 4, $"average {driven.Average() / 1200:0.0} m/s");
     }
+}
 
+public sealed class TrafficAndPeopleTests : CityTraffic
+{
     [Theory, InlineData(3), InlineData(4), InlineData(11)]
     public void A_person_in_the_road_is_never_hit_and_is_passed_after_a_while(int seed)
     {
@@ -80,10 +93,12 @@ public sealed class TrafficTests
         }
         Assert.Equal(0, hits);
     }
+}
 
+public abstract class LongTraffic : CityTraffic
+{
     /// <summary>Residents on foot once locked the whole city within an hour: someone waited for a vehicle that waited for them.</summary>
-    [Theory, InlineData(false), InlineData(true)]
-    public void Ninety_minutes_with_residents_never_end_in_a_standstill(bool someoneStandsOnAJunction)
+    protected static void NinetyMinutes(bool someoneStandsOnAJunction)
     {
         var traffic = new Traffic(City(), 230, 2026); double[] tops = [-460, 0, 500]; var residents = Enumerable.Range(0, 80).Select(i => NpcRoute.Around(i % 4 * 600, tops[i / 4 % 3], i % 4 * 600 + 560, i)).ToArray();
         Walker[] idle = someoneStandsOnAJunction ? [new(1176, 118.4, 0, 0)] : []; var still = new double[traffic.Vehicles.Count]; var crashes = 0;
@@ -97,7 +112,14 @@ public sealed class TrafficTests
         }
         Assert.Equal(0, crashes);
     }
-
+}
+public sealed class NinetyMinutesOfTrafficTests : LongTraffic
+{
     [Fact]
-    public void Lights_never_show_green_both_ways() { for (double m = 0; m < 1440; m += 0.1) foreach (var x in Columns) Assert.True(Signals.At(m, x, 345, true) == Signals.Light.Red || Signals.At(m, x, 345, false) == Signals.Light.Red); }
+    public void Residents_never_end_in_a_standstill() => NinetyMinutes(false);
+}
+public sealed class NinetyMinutesWithAPersonOnTheJunctionTests : LongTraffic
+{
+    [Fact]
+    public void Residents_never_end_in_a_standstill() => NinetyMinutes(true);
 }

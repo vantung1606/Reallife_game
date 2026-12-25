@@ -35,7 +35,14 @@ Mã nối Nakama và cấu hình Docker vẫn được giữ.
 - Mọi hành động có giá trị (mua, bán) đi qua API, không qua WebSocket.
 - Đổi đồ hoặc ngoại hình: client kết nối lại để mọi người thấy.
 
-Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (dùng cửa hoặc chỗ đang đứng), `w` (`start`/`stop` ca làm), `t` (nói với cư dân). Server gửi `hello`, `s` (vị trí), `actor`, `gone`, `chat`, `notice`, `bye`, `room`, `act`, `shift`, `paid`, `energy`, `money`, `talk`, `horn`. Vị trí xe nằm trong `v` của `s`; loại và màu xe gửi một lần trong `hello`.
+Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (dùng cửa hoặc chỗ đang đứng), `w` (`start`/`stop` ca làm), `t` (nói với cư dân), `v` (`lock`/`horn` của xe). Server gửi `hello`, `s` (vị trí; `o` là xe của người chơi quanh đó, `c` là trạng thái chiếc xe đang ngồi), `car` (vừa lên hoặc xuống xe), `lock`, `actor`, `gone`, `chat`, `notice`, `bye`, `room`, `act`, `shift`, `paid`, `energy`, `money`, `talk`, `horn`. Vị trí xe nằm trong `v` của `s`; loại và màu xe gửi một lần trong `hello`.
+
+## Xe của người chơi
+
+- `DrivenCar.cs` tính chuyển động, `Garage.cs` giữ mọi chiếc xe trong bộ nhớ và chỉ được đụng tới từ vòng mô phỏng (gọi từ API thì qua `Garage.Ask`).
+- Client chỉ gửi vô lăng, ga và phanh tay; tốc độ và vị trí do server tính. Mỗi bước lái cũng phải "trả" bằng thời gian thật như bước đi.
+- Xe thành phố coi viền xe người chơi như người đi bộ nên dừng lại phía sau. Xe người chơi tự dừng trước người đi bộ.
+- Vị trí và khóa được ghi xuống database khi đỗ và khi server tắt. Mất mạng khi đang lái thì xe tự phanh.
 
 ## Bên trong nhà và việc làm
 

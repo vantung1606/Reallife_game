@@ -48,11 +48,23 @@ Năm mẫu xe: sedan, hatchback, SUV, xe tải nhỏ, xe buýt. Hình khối do 
 
 Trang xem xe: `/vehicles.html`. `pushOut` và `signalAt` phải giống bản trên server. Xem trên phố: `city.html?cars=1&yaw=2`.
 
+## Lái xe (`src/game/driving.ts`)
+
+`step` phải giống `DrivenCar.Step` trên server. Hai bên cùng so với một file `WebClient/tests/drive.json`; đổi cách lái thì xóa file đó và chạy lại unit test server để tạo bản mới.
+
+- `Driving` dự đoán xe của chính người chơi và sửa theo `c` trong snapshot. Xe người khác vẽ trễ 0,18 giây như người đi bộ.
+- Đầu vào gửi qua tin `i` giống khi đi bộ: `x` là vô lăng, `z` là ga hoặc phanh, `p` bằng 2 là phanh tay. Thiếu tin quá 0,3 giây thì server phanh xe.
+- Người ngồi trong xe là nhân vật thật, đặt vào ghế bằng `sitInCar` (`cars/drivers.ts`).
+- Bảng lái: `src/ui/drive.tsx`. Vô lăng và bàn đạp chỉ hiện trên màn hình cảm ứng.
+- Phím: `V` đổi góc máy, `H` còi, `L` khóa, `E` lên xuống.
+- Lá cây nằm giữa máy quay và người chơi tự mờ đi (`seeThrough` trong `trees.ts`).
+- Chỗ đỗ cạnh nhà: `driveway` (`cottage.ts`) phải khớp `Garage.Yard` trên server.
+
 ## Máy quay (`src/game/camera.ts`)
 
 Bốn kiểu nhìn: theo sau (mặc định), mắt nhân vật (`V`), điện ảnh (`K`), bay trên thành phố (`G`). Lăn chuột hết cỡ vào gần cũng chuyển sang mắt nhân vật. Khi bay, nhân vật đứng yên và phím đi lại dùng để di chuyển máy quay. Gặp tường, máy quay lại gần ngay; hết tường thì lùi ra từ từ. Trong phòng, mọi kiểu nhìn đều bị giữ bên trong tường.
 
-Tùy chỉnh nằm ở Điện thoại → Cài đặt, lưu trong trình duyệt (`camera-settings.ts`, khóa `realm.camera`); giá trị hỏng hoặc ngoài khoảng được thay bằng mặc định. Chưa có máy quay trong xe và máy quay xây dựng vì hai tính năng đó chưa có. Kiểm tra trong game: `node Tools/tests/camera.mjs <ảnh->`.
+Tùy chỉnh nằm ở Điện thoại → Cài đặt, lưu trong trình duyệt (`camera-settings.ts`, khóa `realm.camera`); giá trị hỏng hoặc ngoài khoảng được thay bằng mặc định. Khi ngồi xe có bốn góc riêng (`CAR_VIEWS`). Chưa có máy quay xây dựng vì chế độ xây chưa có. Kiểm tra trong game: `node Tools/tests/camera.mjs <ảnh->`.
 
 ## Di chuyển và mạng (`src/game`, `src/net`)
 

@@ -57,17 +57,23 @@ export function cottage(b: Builder, i: BuildingInfo, near: boolean, random: Rand
   planter(b, -bench * 3.9, z + 0.42, 0.12, 0.2, random); planter(b, -bench * 3.35, z + 0.36, 0.12, 0.14, random); planter(b, bench * 1.25, z + 0.35, 0.12, 0.17, random);
 }
 
+/** Where a car drives onto a small plot: the middle of the free strip beside the house. */
+export function driveway(lot: Lot) { const f = lot.building!.footprint, left = f.x0 - lot.bounds.x0, right = lot.bounds.x1 - f.x1; return right > left ? f.x1 + right / 2 : f.x0 - left / 2; }
 /** Low fence, path and garden. left and right are the plot's edges as seen from the house; street is the plot's front. */
 export function cottageYard(b: Builder, lot: Lot, random: Random) {
   const i = lot.building!, f = i.footprint, cx = (f.x0 + f.x1) / 2, up = i.facing > 0, left = (up ? lot.bounds.x0 - cx : cx - lot.bounds.x1) + 0.35, right = (up ? lot.bounds.x1 - cx : cx - lot.bounds.x0) - 0.35, z = (f.z1 - f.z0) / 2, street = z + (up ? lot.bounds.z1 - f.z1 : f.z0 - lot.bounds.z0) - 0.35, x = (f.x1 - f.x0) / 2, wood = random() < 0.5, paint = wood ? WHITE : FRAME;
-  for (const [a, c] of [[left, -0.95], [0.95, right]]) {
+  // The wider side of the plot is the drive: an opening in the fence and two strips of paving, where Garage.Yard on the server parks the car.
+  const drive = driveway(lot), at = up ? drive - cx : cx - drive, open = 1.55, runs = [[left, -0.95], [0.95, right]].flatMap(([a, c]) => (at > a && at < c ? [[a, at - open], [at + open, c]] : [[a, c]])).filter(([a, c]) => c - a > 0.12);
+  for (const s of [-1, 1]) for (let p = street + 0.2; p > street - 7.6; p -= 0.86) b.block(FLAT, at + s * 0.72 - 0.27, at + s * 0.72 + 0.27, 0.035, 0.075, p - 0.8, p, SURFACE.concrete, rgb(0xcfcac0));
+  for (const s of [-1, 1]) { const u = at + s * (open + 0.1); if (u > left - 0.1 && u < right + 0.1) { b.box(u - 0.13, u + 0.13, 0, 1.12, street - 0.21, street + 0.05, SURFACE.brick, rgb(0xc98a68)); b.box(u - 0.17, u + 0.17, 1.12, 1.19, street - 0.25, street + 0.09, SURFACE.concrete, STONE); } }
+  for (const [a, c] of runs) {
     b.box(a, c, 0, 0.32, street - 0.16, street, SURFACE.brick, rgb(0xc98a68)); b.box(a - 0.02, c + 0.02, 0.32, 0.37, street - 0.19, street + 0.03, SURFACE.concrete, STONE);
     for (let u = a + 0.08; u < c - 0.05; u += wood ? 0.17 : 0.13) { const w = wood ? 0.09 : 0.022; b.box(u, u + w, 0.37, 0.98, street - 0.095, street - 0.065, wood ? SURFACE.plain : SURFACE.metal, paint, 'ftlrk'); } b.box(a, c, 0.8, 0.85, street - 0.12, street - 0.095, wood ? SURFACE.plain : SURFACE.metal, paint, 'ftbk');
   }
   for (const u of [-0.95, 0.95]) { b.box(u - 0.15, u + 0.15, 0, 1.25, street - 0.23, street + 0.07, SURFACE.brick, rgb(0xc98a68)); b.box(u - 0.2, u + 0.2, 1.25, 1.33, street - 0.28, street + 0.12, SURFACE.concrete, STONE); }
   b.box(0.82, 1.08, 1.0, 1.17, street + 0.07, street + 0.15, SURFACE.metal, rgb(0xb8432a), 'ftblr');   // letterbox
   for (let p = z + PORCH + 0.6; p < street - 0.4; p += 0.62) b.block(FLAT, -0.5 + random() * 0.08, 0.5 - random() * 0.08, 0.04, 0.09, p - 0.24, p + 0.24, SURFACE.sidewalk, rgb(0xe9e2d2));
-  for (const [a, c] of [[left + 0.3, -1.4], [1.4, right - 0.3]]) for (let u = a; u < c; u += 0.42) shrub(b, u, street - 0.6 + random() * 0.1, 0.04, 0.33 + random() * 0.09, random, 58);
+  for (const [a, c] of [[left + 0.3, -1.4], [1.4, right - 0.3]]) for (let u = a; u < c; u += 0.42) if (Math.abs(u - at) > open + 0.35) shrub(b, u, street - 0.6 + random() * 0.1, 0.04, 0.33 + random() * 0.09, random, 58);
   // Flower bed along the veranda and a water jar at the corner.
   for (const s of [-1, 1]) for (let u = 1.5; u < x; u += 0.42) { const px = s * u, pz = z + PORCH + 0.35; shrub(b, px, pz, 0.04, 0.27, random, 44); for (let k = 0; k < 3; k++) { const q = random() * 6.28, h = 0.26 + random() * 0.1, fx = px + Math.cos(q) * 0.13, fz = pz + Math.sin(q) * 0.13, c = rgb([0xd8443c, 0xf0b83a, 0xe88fb0, 0xffffff][Math.floor(random() * 4)]); b.lathe(fx, fz, [[0.01, h - 0.03], [0.05, h], [0.035, h + 0.03]], 6, SURFACE.plain, c); } }
   const jar = right - left > x * 2 + 3 && Math.abs(right) > Math.abs(left) ? x + 0.7 : -x - 0.7; b.lathe(jar, z - 1, [[0.2, 0], [0.38, 0.25], [0.42, 0.5], [0.3, 0.78], [0.33, 0.84], [0.28, 0.84]], 16, SURFACE.plaster, rgb(0x8a5238)); b.lathe(jar, z - 1, [[0.33, 0.85], [0.3, 0.9], [0.05, 0.92]], 16, SURFACE.wood, rgb(0xb98d5c));

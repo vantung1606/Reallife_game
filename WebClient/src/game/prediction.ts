@@ -28,6 +28,8 @@ export class Prediction {
     if (off > 0.02) this.corrections++;
     this.px -= dx; this.pz -= dz; if (off < 4) { this.ex += dx; this.ez += dz; }
   }
+  /** The next input number, for inputs that are not steps. */
+  number() { return ++this.seq; }
   /** Position to draw: between the last two steps, with corrections spread over several frames. */
   get view() { const t = this.acc / STEP; return { x: this.px + (this.x - this.px) * t + this.ex, z: this.pz + (this.z - this.pz) * t + this.ez }; }
 }

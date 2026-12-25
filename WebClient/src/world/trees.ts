@@ -97,15 +97,19 @@ const frondPicture = () => canvas(512, g => {
   g.strokeStyle = '#8b8a55'; g.lineWidth = 6; g.beginPath(); g.moveTo(256, 512); g.lineTo(256, 20); g.stroke();
 });
 
+/** Metres from the eye to what the player looks at. Leaves in between, in the middle of the view, dissolve. */
+export const seeThrough = { value: 0 };
 /** Leaves glow when the sun is behind them, sway in the wind, and differ a little from tree to tree. */
 function leafMaterial(map: CanvasTexture, time: IUniform<number>): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ map, alphaTest: 0.36, alphaToCoverage: true, side: DoubleSide, vertexColors: true, roughness: 0.62, envMapIntensity: 0.55 });
   m.onBeforeCompile = s => {
-    lampLit(s); s.uniforms.time = time;
+    lampLit(s); s.uniforms.time = time; s.uniforms.seeThrough = seeThrough;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float time;')
       .replace('#include <color_vertex>', '#include <color_vertex>\n{ float k = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453); vColor.rgb *= mix(vec3(0.86, 0.92, 0.84), vec3(1.16, 1.06, 0.92), k); }')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float k = instanceMatrix[3].x + instanceMatrix[3].z, high = max(0.0, position.y - 2.0); transformed.xz += vec2(sin(time * 0.9 + k), cos(time * 0.7 + k)) * 0.012 * high; transformed += vec3(sin(time * 2.6 + k + position.x * 3.1), sin(time * 3.1 + position.z * 2.7), cos(time * 2.3 + position.y * 3.0)) * 0.014 * uv.y; }');
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal; float faceDirection = 1.0;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float seeThrough;')
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n{ float near = seeThrough + 1.0 - abs(vViewPosition.z), aside = length(vViewPosition.xy) / max(0.1, abs(vViewPosition.z)); float gone = smoothstep(0.0, 2.0, near) * (1.0 - smoothstep(0.28, 0.6, aside)); if (seeThrough > 0.0 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) < gone * 1.05) discard; }')
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal; float faceDirection = 1.0;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.06; reflectedLight.indirectSpecular *= 0.05;\n#if NUM_DIR_LIGHTS > 0\n{ vec3 L = directionalLights[0].direction; float through = max(0.0, 0.35 - dot(normal, L)) * 0.32 + pow(max(0.0, dot(normalize(-vViewPosition), L)), 5.0) * 0.55; reflectedLight.directDiffuse += material.diffuseContribution * vec3(1.15, 1.2, 0.45) * directionalLights[0].color * through * 0.31 * smoothstep(0.35, 0.95, vColor.g); }\n#endif');
   };
   return m;

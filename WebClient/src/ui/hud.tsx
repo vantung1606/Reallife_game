@@ -9,6 +9,7 @@ import { HomeCard, Phone, type AppName } from './phone';
 import { ParcelCard } from './property';
 import { QuestCard } from './quest';
 import { Conversation } from './talk';
+import { Dashboard } from './drive';
 import { Activity, Energy } from './work';
 
 export function Hud({ game, api, me, items, arrived, onItems, onLeave }: { /** True right after the character was created. */ arrived: boolean; game: Game; api: Api; me: CharacterDetail; items: string[]; onItems: (i: string[]) => void; onLeave: () => void }) {
@@ -17,12 +18,13 @@ export function Hud({ game, api, me, items, arrived, onItems, onLeave }: { /** T
   const guide = (t: Target | null) => { setTarget(t); game.guide(t?.position ?? null); };
   useEffect(() => { void refresh(); let gone = false;
     // A lost answer would leave a newcomer without a welcome, so ask again until it arrives.
-    const askHome = (pause: number) => { api.home(id).then(h => { setHome(h); game.home = h?.parcelId ?? null; }, () => { if (!gone) setTimeout(() => { if (!gone) askHome(Math.min(pause * 2, 30000)); }, pause); }); }; askHome(1500); let built = 0; const off = [game.on('quest', setQuest), game.on('reward', setReward), game.on('homes', () => setHomes(++built)), game.on('open', w => { if (w === 'wardrobe') setWardrobe(true); }), game.on('place', setPlace), game.on('clock', setClock), game.on('online', setOnline), game.on('money', refresh), game.on('target', p => setTarget({ label: p.label, position: p })), game.on('state', setState), game.on('parcel', l => setParcel(l.parcelId)), game.on('key', c => { if (c === 'Enter') document.querySelector<HTMLInputElement>('.chat input')?.focus(); else if (c === 'KeyE') game.use(); else if (c === 'KeyT') game.greet(); else if (c === 'KeyP') phone('home'); else if (c === 'KeyM' || c === 'KeyF') setApp(q => (q === 'map' ? null : 'map')); else if (c === 'KeyO') setWardrobe(w => !w); else if (c === 'Escape') { setApp(null); setWardrobe(false); setParcel(null); game.ask('bye'); } else if (/^Digit[1-6]$/.test(c)) game.playEmote(EMOTES[+c.slice(5) - 1][0]); })]; return () => { gone = true; off.forEach(f => f()); }; }, []);
+    const askHome = (pause: number) => { api.home(id).then(h => { setHome(h); game.home = h?.parcelId ?? null; }, () => { if (!gone) setTimeout(() => { if (!gone) askHome(Math.min(pause * 2, 30000)); }, pause); }); }; askHome(1500); let built = 0; const off = [game.on('quest', setQuest), game.on('reward', setReward), game.on('homes', () => setHomes(++built)), game.on('open', w => { if (w === 'wardrobe') setWardrobe(true); }), game.on('place', setPlace), game.on('clock', setClock), game.on('online', setOnline), game.on('money', refresh), game.on('target', p => setTarget({ label: p.label, position: p })), game.on('state', setState), game.on('parcel', l => setParcel(l.parcelId)), game.on('key', c => { if (c === 'Enter') document.querySelector<HTMLInputElement>('.chat input')?.focus(); else if (c === 'KeyE') game.use(); else if (c === 'KeyT') game.greet(); else if (c === 'KeyP') phone('home'); else if (c === 'KeyM' || c === 'KeyF') setApp(q => (q === 'map' ? null : 'map')); else if (c === 'KeyO') setWardrobe(w => !w); else if (c === 'Escape') { setApp(null); setWardrobe(false); setParcel(null); game.ask('bye'); } else if (/^Digit[1-6]$/.test(c) && !game.car) game.playEmote(EMOTES[+c.slice(5) - 1][0]); })]; return () => { gone = true; off.forEach(f => f()); }; }, []);
   useEffect(() => { if (app && app !== 'home') game.saw(app); }, [app, quest?.mission, quest?.step]); useEffect(() => { if (parcel) game.saw('parcel'); }, [parcel, quest?.mission, quest?.step]);
   useEffect(() => { if (!reward) return; const t = setTimeout(() => setReward(null), 6000); return () => clearTimeout(t); }, [reward]);
   // The guide shows the way, and takes only its own sign down again.
   const shown = useRef(''), way = quest?.target; useEffect(() => { if (way) { shown.current = way.label; guide({ label: way.label, position: way }); } else if (shown.current) { setTarget(t => { if (t?.label === shown.current) { game.guide(null); return null; } return t; }); shown.current = ''; } }, [way?.x, way?.z, quest?.step, quest?.mission]);
-  return <div class="hud">
+  const [seated, setSeated] = useState(false); useEffect(() => { api.garage(id).then(g => { game.parked = g.car?.position ?? null; }, () => {}); return game.on('car', c => setSeated(!!c)); }, []);
+  return <div class={seated ? 'hud driving' : 'hud'}>
     <header class="who"><b>{me.character.name}</b><span><time>{clock}</time> {place || 'NOVA CITY'}</span><Energy game={game} /></header>
     <Conversation game={game} />
     <Activity game={game} api={api} id={id} />
@@ -32,7 +34,7 @@ export function Hud({ game, api, me, items, arrived, onItems, onLeave }: { /** T
     {app && <Phone game={game} api={api} me={me} app={app} clock={clock} wallet={wallet} quest={quest} home={home} target={target} onApp={setApp} onClose={() => setApp(null)} onGuide={guide} onParcel={setParcel} onChange={refresh} onWardrobe={() => { setApp(null); setWardrobe(true); }} onLeave={onLeave} />}
     {wardrobe && <Wardrobe game={game} api={api} id={id} items={items} onSave={async i => { await api.wear(id, 'Mặc hằng ngày', i); onItems(i); await game.wear(api, id, { gender: me.character.displayGender, appearance: me.appearance, items: i }); }} />}
     {parcel && <ParcelCard key={parcel} home={parcel === home?.parcelId} api={api} id={parcel} me={me} balance={wallet?.balance ?? 0} onGuide={p => guide({ label: p.placeName ?? p.address.split(',')[0], position: p.position })} onChange={refresh} onClose={() => setParcel(null)} />}
-    <Chat game={game} />
+    <Chat game={game} /><Dashboard game={game} />
     <div class="emotes" aria-label="Cử chỉ">{EMOTES.map(([k, n], i) => <button key={k} onClick={() => game.playEmote(k)}><kbd>{i + 1}</kbd>{n}</button>)}</div>
     {welcome && home && <section class="arrival" aria-label="Chào mừng"><h2>Đây là nhà của bạn, {me.character.name.split(' ').pop()}</h2><p>Bạn vừa nhận một mảnh đất nhỏ và một căn nhà đơn sơ. Trong ví có {wallet ? money(wallet.balance) : '…'}, đủ cho vài ngày đầu. Phần còn lại là do bạn làm nên.</p><HomeCard home={home} /><button class="primary" onClick={() => setWelcome(false)}>Bắt đầu</button></section>}
     {quest && !(welcome && home) && <QuestCard game={game} quest={quest} />}
