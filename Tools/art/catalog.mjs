@@ -30,6 +30,20 @@ export const MORPHS = {
   'face.jaw_width': [[['chin/chin-bones-decr', 1], ['chin/chin-width-decr', 0.5]], [['chin/chin-bones-incr', 1], ['chin/chin-width-incr', 0.5]]],
   'face.cheekbones': [lr('cheek/*-cheek-bones-decr'), lr('cheek/*-cheek-bones-incr')],
   'face.ear_size': [lr('ears/*-ear-scale-decr'), lr('ears/*-ear-scale-incr')],
+  'face.eyelid': [[...lr('eyes/*-eye-eyefold-down'), ...lr('eyes/*-eye-epicanthus-in', 0.6)], [...lr('eyes/*-eye-eyefold-up'), ...lr('eyes/*-eye-epicanthus-out', 0.6)]],
+  'face.eye_height': [lr('eyes/*-eye-height2-decr'), lr('eyes/*-eye-height2-incr')],
+  'face.brow_angle': [[['eyebrows/eyebrows-angle-down', 1]], [['eyebrows/eyebrows-angle-up', 1]]],
+  'face.nose_bridge': [[['nose/nose-hump-decr', 0.6], ['nose/nose-greek-decr', 0.8]], [['nose/nose-hump-incr', 0.6], ['nose/nose-greek-incr', 0.8]]],
+  'face.nose_tip': [[['nose/nose-point-down', 1]], [['nose/nose-point-up', 1]]],
+  'face.nostrils': [[['nose/nose-flaring-decr', 1]], [['nose/nose-flaring-incr', 1]]],
+  'face.mouth_corner': [[['mouth/mouth-angles-down', 1]], [['mouth/mouth-angles-up', 1]]],
+  'face.cheeks': [lr('cheek/*-cheek-volume-decr'), lr('cheek/*-cheek-volume-incr')],
+  'face.chin_height': [[['chin/chin-height-decr', 1]], [['chin/chin-height-incr', 1]]],
+  'body.neck_ratio': [[['measure/measure-neck-circ-decr', 1]], [['measure/measure-neck-circ-incr', 1]]],
+  'body.hand_ratio': [lr('armslegs/*-hand-scale-decr'), lr('armslegs/*-hand-scale-incr')],
+  'body.upperarm_ratio': [[['measure/measure-upperarm-circ-decr', 1]], [['measure/measure-upperarm-circ-incr', 1]]],
+  'body.thigh_ratio': [[['measure/measure-thigh-circ-decr', 1]], [['measure/measure-thigh-circ-incr', 1]]],
+  'body.calf_ratio': [[['measure/measure-calf-circ-decr', 1]], [['measure/measure-calf-circ-incr', 1]]],
   'body.shoulder_ratio': [[['measure/measure-shoulder-dist-decr', 1]], [['measure/measure-shoulder-dist-incr', 1]]],
   'body.chest_ratio': [[['measure/measure-bust-circ-decr', 1]], [['measure/measure-bust-circ-incr', 1]]],
   'body.waist_ratio': [[['measure/measure-waist-circ-decr', 1]], [['measure/measure-waist-circ-incr', 1]]],
@@ -37,8 +51,19 @@ export const MORPHS = {
   'body.arm_ratio': [[['measure/measure-upperarm-length-decr', 1], ['measure/measure-lowerarm-length-decr', 1]], [['measure/measure-upperarm-length-incr', 1], ['measure/measure-lowerarm-length-incr', 1]]],
   'body.leg_ratio': [[['measure/measure-upperleg-height-decr', 1], ['measure/measure-lowerleg-height-decr', 1]], [['measure/measure-upperleg-height-incr', 1], ['measure/measure-lowerleg-height-incr', 1]]]
 };
+/** Facial movements, applied on top of the shaped face while the game runs. */
+const both = (f, w = 1) => [[f.replace('*', 'left'), w], [f.replace('*', 'right'), w]];
+export const EXPRESSIONS = {
+  blinkL: [['eye-left-closure', 1]], blinkR: [['eye-right-closure', 1]], wide: both('eye-*-opened-up'), squint: both('eye-*-slit'),
+  browUp: both('eyebrows-*-up'), browDown: both('eyebrows-*-down'), browSad: both('eyebrows-*-inner-up'),
+  smile: [['mouth-corner-puller', 1]], frown: [['mouth-depression', 1]], open: [['mouth-open', 1]], pucker: [['mouth-pursing', 1]], press: [['mouth-compression', 1]], teeth: [['mouth-parling', 1]], sneer: both('nose-*-elevation')
+};
+/** Game name, source clip, whether it loops, and how much bent knees are straightened. */
 export const CLIPS = [
-  ['idle', 'idle-subtle', true], ['idle2', 'idle-a', true], ['walk', 'walk', true], ['walkF', 'walk-female', true], ['jog', 'jog', true], ['sprint', 'sprint', true], ['back', 'walk-backwards', true],
-  ['jump', 'jump-air', true], ['land', 'jump-land', false], ['wave', 'greeting', false], ['talk', 'idle-talking', true], ['phone', 'idle-talkingphone', true], ['clap', 'clapping', true],
-  ['dance', 'dance-simple', true], ['nod', 'yes', false], ['sitDown', 'sitting-enter', false], ['sit', 'sitting-idle', true], ['standUp', 'sitting-exit', false], ['eat', 'consume', false], ['fix', 'fixing-kneeling', true]
+  ['idle', 'idle-subtle', true, 0.72], ['idle2', 'idle-a', true, 0.72], ['walk', 'walk', true, 0.18], ['walkF', 'walk-female', true, 0.18], ['jog', 'jog', true], ['sprint', 'sprint', true], ['back', 'walk-backwards', true],
+  ['jump', 'jump-air', true], ['land', 'jump-land', false], ['wave', 'greeting', false, 0.72], ['talk', 'idle-talking', true, 0.72], ['phone', 'idle-talkingphone', true, 0.72], ['clap', 'clapping', true, 0.72],
+  ['dance', 'dance-simple', true], ['nod', 'yes', false, 0.72], ['sitDown', 'sitting-enter', false], ['sit', 'sitting-idle', true], ['standUp', 'sitting-exit', false], ['eat', 'consume', false], ['fix', 'fixing-kneeling', true],
+  ['stroll', 'walk-relaxed', true, 0.18], ['happyWalk', 'walk-happy', true], ['formalWalk', 'walk-formal', true, 0.18], ['jogF', 'run-female', true], ['turnLeft', 'turn-left-90', false], ['turnRight', 'turn-right-90', false],
+  ['listen', 'idle-listening', true, 0.72], ['arms', 'idle-foldarms', true, 0.72], ['texting', 'texting-walk', true, 0.18], ['carry', 'walk-carry', true, 0.18], ['pickUp', 'pick-up', false], ['takeUp', 'pickup-table', false], ['use', 'interact', false, 0.72], ['openDoor', 'open-door', false, 0.72], ['knock', 'knock', false, 0.72],
+  ['sitTalk', 'sitting-talking', true], ['write', 'sitting-writing', true], ['drive', 'driving', true], ['sleep', 'sleeping', true], ['getUp', 'laytoidle', false], ['cheer', 'cheer-two-arms', false, 0.72], ['refuse', 'reject', false, 0.72], ['confused', 'confused', false, 0.72], ['angry', 'angry', true, 0.72], ['tired', 'tired-hunched', true], ['groundSit', 'sit-ground-idle', true]
 ];

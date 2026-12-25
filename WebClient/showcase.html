@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>REALM: xem nhân vật</title>
+<style>
+  :root { --ink: #17272b; --paper: #f3f1ea; --line: #c9cbc3; --mark: #b4471f; font: 15px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+  * { box-sizing: border-box; } body { margin: 0; overflow: hidden; background: #a9b4b5; } canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  aside { position: fixed; left: 0; top: 0; bottom: 0; width: 264px; overflow: auto; padding: 18px 18px 28px; background: var(--paper); border-right: 1px solid var(--line); }
+  h1 { font-size: 19px; margin: 0 0 2px; } p { margin: 0 0 14px; font-size: 13px; } fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 10px 0 12px; } legend { float: left; width: 100%; font-weight: 600; font-size: 13px; padding: 0 0 6px; }
+  .row { clear: both; display: flex; flex-wrap: wrap; gap: 6px; } button { font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: inherit; cursor: pointer; } button:hover { border-color: var(--ink); } button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; } button:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+  body.bare aside { display: none; } @media (max-width: 700px) { aside { top: auto; right: 0; width: auto; height: 38vh; border: 0; border-top: 1px solid var(--line); } }
+</style></head><body><canvas></canvas><aside><h1>Xem nhân vật</h1><p id="stats">Đang tải…</p><div id="panel"></div></aside><script type="module" src="/src/showcase/showcase.ts"></script></body></html>

@@ -1,12 +1,18 @@
-import { AnimationAction, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LoopOnce, LoopRepeat, Material, Matrix4, MeshStandardMaterial, type MeshStandardMaterialParameters, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three';
-import { boneName, type CharacterPack, type GarmentData, type MeshData } from './pack';
+import { Euler, Quaternion, AnimationAction, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LoopOnce, LoopRepeat, Material, Matrix4, MeshStandardMaterial, type MeshStandardMaterialParameters, Skeleton, SkinnedMesh, Sphere, Vector3 } from 'three';
+import { boneName, type CharacterPack, type MeshData } from './pack';
 import { fitGarment, shapeBody, smoothNormals, type Appearance, type Gender } from './shape';
 import { underLamps } from '../world/night';
+import { Face, type Mood } from './face';
+import { clothMaterial, eyeMaterial, hairMaterial, skinMaterial } from './materials';
+import { refine, strandDirections, type Surface } from './refine';
 import { paintSkin, sharedTexture } from './skin';
 
 export interface CharacterLook { gender: Gender; appearance: Appearance; items: string[] }
 interface Part { mesh: SkinnedMesh; indices: BufferAttribute[]; near: boolean }
 const lit = (p: MeshStandardMaterialParameters) => underLamps(new MeshStandardMaterial(p));
+/** Eye colours by how much light the iris reflects: near black, dark brown, brown, hazel, green, blue. */
+const IRIS = ['#24140d', '#40261a', '#653f22', '#86662f', '#65744a', '#6789a3'];
+const irisColor = (value: number) => { const at = Math.min(0.999, Math.max(0, value)) * (IRIS.length - 1), i = Math.floor(at); return new Color(IRIS[i]).lerp(new Color(IRIS[i + 1]), at - i); };
 const UNDERWEAR = { top: 'top_sport_f', bottom: 'bottom_shorts_f' };
 
 /** One animated person. The mesh is shaped once on the CPU, so many characters cost no per-frame morphing. */
@@ -19,13 +25,15 @@ export class Character {
   private current = '';
   private lod = -1;
   private hip: [number, number, number] = [0, 1, 0];
-  private build = 0;
+  private build = 0; private face: Face | null = null; private bones = new Map<string, Bone>(); private readonly posed = new Map<Bone, { rest: Quaternion; shown: Quaternion }>(); private breath = Math.random() * 6;
+  /** Direction of something worth looking at, relative to the body; null looks straight ahead. */ look: { yaw: number; pitch: number } | null = null; private readonly turn = { yaw: 0, pitch: 0 };
 
   constructor(private readonly pack: CharacterPack, private readonly detail: 'high' | 'low' = 'low') {}
 
   async setLook(look: CharacterLook): Promise<void> {
     const build = ++this.build, a = look.appearance, { pack } = this;
-    const skin = await paintSkin(pack, look.gender, a, this.detail === 'high' ? 2048 : 512);
+    const hairColor = new Color().setHSL((a['hair.color_hue'] ?? 25) / 360, 0.4, 0.0035 + (a['hair.color_value'] ?? 0.15) ** 1.7 * 0.42).lerp(new Color('#97928c'), Math.min(0.85, Math.max(0, (a['skin.ageing'] ?? 0) - 0.55) * 2.2)), style = Math.round(a['hair.style'] ?? 0), covered = look.items.some(i => pack.info.clothes.find(c => c.code === i)?.slot === 'hat'), hair = style < pack.info.hair.length && !covered ? pack.garment(`hair_${pack.info.hair[style]}`) : undefined;
+    const skin = await paintSkin(pack, look.gender, a, this.detail === 'high' ? 2048 : 512, hair?.scalp ? { scalp: hair.scalp, color: `#${hairColor.getHexString()}` } : undefined);
     if (build !== this.build) { skin.dispose(); return; }   // a newer look replaced this one while loading
     const { positions, scale } = shapeBody(pack, look.gender, a);
     const items = look.items.filter(i => pack.garment(i)), slots = new Map(pack.info.clothes.map(c => [c.code, c.slot]));
@@ -39,8 +47,7 @@ export class Character {
     const brows = pack.garment(look.gender === 'male' ? 'brows_male' : 'brows')!, browPositions = fitGarment(brows, positions), thickness = 1 + (a['face.brow_thickness'] ?? 0) * 0.45;
     let browMean = 0; for (let i = 1; i < browPositions.length; i += 3) browMean += browPositions[i] / (browPositions.length / 3);
     for (let i = 1; i < browPositions.length; i += 3) browPositions[i] = browMean + (browPositions[i] - browMean) * thickness;
-    const style = Math.round(a['hair.style'] ?? 0), hair = style < pack.info.hair.length && !items.some(i => slots.get(i) === 'hat') ? pack.garment(`hair_${pack.info.hair[style]}`) : undefined;
-    const small = (['eyes', 'lashes'] as const).map(k => ({ garment: pack.garment(k)!, positions: fitGarment(pack.garment(k)!, positions), key: k }));
+    const small = (['eyes', 'lashes', 'teeth', 'tongue'] as const).map(k => ({ garment: pack.garment(k)!, positions: fitGarment(pack.garment(k)!, positions), key: k }));
     const hairPositions = hair && fitGarment(hair, positions);
 
     place(positions); fitted.forEach(f => place(f.positions)); place(browPositions); small.forEach(s => place(s.positions)); if (hairPositions) place(hairPositions);
@@ -62,30 +69,43 @@ export class Character {
       for (let pass = 0; pass < 2; pass++) { const covered = pass ? new Set([...hidden, ...near]) : hidden; for (let i = 0; i < lods[0].length; i += 3) { const t = [source[lods[0][i]], source[lods[0][i + 1]], source[lods[0][i + 2]]]; if (t.some(v => covered.has(v))) for (const v of t) if (!hidden.has(v)) near.add(v); } }
       for (const v of near) for (let k = 0; k < 3; k++) positions[v * 3 + k] -= n[v * 3 + k] * 0.006;
     }
-    const add = (data: MeshData, p: Float32Array, material: Material, near = false, skip?: Set<number>) => {
+    const headBone = pack.info.bones.findIndex(b => b.name === 'head');
+    const high = this.detail === 'high', face = new Face(pack, scale), finish = high ? 'fine' : 'plain';
+    const add = (data: MeshData, p: Float32Array, material: Material, near = false, skip?: Set<number>, round = false, strands = false) => {
       const count = data.source.length, position = new Float32Array(count * 3), normal = new Float32Array(count * 3), n = smoothNormals(p, data.source, data.lods[0]);
       data.source.forEach((v, i) => { for (let k = 0; k < 3; k++) { position[i * 3 + k] = p[v * 3 + k]; normal[i * 3 + k] = n[v * 3 + k]; } });
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(position, 3)); g.setAttribute('normal', new BufferAttribute(normal, 3)); g.setAttribute('uv', new BufferAttribute(data.uv, 2));
-      g.setAttribute('skinIndex', new BufferAttribute(data.joints, 4)); g.setAttribute('skinWeight', new BufferAttribute(data.weights, 4, true));
+      // Hair is made of separate strips; light must see them as one rounded volume.
+      if (strands) { const c = heads[headBone]; for (let i = 0; i < position.length; i += 3) { const x = position[i] - c.x, y = Math.max(0, position[i + 1] - c.y - 0.07), z = position[i + 2] - c.z - 0.01, l = Math.hypot(x, y, z) || 1, way = Math.sign(x * normal[i] + y * normal[i + 1] + z * normal[i + 2]) || 1; let sum = 0; [x, y, z].forEach((d, k) => { sum += (normal[i + k] = normal[i + k] * way * 0.35 + d / l) ** 2; }); sum = Math.sqrt(sum) || 1; for (let k = 0; k < 3; k++) normal[i + k] /= sum; } }
       const indices = data.lods.map(l => { if (!skip?.size) return new BufferAttribute(l, 1); const kept: number[] = []; for (let i = 0; i < l.length; i += 3) if (![0, 1, 2].every(k => skip.has(data.source[l[i + k]]))) kept.push(l[i], l[i + 1], l[i + 2]); return new BufferAttribute(Uint16Array.from(kept), 1); });
+      let surface: Surface = { position, normal, uv: data.uv, joints: data.joints, weights: data.weights, index: indices[0].array as Uint16Array | Uint32Array };
+      if (round && high) { surface = refine(surface); indices[0] = new BufferAttribute(surface.index, 1); }
+      const g = new BufferGeometry(); if (strands) g.setAttribute('strand', new BufferAttribute(strandDirections(surface), 3));
+      g.setAttribute('position', new BufferAttribute(surface.position, 3)); g.setAttribute('normal', new BufferAttribute(surface.normal, 3)); g.setAttribute('uv', new BufferAttribute(surface.uv, 2));
+      g.setAttribute('skinIndex', new BufferAttribute(surface.joints, 4)); g.setAttribute('skinWeight', new BufferAttribute(surface.weights, 4, true));
       g.setIndex(indices[0]);
       const mesh = new SkinnedMesh(g, material); mesh.bind(skeleton, new Matrix4()); mesh.castShadow = !near; mesh.receiveShadow = true;
       mesh.boundingSphere = new Sphere(new Vector3(0, this.height / 2, 0), this.height);   // fixed bound: avoids per-frame skinning on the CPU
-      this.object.add(mesh); this.parts.push({ mesh, indices, near });
+      this.object.add(mesh); this.parts.push({ mesh, indices, near }); return g;
     };
-    add(pack.body, positions, lit({ map: skin, roughness: 0.62 }), false, hidden);
-    for (const f of fitted) add(f.garment, f.positions, this.cloth(f.garment), false, f === shoes ? tucked : undefined);
-    const hairColor = new Color().setHSL((a['hair.color_hue'] ?? 25) / 360, 0.45, 0.18 + (a['hair.color_value'] ?? 0.15) * 0.75);
-    if (hair && hairPositions) add(hair, hairPositions, lit({ map: sharedTexture(hair.map), color: hairColor.clone().multiplyScalar(1.5), roughness: 0.55, alphaTest: 0.35, side: DoubleSide }));
-    add(small[0].garment, small[0].positions, lit({ map: sharedTexture('eyes'), roughness: 0.12 }), true);
-    add(small[1].garment, small[1].positions, lit({ map: sharedTexture('lashes'), transparent: true, depthWrite: false, side: DoubleSide }), true);
-    add(brows, browPositions, lit({ map: sharedTexture(brows.map), color: hairColor, transparent: true, depthWrite: false, side: DoubleSide }), true);
+    const moves = (key: string, data: MeshData, g: BufferGeometry) => face.attach(key, data, g.getAttribute('position') as BufferAttribute, g.getAttribute('normal') as BufferAttribute);
+    const age = a['skin.ageing'] ?? 0, relief = `relief_${look.gender === 'male' ? 'male' : 'female'}_${age > 0.75 ? 'old' : age > 0.25 ? 'middleage' : 'young'}`;
+    moves('body', pack.body, add(pack.body, positions, skinMaterial(skin, relief, finish), false, hidden));
+    for (const f of fitted) add(f.garment, f.positions, clothMaterial(f.garment.map, f.garment.normalMap, slots.get(f.code) === 'footwear' ? 'leather' : 'cloth', finish), false, f === shoes ? tucked : undefined, true);
+    if (hair && hairPositions) { add(hair, hairPositions, hairMaterial(hair.map, hairColor, hair.mean, false), false, undefined, true, true); add(hair, hairPositions, hairMaterial(hair.map, hairColor, hair.mean, true), true, undefined, true, true); }
+    add(small[0].garment, small[0].positions, eyeMaterial(irisColor(a['eyes.color'] ?? 0.3)), true);
+    moves('lashes', small[1].garment, add(small[1].garment, small[1].positions, lit({ map: sharedTexture('lashes'), color: '#3a3230', transparent: true, depthWrite: false, side: DoubleSide }), true));
+    for (const part of small.slice(2)) moves(part.key, part.garment, add(part.garment, part.positions, lit({ map: sharedTexture(part.key), color: part.key === 'teeth' ? '#e6dccb' : '#a08a88', roughness: 0.38, envMapIntensity: 0.25 }), true));
+    moves(brows.map, brows, add(brows, browPositions, lit({ map: sharedTexture(brows.map), color: hairColor.clone().lerp(new Color('#3a2a20'), 0.45), transparent: true, depthWrite: false, side: DoubleSide }), true));
+    const mood = this.mood; this.face = face; face.mood = mood; this.bones = new Map(bones.map(b => [b.name, b])); this.posed.clear();
     this.mixer = new AnimationMixer(this.object);
     const resume = this.current || 'idle'; this.current = ''; this.play(resume, 0); this.lod = -1; this.setLod(0);
   }
 
-  private cloth(g: GarmentData) { return lit({ map: sharedTexture(g.map), normalMap: g.normalMap ? sharedTexture(g.normalMap, false) : null, roughness: 0.85, side: DoubleSide }); }
+  private feeling: Mood = 'calm';
+  get mood() { return this.feeling; }
+  set mood(m: Mood) { this.feeling = m; if (this.face) this.face.mood = m; }
+  /** Moves the face at once instead of over a few frames. */
+  settleFace() { this.face?.settle(); }
 
   /** Cross-fades to an animation. Repeating the current one does nothing. */
   play(name: string, fade = 0.22): void {
@@ -101,7 +121,21 @@ export class Character {
   /** Matches foot speed to ground speed. */
   setRate(rate: number) { const a = this.actions.get(this.current); if (a) a.timeScale = rate; }
   duration(name: string) { return this.pack.info.clips.find(c => c.name === name)?.duration ?? 0; }
-  update(dt: number) { this.mixer?.update(dt); }
+  update(dt: number) { this.mixer?.update(dt); if (this.lod === 0) this.live(dt); }
+  private static readonly step = new Quaternion(); private static readonly angles = new Euler();
+  /** Adds a small rotation on top of the animation, which may not rewrite a bone that did not change. */
+  private lean(name: string, x: number, y: number, z = 0) {
+    const b = this.bones.get(name); if (!b) return; let p = this.posed.get(b); if (!p) this.posed.set(b, p = { rest: b.quaternion.clone(), shown: b.quaternion.clone() });
+    if (!b.quaternion.equals(p.shown)) p.rest.copy(b.quaternion); b.quaternion.copy(p.rest).multiply(Character.step.setFromEuler(Character.angles.set(x, y, z))); p.shown.copy(b.quaternion);
+  }
+  /** What a body does without being asked: breathing, blinking, glancing, turning the head towards someone. */
+  private live(dt: number) {
+    const f = this.face; if (!f) return; const asleep = this.current === 'sleep', effort = /sprint|jog/.test(this.current) ? 2.2 : 1, still = Math.min(1, dt * 4); this.breath += dt * effort * (asleep ? 1.1 : 1.6);
+    f.mood = asleep ? 'asleep' : this.feeling === 'calm' && this.current === 'sprint' ? 'focused' : this.feeling; f.talking = /talk|phone|sitTalk/i.test(this.current); f.update(dt);
+    const w = this.look ?? { yaw: 0, pitch: 0 }, reach = Math.abs(w.yaw) > 1.9 ? 0 : 1; this.turn.yaw += (Math.max(-1.05, Math.min(1.05, w.yaw)) * reach - this.turn.yaw) * still; this.turn.pitch += (Math.max(-0.45, Math.min(0.45, w.pitch)) * reach - this.turn.pitch) * still;
+    const air = Math.sin(this.breath) * 0.012 * effort, { yaw, pitch } = this.turn; this.lean('spine02', -air, yaw * 0.08); this.lean('neck01', air * 0.6 + pitch * 0.3, yaw * 0.32); this.lean('head', pitch * 0.45 + Math.sin(this.breath * 0.31) * 0.012, yaw * 0.42 + Math.sin(this.breath * 0.23) * 0.02, Math.sin(this.breath * 0.17) * 0.012);
+    for (const s of ['L', 'R']) this.lean(`eye_${s}`, f.gaze.y + pitch * 0.2, f.gaze.x + yaw * 0.15);
+  }
 
   setLod(level: number) {
     if (level === this.lod) return;

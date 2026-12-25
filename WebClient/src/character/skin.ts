@@ -18,7 +18,7 @@ function region(pack: CharacterPack, inside: (x: number, y: number, z: number) =
   return out;
 }
 
-export async function paintSkin(pack: CharacterPack, gender: Gender, a: Appearance, size: number): Promise<CanvasTexture> {
+export async function paintSkin(pack: CharacterPack, gender: Gender, a: Appearance, size: number, hair?: { scalp: Uint16Array; color: string }): Promise<CanvasTexture> {
   const g = gender === 'male' ? 'male' : 'female', tone = a['skin.tone'] ?? 0.4, age = a['skin.ageing'] ?? 0;
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
   const c = canvas.getContext('2d')!;
@@ -34,6 +34,13 @@ export async function paintSkin(pack: CharacterPack, gender: Gender, a: Appearan
   if (Math.abs(under) > 0.02) { c.globalAlpha = Math.abs(under) * 0.16; c.globalCompositeOperation = 'soft-light'; c.fillStyle = under > 0 ? '#ff9a3c' : '#ff5c9a'; c.fillRect(0, 0, size, size); c.globalCompositeOperation = 'source-over'; }
   let seed = 7; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const speckle = (points: [number, number][], count: number, spread: number, draw: (x: number, y: number) => void) => { if (points.length) for (let i = 0; i < count; i++) { const [u, v] = points[Math.floor(random() * points.length)]; draw((u + (random() - 0.5) * spread) * size, (v + (random() - 0.5) * spread) * size); } };
+  // Under the hair the scalp takes the hair's colour, fading out at the hairline, so hair does not look like a cap.
+  if (hair) {
+    const covered = new Set(hair.scalp), small = document.createElement('canvas'), n = small.width = small.height = 256, s = small.getContext('2d')!, { source, uv, lods } = pack.body, index = lods[0]; s.fillStyle = hair.color;
+    for (let i = 0; i < index.length; i += 3) { const t = [index[i], index[i + 1], index[i + 2]], inside = t.filter(v => covered.has(source[v])).length; if (!inside) continue; s.globalAlpha = inside / 3; s.beginPath(); for (const v of t) s.lineTo(uv[v * 2] * n, (1 - uv[v * 2 + 1]) * n); s.fill(); }
+    // Enlarging a small picture softens the edge of the hairline.
+    c.globalAlpha = 0.8; c.imageSmoothingQuality = 'high'; c.drawImage(small, 0, 0, size, size);
+  }
   const freckles = a['skin.freckles'] ?? 0;
   if (freckles > 0.02) { c.fillStyle = '#7a4526'; speckle(region(pack, (x, y, z) => y > 7.0 && y < 7.45 && Math.abs(x) < 0.55 && z > 0.9), freckles * 260, 0.012, (x, y) => { c.globalAlpha = 0.12 + random() * 0.25; c.beginPath(); c.arc(x, y, size * (0.0004 + random() * 0.0006), 0, 7); c.fill(); }); }
   const beard = (level: number, points: [number, number][]) => {
@@ -45,8 +52,8 @@ export async function paintSkin(pack: CharacterPack, gender: Gender, a: Appearan
     speckle(points, [0, 5000, 14000, 26000][Math.min(3, level)] * count, 0.014, (x, y) => { c.globalAlpha = 0.1 + level * 0.07; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (random() - 0.5) * size / 600, y + size / (level > 1 ? 600 : 1400)); c.stroke(); });
   };
   if (g === 'male') {
-    beard(Math.round(a['hair.beard_style'] ?? 0), region(pack, (x, y, z) => z > 0.2 && y > 6.12 && ((y < 6.7 && Math.abs(x) < 0.7) || (Math.abs(x) > 0.42 && y < 6.75 + (Math.abs(x) - 0.42) * 0.7 && Math.abs(x) < 0.8))));
-    beard(Math.round(a['hair.moustache_style'] ?? 0), region(pack, (x, y, z) => y > 7.0 && y < 7.1 && Math.abs(x) < 0.32 && z > 1.0));
+    beard(Math.round(a['hair.beard_style'] ?? 0), region(pack, (x, y, z) => { const side = Math.abs(x); return side < 0.86 && y > 6.35 && z > 1.05 - (y - 6.35) * 1.33 && (y < 6.72 + Math.max(0, side - 0.42) * 1.4 || (side > 0.4 && side < 0.58 && y < 7 && z > 1.1)); }));
+    beard(Math.round(a['hair.moustache_style'] ?? 0), region(pack, (x, y, z) => { const side = Math.abs(x); return z > 1.0 && y < 7.13 - side * 0.12 && side < 0.52 && y > (side < 0.34 ? 7.0 : 6.84); }));
   }
   c.globalAlpha = 1;
   const t = new CanvasTexture(canvas); t.colorSpace = SRGBColorSpace; t.anisotropy = 4;

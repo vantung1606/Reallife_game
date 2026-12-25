@@ -2,16 +2,16 @@ import { AnimationClip, QuaternionKeyframeTrack, VectorKeyframeTrack } from 'thr
 
 type View = [offset: number, length: number, type: string];
 interface MeshInfo { source: View; uv: View; lods: View[]; joints: View; weights: View }
-interface GarmentInfo extends MeshInfo { refs: View; bind: View; offsets: View; scale: Record<string, [number, number, number]>; hides: View; map: string; normalMap?: string | null }
+interface GarmentInfo extends MeshInfo { refs: View; bind: View; offsets: View; scale: Record<string, [number, number, number]>; hides: View; map: string; normalMap?: string | null; mean?: number; scalp?: View }
 interface MorphInfo { index: View; delta: View; scale: number }
 interface Manifest {
-  vertexCount: number; genders: Record<string, { base: View }>; morphs: Record<string, MorphInfo>;
+  vertexCount: number; genders: Record<string, { base: View }>; morphs: Record<string, MorphInfo>; expressions: Record<string, MorphInfo>;
   bones: { name: string; parent: number; head: number[]; tail: number[] }[]; body: MeshInfo; garments: Record<string, GarmentInfo>;
   clothes: { code: string; slot: string; name: string }[]; hair: string[];
   clips: { name: string; loop: boolean; duration: number; frames: number; rotations: View; hips: View }[];
 }
 export interface MeshData { source: Uint16Array; uv: Float32Array; lods: Uint16Array[]; joints: Uint8Array; weights: Uint8Array }
-export interface GarmentData extends MeshData { refs: Uint16Array; bind: Float32Array; offsets: Float32Array; scale: GarmentInfo['scale']; hides: Uint16Array; map: string; normalMap?: string | null }
+export interface GarmentData extends MeshData { refs: Uint16Array; bind: Float32Array; offsets: Float32Array; scale: GarmentInfo['scale']; hides: Uint16Array; map: string; normalMap?: string | null; mean: number; scalp: Uint16Array | null }
 
 const TYPES = { Float32Array, Uint16Array, Int16Array, Uint8Array } as const;
 export const boneName = (name: string) => name.replace(/[.-]/g, '_');
@@ -45,7 +45,7 @@ export class CharacterPack {
     const g = this.info.garments[code];
     if (!g) return undefined;
     let data = this.garments.get(code);
-    if (!data) this.garments.set(code, data = { ...this.mesh(g), refs: this.view(g.refs), bind: this.view(g.bind), offsets: this.view(g.offsets), scale: g.scale, hides: this.view(g.hides), map: g.map, normalMap: g.normalMap });
+    if (!data) this.garments.set(code, data = { ...this.mesh(g), refs: this.view(g.refs), bind: this.view(g.bind), offsets: this.view(g.offsets), scale: g.scale, hides: this.view(g.hides), map: g.map, normalMap: g.normalMap, mean: g.mean ?? 0.05, scalp: g.scalp ? this.view(g.scalp) : null });
     return data;
   }
 

@@ -1,6 +1,6 @@
 ﻿asset,source,license,format,triangles,texture,shader,size_mb,lod,status
 "Thân người, biến dạng, xương",MakeHuman (github.com/makehumancommunity/makehuman) base.obj và targets,CC0,pack.json + pack.bin,26756 / 8026 / 1872,"da 2048px, vẽ theo nhân vật",MeshStandardMaterial,7.5 (chung với đồ và động tác),3,final
-"22 món quần áo và giày, 10 kiểu tóc, mày, mi, da",MakeHuman system assets (files.makehumancommunity.org),CC0,pack.bin + webp,theo món,1024px (da 2048px),MeshStandardMaterial,5.9,3,final; đã xóa logo và nhuộm lại áo
+"22 món quần áo và giày, 10 kiểu tóc, mày, mi, răng, lưỡi, da",MakeHuman system assets (files.makehumancommunity.org),CC0,pack.bin + webp,theo món,1024px (da 2048px),MeshStandardMaterial,5.9,3,final; đã xóa logo và nhuộm lại áo
 20 động tác,Mesh2Motion (github.com/Mesh2Motion/mesh2motion-app),CC0,pack.bin,-,-,-,trong pack.bin,-,final
 14 bề mặt PBR,"ambientCG: Asphalt025C, PavingStones070, PavingStones128, Grass004, Bricks076C, Plaster001, Concrete034, RoofingTiles013A, Tiles074, WoodSiding008, Bark012, Ground037, Marble006, PaintedPlaster017",CC0,webp,-,"512px, màu + pháp tuyến + độ nhám",cityMaterial,1.8,mipmap,final
 "Công trình, đường, đèn, ghế, trạm xe buýt, cây",Tự viết: WebClient/src/world,của dự án,mã TypeScript,tối đa 130000 mỗi nhà khi ở gần,dùng 14 bề mặt trên; lá cây tự vẽ,cityMaterial,0,2,final

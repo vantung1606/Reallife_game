@@ -44,4 +44,4 @@ Cấu hình Docker và Nakama cũ vẫn nằm trong `Docker/`, `Tools/realm.ps1`
 
 ## Tài liệu
 
-[Kiến trúc](Documentation/Architecture.md) · [Client web](Documentation/Client.md) · [Database](Documentation/Database.md) · [API](Documentation/API.md) · [Bảo mật](Documentation/Security.md) · [Vận hành](Documentation/Operations.md) · [Tài nguyên và giấy phép](Documentation/Assets.csv)
+[Kiến trúc](Documentation/Architecture.md) · [Client web](Documentation/Client.md) · [Đồ họa](Documentation/Graphics.md) · [Database](Documentation/Database.md) · [API](Documentation/API.md) · [Bảo mật](Documentation/Security.md) · [Vận hành](Documentation/Operations.md) · [Tài nguyên và giấy phép](Documentation/Assets.csv)
