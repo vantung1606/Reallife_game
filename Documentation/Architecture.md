@@ -51,6 +51,12 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 - Ca làm nằm trong bộ nhớ server. Server kiểm tra người chơi đứng đúng chỗ và tự tính giờ từng việc. Tiền chỉ trả cho việc đã xong, một lần cho mỗi ca (mã ca là khóa chống lặp của sổ cái).
 - Rời phòng, mất mạng hay thoát game đều kết thúc ca và trả phần đã làm. Nếu tiến trình server bị tắt đột ngột, ca đang dở mất và không được trả.
 
+## Xây và sửa nhà
+
+- `HomePlan.cs` là luật của bản vẽ: đồ không chồng nhau, không chắn cửa hay cầu thang, phòng nào cũng đi tới được.
+- Mỗi lần bấm trả tiền gửi cả một tầng lên. `HomeWorks` khóa căn nhà, tính giá theo khác biệt với bản đang có, trừ tiền và ghi tất cả trong một transaction. Bán lại đồ theo tỷ lệ `ResalePercent`.
+- Nâng cấp chạy theo giờ thật và vẫn xong khi chủ nhà không chơi. Lúc xong, mọi người đang ở gần thấy nhà mới ngay. `Tools/dev.ps1 start -BuildSeconds 20` rút ngắn thời gian để thử.
+
 ## NPC
 
 - `npc_profiles.arrival` là thứ tự chuyển đến. Server lấy N người đầu (`Realm:Residents`, mặc định 1.000), nên ai cũng giữ tên, mặt và ký ức khi đổi N.

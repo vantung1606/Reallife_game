@@ -4,6 +4,7 @@ import { buildLot } from '../world/buildings';
 import { Builder } from '../world/builder';
 import { Grass } from '../world/grass';
 import { cityMaterial, SURFACE } from '../world/material';
+import { HOME_NAMES, HOME_SHAPES } from '../world/homes';
 import { nightLight } from '../world/night';
 import { lightSigns, signMesh } from '../world/signs';
 import { Sky } from '../world/sky';
@@ -13,7 +14,7 @@ import { treeModels } from '../world/trees';
 import { rgb, type Lot } from '../world/types';
 
 /** Name, width, depth and floors of each sample. */
-const STYLES: Record<string, [string, number, number, number]> = { cottage: ['Nhà khởi đầu', 11, 8, 1], house: ['Biệt thự', 22, 24, 2], shophouse: ['Nhà phố', 32, 18, 5], apartment: ['Chung cư', 40, 24, 9], tower: ['Cao ốc', 34, 34, 16], civic: ['Công sở', 46, 34, 3], school: ['Trường học', 40, 26, 3], hospital: ['Bệnh viện', 44, 28, 6], industrial: ['Nhà xưởng', 38, 26, 2], trees: ['Cây xanh', 34, 6, 3] };
+const STYLES: Record<string, [string, number, number, number]> = { cottage: ['Nhà người chơi', 9, 8, 1], house: ['Biệt thự', 22, 24, 2], shophouse: ['Nhà phố', 32, 18, 5], apartment: ['Chung cư', 40, 24, 9], tower: ['Cao ốc', 34, 34, 16], civic: ['Công sở', 46, 34, 3], school: ['Trường học', 40, 26, 3], hospital: ['Bệnh viện', 44, 28, 6], industrial: ['Nhà xưởng', 38, 26, 2], trees: ['Cây xanh', 34, 6, 3] };
 const VIEWS: Record<string, [string, number, number, number]> = { front: ['Chính diện', 0.5, 0.12, 1.25], street: ['Từ vỉa hè', 0.95, 0.02, 0.85], door: ['Cửa vào', 0.22, 0.04, 0.34], roof: ['Mái', 0.7, 0.75, 1.5], back: ['Phía sau', 3.6, 0.15, 1.3] }, HOURS: Record<string, [string, number]> = { day: ['Ngày', 10], low: ['Chiều', 17], night: ['Đêm', 20] };
 let q = new URLSearchParams(location.search); const get = (k: string, d: string) => q.get(k) ?? d; if (q.has('bare')) document.body.classList.add('bare');
 const canvas = document.querySelector('canvas')!, renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.toneMapping = NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
@@ -21,18 +22,18 @@ const scene = new Scene(), sky = new Sky(scene, renderer, 2048), camera = new Pe
 const ground = new Builder(); ground.face([[-90, 0, 90], [90, 0, 90], [90, 0, -90], [-90, 0, -90]], SURFACE.grass, rgb(0xe6f0d8)); const floor = new Mesh(ground.build(), material); floor.receiveShadow = true; floor.position.y = 0.14; scene.add(floor, grass.object); lawns.grow({ x0: -90, x1: 90, z0: -90, z1: 90 }, 0.14);
 let shown = new Group(), yaw = 0, pitch = 0, away = 20, height = 2, near = 0, size = 10, frames = 0;
 function build() {
-  shown.removeFromParent(); shown.traverse(o => { if (o instanceof Mesh && !(o instanceof InstancedMesh)) o.geometry.dispose(); }); shown = new Group(); scene.add(shown); const kind = get('m', 'cottage'), [, w, d, floors] = STYLES[kind], level = +get('d', '0'); let triangles = 0; size = Math.max(w, floors * 3.4 * 1.2); height = kind === 'trees' ? 3.4 : Math.min(floors * 1.7, 24); near = d / 2;
+  shown.removeFromParent(); shown.traverse(o => { if (o instanceof Mesh && !(o instanceof InstancedMesh)) o.geometry.dispose(); }); shown = new Group(); scene.add(shown); const kind = get('m', 'cottage'), stage = +get('n', '1'), shape = HOME_SHAPES[stage - 1], [, w, depth, storeys] = STYLES[kind], own = kind === 'cottage', d = own ? depth + shape.back : depth, floors = own ? shape.floors : storeys, level = +get('d', '0'); let triangles = 0; size = Math.max(w, floors * 3.4 * 1.2); height = kind === 'trees' ? 3.4 : Math.min(floors * 1.7, 24); near = d / 2;
   const add = (m: Mesh) => { m.castShadow = m.receiveShadow = true; triangles += m.geometry.index!.count / 3; shown.add(m); };
   if (kind === 'trees') models.forEach((t, i) => { for (const [g, m] of [[t.bark[level], material], [t.leaves[level], t.material]] as const) { const one = new InstancedMesh(g, m, 1); one.setMatrixAt(0, new Matrix4().setPosition((i - 1.5) * 8.5, 0.14, 0)); one.frustumCulled = false; add(one); } });
   else {
-    const seed = +get('s', '3') * 7919, lot = { bounds: { x0: -w / 2 - 4, x1: w / 2 + 4, z0: -d / 2 - 4, z1: d / 2 + 7 }, building: { style: kind, footprint: { x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2 }, floors, seed, facing: 1 } } as unknown as Lot, b = buildLot(lot, level === 0), m = new Mesh(b.build(), material); m.position.y = 0.15; if (b.boards.length) m.add(signMesh(b.boards)); add(m);
+    const seed = +get('s', '3') * 7919, lot = { bounds: { x0: -w / 2 - 4, x1: w / 2 + 4, z0: -d / 2 - 4, z1: d / 2 + 7 }, building: { style: kind, footprint: { x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2 }, floors, seed, facing: 1, ...(own ? { level: stage, wall: +get('w', '0'), roof: +get('r', '0'), door: +get('o', '0'), fence: +get('f', '0'), target: +get('t', '0') } : {}) } } as unknown as Lot, b = buildLot(lot, level === 0), m = new Mesh(b.build(), material); m.position.y = 0.15; if (b.boards.length) m.add(signMesh(b.boards)); add(m);
   }
   document.getElementById('stats')!.textContent = `${triangles.toLocaleString('vi')} tam giác`;
 }
 function apply() { build(); const [, a, p, k] = VIEWS[get('v', 'front')]; yaw = a; pitch = p; away = near + size * k; if (get('v', 'front') === 'door') { height = 1.7; away = near + 6; } sky.setTime(HOURS[get('l', 'day')][1] * 60); renderer.toneMappingExposure = 1 + 0.3 * sky.now.night; lightSigns(nightLight.night.value); panel(); frames = 0; document.title = '…'; }
 function panel() {
   const box = document.getElementById('panel')!; box.replaceChildren(); const group = (title: string, key: string, items: [string, string][], now: string) => { const f = document.createElement('fieldset'), l = document.createElement('legend'), r = document.createElement('div'); l.textContent = title; r.className = 'row'; for (const [id, text] of items) { const b = document.createElement('button'); b.textContent = text; b.setAttribute('aria-pressed', String(id === now)); b.onclick = () => { q.set(key, id); apply(); }; r.append(b); } f.append(l, r); box.append(f); };
-  const names = (o: Record<string, readonly [string, ...unknown[]]>) => Object.entries(o).map(([k, v]) => [k, v[0]] as [string, string]); group('Công trình', 'm', names(STYLES), get('m', 'cottage')); group('Mẫu', 's', ['1', '2', '3', '4', '5', '6'].map(k => [k, k]), get('s', '3')); group('Độ chi tiết', 'd', [['0', 'Gần'], ['1', 'Xa']], get('d', '0')); group('Góc nhìn', 'v', names(VIEWS), get('v', 'front')); group('Ánh sáng', 'l', names(HOURS), get('l', 'day'));
+  const names = (o: Record<string, readonly [string, ...unknown[]]>) => Object.entries(o).map(([k, v]) => [k, v[0]] as [string, string]); group('Công trình', 'm', names(STYLES), get('m', 'cottage')); if (get('m', 'cottage') === 'cottage') { group('Cấp nhà', 'n', HOME_NAMES.map((n, k) => [String(k + 1), n]), get('n', '1')); group('Thi công', 't', [['0', 'Không'], ...HOME_NAMES.slice(1).map((n, k) => [String(k + 2), n] as [string, string])], get('t', '0')); } group('Mẫu', 's', ['1', '2', '3', '4', '5', '6'].map(k => [k, k]), get('s', '3')); group('Độ chi tiết', 'd', [['0', 'Gần'], ['1', 'Xa']], get('d', '0')); group('Góc nhìn', 'v', names(VIEWS), get('v', 'front')); group('Ánh sáng', 'l', names(HOURS), get('l', 'day'));
 }
 canvas.onpointermove = e => { if (e.buttons) { yaw -= e.movementX * 0.006; pitch = Math.min(1.5, Math.max(0.01, pitch + e.movementY * 0.005)); } }; canvas.onwheel = e => { away = Math.min(140, Math.max(3, away * Math.exp(e.deltaY * 0.001))); };
 Object.assign(window, { show: (s: string) => { q = new URLSearchParams(s); apply(); } }); apply();

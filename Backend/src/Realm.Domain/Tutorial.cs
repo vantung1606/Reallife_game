@@ -52,11 +52,17 @@ public static class Tutorial
             new("meal", "Mua một suất ăn", "Tới quầy có vòng vàng rồi nhấn E. Một suất hồi 35 thể lực.", Station: "eat"),
             new("ui:ledger", "Xem tiền mặt đã đi đâu", "Mở Ngân hàng, chọn mục Tiền mặt ở phía dưới.")
         ]),
-        new(6, "Đường còn dài", "Từ đây là chuyện của em. Có người chăm làm để lên bậc, có người gom tiền mua đất, có người chỉ thích quen thật nhiều bạn. Không ai chấm điểm cả.", "Chị hết bài rồi. Chúc em sống vui ở NOVA. Muốn xem lại thì mở mục Nhiệm vụ trong điện thoại.", 2000,
+        new(6, "Đường còn dài", "Từ đây là chuyện của em. Có người chăm làm để lên bậc, có người gom tiền mua đất, có người chỉ thích quen thật nhiều bạn. Không ai chấm điểm cả.", "Còn đúng một chuyện nữa thôi, là căn nhà của em.", 2000,
         [
             new("ui:profile", "Xem em đang có những gì", "Mở điện thoại, chọn Hồ sơ. Tổng tài sản nằm ở dòng cuối."),
             new("ui:parcel", "Xem giá một thửa đất", "Ở ngoài phố, bấm vào một tòa nhà hay lô đất bất kỳ, hoặc tìm trong Bản đồ."),
             new("wave", "Vẫy tay chào thành phố", "Nhấn phím 1.", "Mở Nhiệm vụ trong điện thoại, chạm Vẫy tay.")
+        ]),
+        new(7, "Nhà đẹp lên từng ngày", "Nhà nhỏ nhưng sửa kiểu gì là tùy em. Kê lại đồ, xây thêm phòng, sơn màu mới, có tiền thì gọi thợ xây to lên.", "Chị hết bài rồi. Chúc em sống vui ở NOVA. Muốn xem lại thì mở mục Nhiệm vụ trong điện thoại.", 2000,
+        [
+            new("ui:build", "Mở bản vẽ nhà mình", "Ở trong nhà thì nhấn B. Ở đâu cũng được thì mở điện thoại, chọn Nhà đất, bấm Xây và sửa nhà.", "Mở điện thoại, chọn Nhà đất, chạm Xây và sửa nhà."),
+            new("furnish", "Sắm thêm một món đồ", "Chọn một món, kéo tới chỗ ưng ý rồi bấm Làm luôn. Cây cảnh trong nhóm Trang trí là rẻ nhất."),
+            new("ui:levels", "Xem nhà lớn lên sẽ ra sao", "Trong bản vẽ, chọn Nâng cấp rồi bấm vào từng cấp để ngắm trước.")
         ])
     ];
     public static readonly HashSet<string> ScreenFacts = Missions.SelectMany(m => m.Steps).Select(s => s.Fact).Where(f => f.StartsWith("ui:")).ToHashSet();

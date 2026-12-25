@@ -3,7 +3,8 @@ import type { Pedals } from './driving';
 /** Keyboard, mouse and touch. The left half of a touch screen is a stick; the rest turns the camera; two fingers zoom. */
 export class Input {
   enabled = false; walk = false; /** At the wheel: the keys steer and the stick is not used. */ driving = false; readonly touch = { steer: 0, gas: 0, brake: 0, hand: 0 };
-  private readonly keys = new Set<string>(); private readonly pointers = new Map<number, { x: number; y: number; stick: boolean; moved: number; at: number }>(); private stick = { x: 0, z: 0 }; private pinch = 0;
+  private readonly keys = new Set<string>(); private readonly pointers = new Map<number, { x: number; y: number; stick: boolean; held: boolean; slide: boolean; moved: number; at: number }>(); private stick = { x: 0, z: 0 }; private pinch = 0;
+  /** Building: no stick; a pointer may take hold of things. */ building = false; onGrab: (x: number, y: number, finger: boolean) => boolean = () => false; onDrag: (x: number, y: number) => void = () => {}; onDrop: () => void = () => {}; onSlide: (dx: number, dy: number) => void = () => {};
   onTurn: (dx: number, dy: number) => void = () => {}; onZoom: (steps: number) => void = () => {}; onTap: (x: number, y: number) => void = () => {}; onKey: (code: string) => void = () => {};
   constructor(target: HTMLElement) {
     const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
@@ -11,14 +12,15 @@ export class Input {
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
     target.addEventListener('contextmenu', e => e.preventDefault());
     target.addEventListener('wheel', e => { e.preventDefault(); if (this.enabled) this.onZoom(Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100)); }, { passive: false });
-    target.addEventListener('pointerdown', e => { if (!this.enabled) return; (document.activeElement as HTMLElement | null)?.blur?.(); target.setPointerCapture(e.pointerId); this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, stick: !this.driving && e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.4, moved: 0, at: performance.now() }); this.pinch = 0; });
+    target.addEventListener('pointerdown', e => { if (!this.enabled) return; (document.activeElement as HTMLElement | null)?.blur?.(); target.setPointerCapture(e.pointerId); const slide = this.building && e.button > 0, held = this.building && !slide && !this.pointers.size && this.onGrab(e.clientX, e.clientY, e.pointerType === 'touch');
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, held, slide, stick: !this.building && !this.driving && e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.4, moved: 0, at: performance.now() }); this.pinch = 0; });
     target.addEventListener('pointermove', e => {
       const p = this.pointers.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y;
       if (p.stick) { const l = Math.hypot(dx, dy), k = l > 60 ? 60 / l : 1; this.stick = l < 8 ? { x: 0, z: 0 } : { x: dx * k / 60, z: dy * k / 60 }; return; }
-      p.moved += Math.hypot(dx, dy); p.x = e.clientX; p.y = e.clientY; const free = [...this.pointers.values()].filter(q => !q.stick);
-      if (free.length === 2) { const gap = Math.hypot(free[0].x - free[1].x, free[0].y - free[1].y); if (this.pinch) this.onZoom((this.pinch - gap) / 45); this.pinch = gap; } else this.onTurn(dx, dy);
+      p.moved += Math.hypot(dx, dy); p.x = e.clientX; p.y = e.clientY; if (p.held) { if (p.moved > 4) this.onDrag(e.clientX, e.clientY); return; } if (p.slide) { this.onSlide(dx, dy); return; } const free = [...this.pointers.values()].filter(q => !q.stick);
+      if (free.length === 2) { const gap = Math.hypot(free[0].x - free[1].x, free[0].y - free[1].y); if (this.pinch) this.onZoom((this.pinch - gap) / 45); this.pinch = gap; if (this.building) this.onSlide(dx / 2, dy / 2); } else this.onTurn(dx, dy);
     });
-    const end = (e: PointerEvent) => { const p = this.pointers.get(e.pointerId); if (!p) return; this.pointers.delete(e.pointerId); this.pinch = 0; if (p.stick) this.stick = { x: 0, z: 0 }; else if (e.type === 'pointerup' && p.moved < 6 && performance.now() - p.at < 350) this.onTap(e.clientX, e.clientY); };
+    const end = (e: PointerEvent) => { const p = this.pointers.get(e.pointerId); if (!p) return; this.pointers.delete(e.pointerId); this.pinch = 0; if (p.held) this.onDrop(); if (p.stick) this.stick = { x: 0, z: 0 }; else if (e.type === 'pointerup' && p.moved < 6 && performance.now() - p.at < 350) this.onTap(e.clientX, e.clientY); };
     target.addEventListener('pointerup', end); target.addEventListener('pointercancel', end);
   }
   pedals(): Pedals {

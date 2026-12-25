@@ -119,3 +119,12 @@ export function roofPlant(b: Builder, x0: number, z0: number, x1: number, z1: nu
   for (const s of [-0.55, 0.55]) b.box(tx + s - 0.04, tx + s + 0.04, y, y + 1.1, tz - 0.5, tz + 0.5, SURFACE.metal, RAIL);
   for (let k = 0; k < Math.min(5, Math.floor(w / 6)); k++) { const ax = x0 + w * 0.55 + k * 1.5; if (ax + 1 < x1 - 0.5) { b.box(ax, ax + 1, y + 0.15, y + 1.2, z0 + d * 0.72, z0 + d * 0.72 + 0.9, SURFACE.plain, rgb(0xc9ccca)); b.lathe(ax + 0.5, z0 + d * 0.72 + 0.45, [[0.38, y + 1.2], [0.38, y + 1.28], [0.3, y + 1.28]], 12, SURFACE.metal, DARK); } }
 }
+export function hipRoof(b: Builder, x0: number, x1: number, z0: number, z1: number, y: number, rise: number, color: Rgb) {
+  const wide = x1 - x0 > z1 - z0, inset = Math.min(x1 - x0, z1 - z0) / 2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r0 = wide ? [x0 + inset, cz] : [cx, z0 + inset], r1 = wide ? [x1 - inset, cz] : [cx, z1 - inset], top = y + rise;
+  const a = [x0, y, z1] as const, c = [x1, y, z1] as const, e = [x1, y, z0] as const, g = [x0, y, z0] as const, p = [r0[0], top, r0[1]] as const, q = [r1[0], top, r1[1]] as const, S = SURFACE.roofTile;
+  if (wide) { b.face([a, c, q, p], S, color); b.face([c, e, q], S, color); b.face([e, g, p, q], S, color); b.face([g, a, p], S, color); }
+  else { b.face([a, c, q], S, color); b.face([c, e, p, q], S, color); b.face([e, g, p], S, color); b.face([g, a, q, p], S, color); }
+  b.face([g, e, c, a], SURFACE.wood, WHITE);   // underside of the eaves
+  for (const { frame, length } of edges(rectangle(x0, z0, x1, z1))) b.block(frame, 0, length, y - 0.14, y + 0.03, -0.02, 0.1, SURFACE.plain, WHITE);
+  b.tube([p, q], [0.12, 0.12], 6, SURFACE.plain, mix(color, DARK, 0.2)); for (const [m, n] of (wide ? [[a, p], [g, p], [c, q], [e, q]] : [[g, p], [e, p], [a, q], [c, q]])) b.tube([m, n], [0.09, 0.09], 6, SURFACE.plain, mix(color, DARK, 0.2));
+}

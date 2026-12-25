@@ -5,13 +5,16 @@ using Realm.Api.World;
 
 namespace Realm.Api.Homes;
 
-/// <summary>What everyone can see of a player's house. Lot is its index on the map; the colours are palette numbers.</summary>
-public sealed record HomeLook(int Lot, int Level, int Wall, int Roof);
+/// <summary>What everyone can see of a player's house. Lot is its index on the map; the colours are palette numbers. Target is the level being built, or 0.</summary>
+public sealed record HomeLook(int Lot, int Level, int Wall, int Roof, int Door = 0, int Fence = 0, int Target = 0)
+{
+    public int[] Message() => [Lot, Level, Wall, Roof, Door, Fence, Target];
+}
 
 /// <summary>Every player-owned house that stands in the city, kept in memory for the simulation. The database is the source.</summary>
 public sealed class HomeRegistry(WorldMap map)
 {
-    private sealed record Row { public Guid ParcelId { get; init; } public int Level { get; init; } public int Wall { get; init; } public int Roof { get; init; } }
+    private sealed record Row { public Guid ParcelId { get; init; } public int Level { get; init; } public int Wall { get; init; } public int Roof { get; init; } public int Door { get; init; } public int Fence { get; init; } public int Target { get; init; } }
     private readonly ConcurrentDictionary<int, HomeLook> homes = new();
 
     public event Action<HomeLook>? Built;
@@ -21,10 +24,15 @@ public sealed class HomeRegistry(WorldMap map)
     {
         await using var db = await source.OpenConnectionAsync();
         var registry = new HomeRegistry(map);
-        foreach (var r in await db.QueryAsync<Row>("SELECT parcel_id, level::int, wall_color::int AS wall, roof_color::int AS roof FROM homes")) registry.Set(new(map.IndexOf(r.ParcelId), r.Level, r.Wall, r.Roof));
+        foreach (var r in await db.QueryAsync<Row>("""
+            SELECT h.parcel_id, h.level::int, h.wall_color::int AS wall, h.roof_color::int AS roof, h.door_color::int AS door, h.fence_style::int AS fence, coalesce(w.target_level, 0)::int AS target
+            FROM homes h LEFT JOIN home_works w ON w.parcel_id = h.parcel_id AND w.finished_at IS NULL
+            """)) registry.Set(new(map.IndexOf(r.ParcelId), r.Level, r.Wall, r.Roof, r.Door, r.Fence, r.Target));
         return registry;
     }
 
-    private void Set(HomeLook home) { homes[home.Lot] = home; map.Raise(home.Lot); }
-    public void Add(HomeLook home) { Set(home); Built?.Invoke(home); }
+    private void Set(HomeLook home) { homes[home.Lot] = home; map.Raise(home.Lot, home.Level); }
+    /// <summary>A new house, or new looks for one that stands.</summary>
+    public void Show(HomeLook home) { Set(home); Built?.Invoke(home); }
+    public HomeLook Of(int lot) => homes[lot];
 }

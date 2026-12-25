@@ -15,7 +15,7 @@ export type ServerMessage =
   | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; tired: number; vehicles: [number, number][]; homes: HomeState[] }
   | ({ t: 'quest' } & Quest) | { t: 'step'; amount: number } | { t: 'reward'; amount: number; title: string }
   | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number }
-  | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; lights?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }
+  | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; /** The same visit goes on: the owner changed the house. */ again?: boolean; lights?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }
   | { t: 'home'; home: HomeState } | { t: 'light'; on: boolean } | { t: 'open'; panel: string } | { t: 'seat'; x: number; z: number; yaw: number; rise: [number, number] }
   | ({ t: 'shift' } & Shift) | { t: 'paid'; gross: number; tax: number; level: number; done: number; total: number } | { t: 'energy'; value: number } | { t: 'money' } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[]; v: VehicleState[]; o: OwnedState[]; /** The car the player sits in: x, z, yaw, speed, steer. */ c: [number, number, number, number, number] | null }
   | { t: 'car'; id: number; x: number; z: number; yaw: number; seat?: 'driver' | 'passenger'; model?: number; top?: number; pull?: number; speed?: number; steer?: number } | { t: 'lock'; locked: boolean }

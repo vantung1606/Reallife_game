@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using Dapper;
 using Npgsql;
+using Realm.Domain;
 
 namespace Realm.Api.World;
 
@@ -22,9 +24,10 @@ public sealed class WorldMap
     private const double Cell = 32;
     public IReadOnlyList<Ward> Wards { get; }
     public IReadOnlyList<Road> Roads { get; }
-    public IReadOnlyList<Lot> Lots { get; }
+    public IReadOnlyList<Lot> Lots => lots;
+    private readonly Lot[] lots;
     public IReadOnlyList<Lake> Lakes { get; } = [new("Hồ Sen", 1480, -20, 140, 32)];
-    private readonly Dictionary<(int, int), List<(Rect Shape, int Lot)>> solids = [];
+    private readonly ConcurrentDictionary<(int, int), (Rect Shape, int Lot)[]> solids = [];
     // Newcomers' plots are empty until a house is built on them; every other building always stands.
     private readonly bool[] standing;
     private readonly Dictionary<Guid, int> indexes;
@@ -39,7 +42,7 @@ public sealed class WorldMap
 
     public WorldMap(IReadOnlyList<Ward> wards, IReadOnlyList<Road> roads, IReadOnlyList<Lot> lots)
     {
-        (Wards, Roads, Lots) = (wards, roads, lots);
+        (Wards, Roads, this.lots) = (wards, roads, [.. lots]);
         standing = lots.Select(l => l.Building is not null && !l.Starter).ToArray(); indexes = lots.Select((l, i) => (l.ParcelId, i)).ToDictionary(p => p.ParcelId, p => p.i);
         for (var i = 0; i < lots.Count; i++) if (lots[i].Building is { } b) { Block(b.Footprint, i); foreach (var f in Fence(lots[i])) Block(f, i); }
         foreach (var lake in Lakes) foreach (var r in Shore(lake)) Block(r, -1);
@@ -48,7 +51,7 @@ public sealed class WorldMap
     {
         for (var x = (int)Math.Floor(r.X0 / Cell); x <= (int)Math.Floor(r.X1 / Cell); x++)
             for (var z = (int)Math.Floor(r.Z0 / Cell); z <= (int)Math.Floor(r.Z1 / Cell); z++)
-                (solids.TryGetValue((x, z), out var list) ? list : solids[(x, z)] = []).Add((r, lot));
+                solids.AddOrUpdate((x, z), _ => [(r, lot)], (_, list) => [.. list, (r, lot)]);   // readers keep the list they have
     }
     /// <summary>A lake as strips of four metres, which is what keeps people out of the water.</summary>
     public static IEnumerable<Rect> Shore(Lake lake)
@@ -69,8 +72,14 @@ public sealed class WorldMap
     public static double DriveX(Lot lot) { var f = lot.Building!.Footprint; double left = f.X0 - lot.Bounds.X0, right = lot.Bounds.X1 - f.X1; return right > left ? f.X1 + right / 2 : f.X0 - left / 2; }
     public int IndexOf(Guid parcelId) => indexes[parcelId];
     public bool Stands(int lot) => Volatile.Read(ref standing[lot]);
-    /// <summary>A house now stands on this plot.</summary>
-    public void Raise(int lot) => Volatile.Write(ref standing[lot], true);
+    /// <summary>A house of this level now stands on the plot. It grows to the back, so the gate, the fence and the drive stay where they are.</summary>
+    public void Raise(int lot, int level)
+    {
+        var house = lots[lot].Building!; var f = house.Footprint; var depth = CottageDepth + HomePlan.Back(level);
+        if (f.Depth < depth - 0.01) { f = house.Facing > 0 ? f with { Z0 = f.Z1 - depth } : f with { Z1 = f.Z0 + depth }; Block(f, lot); }
+        Volatile.Write(ref lots[lot], lots[lot] with { Building = house with { Footprint = f, Floors = HomePlan.Floors(level) } }); Volatile.Write(ref standing[lot], true);
+    }
+    internal const double CottageDepth = 8;
 
     public static async Task<WorldMap> LoadAsync(NpgsqlDataSource source)
     {
@@ -149,7 +158,7 @@ public static class BuildingPlan
         if (kind == "home")
         {
             // A small house near one side boundary, which leaves room to build on the other side and at the back.
-            const double wide = 9, deep = 8, front = 5.5, margin = 1.6; var x0 = Pick(0, 1, 3) == 0 ? lot.X0 + margin : lot.X1 - margin - wide; var z0 = northOfStreet ? lot.Z0 + front : lot.Z1 - front - deep;
+            const double wide = 9, deep = WorldMap.CottageDepth, front = 5.5, margin = 1.6; var x0 = Pick(0, 1, 3) == 0 ? lot.X0 + margin : lot.X1 - margin - wide; var z0 = northOfStreet ? lot.Z0 + front : lot.Z1 - front - deep;
             return new("cottage", new(x0, z0, x0 + wide, z0 + deep), 1, seed, northOfStreet ? -1 : 1);
         }
         if (floors == 0) return null;

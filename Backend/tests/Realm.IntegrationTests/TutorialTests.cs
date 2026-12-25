@@ -20,7 +20,7 @@ public sealed partial class WorkTests
         var p = await realm.RegisterAsync(); var c = await RealmFixture.CreateCharacterAsync(p); var lot = Map.Lots[Map.IndexOf((await HomeAsync(p, c)).GetProperty("parcelId").GetGuid())]; var before = await CashAsync(c);
         using (var me = await ConnectAsync(p, c))
         {
-            Assert.Equal(6, (await me.UntilAsync("quest", At(1, 0))).GetProperty("missions").GetArrayLength());
+            Assert.Equal(7, (await me.UntilAsync("quest", At(1, 0))).GetProperty("missions").GetArrayLength());
             await me.SendAsync(new { t = "ui", name = "paid" }); await me.SendAsync(new { t = "ui", name = "map" });   // unknown, and known but not asked for yet
             await me.SendAsync(new { t = "ui", name = "look" }); await me.UntilAsync("quest", At(1, 1));
             // Pushing against the front of the house is not walking; only ground really covered counts.

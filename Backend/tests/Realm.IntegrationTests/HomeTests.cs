@@ -51,7 +51,7 @@ public sealed partial class WorkTests
         {
             var (x, z) = HomeService.Gate(l); Assert.Equal((x, z), Map.Resolve(x, z)); var f = l.Building!.Footprint;
             // A garage's width beside the house, and room behind it.
-            Assert.True(Math.Max(f.X0 - l.Bounds.X0, l.Bounds.X1 - f.X1) >= 5, l.Code); Assert.True((l.Building.Facing > 0 ? f.Z0 - l.Bounds.Z0 : l.Bounds.Z1 - f.Z1) >= 8, l.Code);
+            Assert.True(Math.Max(f.X0 - l.Bounds.X0, l.Bounds.X1 - f.X1) >= 5, l.Code); Assert.True((l.Building.Facing > 0 ? f.Z0 - l.Bounds.Z0 : l.Bounds.Z1 - f.Z1) + f.Depth >= 16, l.Code);
             var walk = z; var street = l.Building.Facing > 0 ? l.Bounds.Z1 + 1 : l.Bounds.Z0 - 1; while (Math.Abs(walk - street) > 0.3) { walk += Math.Sign(street - walk) * 0.3; Assert.Equal((x, walk), Map.Resolve(x, walk)); }
         }
     }

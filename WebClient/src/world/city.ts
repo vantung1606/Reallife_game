@@ -6,6 +6,7 @@ import { nightLight, underLamps } from './night';
 import { Props } from './props';
 import { lightSigns, signMesh } from './signs';
 import { Grass } from './grass';
+import { footprintAt, HOME_SHAPES } from './homes';
 import { KERB, StreetPlan } from './streets';
 import { SignalLights } from './traffic';
 import { rgb, type BuildingInfo, type HomeState, type Lot, type WorldMap } from './types';
@@ -54,11 +55,19 @@ export class City {
     city.props = new Props(map, city.plan, city.material, quality.props); city.grass = new Grass(city.plan.lawns, quality.props); city.object.add(city.props.object, city.grass.object); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object); progress(1);
     return city;
   }
-  private place(l: Lot, shape: BufferGeometry) { const id = this.far.addInstance(this.far.addGeometry(shape)); this.far.setMatrixAt(id, this.matrix(l)); this.farIds.set(l.code, id); shape.dispose(); }
-  /** A house now stands on a newcomer's plot. Returns the lot when it is new. */
-  raiseHome([index, level, wall, roof]: HomeState): Lot | null {
-    const l = this.map.lots[index], plan = this.plans.get(index); if (!plan || l.building) return null;
-    l.building = { ...plan, level, wall, roof }; this.built.push(l); this.place(l, buildLot(l, false).build()); const f = l.building.footprint, middle = (f.x0 + f.x1) / 2; this.plan.lawns.cover({ ...f, z0: f.z0 - 2.2, z1: f.z1 + 2.2 }); this.plan.lawns.cover({ x0: middle - 0.6, x1: middle + 0.6, z0: l.bounds.z0, z1: l.bounds.z1 }); this.grass.renew(); this.last.set(1e9, 0, 0); return l;
+  private place(l: Lot, shape: BufferGeometry) {
+    // Houses grow while the game is open: tidy up first, and take more memory only when that is not enough.
+    const vertices = shape.attributes.position.count, indices = shape.index!.count, short = () => this.far.unusedVertexCount < vertices || this.far.unusedIndexCount < indices; if (short()) this.far.optimize(); if (short()) { const g = this.far.geometry; this.far.setGeometrySize(g.attributes.position.count + vertices * 4, g.index!.count + indices * 4); }
+    const id = this.far.addInstance(this.far.addGeometry(shape)); this.far.setMatrixAt(id, this.matrix(l)); this.farIds.set(l.code, id); shape.dispose(); }
+  /** Draws a house as its owner has it now, or as it would look. Returns the lot when a house is new there. */
+  showHome([index, level, wall, roof, door, fence, target]: HomeState): Lot | null {
+    const l = this.map.lots[index], plan = this.plans.get(index), now = l.building; if (!plan) return null; const next = { ...plan, level, wall, roof, door, fence, target, floors: HOME_SHAPES[level - 1].floors, footprint: footprintAt(plan, level) };
+    if (now) { if ((['level', 'wall', 'roof', 'door', 'fence', 'target'] as const).some(k => now[k] !== next[k])) { l.building = next; this.redraw(l); } return null; }
+    l.building = next; this.built.push(l); this.place(l, buildLot(l, false).build()); const f = l.building.footprint, middle = (f.x0 + f.x1) / 2; this.plan.lawns.cover({ ...f, z0: f.z0 - 2.2, z1: f.z1 + 2.2 }); this.plan.lawns.cover({ x0: middle - 0.6, x1: middle + 0.6, z0: l.bounds.z0, z1: l.bounds.z1 }); this.grass.renew(); this.last.set(1e9, 0, 0); return l;
+  }
+  private redraw(l: Lot) {
+    const id = this.farIds.get(l.code)!, old = this.far.getGeometryIdAt(id), n = this.near.get(l.code); this.far.deleteInstance(id); this.far.deleteGeometry(old); this.place(l, buildLot(l, false).build()); if (l.code === this.hidden) this.far.setVisibleAt(this.farIds.get(l.code)!, false);
+    const f = l.building!.footprint; this.plan.lawns.cover({ ...f, z0: f.z0 - 2.2, z1: f.z1 + 2.2 }); this.grass.renew(); if (n) { this.drop(l.code, n); this.raise(l); }
   }
   private matrix(l: Lot) { const f = l.building!.footprint, m = new Matrix4(); if (l.building!.facing < 0) m.makeRotationY(Math.PI); return m.setPosition((f.x0 + f.x1) / 2, KERB, (f.z0 + f.z1) / 2); }
   /** Traffic lights follow the server's clock, not the shown hour. */

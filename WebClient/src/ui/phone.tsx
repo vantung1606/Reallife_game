@@ -19,7 +19,7 @@ const APPS: { id: AppName; name: string; color: string; icon: string }[] = [
   { id: 'cars', name: 'Xe', color: '#1f5c66', icon: 'M4 16v-4l2-5h12l2 5v4zM4 12h16M6.500 16v2.500M17.500 16v2.500M7.500 14h.01M16.500 14h.01' },
   { id: 'profile', name: 'Hồ sơ', color: '#5b4a78', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20c.6-4 3.6-6 7.5-6s6.900 2 7.500 6' }, { id: 'settings', name: 'Cài đặt', color: '#4b5b60', icon: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3M15 5v4M9 10v4M15 15v4' }
 ];
-interface Props { game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; onLeave: () => void }
+interface Props { game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** Opens the drawing board of the own house. */ onBuild: () => void; onLeave: () => void }
 
 export function Phone(p: Props) {
   const { app, onApp } = p, here = APPS.find(a => a.id === app);
@@ -53,9 +53,9 @@ function MapApp({ game, api, target, onParcel, onGuide }: Props) {
 export function HomeCard({ home }: { home: Home }) {
   return <dl><dt>Địa chỉ</dt><dd>{home.address}</dd><dt>Khu</dt><dd>{SETTINGS[home.setting] ?? home.setting}</dd><dt>Địa hình</dt><dd>{home.terrain}</dd><dt>Diện tích đất</dt><dd>{home.areaM2.toLocaleString('vi-VN')} m²</dd><dt>Giá trị đất</dt><dd>{money(home.referencePrice)}</dd></dl>;
 }
-function Property({ api, me, home, onGuide, onParcel }: Props) {
+function Property({ api, me, home, onGuide, onParcel, onBuild }: Props) {
   const things = home ? [...home.furniture.reduce((m, f) => m.set(f.name, (m.get(f.name) ?? 0) + 1), new Map<string, number>())] : [];
-  return <>{home ? <><h3>Nhà của bạn</h3><HomeCard home={home} /><p>Nhà cấp {home.level}. Đất còn trống {Math.round(home.expansion.freeM2)} m², quy hoạch cho xây tối đa {home.expansion.maxFloors} tầng.</p><div class="row"><button class="primary" onClick={() => onGuide({ label: 'Nhà của bạn', position: home.gate })}>Chỉ đường về nhà</button><button onClick={() => onParcel(home.parcelId)}>Giấy tờ đất</button></div><h3>Đồ đạc trong nhà</h3><ul class="rows">{things.map(([name, n]) => <li key={name}><span>{name}</span><b>{n}</b></li>)}</ul></> : <p>Bạn chưa có nhà.</p>}<Owned api={api} id={me.character.id} onPick={p => onParcel(p.parcelId)} /></>;
+  return <>{home ? <><h3>Nhà của bạn</h3><HomeCard home={home} /><p>Nhà cấp {home.level}. Đất còn trống {Math.round(home.expansion.freeM2)} m², quy hoạch cho xây tối đa {home.expansion.maxFloors} tầng.{home.work && ` Thợ đang xây lên cấp ${home.work.level}.`}</p><button class="primary" onClick={onBuild}>Xây và sửa nhà</button><div class="row"><button onClick={() => onGuide({ label: 'Nhà của bạn', position: home.gate })}>Chỉ đường về nhà</button><button onClick={() => onParcel(home.parcelId)}>Giấy tờ đất</button></div><h3>Đồ đạc trong nhà</h3><ul class="rows">{things.map(([name, n]) => <li key={name}><span>{name}</span><b>{n}</b></li>)}</ul></> : <p>Bạn chưa có nhà.</p>}<Owned api={api} id={me.character.id} onPick={p => onParcel(p.parcelId)} /></>;
 }
 function Profile({ api, me, wallet, home, onWardrobe }: Props) {
   const id = me.character.id, [work, setWork] = useState<Work | null>(null), [bank, setBank] = useState<number | null>(null), [land, setLand] = useState<Parcel[]>([]); useEffect(() => { api.work(id).then(setWork, () => {}); api.bank(id).then(b => setBank(b.balance), () => {}); api.properties(id).then(setLand, () => {}); }, []);

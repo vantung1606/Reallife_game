@@ -20,6 +20,9 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | GET | `/characters/{id}/work` | danh sách nghề, bậc nghề, số ca đã làm hôm nay |
 | GET | `/addresses/search?q=&owner=&page=&limit=` | không phân biệt dấu; `owner` chỉ tìm người cho phép công khai |
 | GET | `/characters/{id}/home` | nhà khởi đầu: lô đất, khu, cấp nhà, cổng, đồ đạc; `null` nếu chưa có |
+| GET | `/world/home-catalogue` | năm cấp nhà, đồ đạc và giá |
+| POST | `/characters/{id}/home/design` | bản vẽ của một tầng: đồ, tường, cửa, màu; server tự tính giá, cần `Idempotency-Key` |
+| POST | `/characters/{id}/home/upgrade` | `{expectedPrice}`, cần `Idempotency-Key`; nhà lên cấp khi thợ làm xong |
 | GET | `/characters/{id}/bank?before=` | số tài khoản, số dư, thu chi 7 ngày, 50 giao dịch |
 | POST | `/characters/{id}/bank/deposit`, `/withdraw` | `{amount}` tính bằng xu, cần `Idempotency-Key` |
 | POST | `/characters/{id}/bank/transfer` | `{accountNumber, amount, note}`, cần `Idempotency-Key` |

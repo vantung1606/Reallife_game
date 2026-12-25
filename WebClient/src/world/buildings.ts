@@ -1,7 +1,8 @@
 import { Builder, FLAT, Frame } from './builder';
-import { cottage, cottageYard } from './cottage';
+import { cottageYard } from './cottage';
+import { home } from './homes';
 import { SURFACE, type Surface } from './material';
-import { curtain, DARK, edges, flatRoof, FRAME, pane, pick, planter, RAIL, rectangle, roofPlant, rounded, shopfront, shrub, STONE, STOREY, wall, WHITE, type Point, type Random, type WallStyle } from './facade';
+import { curtain, DARK, edges, flatRoof, FRAME, pane, pick, planter, RAIL, rectangle, roofPlant, rounded, shopfront, shrub, STONE, STOREY, wall, WHITE, type Point, type Random, type WallStyle, hipRoof } from './facade';
 import { mix, randomFrom, rgb, type Lot, type Rgb } from './types';
 
 /** near = full detail, built only around the player; far = the same shape with windows computed in the shader. */
@@ -64,15 +65,6 @@ function shophouses(s: Site) {
   }
 }
 
-function hipRoof(b: Builder, x0: number, x1: number, z0: number, z1: number, y: number, rise: number, color: Rgb) {
-  const wide = x1 - x0 > z1 - z0, inset = Math.min(x1 - x0, z1 - z0) / 2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r0 = wide ? [x0 + inset, cz] : [cx, z0 + inset], r1 = wide ? [x1 - inset, cz] : [cx, z1 - inset], top = y + rise;
-  const a = [x0, y, z1] as const, c = [x1, y, z1] as const, e = [x1, y, z0] as const, g = [x0, y, z0] as const, p = [r0[0], top, r0[1]] as const, q = [r1[0], top, r1[1]] as const, S = SURFACE.roofTile;
-  if (wide) { b.face([a, c, q, p], S, color); b.face([c, e, q], S, color); b.face([e, g, p, q], S, color); b.face([g, a, p], S, color); }
-  else { b.face([a, c, q], S, color); b.face([c, e, p, q], S, color); b.face([e, g, p], S, color); b.face([g, a, q, p], S, color); }
-  b.face([g, e, c, a], SURFACE.wood, WHITE);   // underside of the eaves
-  for (const { frame, length } of edges(rectangle(x0, z0, x1, z1))) b.block(frame, 0, length, y - 0.14, y + 0.03, -0.02, 0.1, SURFACE.plain, WHITE);
-  b.tube([p, q], [0.12, 0.12], 6, SURFACE.plain, mix(color, DARK, 0.2)); for (const [m, n] of (wide ? [[a, p], [g, p], [c, q], [e, q]] : [[g, p], [e, p], [a, q], [c, q]])) b.tube([m, n], [0.09, 0.09], 6, SURFACE.plain, mix(color, DARK, 0.2));
-}
 
 function house(s: Site) {
   const { b, random } = s, w = s.w * 0.86, d = s.d * 0.72, x = w / 2, z = d / 2, floors = Math.min(3, s.floors), color = pick(PAINT, random), roof = pick(ROOF, random), top = 0.45 + floors * STOREY, wing = random() < 0.5 ? -1 : 1, plan = rectangle(-x, -z, x, z);
@@ -171,7 +163,7 @@ export function buildLot(lot: Lot, near: boolean): Builder {
   switch (i.style) {
     case 'tower': tower(s); break; case 'shophouse': shophouses(s); break; case 'house': house(s); break; case 'apartment': apartment(s); break; case 'civic': civic(s); break; case 'industrial': industrial(s); break;
     case 'hospital': ribbon(s, { color: rgb(0xf3f4f2), accent: rgb(0x4aa0a8), glazed: false, canopy: 'cross' }); break; case 'school': ribbon(s, { color: rgb(0xf1dc9a), accent: rgb(0xb8543a), glazed: false, canopy: 'flag' }); break; case 'mall': ribbon(s, { color: rgb(0xe6e2da), accent: rgb(0x8c2f3e), glazed: true, canopy: '' }); break;
-    case 'cottage': cottage(b, i, near, s.random); if (near) cottageYard(b, lot, randomFrom(i.seed + 9)); return b;
+    case 'cottage': home(b, i, near, s.random); if (near) cottageYard(b, lot, randomFrom(i.seed + 9)); return b;
     default: throw new Error(`Unknown building style ${i.style}`);
   }
   if (near) { const setback = i.facing > 0 ? lot.bounds.z1 - f.z1 : f.z0 - lot.bounds.z0; forecourt({ ...s, random: randomFrom(i.seed + 9) }, i.style, lot.bounds.x1 - lot.bounds.x0, setback); }

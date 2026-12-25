@@ -17,12 +17,18 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     private readonly Dictionary<Guid, (Lot Lot, int Space)> places = map.Lots.Select((l, i) => (l, i + 1)).Where(p => p.l.Building is not null).ToDictionary(p => p.l.ParcelId, p => p);
-    private readonly Interior?[] rooms = new Interior?[map.Lots.Count + 1];
+    /// <summary>The space of a building is its lot's number plus one; each floor above adds this much.</summary>
+    private const int Storey = 10_000;
+    private readonly ConcurrentDictionary<int, Interior> rooms = new(); private readonly ConcurrentDictionary<int, HomeDesign> designs = new();
     private readonly ConcurrentDictionary<int, bool> darkened = new();
     /// <summary>Asks the simulation to send something to everyone in one room.</summary>
     public event Action<int, object>? RoomMessage;
 
-    public Interior Room(int space) => rooms[space] ??= InteriorPlan.For(map.Lots[space - 1]);
+    /// <summary>Somebody's house has other rooms now.</summary>
+    public event Action<int>? Rebuilt;
+    public static int LotOf(int space) => (space - 1) % Storey;
+
+    public Interior Room(int space) => rooms.TryGetValue(space, out var room) ? room : rooms[space] = InteriorPlan.For(map.Lots[LotOf(space)], designs.GetValueOrDefault(LotOf(space)), (space - 1) / Storey);
     public int SpaceOf(Lot lot) => places[lot.ParcelId].Space;
 
     public void Tick(Client c, double dt)
@@ -64,6 +70,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
             if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { Begin(c, s, shift.Job.TaskSeconds, "fix", () => FinishTask(c, shift)); return; }
             if (s.Action == "eat") { Begin(c, s, EatSeconds, "eat", () => Run(c, async () => { var energy = await jobs.EatAsync(c.UserId, c.CharacterId, Guid.NewGuid()); return () => { SetEnergy(c, energy); c.Send(new { t = "money" }); tutorial.Note(c, "meal"); }; })); return; }
             if (s.Action == "sit") { var seat = room.Seat(s); (a.X, a.Z, a.Yaw) = seat; c.Rise = (s.X, s.Z); c.Emote = "sit"; c.Inputs.Clear(); c.Send(new { t = "seat", x = seat.X, z = seat.Z, yaw = seat.Yaw, rise = new[] { s.X, s.Z } }); tutorial.Note(c, "sit"); return; }
+            if (s.Action is "up" or "down") { Climb(c, s.Action == "up" ? 1 : -1); return; }
             if (s.Action == "wardrobe" && c.OwnsRoom) { c.Send(new { t = "open", panel = "wardrobe" }); return; }
             if (s.Action == "light") { SwitchLight(c); tutorial.Note(c, "light"); return; }
             if (s.Action == "rest")
@@ -78,7 +85,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void SwitchLight(Client c)
     {
         var space = c.Actor.Space; var on = darkened.TryGetValue(space, out var dark) && dark; darkened[space] = !on; RoomMessage?.Invoke(space, new { t = "light", on });
-        if (c.OwnsRoom) Run(c, async () => { await homes.SetLightsAsync(map.Lots[space - 1].ParcelId, on); return () => { }; });
+        if (c.OwnsRoom) Run(c, async () => { await homes.SetLightsAsync(map.Lots[LotOf(space)].ParcelId, on); return () => { }; });
     }
 
     private static void Begin(Client c, Station s, double seconds, string motion, Action finish)
@@ -105,14 +112,29 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         Run(c, async () =>
         {
             var (mine, _) = await jobs.HomeAsync(c.CharacterId, lot.ParcelId); if (!mine) return () => c.Send(new { t = "notice", text = "Đây là nhà riêng của người khác." });
-            var room = rooms[space] ?? InteriorPlan.For(lot, await homes.FurnitureAsync(lot.ParcelId)); var lights = await homes.LightsAsync(lot.ParcelId);
-            return () => { rooms[space] = room; darkened[space] = !lights; if (InteriorPlan.AtFront(lot.Building!, c.Actor.X, c.Actor.Z)) Move(c, room, space, true); };
+            var known = designs.ContainsKey(space - 1); var design = known ? null : await homes.DesignAsync(lot.ParcelId); var lights = await homes.LightsAsync(lot.ParcelId);
+            return () => { if (design is not null) designs.TryAdd(space - 1, design); darkened[space] = !lights; if (InteriorPlan.AtFront(lot.Building!, c.Actor.X, c.Actor.Z)) Move(c, Room(space), space, true); };
         });
+    }
+    /// <summary>Up or down the stairs of a home.</summary>
+    private void Climb(Client c, int by)
+    {
+        var a = c.Actor; var space = a.Space + by * Storey; var room = Room(space); (a.X, a.Z) = by > 0 ? room.World(HomePlan.Head.X, HomePlan.Head.Z) : room.World(HomePlan.Foot.X, HomePlan.Foot.Z); a.Space = space; a.Yaw = (by > 0 ? -Math.PI / 2 : Math.PI / 2) + (room.Front > 0 ? 0 : Math.PI);
+        c.Room = room; c.Rise = null; c.Inputs.Clear(); Show(c, room, false);
+    }
+    private void Show(Client c, Interior room, bool again) => c.Send(new { t = "room", x = c.Actor.X, z = c.Actor.Z, yaw = c.Actor.Yaw, mine = c.OwnsRoom, again, lights = !(darkened.TryGetValue(c.Actor.Space, out var dark) && dark), room = room.View() });
+    /// <summary>The owner changed the house. Call on the simulation loop.</summary>
+    public void Rebuild(int lot, HomeDesign design) { designs[lot] = design; for (var f = 0; f < HomePlan.Levels; f++) rooms.TryRemove(lot + 1 + f * Storey, out _); Rebuilt?.Invoke(lot); }
+    /// <summary>Someone inside sees the new rooms, and steps out of whatever stands where they stood.</summary>
+    public void Reenter(Client c)
+    {
+        Cancel(c); var a = c.Actor; var room = c.Room = Room(a.Space); if (c.Rise is { } rise) { (a.X, a.Z) = rise; c.Rise = null; c.Emote = null; }
+        for (var k = 0; k < 6; k++) (a.X, a.Z) = room.Resolve(a.X, a.Z); var (x, z) = room.Resolve(a.X, a.Z); if (Math.Abs(x - a.X) + Math.Abs(z - a.Z) > 0.01) (a.X, a.Z) = room.Inside; c.Inputs.Clear(); Show(c, room, true);
     }
     private void Move(Client c, Interior room, int space, bool mine)
     {
         var a = c.Actor; (c.DoorX, c.DoorZ) = (a.X, a.Z); (a.X, a.Z) = room.Inside; a.Space = space; a.Yaw = room.Front > 0 ? Math.PI : 0;
-        c.Room = room; c.Rise = null; c.OwnsRoom = mine; c.Inputs.Clear(); c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, mine, lights = !(darkened.TryGetValue(space, out var dark) && dark), room = room.View() }); tutorial.Note(c, "enter");
+        c.Room = room; c.Rise = null; c.OwnsRoom = mine; c.Inputs.Clear(); Show(c, room, false); tutorial.Note(c, "enter");
     }
     private void Leave(Client c)
     {

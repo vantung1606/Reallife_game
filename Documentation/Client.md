@@ -21,7 +21,14 @@ Dữ liệu gốc CC0 của MakeHuman và Mesh2Motion, đóng gói bằng `Tools
 
 ## Nhà của người mới (`cottage.ts`)
 
-Server gửi kiểu nhà cho mọi lô trống, nhưng nhà chỉ được dựng khi lô có chủ: danh sách nhà nằm trong tin `hello`, nhà mới lên thì có tin `home` (`City.raiseHome`, `Collision.add`). Phòng có vách ngăn: `partitions` và `doorways` được dựng riêng để ẩn khi chắn giữa camera và người chơi.
+Server gửi kiểu nhà cho mọi lô trống, nhưng nhà chỉ được dựng khi lô có chủ: danh sách nhà nằm trong tin `hello`, nhà mới lên thì có tin `home` (`City.showHome`, `Collision.add`). Phòng có vách ngăn: `partitions` và `doorways` được dựng riêng để ẩn khi chắn giữa camera và người chơi.
+
+## Năm cấp nhà và bản vẽ (`src/world/homes.ts`, `src/build`)
+
+- `homes.ts` dựng ngoại thất từng cấp; `HOME_SHAPES` phải khớp `WorldMap.Raise`. Khi đang nâng cấp, nhà có giàn giáo. Xem cả năm cấp: `/architecture.html`.
+- `plan.ts` kiểm tra bản vẽ và phải cho cùng kết quả với `HomePlan.cs`: cả hai đọc chung `tests/plan.json`. **Đổi luật thì đổi cả hai.** Server luôn kiểm tra lại và tự tính giá.
+- `draft.ts` giữ bản nháp, hoàn tác và giá; `session.ts` nối bản nháp với cảnh 3D; `stage.ts` dựng cảnh; `src/ui/build.tsx` là bảng bên cạnh.
+- Bản nháp nằm trong localStorage cho tới khi trả tiền hoặc bấm Bỏ bản vẽ.
 
 ## Điện thoại (`src/ui/phone.tsx`)
 
@@ -64,7 +71,7 @@ Trang xem xe: `/vehicles.html`. `pushOut` và `signalAt` phải giống bản tr
 
 Bốn kiểu nhìn: theo sau (mặc định), mắt nhân vật (`V`), điện ảnh (`K`), bay trên thành phố (`G`). Lăn chuột hết cỡ vào gần cũng chuyển sang mắt nhân vật. Khi bay, nhân vật đứng yên và phím đi lại dùng để di chuyển máy quay. Gặp tường, máy quay lại gần ngay; hết tường thì lùi ra từ từ. Trong phòng, mọi kiểu nhìn đều bị giữ bên trong tường.
 
-Tùy chỉnh nằm ở Điện thoại → Cài đặt, lưu trong trình duyệt (`camera-settings.ts`, khóa `realm.camera`); giá trị hỏng hoặc ngoài khoảng được thay bằng mặc định. Khi ngồi xe có bốn góc riêng (`CAR_VIEWS`). Chưa có máy quay xây dựng vì chế độ xây chưa có. Kiểm tra trong game: `node Tools/tests/camera.mjs <ảnh->`.
+Tùy chỉnh nằm ở Điện thoại → Cài đặt, lưu trong trình duyệt (`camera-settings.ts`, khóa `realm.camera`); giá trị hỏng hoặc ngoài khoảng được thay bằng mặc định. Khi ngồi xe có bốn góc riêng (`CAR_VIEWS`). Khi sửa nhà có chế độ `build`: xoay, phóng, trượt, nhìn nghiêng, từ trên và ngang. Kiểm tra trong game: `node Tools/tests/camera.mjs <ảnh->`.
 
 ## Di chuyển và mạng (`src/game`, `src/net`)
 

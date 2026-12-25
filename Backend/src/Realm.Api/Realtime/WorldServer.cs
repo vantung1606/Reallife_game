@@ -97,7 +97,7 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
         if (clients.Count >= MaxClients && !clients.ContainsKey(client.UserId)) return false;
         // One live connection per account: a new one replaces the old.
         clients.AddOrUpdate(client.UserId, client, (_, old) => { old.Send(new { t = "bye", reason = "replaced" }); old.Outbox.Writer.TryComplete(); return client; });
-        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }), homes = homes.All.Select(h => new[] { h.Lot, h.Level, h.Wall, h.Roof }) });
+        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }), homes = homes.All.Select(h => h.Message()) });
         return true;
     }
 
@@ -123,7 +123,8 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
     {
         await LoadResidentsAsync(); await garage.LoadAsync(); garage.Horn += car => Honk(car.Body.X, car.Body.Z);
         activities.RoomMessage += (space, message) => { foreach (var c in clients.Values) if (c.Actor.Space == space) c.Send(message); };
-        homes.Built += h => { foreach (var c in clients.Values) c.Send(new { t = "home", home = new[] { h.Lot, h.Level, h.Wall, h.Roof } }); };
+        homes.Built += h => { foreach (var c in clients.Values) c.Send(new { t = "home", home = h.Message() }); };
+        activities.Rebuilt += lot => { foreach (var c in clients.Values) if (c.Actor.Space > 0 && Activities.LotOf(c.Actor.Space) == lot) activities.Reenter(c); };
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Step));
         var clock = Stopwatch.StartNew();
         for (long tick = 1; await timer.WaitForNextTickAsync(stop); tick++)

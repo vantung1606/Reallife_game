@@ -65,8 +65,8 @@ export class Builder {
   /** A solid of revolution; profile = [radius, height] from bottom to top. */
   lathe(x: number, z: number, profile: readonly (readonly [number, number])[], segments: number, surface: Surface, color: Rgb = WHITE) { this.tube(profile.map(q => [x, q[1], z] as V3), profile.map(q => q[0]), segments, surface, color, true); }
 
-  /** Adds everything another builder holds. */
-  append(o: Builder) { const first = this.p.length / 3; for (const [to, from] of [[this.p, o.p], [this.n, o.n], [this.m, o.m], [this.c, o.c], [this.s, o.s]]) for (const v of from) to.push(v); for (const i of o.i) this.i.push(first + i); }
+  /** Adds everything another builder holds, moved along z when wanted. */
+  append(o: Builder, dz = 0) { const first = this.p.length / 3; o.p.forEach((v, k) => this.p.push(k % 3 === 2 ? v + dz : v)); for (const [to, from] of [ [this.n, o.n], [this.m, o.m], [this.c, o.c], [this.s, o.s]]) for (const v of from) to.push(v); for (const i of o.i) this.i.push(first + i); }
 
   build(): BufferGeometry {
     const g = new BufferGeometry(), count = this.p.length / 3;
