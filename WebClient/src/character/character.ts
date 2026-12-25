@@ -8,7 +8,7 @@ import { refine, strandDirections, type Surface } from './refine';
 import { paintSkin, sharedTexture } from './skin';
 
 export interface CharacterLook { gender: Gender; appearance: Appearance; items: string[] }
-interface Part { mesh: SkinnedMesh; indices: BufferAttribute[]; near: boolean }
+interface Part { mesh: SkinnedMesh; indices: BufferAttribute[]; near: boolean; /** Sits on the head: hair. */ head: boolean }
 const lit = (p: MeshStandardMaterialParameters) => underLamps(new MeshStandardMaterial(p));
 /** Eye colours by how much light the iris reflects: near black, dark brown, brown, hazel, green, blue. */
 const IRIS = ['#24140d', '#40261a', '#653f22', '#86662f', '#65744a', '#6789a3'];
@@ -85,7 +85,7 @@ export class Character {
       g.setIndex(indices[0]);
       const mesh = new SkinnedMesh(g, material); mesh.bind(skeleton, new Matrix4()); mesh.castShadow = !near; mesh.receiveShadow = true;
       mesh.boundingSphere = new Sphere(new Vector3(0, this.height / 2, 0), this.height);   // fixed bound: avoids per-frame skinning on the CPU
-      this.object.add(mesh); this.parts.push({ mesh, indices, near }); return g;
+      this.object.add(mesh); this.parts.push({ mesh, indices, near, head: strands }); return g;
     };
     const moves = (key: string, data: MeshData, g: BufferGeometry) => face.attach(key, data, g.getAttribute('position') as BufferAttribute, g.getAttribute('normal') as BufferAttribute);
     const age = a['skin.ageing'] ?? 0, relief = `relief_${look.gender === 'male' ? 'male' : 'female'}_${age > 0.75 ? 'old' : age > 0.25 ? 'middleage' : 'young'}`;
@@ -137,10 +137,13 @@ export class Character {
     for (const s of ['L', 'R']) this.lean(`eye_${s}`, f.gaze.y + pitch * 0.2, f.gaze.x + yaw * 0.15);
   }
 
+  private hollow = false;
+  /** Hides hair, eyes and brows while the player looks out of this head. */
+  set headless(on: boolean) { if (on === this.hollow) return; this.hollow = on; const lod = Math.max(0, this.lod); this.lod = -1; this.setLod(lod); }
   setLod(level: number) {
     if (level === this.lod) return;
     this.lod = level;
-    for (const p of this.parts) { p.mesh.visible = level === 0 || !p.near; p.mesh.geometry.setIndex(p.indices[Math.min(level, p.indices.length - 1)]); p.mesh.castShadow = level < 2 && !p.near; }
+    for (const p of this.parts) { p.mesh.visible = (level === 0 || !p.near) && !(this.hollow && (p.near || p.head)); p.mesh.geometry.setIndex(p.indices[Math.min(level, p.indices.length - 1)]); p.mesh.castShadow = level < 2 && !p.near; }
   }
 
   private clear() {

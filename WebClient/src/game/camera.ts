@@ -1,32 +1,89 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { Rect, WorldMap } from '../world/types';
+import { DEFAULT_CAMERA, type CameraSettings } from './camera-settings';
 import { rayBox } from './collision';
-const NEAR = 0.7, FAR = 1900;
-/** One continuous zoom, from the character's face up to the whole city. */
+
+/** follow: behind the player, from the face up to the whole city. eyes: through the player's eyes. cinema: a camera operator picks shots. sky: free flight over the city. */
+export type CameraMode = 'follow' | 'eyes' | 'cinema' | 'sky';
+export interface Subject { x: number; y: number; z: number; height: number; yaw: number; pace: number }
+const NEAR = 0.7, FAR = 1900, SHOT = 9, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+/** Camera angle from the player's face, height angle, distance, lens, share of body height in the middle, and how fast it travels round. */
+const SHOTS = [[0.5, 0.06, 2.1, 34, 0.86, 0.05], [2.6, 0.12, 5.5, 40, 0.6, -0.04], [-1.4, -0.05, 3.4, 30, 0.7, 0.06], [3.0, 0.62, 16, 36, 0.5, 0.05], [-0.6, 0.02, 1.3, 26, 0.92, -0.03]] as const;
+
 export class FollowCamera {
   readonly camera = new PerspectiveCamera(52, 1, 0.1, 6000);
-  yaw = Math.PI; pitch = 0.18; distance = 4.2; private shown = 4.2; readonly focus = new Vector3();
-  private readonly city: Vector3;
-  constructor(private readonly map: WorldMap) { const l = map.limits; this.city = new Vector3((l.x0 + l.x1) / 2, 0, (l.z0 + l.z1) / 2); }
+  yaw = Math.PI; pitch: number; distance: number; mode: CameraMode = 'follow'; readonly focus = new Vector3();
+  private shown: number; private reach: number; private readonly city: Vector3; private readonly over = new Vector3(); private untouched = 0; private step = 0; private shot = 0; private shotAge = 0; private shotYaw = 0; private readonly direction = new Vector3();
+  constructor(private readonly map: WorldMap, public settings: CameraSettings = DEFAULT_CAMERA) { const l = map.limits; this.city = new Vector3((l.x0 + l.x1) / 2, 0, (l.z0 + l.z1) / 2); this.pitch = settings.tilt; this.distance = this.shown = this.reach = settings.distance; }
+
   /** Walls and ceiling that hold the camera while the player is indoors. */
   room: (Rect & { floor: number; height: number }) | null = null;
-  enter(room: FollowCamera['room'], yaw: number) { this.room = room; this.yaw = yaw + Math.PI; if (room) this.distance = this.shown = Math.min(this.shown, 4.2); this.pitch = 0.22; }
-  get wide() { return this.shown > 70; }
-  get closeUp() { return this.shown < 1.6; }
-  turn(dx: number, dy: number) { this.yaw -= dx * 0.0045; this.pitch = Math.min(1.5, Math.max(-0.35, this.pitch + dy * 0.0035)); }
-  zoom(steps: number) { this.distance = Math.min(FAR, Math.max(NEAR, this.distance * Math.exp(steps * 0.18))); }
-  update(dt: number, x: number, y: number, z: number, height: number) {
+  enter(room: FollowCamera['room'], yaw: number) { this.room = room; this.yaw = yaw + Math.PI; if (this.mode === 'sky') this.mode = 'follow'; if (room) this.distance = this.shown = Math.min(this.shown, this.settings.distance); this.pitch = 0.22; }
+  get wide() { return this.mode === 'sky' || (this.mode === 'follow' && this.shown > 70); }
+  get closeUp() { return this.mode === 'follow' && this.shown < 1.6; }
+  /** The place on the ground the view is about. */
+  get centre(): Vector3 | null { return this.mode === 'sky' ? this.over : null; }
+
+  use(mode: CameraMode, subject: Subject) {
+    if (mode === 'sky' && this.room) return;
+    if (mode === 'sky') { this.over.set(subject.x, 0, subject.z); this.distance = clamp(this.distance, 90, FAR); this.pitch = 0.9; } else if (this.mode === 'sky' || this.distance > 60) { this.distance = this.settings.distance; this.pitch = this.settings.tilt; }
+    if (mode === 'eyes') { this.yaw = subject.yaw + Math.PI; this.pitch = 0.02; } if (mode === 'cinema') this.cut(subject.yaw, 0); if (this.mode === 'eyes' && mode === 'follow') this.distance = this.settings.distance; this.mode = mode;
+  }
+  turn(dx: number, dy: number) { const s = this.settings.sensitivity * (this.mode === 'eyes' ? 0.75 : 1); this.untouched = 0; this.yaw -= dx * 0.0045 * s; const eyes = this.mode === 'eyes'; this.pitch = clamp(this.pitch + dy * 0.0035 * s * (this.settings.invertY ? -1 : 1), eyes ? -1.2 : this.mode === 'sky' ? 0.12 : -0.35, eyes ? 1.2 : 1.5); }
+  zoom(steps: number) {
+    if (this.mode === 'eyes') { if (steps > 0) { this.mode = 'follow'; this.distance = 1.8; this.shown = this.reach = NEAR; this.pitch = 0.15; } return; } if (this.mode === 'cinema') return;
+    // Going closer than the back of the head means looking through the eyes.
+    if (this.mode === 'follow' && steps < 0 && this.distance <= NEAR) { this.mode = 'eyes'; return; } this.distance = clamp(this.distance * Math.exp(steps * 0.18 * this.settings.zoomSpeed), this.mode === 'sky' ? 25 : NEAR, FAR);
+  }
+  /** Moves the free camera over the city; faster from higher up. */
+  pan(dt: number, x: number, z: number, pace: number) { const speed = this.shown * (0.35 + pace * 0.22), l = this.map.limits; this.over.x = clamp(this.over.x + x * speed * dt, l.x0, l.x1); this.over.z = clamp(this.over.z + z * speed * dt, l.z0, l.z1); }
+  private cut(yaw: number, shot: number) { this.shot = shot % SHOTS.length; this.shotAge = 0; this.shotYaw = yaw + SHOTS[this.shot][0]; }
+
+  update(dt: number, s: Subject) {
+    this.untouched += dt; this.step += dt * [0, 7, 11, 15][s.pace]; let fov = this.settings.fov;
+    if (this.mode === 'eyes') { fov = Math.min(95, fov + 16); this.lookThroughEyes(s); }
+    else if (this.mode === 'cinema') { fov = SHOTS[this.shot][3]; this.film(dt, s); }
+    else if (this.mode === 'sky') this.fly(dt);
+    else this.follow(dt, s);
+    const near = this.mode === 'eyes' ? 0.05 : this.mode === 'sky' || this.shown > 60 ? this.shown * 0.03 : 0.08; if (Math.abs(this.camera.near - near) > near * 0.05 || this.camera.fov !== fov) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+  }
+  private aim(yaw: number, pitch: number) { return this.direction.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); }
+  private sway(pace: number) { return pace > 1 ? this.settings.shake * (pace - 1) : 0; }
+
+  private lookThroughEyes(s: Subject) {
+    const f = s.yaw, bob = this.settings.shake * [0, 0.012, 0.022, 0.032][s.pace]; this.shown = this.reach = NEAR;
+    this.camera.position.set(s.x + Math.sin(f) * 0.13 + Math.cos(this.yaw) * Math.cos(this.step / 2) * bob * 0.5, s.y + s.height * 0.935 + Math.abs(Math.sin(this.step / 2)) * bob, s.z + Math.cos(f) * 0.13 - Math.sin(this.yaw) * Math.cos(this.step / 2) * bob * 0.5);
+    this.focus.copy(this.camera.position).sub(this.aim(this.yaw, this.pitch)); this.camera.lookAt(this.focus);
+  }
+  private film(dt: number, s: Subject) {
+    if ((this.shotAge += dt) > SHOT) { let next = this.shot + 1; if (this.room && SHOTS[next % SHOTS.length][2] > 6) next++; this.cut(s.yaw, next); }
+    const [, pitch, distance, , at, drift] = SHOTS[this.shot], goal = new Vector3(s.x, s.y + s.height * at, s.z); if (this.shotAge === 0) this.focus.copy(goal); else this.focus.lerp(goal, 1 - Math.exp(-dt * 5));
+    const d = this.aim(this.shotYaw + this.shotAge * drift, pitch), push = distance * (1 - this.shotAge * 0.008); this.shown = push; this.camera.position.copy(this.focus).addScaledVector(d, this.free(this.focus, d, push, s)); this.stayInside(); this.camera.lookAt(this.focus);
+  }
+  private fly(dt: number) { this.shown += (this.distance - this.shown) * (1 - Math.exp(-dt * 6)); this.focus.lerp(this.over, 1 - Math.exp(-dt * 10)); this.camera.position.copy(this.focus).addScaledVector(this.aim(this.yaw, Math.max(0.12, this.pitch)), this.shown); this.camera.lookAt(this.focus); }
+
+  private follow(dt: number, p: Subject) {
+    if (this.settings.auto && p.pace && this.untouched > 1.2 && this.shown < 30) { const behind = wrap(p.yaw + Math.PI - this.yaw); if (Math.abs(behind) < 2.2) this.yaw += behind * (1 - Math.exp(-dt * 0.9)); }
     this.shown += (this.distance - this.shown) * (1 - Math.exp(-dt * 9));
-    const s = this.shown, lift = Math.min(1, Math.max(0, Math.log(s / 12) / Math.log(20))), pitch = Math.max(-0.35, this.pitch * (1 - lift) + (0.95 + this.pitch * 0.25) * lift);
+    const s = this.shown, lift = clamp(Math.log(s / 12) / Math.log(20), 0, 1), pitch = Math.max(-0.35, this.pitch * (1 - lift) + (0.95 + this.pitch * 0.25) * lift);
     // Close to the face the camera looks at the eyes; further away at the chest.
-    this.focus.set(x, y + height * (0.93 - 0.13 * Math.min(1, Math.max(0, (s - 1) / 3))), z);
+    this.focus.set(p.x, p.y + p.height * (0.93 - 0.13 * clamp((s - 1) / 3, 0, 1)), p.z);
     // From high up the view slides from the player to the middle of the city.
-    this.focus.lerp(this.city, Math.min(1, Math.max(0, (s - 350) / 900)));
-    const d = new Vector3(Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(this.yaw) * Math.cos(pitch)); let reach = s;
-    if (this.room) { const r = this.room, o = this.focus, edge = (p: number, v: number, a: number, b: number) => Math.abs(v) < 1e-6 ? Infinity : ((v > 0 ? b - 0.18 : a + 0.18) - p) / v; reach = Math.max(0.35, Math.min(s, 7, edge(o.x, d.x, r.x0, r.x1), edge(o.y, d.y, r.floor, r.floor + r.height), edge(o.z, d.z, r.z0, r.z1))); } else if (s < 60) { for (const l of this.map.lots) { const b = l.building; if (!b || Math.abs((b.footprint.x0 + b.footprint.x1) / 2 - x) > 95 || Math.abs((b.footprint.z0 + b.footprint.z1) / 2 - z) > 95) continue; reach = Math.min(reach, Math.max(0.5, rayBox(this.focus, d, b.footprint, 0, 4.5 + b.floors * 3.5) - 0.3)); } if (d.y < 0) reach = Math.min(reach, Math.max(0.5, (this.focus.y - y - 0.15) / -d.y)); }
+    this.focus.lerp(this.city, clamp((s - 350) / 900, 0, 1));
+    const d = this.aim(this.yaw, pitch), open = this.free(this.focus, d, s, p);
+    // A wall pulls the camera in at once; when it is gone the camera drifts back instead of jumping.
+    this.reach = open < this.reach || s > 60 ? open : Math.min(open, this.reach + (open - this.reach) * (1 - Math.exp(-dt * 6)) + 0.002); const reach = this.reach;
     // With a wall right behind the player the view moves over the shoulder, so the player does not fill the screen.
-    if (this.room && s > 1.6) { const r = this.room, tight = Math.max(0, 1 - reach / 2.6), side = tight * 0.95 * Math.min(1, this.camera.aspect / 1.6), keep = (p: number, a: number, b: number) => Math.min(b - 0.25, Math.max(a + 0.25, p)); this.focus.set(keep(this.focus.x + Math.cos(this.yaw) * side, r.x0, r.x1), Math.min(r.floor + r.height - 0.3, this.focus.y + tight * 0.3), keep(this.focus.z - Math.sin(this.yaw) * side, r.z0, r.z1)); }
-    this.camera.position.copy(this.focus).addScaledVector(d, reach); this.camera.lookAt(this.focus);
-    const near = s > 60 ? s * 0.03 : 0.08; if (Math.abs(this.camera.near - near) > near * 0.05) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
+    if (this.room && s > 1.6) { const r = this.room, tight = Math.max(0, 1 - reach / 2.6), side = tight * 0.95 * Math.min(1, this.camera.aspect / 1.6), keep = (v: number, a: number, b: number) => clamp(v, a + 0.25, b - 0.25); this.focus.set(keep(this.focus.x + Math.cos(this.yaw) * side, r.x0, r.x1), Math.min(r.floor + r.height - 0.3, this.focus.y + tight * 0.3), keep(this.focus.z - Math.sin(this.yaw) * side, r.z0, r.z1)); }
+    this.camera.position.copy(this.focus).addScaledVector(d, reach); const sway = s < 12 ? this.sway(p.pace) : 0; this.camera.position.y += Math.sin(this.step) * 0.008 * sway; this.stayInside(); this.camera.lookAt(this.focus);
+  }
+  /** The last word on walls: shoulder shifts and shaking may not carry the camera through them. */
+  private stayInside() { const r = this.room, p = this.camera.position; if (r) p.set(clamp(p.x, r.x0 + 0.12, r.x1 - 0.12), clamp(p.y, r.floor + 0.12, r.floor + r.height - 0.12), clamp(p.z, r.z0 + 0.12, r.z1 - 0.12)); }
+  /** How far the camera can go in this direction before a wall, ceiling or the ground. */
+  private free(o: Vector3, d: Vector3, wanted: number, p: Subject): number {
+    const r = this.room; if (r) { const edge = (at: number, v: number, a: number, b: number) => (Math.abs(v) < 1e-6 ? Infinity : ((v > 0 ? b - 0.18 : a + 0.18) - at) / v); return Math.max(0.35, Math.min(wanted, 7, edge(o.x, d.x, r.x0, r.x1), edge(o.y, d.y, r.floor, r.floor + r.height), edge(o.z, d.z, r.z0, r.z1))); }
+    if (wanted >= 60) return wanted; let reach = wanted;
+    if (this.settings.collision) for (const l of this.map.lots) { const b = l.building; if (!b || Math.abs((b.footprint.x0 + b.footprint.x1) / 2 - p.x) > 95 || Math.abs((b.footprint.z0 + b.footprint.z1) / 2 - p.z) > 95) continue; reach = Math.min(reach, Math.max(0.5, rayBox(o, d, b.footprint, 0, 4.5 + b.floors * 3.5) - 0.3)); }
+    return d.y < 0 ? Math.min(reach, Math.max(0.5, (o.y - p.y - 0.15) / -d.y)) : reach;
   }
 }

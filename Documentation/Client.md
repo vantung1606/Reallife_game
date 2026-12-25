@@ -35,6 +35,12 @@ Mỗi ứng dụng là một component trong khung điện thoại. Chỉ thêm 
 
 `vehicles.ts` dựng thân xe từ các mặt cắt làm mượt; kích thước phải khớp `Traffic.Kinds`. `traffic.ts` vẽ bằng instancing (thân, phần còn lại, bánh xe, đèn pha, bóng tiếp đất). `pushOut` và `signalAt` phải giống bản trên server. Xem nhanh: `city.html?cars=1&yaw=2`.
 
+## Máy quay (`src/game/camera.ts`)
+
+Bốn kiểu nhìn: theo sau (mặc định), mắt nhân vật (`V`), điện ảnh (`K`), bay trên thành phố (`G`). Lăn chuột hết cỡ vào gần cũng chuyển sang mắt nhân vật. Khi bay, nhân vật đứng yên và phím đi lại dùng để di chuyển máy quay. Gặp tường, máy quay lại gần ngay; hết tường thì lùi ra từ từ. Trong phòng, mọi kiểu nhìn đều bị giữ bên trong tường.
+
+Tùy chỉnh nằm ở Điện thoại → Cài đặt, lưu trong trình duyệt (`camera-settings.ts`, khóa `realm.camera`); giá trị hỏng hoặc ngoài khoảng được thay bằng mặc định. Chưa có máy quay trong xe và máy quay xây dựng vì hai tính năng đó chưa có. Kiểm tra trong game: `node Tools/tests/camera.mjs <ảnh->`.
+
 ## Di chuyển và mạng (`src/game`, `src/net`)
 
 Client dự đoán bước đi bằng cùng quy tắc va chạm với server (`collision.ts` ↔ `WorldMap.Resolve`), rồi sửa theo vị trí server trả về. **Sửa một bên phải sửa cả hai.** Người khác được vẽ trễ 0,18 giây giữa hai vị trí đã biết.

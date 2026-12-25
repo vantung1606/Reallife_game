@@ -1,4 +1,4 @@
-# Trạng thái (25/12/2026)
+# Trạng thái (26/12/2026)
 
 Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi lại trong thành phố 3D, nhận một mảnh đất và căn nhà đầu tiên, gặp và trò chuyện với người khác, dùng điện thoại, gửi và chuyển tiền ngân hàng, tìm địa chỉ, mua và bán đất, đổi trang phục, vào trong nhà, đi làm nhận lương, qua đường có xe chạy, hỏi chuyện cư dân.
 
@@ -11,6 +11,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Thành phố: 1.024 lô đất; khu Bắc Nova dành cho người mới có 691 lô nhỏ, trong đó 460 lô trống để cấp | có | có; vào được một phòng ở tầng trệt của mỗi công trình, chưa có tầng trên |
 | Cấp đất và nhà khởi đầu: một lô ngẫu nhiên trong 5 kiểu khu, nhà 4 phòng, 14 món đồ, 600 RC, tài khoản ngân hàng | có; mỗi tài khoản một lần, không bán được | có; vào nhà, ngồi, ngủ, bật tắt đèn, mở tủ quần áo. Chưa nâng cấp hay xếp lại đồ được |
 | Ngân hàng: gửi, rút, chuyển khoản, lịch sử, thu chi 7 ngày | có | có |
+| Máy quay: theo sau, mắt nhân vật, điện ảnh, bay trên thành phố, tùy chỉnh được lưu | không cần | có; chưa có máy quay trong xe và khi xây dựng |
 | Điện thoại trong game | không cần | 7 ứng dụng: Nhiệm vụ, Ngân hàng, Việc làm, Bản đồ, Nhà đất, Hồ sơ, Cài đặt. Cửa hàng, Tin nhắn, Bạn bè chưa có nên chưa hiện |
 | Hướng dẫn người mới | có; 6 bài, 25 bước, tính theo việc người chơi thật sự làm, quà 20 RC cho mỗi bài từ bài 2, mỗi tài khoản một lần | có; thẻ của Hạnh, cột sáng chỉ đường, vòng vàng trên đồ vật, bỏ qua và làm lại. Bài "cải thiện nhà" chờ phần nâng cấp nhà. Hạnh mới chỉ nói qua thẻ, chưa có mặt trong thành phố |
 | Đi lại nhiều người, cử chỉ, chat gần | có | có |
@@ -29,16 +30,18 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 
 | Bài | Kết quả |
 |---|---|
-| Unit test server | 48/48 |
+| Unit test server | 55/55 |
 | Integration test, PostgreSQL chạy trực tiếp trên Windows | 68/68 |
-| Test client (hình khối nhà, nội thất và xe, đèn giao thông, va chạm, dự đoán, ánh sáng trong ngày) | 29/29 |
+| Test client (hình khối nhà, nội thất và xe, đèn giao thông, va chạm, dự đoán, ánh sáng trong ngày) | 42/42 |
 | Hai người đăng ký, gặp nhau, nói chuyện, tìm địa chỉ, đổi áo, tải lại trang | 10/10 trên Chrome |
 | Những phút đầu của người mới: nhà, đồ đạc, đèn, ngủ, điện thoại, ngân hàng | 16/16 trên Chrome |
+| Bốn kiểu nhìn, tùy chỉnh máy quay, tải lại cài đặt | 12/12 trên Chrome |
 | Trọn 6 bài hướng dẫn, làm lại một bài, tải lại trang | 12/12 trên Chrome và Edge |
 | Vào tạp hóa, làm hai việc, nhận lương, sang quán mua suất ăn | 11/11 trên Chrome |
 | Xe chạy và dừng trước người chơi, hỏi chuyện cư dân, chỉ đường | 9/9 trên Chrome |
 | Bốn bài trên với Edge sau khi có khu mới | **chưa chạy lại** |
 | Mô phỏng 20 phút với 230 xe | không va chạm, không vượt đèn đỏ, không kẹt cứng (nằm trong unit test) |
+| Mô phỏng 90 phút với 230 xe và 80 cư dân đi bộ, có và không có người đứng cản giữa ngã tư | không va chạm, không kẹt dần (nằm trong unit test). Nếu nhiều người cùng đứng chặn một ngã tư, quanh đó vẫn ùn tạm thời |
 | Khung điện thoại 390×844, giả lập trên máy tính, gồm 7 ứng dụng | 14/14 |
 | Firefox, Safari, điện thoại thật | **chưa thử** |
 | Khôi phục backup bản native | **chưa thử** |

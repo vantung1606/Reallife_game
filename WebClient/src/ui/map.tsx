@@ -1,3 +1,4 @@
+import type { CameraMode } from '../game/camera';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Game } from '../game/game';
 import type { Rect } from '../world/types';
@@ -32,12 +33,12 @@ export function CityMap({ game, target, onPick }: { game: Game; target: Target |
 }
 
 export function Minimap({ game, target, online, homes, onClear }: { homes: number; game: Game; target: Target | null; online: number; onClear: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null), [away, setAway] = useState(0);
+  const canvas = useRef<HTMLCanvasElement>(null), [away, setAway] = useState(0), [view, setView] = useState<CameraMode>('follow'); useEffect(() => game.on('view', setView), []);
   useEffect(() => {
     const S = 1.2, { base, px, pz } = drawCity(game, S);
     const draw = () => { const c = canvas.current; if (!c) return; const o = c.getContext('2d')!, W = c.width, p = game.player, k = 0.85 / S; o.setTransform(1, 0, 0, 1, 0, 0); o.fillStyle = '#93a878'; o.fillRect(0, 0, W, W); o.translate(W / 2, W / 2); o.rotate(game.heading); o.scale(k, k); o.translate(-px(p.x), -pz(p.z)); o.drawImage(base, 0, 0);
       o.setTransform(1, 0, 0, 1, W / 2, W / 2); o.rotate(game.heading); if (target) { let dx = (target.position.x - p.x) * 0.85, dz = (target.position.z - p.z) * 0.85; const l = Math.hypot(dx, dz), m = W / 2 - 12; if (l > m) { dx *= m / l; dz *= m / l; } o.fillStyle = '#e2571c'; o.beginPath(); o.arc(dx, dz, 7, 0, 7); o.fill(); o.lineWidth = 2; o.strokeStyle = '#fff'; o.stroke(); setAway(Math.round(Math.hypot(target.position.x - p.x, target.position.z - p.z))); }
       o.rotate(-p.yaw + Math.PI); o.fillStyle = '#12343b'; o.strokeStyle = '#fff'; o.lineWidth = 2; o.beginPath(); o.moveTo(0, -11); o.lineTo(7, 8); o.lineTo(0, 4); o.lineTo(-7, 8); o.closePath(); o.stroke(); o.fill(); }; const timer = setInterval(draw, 66); return () => clearInterval(timer);
   }, [target, homes]);
-  return <div class="map"><canvas ref={canvas} width={208} height={208} aria-label="Bản đồ quanh bạn" /><div class="views"><button onClick={() => game.zoomTo(1.1)}>Mặt</button><button onClick={() => game.zoomTo(4.2)}>Người</button><button onClick={() => game.zoomTo(45)}>Phố</button><button onClick={() => game.zoomTo(1500)}>Toàn cảnh</button></div>{target && <p>{target.label}: còn {away} m <button onClick={onClear}>Bỏ</button></p>}<small>{online} người đang chơi</small></div>;
+  return <div class="map"><canvas ref={canvas} width={208} height={208} aria-label="Bản đồ quanh bạn" /><div class="views"><button onClick={() => game.zoomTo(0.75)}>Mặt</button><button onClick={() => game.zoomTo(4.2)}>Người</button><button onClick={() => game.zoomTo(45)}>Phố</button><button onClick={() => game.zoomTo(1500)}>Toàn cảnh</button></div><div class="views modes">{([['eyes', 'Mắt nhìn', 'V'], ['cinema', 'Điện ảnh', 'K'], ['sky', 'Bay', 'G']] as const).map(([m, n, k]) => <button key={m} title={`Phím ${k}`} aria-pressed={view === m} onClick={() => game.watch(view === m ? 'follow' : m)}>{n}</button>)}</div>{target && <p>{target.label}: còn {away} m <button onClick={onClear}>Bỏ</button></p>}<small>{online} người đang chơi</small></div>;
 }

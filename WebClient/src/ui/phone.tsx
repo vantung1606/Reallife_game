@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { CAMERA_RANGE, DEFAULT_CAMERA } from '../game/camera-settings';
 import { savedQuality, type Game, type QualityName } from '../game/game';
 import { money, type Api, type CharacterDetail, type Home, type Parcel, type Wallet, type Work } from '../net/api';
 import { Bank } from './bank';
@@ -64,7 +65,14 @@ function Search({ api, onPick }: { api: Api; onPick: (p: Parcel) => void }) {
   return <><input autofocus type="search" placeholder="Số nhà, tên đường, bệnh viện…" value={query} onInput={e => { setQuery(e.currentTarget.value); setPage(1); }} />{error && <p class="error">{error}</p>}{found && (found.data.length ? <><ul class="rows">{found.data.map(p => <li key={p.parcelId}><button onClick={() => onPick(p)}><span>{p.placeName ?? p.address.split(',').slice(0, 1)}<small>{p.address}</small></span>{p.listing && <b>{money(p.listing.price)}</b>}</button></li>)}</ul><div class="pages"><button disabled={page === 1} onClick={() => setPage(page - 1)}>Trước</button><span>{page} / {Math.ceil(found.total / 8)}</span><button disabled={page * 8 >= found.total} onClick={() => setPage(page + 1)}>Sau</button></div></> : <p>Không có địa chỉ nào khớp. Thử tên đường ngắn hơn.</p>)}</>;
 }
 
+const FLAGS = [['invertY', 'Đảo chiều lên xuống'], ['auto', 'Tự xoay theo hướng đi'], ['collision', 'Tránh tường khi ở ngoài trời']] as const;
+function CameraPanel({ game }: { game: Game }) {
+  const [s, setS] = useState(game.cameraSettings), change = (next: typeof s) => { game.cameraSettings = next; setS(next); };
+  return <fieldset class="camera"><legend>Máy quay</legend>{(Object.entries(CAMERA_RANGE) as [keyof typeof CAMERA_RANGE, (typeof CAMERA_RANGE)['fov']][]).map(([k, [min, max, step, name]]) => <label class="slider" key={k}><span>{name}</span><input type="range" min={min} max={max} step={step} value={s[k]} onInput={e => change({ ...s, [k]: Number(e.currentTarget.value) })} /></label>)}
+    {FLAGS.map(([k, name]) => <label class="check" key={k}><input type="checkbox" checked={s[k]} onChange={e => change({ ...s, [k]: e.currentTarget.checked })} />{name}</label>)}<button onClick={() => change(DEFAULT_CAMERA)}>Đặt lại máy quay</button></fieldset>;
+}
+
 function Settings({ game, onLeave }: { game: Game; onLeave: () => void }) {
   const [quality, setQuality] = useState(savedQuality()), [volume, setVolume] = useState(game.sound.volume), [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t); }, []);
-  return <><div class="choice" role="radiogroup" aria-label="Chất lượng hình">{([['low', 'Nhẹ máy'], ['medium', 'Vừa'], ['high', 'Đẹp nhất']] as [QualityName, string][]).map(([k, n]) => <button role="radio" aria-checked={quality === k} onClick={() => { setQuality(k); localStorage.setItem('realm.quality', k); }}>{n}</button>)}</div>{quality !== savedQuality() || <p class="note">Chất lượng hình đổi sau khi tải lại trang. <button onClick={() => location.reload()}>Tải lại</button></p>}<label>Âm lượng<input type="range" min={0} max={1} step={0.05} value={volume} onInput={e => { const v = Number(e.currentTarget.value); setVolume(v); game.sound.volume = v; }} /></label><p>{game.fps} khung hình/giây</p><button onClick={onLeave}>Về màn hình chọn nhân vật</button></>;
+  return <><div class="choice" role="radiogroup" aria-label="Chất lượng hình">{([['low', 'Nhẹ máy'], ['medium', 'Vừa'], ['high', 'Đẹp nhất']] as [QualityName, string][]).map(([k, n]) => <button role="radio" aria-checked={quality === k} onClick={() => { setQuality(k); localStorage.setItem('realm.quality', k); }}>{n}</button>)}</div>{quality !== savedQuality() || <p class="note">Chất lượng hình đổi sau khi tải lại trang. <button onClick={() => location.reload()}>Tải lại</button></p>}<label>Âm lượng<input type="range" min={0} max={1} step={0.05} value={volume} onInput={e => { const v = Number(e.currentTarget.value); setVolume(v); game.sound.volume = v; }} /></label><CameraPanel game={game} /><p>{game.fps} khung hình/giây</p><button onClick={onLeave}>Về màn hình chọn nhân vật</button></>;
 }
