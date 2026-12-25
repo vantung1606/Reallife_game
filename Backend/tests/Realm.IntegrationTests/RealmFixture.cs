@@ -25,6 +25,8 @@ public sealed class RealmFixture : IAsyncLifetime
     public const string Password = "integration-Pass-9";
     public static readonly string OwnerConnection = Environment.GetEnvironmentVariable("TEST_OWNER_CONNECTION")!;
     public static readonly string AppConnection = Environment.GetEnvironmentVariable("Realm__Database")!;
+    public static readonly string DatabaseDir = Environment.GetEnvironmentVariable("REALM_DATABASE_DIR") ?? "/database";
+    public static readonly string MigrationsDir = Path.Combine(DatabaseDir, "Migrations"), SeedsDir = Path.Combine(DatabaseDir, "Seeds");
     public FakeMailbox Mailbox { get; } = new();
     public WebApplicationFactory<Program> App { get; private set; } = null!;
 
@@ -32,7 +34,7 @@ public sealed class RealmFixture : IAsyncLifetime
     {
         if (!OwnerConnection.Contains("Database=realm_test")) throw new InvalidOperationException("Tests must only run against realm_test.");
         await ExecuteAsync(OwnerConnection, "DROP SCHEMA IF EXISTS realm CASCADE");
-        await new MigrationRunner(OwnerConnection, _ => { }).RunAsync("/database/Migrations", "/database/Seeds");
+        await new MigrationRunner(OwnerConnection, _ => { }).RunAsync(MigrationsDir, SeedsDir);
         App = CreateApp(100_000);
     }
 

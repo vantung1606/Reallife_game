@@ -53,7 +53,7 @@ public sealed class CharacterService(NpgsqlDataSource source)
         await db.ExecuteAsync("""
             INSERT INTO character_appearances(character_id, parameters) VALUES (@id, @appearance::jsonb);
             INSERT INTO character_stats(character_id, stat_key, value) SELECT @id, key, default_value FROM stat_definitions WHERE storage = 'stored';
-            INSERT INTO character_clothing(character_id, item_code) SELECT @id, code FROM clothing_items WHERE is_starter;
+            INSERT INTO character_clothing(character_id, item_code) SELECT @id, code FROM clothing_items WHERE is_starter AND asset_status = 'final';
             WITH a AS (INSERT INTO ledger_accounts(kind, character_id) VALUES ('wallet', @id) RETURNING id)
             INSERT INTO wallets(character_id, ledger_account_id) SELECT @id, id FROM a;
             """, new { id, appearance });

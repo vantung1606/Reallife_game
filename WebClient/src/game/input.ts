@@ -1,0 +1,30 @@
+/** Keyboard, mouse and touch. The left half of a touch screen is a stick; the rest turns the camera; two fingers zoom. */
+export class Input {
+  enabled = false; walk = false;
+  private readonly keys = new Set<string>(); private readonly pointers = new Map<number, { x: number; y: number; stick: boolean; moved: number; at: number }>(); private stick = { x: 0, z: 0 }; private pinch = 0;
+  onTurn: (dx: number, dy: number) => void = () => {}; onZoom: (steps: number) => void = () => {}; onTap: (x: number, y: number) => void = () => {}; onKey: (code: string) => void = () => {};
+  constructor(target: HTMLElement) {
+    const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+    addEventListener('keydown', e => { if (!this.enabled || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); if (!e.repeat) { this.keys.add(e.code); this.onKey(e.code); } });
+    addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
+    target.addEventListener('contextmenu', e => e.preventDefault());
+    target.addEventListener('wheel', e => { e.preventDefault(); if (this.enabled) this.onZoom(Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100)); }, { passive: false });
+    target.addEventListener('pointerdown', e => { if (!this.enabled) return; (document.activeElement as HTMLElement | null)?.blur?.(); target.setPointerCapture(e.pointerId); this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, stick: e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.4, moved: 0, at: performance.now() }); this.pinch = 0; });
+    target.addEventListener('pointermove', e => {
+      const p = this.pointers.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      if (p.stick) { const l = Math.hypot(dx, dy), k = l > 60 ? 60 / l : 1; this.stick = l < 8 ? { x: 0, z: 0 } : { x: dx * k / 60, z: dy * k / 60 }; return; }
+      p.moved += Math.hypot(dx, dy); p.x = e.clientX; p.y = e.clientY; const free = [...this.pointers.values()].filter(q => !q.stick);
+      if (free.length === 2) { const gap = Math.hypot(free[0].x - free[1].x, free[0].y - free[1].y); if (this.pinch) this.onZoom((this.pinch - gap) / 45); this.pinch = gap; } else this.onTurn(dx, dy);
+    });
+    const end = (e: PointerEvent) => { const p = this.pointers.get(e.pointerId); if (!p) return; this.pointers.delete(e.pointerId); this.pinch = 0; if (p.stick) this.stick = { x: 0, z: 0 }; else if (e.type === 'pointerup' && p.moved < 6 && performance.now() - p.at < 350) this.onTap(e.clientX, e.clientY); };
+    target.addEventListener('pointerup', end); target.addEventListener('pointercancel', end);
+  }
+  /** Direction on the ground for the camera's heading, and pace: 0 stand, 1 walk, 2 jog, 3 sprint. */
+  read(yaw: number): { x: number; z: number; pace: number } {
+    if (!this.enabled) return { x: 0, z: 0, pace: 0 };
+    const down = (...c: string[]) => (c.some(k => this.keys.has(k)) ? 1 : 0), right = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') + this.stick.x, back = down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp') + this.stick.z, l = Math.hypot(right, back);
+    if (l < 0.15) return { x: 0, z: 0, pace: 0 };
+    const s = Math.sin(yaw), c = Math.cos(yaw), touch = Math.hypot(this.stick.x, this.stick.z);
+    return { x: (right * c + back * s) / l, z: (-right * s + back * c) / l, pace: touch ? (touch < 0.5 ? 1 : touch < 0.97 ? 2 : 3) : down('ShiftLeft', 'ShiftRight') ? 3 : this.walk ? 1 : 2 };
+  }
+}

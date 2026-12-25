@@ -3,7 +3,7 @@ using System.Text;
 namespace Realm.Api.Common;
 
 public sealed record Settings(
-    string Database, string Redis, string JwtKey, string InternalKey, string SmtpHost, int SmtpPort, string MailFrom,
+    string Database, string? Redis, string? MailDirectory, string JwtKey, string InternalKey, string SmtpHost, int SmtpPort, string MailFrom,
     bool SmtpTls, string? SmtpUser, string? SmtpPassword, string[] TrustedProxies,
     int RequestsPerMinute, int AuthRequestsPerMinute)
 {
@@ -15,8 +15,8 @@ public sealed record Settings(
     {
         string Require(string key) => c[key] is { Length: > 0 } v ? v : throw new InvalidOperationException($"Configuration '{key}' is required.");
         string Secret(string key) => Require(key) is var v && Encoding.UTF8.GetByteCount(v) >= 32 ? v : throw new InvalidOperationException($"'{key}' must be at least 32 bytes.");
-        return new(Require("Realm:Database"), Require("Realm:Redis"), Secret("Realm:JwtKey"), Secret("Realm:InternalKey"),
-            Require("Realm:SmtpHost"), c.GetValue("Realm:SmtpPort", 1025), Require("Realm:MailFrom"),
+        return new(Require("Realm:Database"), c["Realm:Redis"], c["Realm:MailDirectory"], Secret("Realm:JwtKey"), Secret("Realm:InternalKey"),
+            c["Realm:MailDirectory"] is { Length: > 0 } ? "" : Require("Realm:SmtpHost"), c.GetValue("Realm:SmtpPort", 1025), Require("Realm:MailFrom"),
             c.GetValue("Realm:SmtpTls", false), c["Realm:SmtpUser"], c["Realm:SmtpPassword"],
             (c["Realm:TrustedProxies"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             c.GetValue("Realm:RequestsPerMinute", 300), c.GetValue("Realm:AuthRequestsPerMinute", 10));

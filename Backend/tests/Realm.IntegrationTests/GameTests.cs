@@ -39,8 +39,8 @@ public class GameTests(RealmFixture realm)
         var stats = (await p.Http.GetAsync($"/api/v1/characters/{first}").DataAsync()).GetProperty("stats").EnumerateArray().ToDictionary(s => s.GetProperty("key").GetString()!, s => s.GetProperty("value").GetDecimal());
         Assert.Equal(500_000, stats["cash"]);
         Assert.Equal(100, stats["health"]);
-        await p.Http.PutAsJsonAsync($"/api/v1/characters/{first}/outfits", new { name = "Đi chơi", items = new[] { "top_tshirt_white", "bottom_jeans" }, equip = true }).DataAsync();
-        await p.Http.PutAsJsonAsync($"/api/v1/characters/{first}/outfits", new { name = "Gian lận", items = new[] { "watch_steel" }, equip = true }).FailsAsync(400, "invalid_request");
+        await p.Http.PutAsJsonAsync($"/api/v1/characters/{first}/outfits", new { name = "Đi chơi", items = new[] { "top_polo", "bottom_jeans" }, equip = true }).DataAsync();
+        await p.Http.PutAsJsonAsync($"/api/v1/characters/{first}/outfits", new { name = "Gian lận", items = new[] { "top_suit" }, equip = true }).FailsAsync(400, "invalid_request");
         await AssertBooksBalance();
     }
 
@@ -116,6 +116,23 @@ public class GameTests(RealmFixture realm)
         Assert.Equal(400_000, await Balance(b, cb));
         Assert.Equal(3, (await a.Http.GetAsync($"/api/v1/parcels/{offer.ParcelId}/history").DataAsync()).GetArrayLength());
         await AssertBooksBalance();
+    }
+
+    [Fact]
+    public async Task Owned_land_is_marked_only_for_its_owner()
+    {
+        var buyer = await realm.RegisterAsync(); var other = await realm.RegisterAsync(); var character = await RealmFixture.CreateCharacterAsync(buyer);
+        var listing = await RealmFixture.ScalarAsync<Guid>("SELECT id FROM property_listings WHERE status = 'active' AND price < 400000 ORDER BY price DESC LIMIT 1");
+        var (parcel, price) = (await RealmFixture.ScalarAsync<Guid>("SELECT parcel_id FROM property_listings WHERE id = $1", listing), await RealmFixture.ScalarAsync<long>("SELECT price FROM property_listings WHERE id = $1", listing));
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/listings/{listing}/purchase") { Content = JsonContent.Create(new { characterId = character, expectedPrice = price }) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        await buyer.Http.SendAsync(request).DataAsync();
+        Assert.True((await buyer.Http.GetAsync($"/api/v1/parcels/{parcel}").DataAsync()).GetProperty("owner").GetProperty("mine").GetBoolean());
+        var seen = (await other.Http.GetAsync($"/api/v1/parcels/{parcel}").DataAsync()).GetProperty("owner");
+        Assert.False(seen.GetProperty("mine").GetBoolean());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, seen.GetProperty("name").ValueKind);
+        Assert.Equal(1, (await buyer.Http.GetAsync($"/api/v1/characters/{character}/parcels").DataAsync()).GetArrayLength());
+        Assert.Equal(0, (await other.Http.GetAsync($"/api/v1/characters/{character}/parcels").DataAsync()).GetArrayLength());
     }
 
     [Fact]
@@ -242,11 +259,11 @@ public class GameTests(RealmFixture realm)
     {
         var applied = new List<string>();
         var runner = new MigrationRunner(RealmFixture.OwnerConnection, applied.Add);
-        await runner.RunAsync("/database/Migrations", "/database/Seeds");
+        await runner.RunAsync(RealmFixture.MigrationsDir, RealmFixture.SeedsDir);
         Assert.Empty(applied);
         var copy = Directory.CreateTempSubdirectory().FullName;
-        foreach (var file in Directory.GetFiles("/database/Migrations")) File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
+        foreach (var file in Directory.GetFiles(RealmFixture.MigrationsDir)) File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
         await File.AppendAllTextAsync(Path.Combine(copy, "0003_geography.sql"), "-- edited");
-        Assert.Contains("0003_geography.sql", (await Assert.ThrowsAsync<InvalidOperationException>(() => runner.RunAsync(copy, "/database/Seeds"))).Message);
+        Assert.Contains("0003_geography.sql", (await Assert.ThrowsAsync<InvalidOperationException>(() => runner.RunAsync(copy, RealmFixture.SeedsDir))).Message);
     }
 }

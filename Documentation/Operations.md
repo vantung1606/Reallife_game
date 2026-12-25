@@ -1,5 +1,13 @@
 # Vận hành và triển khai
 
+## Chạy trực tiếp trên Windows
+
+`Tools\dev.ps1` là lối vào duy nhất (lệnh: xem README). Dữ liệu nằm trong `.runtime\pgdata`, log trong `.runtime\logs`. PostgreSQL dùng cổng 5433, API 8090, cả hai chỉ mở cho máy này. Phần còn lại của tài liệu nói về bản Docker cũ, trừ khi ghi khác.
+
+`Tools\dev.ps1 backup` tạo bản sao lưu. Khôi phục bản native **chưa có lệnh và chưa được thử**; có thể dùng `pg_restore` trong `.runtime\pgsql\bin`.
+
+Dữ liệu cũ trong volume Docker không được chuyển sang; volume vẫn còn nguyên.
+
 ## Sao lưu và khôi phục
 
 ```powershell

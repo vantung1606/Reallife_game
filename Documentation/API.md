@@ -24,3 +24,12 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | POST | `/realtime/tickets` | vé 30 giây, dùng làm `id` của Nakama `authenticate/custom`. Token Nakama sống 15 phút và không refresh được: hãy xin vé mới |
 
 `GET /health/live`, `GET /health/ready` không cần đăng nhập. `/internal/*` chỉ dành cho Nakama; reverse proxy phải chặn khi triển khai.
+
+## Bản đồ, đất sở hữu và thời gian thực
+
+| | |
+|---|---|
+| `GET /world/map` | Công khai. Phường, đường, lô đất, chân đế công trình, điểm xuất phát |
+| `GET /characters/{id}/parcels` | Đất của nhân vật; của người khác trả về danh sách rỗng |
+| `owner.mine` trong thông tin thửa đất | `true` khi thuộc nhân vật của người đang hỏi. `owner.name` là `null` khi chủ không công khai tên |
+| `/ws?ticket=` | WebSocket, vé từ `POST /realtime/tickets`. Giao thức: Architecture.md |

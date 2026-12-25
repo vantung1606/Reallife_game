@@ -1,0 +1,128 @@
+import { CircleGeometry, Color, CylinderGeometry, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
+import { Character, type CharacterLook } from '../character/character';
+import { CharacterPack } from '../character/pack';
+import type { Api } from '../net/api';
+import { WorldSocket, type ServerMessage } from '../net/socket';
+import { City, QUALITY } from '../world/city';
+import { Sky } from '../world/sky';
+import type { Lot, WorldMap } from '../world/types';
+import { Actors, animate } from './actors';
+import { FollowCamera } from './camera';
+import { Collision, rayBox } from './collision';
+import { Input } from './input';
+import { Prediction } from './prediction';
+
+export type QualityName = keyof typeof QUALITY;
+export interface Line { id: number; name: string; text: string; system?: boolean }
+export interface Events { progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string }
+type Handler<K extends keyof Events> = (value: Events[K]) => void;
+export const savedQuality = (): QualityName => { const q = localStorage.getItem('realm.quality'); return q === 'low' || q === 'medium' || q === 'high' ? q : 'medium'; };
+
+/** Owns the renderer and the frame loop, and connects the city, the player and the network. */
+export class Game {
+  readonly renderer: WebGLRenderer; map!: WorldMap; pack!: CharacterPack;
+  player = { x: 0, y: 0, z: 0, yaw: 0 };
+  fps = 0;
+  private readonly world = new Scene(); private readonly studio = new Scene(); private sky!: Sky; private city!: City; private actors!: Actors; private view!: FollowCamera; private motion!: Prediction; private readonly input: Input; private readonly studioCamera = new PerspectiveCamera(26, 1, 0.05, 30);
+  private mode: 'title' | 'studio' | 'play' = 'title'; private self: Character | null = null; private model: Character | null = null; private look: CharacterLook | null = null; private modelTurn = 0; private studioZoom = 0; private studioShown = 0; private socket: WorldSocket | null = null; private selfId = 0; private emote = ''; private emoteUntil = 0;
+  private readonly quality = QUALITY[savedQuality()]; private ratio = 1; private last = 0; private slow = 0; private frames = 0; private since = 0; private place = ''; private beacon: Mesh | null = null; private settled = false; private readonly ownBubble = document.createElement('div'); private bubbleUntil = 0;
+  private readonly handlers = new Map<keyof Events, Set<Handler<never>>>();
+
+  constructor(canvas: HTMLCanvasElement, private readonly labels: HTMLElement) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.renderer.shadowMap.enabled = true; this.renderer.toneMapping = NeutralToneMapping;
+    this.ratio = Math.min(devicePixelRatio, this.quality.pixelRatio); this.input = new Input(canvas); this.ownBubble.className = 'tag'; this.ownBubble.hidden = true; labels.append(this.ownBubble);
+    const resize = () => { this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(innerWidth, innerHeight, false); for (const c of [this.studioCamera, this.view?.camera]) if (c) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); } }; addEventListener('resize', resize); this.resize = resize; resize();
+  }
+  private readonly resize: () => void;
+  on<K extends keyof Events>(event: K, handler: Handler<K>) { const set = this.handlers.get(event) ?? new Set(); set.add(handler as Handler<never>); this.handlers.set(event, set); return () => { set.delete(handler as Handler<never>); }; }
+  private emit<K extends keyof Events>(event: K, value: Events[K]) { this.handlers.get(event)?.forEach(h => (h as Handler<K>)(value)); }
+
+  async load() {
+    const response = await fetch('/api/v1/world/map'); if (!response.ok) throw new Error('Máy chủ chưa sẵn sàng.');
+    this.map = (await response.json()).data; this.sky = new Sky(this.world, this.renderer, this.quality.shadow); this.studio.environment = this.world.environment; this.studio.environmentIntensity = 0.5; this.buildStudio();
+    this.view = new FollowCamera(this.map); this.motion = new Prediction(new Collision(this.map), [0, 1.5, 3.4, 5.8]); this.resize(); this.bindInput();
+    const pack = CharacterPack.load(); this.city = await City.create(this.map, this.quality, Math.min(4, this.renderer.capabilities.getMaxAnisotropy()), p => this.emit('progress', p * 0.8)); this.world.add(this.city.object);
+    this.renderer.setAnimationLoop(t => this.frame(t / 1000)); this.pack = await pack; this.actors = new Actors(this.pack, this.labels, (x, z) => this.city.height(x, z)); this.world.add(this.actors.object); this.emit('progress', 1); this.emit('ready', undefined);
+  }
+  private buildStudio() {
+    this.studio.background = new Color('#cfd6d6'); const key = new DirectionalLight('#fff0dc', 2.6); key.position.set(1.6, 3.2, 3); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.normalBias = 0.02; const c = key.shadow.camera; c.left = c.bottom = -1.6; c.right = c.top = 2.2; const rim = new DirectionalLight('#a9cdf0', 1.8); rim.position.set(-2.5, 2.6, -2.4);
+    const floor = new Mesh(new CircleGeometry(9, 64), new MeshStandardMaterial({ color: '#bcc4c3', roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; const stand = new Mesh(new CylinderGeometry(0.62, 0.66, 0.05, 64), new MeshStandardMaterial({ color: '#23424a', roughness: 0.5 })); stand.position.y = -0.024; stand.receiveShadow = true; floor.position.y = -0.05; this.studio.add(key, rim, new HemisphereLight('#eaf1f5', '#8d8a80', 0.9), floor, stand);
+  }
+  private bindInput() {
+    this.input.onTurn = (dx, dy) => { if (this.mode === 'studio') this.modelTurn += dx * 0.01; else this.view.turn(dx, dy); }; this.input.onZoom = s => { if (this.mode === 'studio') this.studioZoom = Math.min(1, Math.max(0, this.studioZoom - s * 0.12)); else this.view.zoom(s); };
+    this.input.onTap = (x, y) => { if (this.mode === 'play') { const lot = this.pick(x, y); if (lot) this.emit('parcel', lot); } }; this.input.onKey = code => { if (code === 'KeyC') this.input.walk = !this.input.walk; if (this.mode === 'play') this.emit('key', code); };
+  }
+  /** Finds the lot under the cursor from the map itself, so no triangle tests are needed. */
+  private pick(x: number, y: number): Lot | null {
+    const ray = new Raycaster(); ray.setFromCamera(new Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), this.view.camera); const { origin: o, direction: d } = ray.ray; let best: Lot | null = null, near = Infinity;
+    for (const l of this.map.lots) { const b = l.building, t = Math.min(b ? rayBox(o, d, b.footprint, 0, 4.2 + b.floors * 3.4) : Infinity, rayBox(o, d, l.bounds, 0, 0.3)); if (t < near) { near = t; best = l; } } return best;
+  }
+
+  // --- character studio
+  async showStudio(look: CharacterLook, face: boolean) {
+    this.mode = 'studio'; this.input.enabled = true; this.studioZoom = face ? 1 : Math.min(this.studioZoom, 0.25); this.look = look; if (!this.model) { this.model = new Character(this.pack, 'high'); this.studio.add(this.model.object); this.modelTurn = 0; }
+    await this.updateModel(look);
+  }
+  private updating = false; private wanted: CharacterLook | null = null;
+  /** Applies the newest look; changes made while one is being applied are merged. */
+  private async updateModel(look: CharacterLook) { this.wanted = look; if (this.updating) return; this.updating = true; try { while (this.wanted) { const next = this.wanted; this.wanted = null; await this.model?.setLook(next); this.model?.play('idle'); } } finally { this.updating = false; } }
+  focusFace(on: boolean) { this.studioZoom = on ? 1 : 0; }
+  showTitle() { this.mode = 'title'; this.input.enabled = false; this.labels.hidden = true; }
+
+  // --- playing
+  async enter(api: Api, characterId: string, look: CharacterLook) {
+    this.model?.dispose(); this.model = null; this.self?.dispose(); this.self = new Character(this.pack, 'high'); await this.self.setLook(look); this.look = look; this.world.add(this.self.object); this.settled = false; this.mode = 'play'; this.input.enabled = true; this.labels.hidden = false; this.connect(api, characterId);
+  }
+  private connect(api: Api, characterId: string) { this.socket = new WorldSocket(() => api.ticket(characterId), m => this.receive(m), s => { if (s !== 'online') this.actors.clear(); this.emit('state', s); }); }
+  /** New clothes: the server reads the look when a connection starts, so everyone sees the change after a quick reconnect. */
+  async wear(api: Api, characterId: string, look: CharacterLook) { this.look = look; await this.self?.setLook(look); await this.socket?.close(); this.connect(api, characterId); }
+  async leave() { const s = this.socket; this.socket = null; this.actors.clear(); this.self?.dispose(); this.self = null; this.guide(null); this.showTitle(); await s?.close(); }
+  private receive(m: ServerMessage) {
+    const now = performance.now() / 1000;
+    switch (m.t) {
+      case 'hello': this.selfId = m.id; this.motion.place(m.x, m.z, m.speeds); if (!this.settled) { this.settled = true; this.view.yaw = 0; this.view.focus.set(m.x, 1.5, m.z); this.city.settle(new Vector3(m.x, 0, m.z)); } break;
+      case 's': this.motion.confirm(m.q, m.x, m.z); this.actors.receive(m.a, now); this.emit('online', m.n); break;
+      case 'actor': this.actors.add(m); break; case 'gone': this.actors.remove(m.id); break;
+      case 'chat': this.emit('chat', { id: now, name: m.name, text: m.text }); if (m.id === this.selfId) { this.ownBubble.replaceChildren(Object.assign(document.createElement('span'), { textContent: m.text })); this.bubbleUntil = now + 6; } else this.actors.say(m.id, m.text, now); break;
+      case 'notice': this.emit('chat', { id: now, name: '', text: m.text, system: true }); break;
+    }
+  }
+  chat(text: string) { this.socket?.send({ t: 'c', text }); }
+  playEmote(name: string) { this.emote = name; const once = !this.pack.loops.get(name); this.emoteUntil = once ? performance.now() / 1000 + (this.self?.duration(name) ?? 2) : Infinity; this.socket?.send({ t: 'e', name }); }
+  private stopEmote() { if (!this.emote) return; this.emote = ''; this.socket?.send({ t: 'e', name: '' }); }
+  /** A light column over an address the player is looking for. */
+  guide(target: { x: number; z: number } | null) {
+    if (this.beacon) { this.beacon.removeFromParent(); this.beacon.geometry.dispose(); (this.beacon.material as MeshBasicMaterial).dispose(); this.beacon = null; }
+    if (target) { this.beacon = new Mesh(new CylinderGeometry(1.2, 1.2, 160, 24, 1, true), new MeshBasicMaterial({ color: '#ffb238', transparent: true, opacity: 0.35, depthWrite: false, fog: false })); this.beacon.position.set(target.x, 80, target.z); this.world.add(this.beacon); }
+  }
+  /** Below 2 m this is a portrait, so the camera moves in front of the character. */
+  zoomTo(distance: number) { this.view.distance = distance; if (distance < 2) { this.view.yaw = this.player.yaw + 0.25; this.view.pitch = 0.05; } if (distance > 350) this.view.yaw = 0; }
+  get heading() { return this.view?.yaw ?? 0; }
+  get distance() { return this.view?.distance ?? 0; }
+  get diagnostics() { const i = this.renderer.info; return { fps: this.fps, calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, actors: this.actors?.count ?? 0, corrections: this.motion?.corrections ?? 0, ratio: this.ratio, ...this.city?.stats, player: this.player, mode: this.mode }; }
+
+  private frame(now: number) {
+    const dt = Math.min(0.1, Math.max(0.001, now - this.last)); this.last = now; this.measure(now, dt);
+    if (this.mode === 'studio') return this.frameStudio(dt);
+    if (this.mode === 'play' && this.self) this.framePlay(now, dt); else { const q = now * 0.025; this.view.camera.near = 1; this.view.camera.position.set(330 + Math.sin(q) * 210, 74 + Math.sin(q * 1.7) * 14, 230 + Math.cos(q) * 200); this.view.camera.lookAt(330, 18, 200); this.view.camera.updateProjectionMatrix(); this.city.update(new Vector3(330, 0, 200), now, true); this.sky.update(new Vector3(330, 0, 200), 190, now, this.world, 74); }
+    this.renderer.render(this.world, this.view.camera);
+  }
+  private frameStudio(dt: number) {
+    const m = this.model; if (m) { m.update(dt); m.object.rotation.y = this.modelTurn; const h = m.height; this.studioShown += (this.studioZoom - this.studioShown) * (1 - Math.exp(-dt * 6)); const t = this.studioShown, narrow = innerWidth < 800, d = (5 + (1.15 - 5) * t) * (narrow ? 2 : 1), side = narrow ? 0 : d * 0.13; this.studioCamera.position.set(side, h * (0.62 + 0.33 * t), d); this.studioCamera.lookAt(side, h * (0.5 + 0.435 * t) - (narrow ? d * 0.095 : 0), 0); }
+    this.renderer.render(this.studio, this.studioCamera);
+  }
+  private framePlay(now: number, dt: number) {
+    const self = this.self!, v = this.view, go = this.input.read(v.yaw), online = this.settled; if (go.pace) this.stopEmote(); if (this.emote && now > this.emoteUntil) this.stopEmote();
+    if (online) this.motion.update(dt, go, go.pace, i => this.socket?.send({ t: 'i', ...i })); const at = this.motion.view, p = this.player; p.x = at.x; p.z = at.z; p.y += (this.city.height(at.x, at.z) - p.y) * (1 - Math.exp(-dt * 14));
+    if (go.pace) { const want = Math.atan2(go.x, go.z); p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * (1 - Math.exp(-dt * 12)); }
+    animate(self, this.look!.gender, go.pace ? ['', 'walk', 'jog', 'sprint'][go.pace] : this.emote || 'idle', [0, 1.5, 3.4, 5.8][go.pace]); self.object.position.set(p.x, p.y, p.z); self.object.rotation.y = p.yaw; self.update(dt);
+    v.update(dt, p.x, p.y, p.z, self.height); const wide = v.wide, here = new Vector3(p.x, 0, p.z); self.setLod(v.distance > 40 ? 2 : 0); this.city.update(here, now, wide);
+    const ahead = new Vector3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)).multiplyScalar(this.quality.shadowRadius * 0.55).add(here); this.sky.update(wide ? here : ahead, wide ? Math.min(420, v.distance * 0.7) : this.quality.shadowRadius, now, this.world, v.camera.position.y); this.actors.update(now, dt, v.camera, here, wide);
+    this.ownBubble.hidden = now > this.bubbleUntil || wide; if (!this.ownBubble.hidden) { const q = new Vector3(p.x, p.y + self.height + 0.22, p.z).project(v.camera); this.ownBubble.style.transform = `translate(${(q.x + 1) / 2 * innerWidth}px,${(1 - q.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
+    if (this.frames % 30 === 0) { const w = this.map.wards.find(k => p.x >= k.bounds.x0 - 20 && p.x < k.bounds.x1 + 20 && p.z >= k.bounds.z0 - 20 && p.z < k.bounds.z1 + 20), road = this.map.roads.find(r => r.z0 === r.z1 ? Math.abs(p.z - r.z0) < 17 && p.x > r.x0 && p.x < r.x1 : Math.abs(p.x - r.x0) < 19), text = [road?.name, w?.name, w?.district].filter(Boolean).join(', '); if (text !== this.place) this.emit('place', this.place = text); }
+  }
+  /** Lowers the resolution when frames take too long, and restores it when there is room. */
+  private measure(now: number, dt: number) {
+    this.frames++; if (now - this.since >= 1) { this.fps = Math.round(this.frames / (now - this.since)); this.frames = 0; this.since = now; const low = this.fps < 28 ? -1 : this.fps > 52 ? 1 : 0; this.slow = low === Math.sign(this.slow) || !this.slow ? this.slow + low : low; const top = Math.min(devicePixelRatio, this.quality.pixelRatio); if (this.slow <= -3 && this.ratio > 0.55 * top) { this.ratio *= 0.88; this.slow = 0; this.resize(); } else if (this.slow >= 6 && this.ratio < top) { this.ratio = Math.min(top, this.ratio * 1.1); this.slow = 0; this.resize(); } } void dt;
+  }
+}

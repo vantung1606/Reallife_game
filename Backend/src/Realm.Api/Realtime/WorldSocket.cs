@@ -1,0 +1,79 @@
+using System.Buffers;
+using System.Net.WebSockets;
+using System.Text.Json;
+using Dapper;
+using Npgsql;
+using Realm.Api.Common;
+using Realm.Api.World;
+
+namespace Realm.Api.Realtime;
+
+public static class WorldSocket
+{
+    private const int MaxMessage = 1024, MaxMessagesPerSecond = 60;
+    private sealed record PlayerRow { public Guid UserId { get; init; } public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Items { get; init; } = []; public double? LastX { get; init; } public double? LastZ { get; init; } }
+
+    public static void MapWorldSocket(this WebApplication app) => app.Map("/ws", async (HttpContext http, string? ticket, IEphemeralStore store, NpgsqlDataSource source, WorldServer world, WorldMap map, ILogger<WorldServer> logger) =>
+    {
+        if (!http.WebSockets.IsWebSocketRequest) throw AppException.Invalid("This address accepts WebSocket connections only.");
+        // Browsers always send Origin; refusing other sites stops them from using a visitor's connection.
+        if (http.Request.Headers.Origin.ToString() is { Length: > 0 } origin && Uri.TryCreate(origin, UriKind.Absolute, out var o) && !AllowedOrigin(o, http)) throw new AppException(403, "forbidden_origin", "Origin is not allowed.");
+        if (await store.TakeAsync(RealtimeEndpoints.Key(ticket ?? "")) is not { } characterId) throw new AppException(401, "invalid_ticket", "Ticket is invalid, used or expired.");
+        PlayerRow row;
+        await using (var db = await source.OpenConnectionAsync())
+            row = await db.QuerySingleOrDefaultAsync<PlayerRow>("""
+                SELECT c.user_id, c.name::text, c.display_gender AS gender, a.parameters::text AS appearance, c.last_x, c.last_z,
+                  coalesce((SELECT array_agg(i.item_code) FROM character_outfits o JOIN character_outfit_items i ON i.outfit_id = o.id WHERE o.character_id = c.id AND o.is_equipped), '{}') AS items
+                FROM characters c JOIN character_appearances a ON a.character_id = c.id JOIN users u ON u.id = c.user_id WHERE c.id = @id AND c.deleted_at IS NULL AND u.status = 'active'
+                """, new { id = Guid.Parse(characterId) }) ?? throw AppException.NotFound("Character");
+        using var socket = await http.WebSockets.AcceptWebSocketAsync();
+        var (x, z) = map.Resolve(row.LastX ?? WorldMap.SpawnX, row.LastZ ?? WorldMap.SpawnZ);
+        var actor = world.NewActor(row.Name, new(row.Gender, JsonDocument.Parse(row.Appearance).RootElement, row.Items), x, z);
+        var client = new Client(actor, row.UserId, Guid.Parse(characterId), socket);
+        if (!world.Join(client)) { await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "full", CancellationToken.None); return; }
+        var sending = SendLoop(client);
+        try { await ReceiveLoop(client, world, http.RequestAborted); }
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException or JsonException or InvalidOperationException) { logger.LogInformation("Connection ended: {Reason}", e.GetType().Name); }
+        finally { await world.LeaveAsync(client); await sending; }
+    }).AllowAnonymous();
+
+    private static bool AllowedOrigin(Uri origin, HttpContext http) => origin.Host == http.Request.Host.Host || (origin.IsLoopback && http.Connection.RemoteIpAddress is { } ip && System.Net.IPAddress.IsLoopback(ip));
+
+    private static async Task SendLoop(Client c)
+    {
+        try
+        {
+            await foreach (var message in c.Outbox.Reader.ReadAllAsync())
+            {
+                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                await c.Socket.SendAsync(message, WebSocketMessageType.Text, true, limit.Token);
+            }
+            if (c.Socket.State == WebSocketState.Open) { using var limit = new CancellationTokenSource(2000); await c.Socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, limit.Token); }
+        }
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException) { c.Socket.Abort(); }
+    }
+
+    private static async Task ReceiveLoop(Client c, WorldServer world, CancellationToken aborted)
+    {
+        var buffer = new byte[MaxMessage]; long second = 0; var count = 0;
+        while (c.Socket.State == WebSocketState.Open)
+        {
+            var r = await c.Socket.ReceiveAsync(buffer, aborted);
+            if (r.MessageType != WebSocketMessageType.Text || !r.EndOfMessage) return;
+            var now = Environment.TickCount64 / 1000;
+            if (now != second) (second, count) = (now, 0);
+            if (++count > MaxMessagesPerSecond) return;
+            using var json = JsonDocument.Parse(new ReadOnlySequence<byte>(buffer, 0, r.Count));
+            var m = json.RootElement;
+            if (m.ValueKind != JsonValueKind.Object || !m.TryGetProperty("t", out var type) || type.ValueKind != JsonValueKind.String) return;
+            switch (type.GetString())
+            {
+                case "i" when Number(m, "q") is { } q && Number(m, "x") is { } x && Number(m, "z") is { } z && Number(m, "p") is >= 0 and <= 3 and var p:
+                    c.Inputs.Enqueue(new((int)Math.Clamp(q, 0, int.MaxValue), Math.Clamp(x, -1, 1), Math.Clamp(z, -1, 1), (int)p)); break;
+                case "e" when m.TryGetProperty("name", out var e) && e.ValueKind == JsonValueKind.String: c.Emote = WorldServer.Emotes.Contains(e.GetString()!) ? e.GetString() : null; break;
+                case "c" when m.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String: await world.ChatAsync(c, t.GetString()!); break;
+            }
+        }
+    }
+    private static double? Number(JsonElement m, string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && double.IsFinite(d) ? d : null;
+}

@@ -12,7 +12,7 @@ public static class WorldEndpoints
     {
         public Guid ParcelId { get; init; } public string ParcelCode { get; init; } = ""; public string? PlaceName { get; init; } public string Kind { get; init; } = "";
         public string Address { get; init; } = ""; public double X { get; init; } public double Z { get; init; } public decimal AreaM2 { get; init; } public string ZoningCode { get; init; } = "";
-        public long ReferencePrice { get; init; } public string OwnerType { get; init; } = ""; public string? OwnerName { get; init; } public Guid? ListingId { get; init; } public long? ListingPrice { get; init; } public int Total { get; init; }
+        public long ReferencePrice { get; init; } public string OwnerType { get; init; } = ""; public string? OwnerName { get; init; } public bool Mine { get; init; } public Guid? ListingId { get; init; } public long? ListingPrice { get; init; } public int Total { get; init; }
     }
     private sealed record HistoryRow { public DateTime AcquiredAt { get; init; } public DateTime? ReleasedAt { get; init; } public string OwnerType { get; init; } = ""; public string? OwnerName { get; init; } public string CertificateNumber { get; init; } = ""; public long? Price { get; init; } }
 
@@ -20,7 +20,7 @@ public static class WorldEndpoints
     private const string OwnerName = "CASE o.owner_type WHEN 'business' THEN b.name::text WHEN 'character' THEN CASE WHEN ch.public_ownership THEN ch.name::text END ELSE 'NOVA CITY' END";
     private const string Select = $"""
         SELECT p.id AS parcel_id, p.parcel_code, l.place_name, l.kind, concat_ws(', ', l.house_number || ' ' || s.name, w.name, d.name, c.name) AS address,
-          l.position[0] AS x, l.position[1] AS z, p.area_m2, p.zoning_code, p.reference_price, o.owner_type, {OwnerName} AS owner_name,
+          l.position[0] AS x, l.position[1] AS z, p.area_m2, p.zoning_code, p.reference_price, o.owner_type, {OwnerName} AS owner_name, coalesce(ch.user_id = @viewer, false) AS mine,
           pl.id AS listing_id, pl.price AS listing_price, count(*) OVER ()::int AS total
         FROM land_parcels p JOIN locations l ON l.id = p.location_id JOIN streets s ON s.id = l.street_id JOIN wards w ON w.id = s.ward_id
         JOIN districts d ON d.id = w.district_id JOIN cities c ON c.id = d.city_id
@@ -31,7 +31,12 @@ public static class WorldEndpoints
 
     public static void MapWorld(this RouteGroupBuilder api)
     {
-        api.MapGet("/addresses/search", async (string? q, string? owner, int? page, int? limit, NpgsqlDataSource source) =>
+        api.MapGet("/world/map", (WorldMap map, HttpContext http) =>
+        {
+            http.Response.Headers.CacheControl = "public, max-age=300";
+            return Reply.Ok(new { map.Wards, map.Roads, map.Lots, spawn = new { x = WorldMap.SpawnX, z = WorldMap.SpawnZ } });
+        }).AllowAnonymous();
+        api.MapGet("/addresses/search", async (string? q, string? owner, int? page, int? limit, NpgsqlDataSource source, HttpContext http) =>
         {
             var size = Math.Clamp(limit ?? 20, 1, MaxPageSize);
             var number = Math.Clamp(page ?? 1, 1, 10_000);
@@ -43,13 +48,18 @@ public static class WorldEndpoints
                 WHERE (@code = '' OR p.parcel_code = upper(@code) OR (cardinality(@tokens) > 0 AND l.search_text LIKE ALL(ARRAY(SELECT '%' || normalize_text(t) || '%' FROM unnest(@tokens) t))))
                   AND (@owner = '' OR normalize_text({OwnerName}) = normalize_text(@owner))
                 ORDER BY (p.parcel_code = upper(@code)) DESC, (l.place_name IS NOT NULL) DESC, p.parcel_code LIMIT @size OFFSET @offset
-                """, new { code = q?.Trim() ?? "", tokens = AddressQuery.ToTokens(q ?? ""), owner = owner?.Trim() ?? "", size, offset = (number - 1) * size })).ToArray();
+                """, new { code = q?.Trim() ?? "", tokens = AddressQuery.ToTokens(q ?? ""), owner = owner?.Trim() ?? "", size, offset = (number - 1) * size, viewer = http.User.UserId() })).ToArray();
             return Reply.Ok(rows.Select(View), new { total = rows.FirstOrDefault()?.Total ?? 0, page = number, limit = size });
         });
-        api.MapGet("/parcels/{id:guid}", async (Guid id, NpgsqlDataSource source) =>
+        api.MapGet("/characters/{id:guid}/parcels", async (Guid id, NpgsqlDataSource source, HttpContext http) =>
         {
             await using var db = await source.OpenConnectionAsync();
-            return Reply.Ok(View(await db.QuerySingleOrDefaultAsync<AddressRow>($"{Select} WHERE p.id = @id", new { id }) ?? throw AppException.NotFound("Parcel")));
+            return Reply.Ok((await db.QueryAsync<AddressRow>($"{Select} WHERE o.character_id = @id AND ch.user_id = @viewer ORDER BY p.parcel_code LIMIT 500", new { id, viewer = http.User.UserId() })).Select(View));
+        });
+        api.MapGet("/parcels/{id:guid}", async (Guid id, NpgsqlDataSource source, HttpContext http) =>
+        {
+            await using var db = await source.OpenConnectionAsync();
+            return Reply.Ok(View(await db.QuerySingleOrDefaultAsync<AddressRow>($"{Select} WHERE p.id = @id", new { id, viewer = http.User.UserId() }) ?? throw AppException.NotFound("Parcel")));
         });
         api.MapGet("/parcels/{id:guid}/history", async (Guid id, NpgsqlDataSource source) =>
         {
@@ -67,6 +77,6 @@ public static class WorldEndpoints
     private static object View(AddressRow r) => new
     {
         r.ParcelId, r.ParcelCode, r.PlaceName, r.Kind, r.Address, position = new { r.X, r.Z }, r.AreaM2, r.ZoningCode, r.ReferencePrice,
-        owner = new { type = r.OwnerType, name = r.OwnerName }, listing = r.ListingId is null ? null : new { id = r.ListingId, price = r.ListingPrice }
+        owner = new { type = r.OwnerType, name = r.OwnerName, r.Mine }, listing = r.ListingId is null ? null : new { id = r.ListingId, price = r.ListingPrice }
     };
 }

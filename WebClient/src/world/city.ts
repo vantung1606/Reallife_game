@@ -1,0 +1,80 @@
+import { BatchedMesh, BufferGeometry, CanvasTexture, Group, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { buildLot } from './buildings';
+import { Builder } from './builder';
+import { cityMaterial, SURFACE } from './material';
+import { Props } from './props';
+import { KERB, StreetPlan } from './streets';
+import { rgb, type Lot, type WorldMap } from './types';
+
+export interface Quality { detail: number; release: number; props: number; shadow: number; shadowRadius: number; pixelRatio: number }
+export const QUALITY: Record<'low' | 'medium' | 'high', Quality> = {
+  low: { detail: 55, release: 75, props: 0.7, shadow: 1024, shadowRadius: 30, pixelRatio: 0.75 },
+  medium: { detail: 85, release: 110, props: 1, shadow: 2048, shadowRadius: 45, pixelRatio: 1 },
+  high: { detail: 150, release: 190, props: 1.6, shadow: 4096, shadowRadius: 80, pixelRatio: 1.5 }
+};
+interface Near { mesh: Mesh; sign?: Mesh }
+
+/** The visible city. Every building always exists in a light form; full detail is built only near the player and freed later. */
+export class City {
+  readonly object = new Group();
+  readonly plan: StreetPlan;
+  private far!: BatchedMesh;
+  private readonly farIds = new Map<string, number>();
+  private readonly near = new Map<string, Near>();
+  private readonly built: Lot[];
+  private props!: Props;
+  private material!: Material;
+  private readonly last = new Vector3(1e9, 0, 0);
+  private queue: Lot[] = [];
+
+  private constructor(readonly map: WorldMap, private readonly quality: Quality) { this.plan = new StreetPlan(map); this.built = map.lots.filter(l => l.building); }
+
+  static async create(map: WorldMap, quality: Quality, anisotropy: number, progress: (part: number) => void = () => {}): Promise<City> {
+    const city = new City(map, quality), pause = () => new Promise(r => setTimeout(r)); city.material = await cityMaterial(anisotropy); progress(0.2);
+    for (const b of city.plan.build()) { const m = new Mesh(b.build(), city.material); m.receiveShadow = true; city.object.add(m); await pause(); }
+    // Land beyond the built area.
+    const land = new Builder(), S = 5000; land.face([[-S, -0.06, S], [S, -0.06, S], [S, -0.06, -S], [-S, -0.06, -S]], SURFACE.grass, rgb(0xc4d0b0)); city.object.add(new Mesh(land.build(), city.material));
+    progress(0.35);
+    const shapes: BufferGeometry[] = []; let vertices = 0, indices = 0;
+    for (const [i, l] of city.built.entries()) { const g = buildLot(l, false).build(); shapes.push(g); vertices += g.attributes.position.count; indices += g.index!.count; if (i % 24 === 0) { progress(0.35 + 0.45 * i / city.built.length); await pause(); } }
+    city.far = new BatchedMesh(shapes.length, vertices, indices, city.material); city.far.receiveShadow = true; city.far.sortObjects = false;
+    shapes.forEach((g, i) => { const id = city.far.addInstance(city.far.addGeometry(g)); city.far.setMatrixAt(id, city.matrix(city.built[i])); city.farIds.set(city.built[i].code, id); g.dispose(); });
+    city.object.add(city.far); progress(0.85); await pause();
+    city.props = new Props(map, city.plan, city.material, quality.props); city.object.add(city.props.object); progress(1);
+    return city;
+  }
+  private matrix(l: Lot) { const f = l.building!.footprint, m = new Matrix4(); if (l.building!.facing < 0) m.makeRotationY(Math.PI); return m.setPosition((f.x0 + f.x1) / 2, KERB, (f.z0 + f.z1) / 2); }
+  height(x: number, z: number) { return this.plan.height(x, z); }
+  get stats() { return { detailed: this.near.size, waiting: this.queue.length }; }
+
+  /** Call every frame; builds at most one building per call so walking stays smooth. */
+  update(focus: Vector3, time: number, wide: boolean) {
+    this.props.tick(time);
+    if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0)) {
+      this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide);
+      const away = (l: Lot) => { const f = l.building!.footprint; return Math.hypot(Math.max(f.x0 - focus.x, 0, focus.x - f.x1), Math.max(f.z0 - focus.z, 0, focus.z - f.z1)); };
+      for (const [code, n] of this.near) { const l = this.built.find(b => b.code === code)!; if (away(l) > this.quality.release) this.drop(code, n); }
+      this.queue = this.built.filter(l => !this.near.has(l.code) && away(l) < this.quality.detail).sort((a, b) => away(a) - away(b));
+    }
+    const next = this.queue.shift(); if (next) this.raise(next);
+  }
+  /** Finishes all nearby detail at once, for loading screens. */
+  settle(focus: Vector3) { this.update(focus, 0, false); while (this.queue.length) this.raise(this.queue.shift()!); }
+
+  private raise(l: Lot) {
+    const mesh = new Mesh(buildLot(l, true).build(), this.material); mesh.applyMatrix4(this.matrix(l)); mesh.castShadow = mesh.receiveShadow = true; this.object.add(mesh);
+    const entry: Near = { mesh }; if (l.name) { entry.sign = sign(l); mesh.add(entry.sign); }
+    this.near.set(l.code, entry); this.far.setVisibleAt(this.farIds.get(l.code)!, false);
+  }
+  private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, true); }
+}
+
+/** Name over the entrance of public places, taken from the address register. */
+function sign(l: Lot): Mesh {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, font = '600 72px "Segoe UI", Arial, sans-serif'; g.font = font; const width = Math.ceil(g.measureText(l.name!).width) + 60; c.width = width; c.height = 112;
+  g.fillStyle = '#1b2a38'; g.fillRect(0, 0, width, 112); g.font = font; g.fillStyle = '#f7f3e8'; g.textBaseline = 'middle'; g.fillText(l.name!, 30, 58);
+  const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
+  const h = 0.85, f = l.building!.footprint, mesh = new Mesh(new PlaneGeometry(h * width / 112, h), new MeshStandardMaterial({ map, roughness: 0.5 }) as never);
+  const style = l.building!.style, front = (f.z1 - f.z0) / 2, canopy = ['hospital', 'school', 'mall'].includes(style);
+  if (style === 'civic') mesh.position.set(0, 0.9 + Math.min(l.building!.floors, 3) * 4 - 0.25, front + 0.03); else if (canopy) mesh.position.set(0, 4.36, front + 4.02); else mesh.position.set(0, 4.45, front + 0.6); return mesh;
+}

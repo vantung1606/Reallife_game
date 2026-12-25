@@ -1,0 +1,72 @@
+export class ApiError extends Error { constructor(readonly status: number, readonly code: string, message: string) { super(message); } }
+interface Tokens { accessToken: string; refreshToken: string }
+export interface CharacterSummary { id: string; name: string; age: number; displayGender: 'female' | 'male' | 'unspecified' }
+export interface CharacterDetail { character: CharacterSummary; appearance: Record<string, number>; stats: { key: string; value: number }[] }
+export interface Parameter { key: string; category: string; min: number; max: number; default: number; step: number }
+export interface Outfit { id: string; name: string; isEquipped: boolean; items: string[] }
+export interface Parcel { parcelId: string; parcelCode: string; placeName: string | null; kind: string; address: string; position: { x: number; z: number }; areaM2: number; zoningCode: string; referencePrice: number; owner: { type: string; name: string | null; mine: boolean }; listing: { id?: string; listingId?: string; price: number } | null }
+export interface Wallet { balance: number; entries: { id: number; description: string; amount: number; balanceAfter: number; createdAt: string }[] }
+
+const MESSAGES: Record<string, string> = {
+  invalid_login: 'Sai tên đăng nhập hoặc mật khẩu.', unauthorized: 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.', rate_limited: 'Bạn thao tác quá nhanh. Chờ một phút rồi thử lại.', account_locked: 'Tài khoản tạm khóa do nhập sai nhiều lần. Thử lại sau.', account_disabled: 'Tài khoản này không thể đăng nhập.',
+  invalid_credentials: 'Sai tên đăng nhập hoặc mật khẩu.', self_trade: 'Bạn không thể tự mua đất của mình.', character_limit: 'Bạn đã có đủ số nhân vật.', already_listed: 'Thửa đất này đang được rao bán.', not_tradable: 'Thửa đất này không được mua bán.',
+  insufficient_funds: 'Bạn không đủ tiền.', price_changed: 'Giá vừa thay đổi. Hãy xem lại.', listing_closed: 'Lô đất này vừa được bán hoặc ngừng bán.', name_taken: 'Tên nhân vật này đã có người dùng.', account_exists: 'Tên đăng nhập hoặc email đã được dùng.', offline: 'Không kết nối được máy chủ.'
+};
+const KEY = 'realm.session';
+
+/** Talks to the REST API. The short-lived access token stays in memory; only the rotating refresh token is kept for the next visit. */
+export class Api {
+  private access = '';
+  private renewing: Promise<boolean> | null = null;
+  onSignedOut: () => void = () => {};
+
+  private async send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; json: { success: boolean; data: unknown; error: { code: string; message: string } | null; meta: { total: number } | null } }> {
+    let r: Response;
+    try { r = await fetch(`/api/v1${path}`, { method, headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(this.access ? { Authorization: `Bearer ${this.access}` } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+    catch { throw new ApiError(0, 'offline', MESSAGES.offline); }
+    const json = await r.json().catch(() => null);
+    if (!json) throw new ApiError(r.status, 'offline', MESSAGES.offline);
+    return { status: r.status, json };
+  }
+  private async call<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<{ data: T; total: number }> {
+    let r = await this.send(method, path, body, headers);
+    if (r.status === 401 && !path.startsWith('/auth/') && await this.renew()) r = await this.send(method, path, body, headers);
+    if (!r.json.success) { const e = r.json.error!; if (r.status === 401 && !path.startsWith('/auth/')) { this.forget(); this.onSignedOut(); } throw new ApiError(r.status, e.code, MESSAGES[e.code] ?? e.message); }
+    return { data: r.json.data as T, total: r.json.meta?.total ?? 0 };
+  }
+  private accept(t: Tokens) { this.access = t.accessToken; localStorage.setItem(KEY, t.refreshToken); }
+  private forget() { this.access = ''; localStorage.removeItem(KEY); }
+
+  /** One renewal at a time: a refresh token works once, and using it twice signs the account out. Other tabs are kept out by a lock. */
+  private renew(): Promise<boolean> {
+    return this.renewing ??= navigator.locks.request('realm-session', async () => {
+      const refreshToken = localStorage.getItem(KEY); if (!refreshToken) return false;
+      const r = await this.send('POST', '/auth/refresh', { refreshToken });
+      if (!r.json.success) { if (r.status === 401 || r.status === 403) this.forget(); return false; }
+      this.accept(r.json.data as Tokens); return true;
+    }).finally(() => { this.renewing = null; }) as Promise<boolean>;
+  }
+  resume() { return localStorage.getItem(KEY) ? this.renew().catch(() => false) : Promise.resolve(false); }
+  async login(identifier: string, password: string) { this.accept((await this.call<Tokens>('POST', '/auth/login', { identifier, password })).data); }
+  async register(username: string, email: string, password: string) { this.accept((await this.call<Tokens>('POST', '/auth/register', { username, email, password })).data); }
+  async forgotPassword(email: string) { await this.call('POST', '/auth/forgot-password', { email }); }
+  async resetPassword(token: string, newPassword: string) { await this.call('POST', '/auth/reset-password', { token, newPassword }); }
+  async logout() { try { await this.call('POST', '/auth/logout'); } finally { this.forget(); } }
+
+  async characters() { return (await this.call<CharacterSummary[]>('GET', '/characters')).data; }
+  async character(id: string) { return (await this.call<CharacterDetail>('GET', `/characters/${id}`)).data; }
+  async createCharacter(c: { name: string; age: number; displayGender: string; appearance: Record<string, number> }) { return (await this.call<CharacterDetail>('POST', '/characters', c)).data; }
+  async parameters() { return (await this.call<Parameter[]>('GET', '/character-creator/parameters')).data; }
+  async saveAppearance(id: string, appearance: Record<string, number>) { await this.call('PUT', `/characters/${id}/appearance`, { appearance }); }
+  async wardrobe(id: string) { return (await this.call<{ items: string[]; outfits: Outfit[] }>('GET', `/characters/${id}/wardrobe`)).data; }
+  async wear(id: string, name: string, items: string[]) { await this.call('PUT', `/characters/${id}/outfits`, { name, items, equip: true }); }
+  async wallet(id: string) { return (await this.call<Wallet>('GET', `/characters/${id}/wallet`)).data; }
+  async search(query: string, page: number, limit = 8) { return this.call<Parcel[]>('GET', `/addresses/search?q=${encodeURIComponent(query)}&page=${page}&limit=${limit}`); }
+  async parcel(id: string) { return (await this.call<Parcel>('GET', `/parcels/${id}`)).data; }
+  async properties(character: string) { return (await this.call<Parcel[]>('GET', `/characters/${character}/parcels`)).data; }
+  async history(id: string) { return (await this.call<{ acquiredAt: string; releasedAt: string | null; ownerType: string; ownerName: string | null; certificateNumber: string; price: number | null }[]>('GET', `/parcels/${id}/history`)).data; }
+  async buy(listing: string, characterId: string, expectedPrice: number, key: string) { await this.call('POST', `/listings/${listing}/purchase`, { characterId, expectedPrice }, { 'Idempotency-Key': key }); }
+  async sell(parcel: string, characterId: string, price: number) { await this.call('POST', `/parcels/${parcel}/listings`, { characterId, price }); }
+  async ticket(characterId: string) { return (await this.call<{ ticket: string }>('POST', '/realtime/tickets', { characterId })).data.ticket; }
+}
+export const money = (cents: number) => `${(cents / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} RC`;

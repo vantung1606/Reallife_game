@@ -20,8 +20,13 @@ builder.WebHost.ConfigureKestrel(k => { k.Limits.MaxRequestBodySize = 64 * 1024;
 builder.Logging.ClearProviders().AddJsonConsole();
 builder.Services.AddSingleton(settings);
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(settings.Database));
-builder.Services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(settings.Redis));
-builder.Services.AddSingleton<RateLimiter>().AddSingleton<IEmailSender, SmtpEmailSender>();
+builder.Services.AddSingleton(TimeProvider.System);
+if (settings.Redis is { Length: > 0 } redisAddress) builder.Services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisAddress)).AddSingleton<IEphemeralStore, RedisStore>();
+else builder.Services.AddSingleton<IEphemeralStore, MemoryStore>();
+builder.Services.AddSingleton(services => WorldMap.LoadAsync(services.GetRequiredService<NpgsqlDataSource>()).GetAwaiter().GetResult());   // once, at startup
+builder.Services.AddSingleton<WorldServer>().AddHostedService(services => services.GetRequiredService<WorldServer>());
+builder.Services.AddSingleton<RateLimiter>();
+if (settings.MailDirectory is { Length: > 0 }) builder.Services.AddSingleton<IEmailSender, FileEmailSender>(); else builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<PropertyService>();
 builder.Services.AddExceptionHandler<ErrorHandler>().AddProblemDetails();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
@@ -64,6 +69,8 @@ app.Use(async (http, next) =>
         await http.RequestServices.GetRequiredService<RateLimiter>().EnsureAsync("api", http.RateLimitSubject(), settings.RequestsPerMinute);
     await next();
 });
+app.UseGameClient(builder.Configuration["Realm:WebRoot"]);
+app.UseWebSockets(new() { KeepAliveInterval = TimeSpan.FromSeconds(15), KeepAliveTimeout = TimeSpan.FromSeconds(30) });
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health/live", () => Reply.Ok(new { status = "live" })).AllowAnonymous();
@@ -75,8 +82,8 @@ app.MapGet("/health/ready", async (NpgsqlDataSource source, IServiceProvider ser
         catch (Exception e) { logger.LogWarning(e, "Dependency {Name} is not ready", name); return false; }
     }
     var postgres = await Check("postgres", async () => { await using var db = await source.OpenConnectionAsync(); await db.ExecuteScalarAsync("SELECT 1 FROM database_migrations LIMIT 1"); });
-    var redis = await Check("redis", () => services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().PingAsync());
-    return postgres && redis ? Reply.Ok(new { postgres, redis }) : Results.Json(new Envelope(false, new { postgres, redis }, new ErrorBody("not_ready", "A dependency is not ready.")), statusCode: 503);
+    var store = await Check("store", () => services.GetRequiredService<IEphemeralStore>().PingAsync());
+    return postgres && store ? Reply.Ok(new { postgres, store }) : Results.Json(new Envelope(false, new { postgres, store }, new ErrorBody("not_ready", "A dependency is not ready.")), statusCode: 503);
 }).AllowAnonymous();
 var api = app.MapGroup("/api/v1");
 api.MapAuth();
@@ -84,6 +91,7 @@ api.MapCharacters();
 api.MapWorld();
 api.MapProperty();
 app.MapRealtime(api);
+app.MapWorldSocket();
 app.Run();
 
 public partial class Program;

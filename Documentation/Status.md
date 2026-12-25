@@ -1,49 +1,65 @@
-# Trạng thái và báo cáo giai đoạn (25/12/2026)
+# Trạng thái (25/12/2026)
 
-| Giai đoạn | Trạng thái |
-|---|---|
-| A. Phân tích, thiết kế | Xong bản đầu |
-| B. Docker, database, backend, đăng nhập | Xong, đã kiểm thử |
-| C. Unity client | **Chưa bắt đầu**: máy chưa có Unity, Blender, adb |
-| D. APK, Redmi K90, FPS | **Chưa bắt đầu**: phụ thuộc C |
+Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi lại trong thành phố 3D, gặp và trò chuyện với người khác, tìm địa chỉ, mua và bán đất, đổi trang phục.
 
 ## Chức năng
 
-| Hệ thống | Database | API | Client |
-|---|---|---|---|
-| Tài khoản, phiên, khôi phục mật khẩu | có | có | chưa |
-| Nhân vật, ngoại hình, 15 chỉ số, trang phục | có | có; chưa có gameplay làm chỉ số thay đổi | chưa |
-| Địa chỉ, tìm kiếm, 320 lô đất | có | có | chưa |
-| Mua, bán, lịch sử, chứng nhận đất | có | có | chưa |
-| Ví và sổ cái | có | có (xem) | chưa |
-| Nối Nakama bằng vé | – | có | chưa |
-| Cho thuê, thừa kế, giấy phép xây dựng | chỉ có bảng | chưa | chưa |
-| Ngân hàng, lương, vay, doanh nghiệp | chỉ có bảng | chưa | chưa |
-| Xã hội, bầu cử, pháp luật, NPC, sự kiện | chỉ có bảng | chưa | chưa |
-| Đồng bộ vị trí multiplayer | – | chưa | chưa |
+| Hệ thống | Server | Client web |
+|---|---|---|
+| Tài khoản, phiên, khôi phục mật khẩu | có | có; chưa có đổi mật khẩu trong game |
+| Tạo nhân vật: 33 thông số, 10 kiểu tóc, 16 món đồ ban đầu | có | có; sửa ngoại hình sau khi tạo chưa có giao diện |
+| Thành phố: 320 lô đất, 318 công trình | có | có; chưa vào được bên trong nhà |
+| Đi lại nhiều người, cử chỉ, chat gần | có | có |
+| Tìm địa chỉ, chỉ đường, mua, bán, lịch sử, ví | có | có |
+| Cư dân NPC | 40 người đi theo lộ trình | có; chưa nói chuyện được |
+| Ngày đêm, thời tiết, xe cộ, âm thanh | chưa | chưa |
+| Cho thuê, xây dựng, ngân hàng, việc làm, doanh nghiệp, bầu cử, pháp luật, sự kiện | chỉ có bảng | chưa |
+| 15 chỉ số nhân vật | lưu được, chưa thay đổi theo lối chơi | chưa hiện |
 
 ## Kiểm thử
 
 | Bài | Kết quả |
 |---|---|
-| Unit test | 28/28 |
-| Integration test (PostgreSQL và Redis thật) | 42/42 |
-| Smoke test trên stack đang chạy | 12/12 |
-| Backup, khôi phục sang database riêng | đạt |
-| Dữ liệu còn nguyên sau khi restart PostgreSQL, Redis, API | đạt |
-| `restore -Force` (thay database đang chạy) | **chưa thử** |
+| Unit test server | 28/28 |
+| Integration test, PostgreSQL chạy trực tiếp trên Windows | 49/49 |
+| Test client (hình khối nhà, va chạm, dự đoán) | 13/13 |
+| Chơi tự động từ đăng ký đến mua đất, hai người | 9/9 trên Chrome, 9/9 trên Edge |
+| Khung điện thoại 390×844, giả lập trên máy tính | 4/4 |
+| Firefox, Safari, điện thoại thật | **chưa thử** |
+| Khôi phục backup bản native | **chưa thử** |
 | Độ phủ code | **chưa đo** |
 
-Tải API chỉ đọc, mỗi mức 12 giây, client và server cùng máy (i5-1035G1, 8 GB RAM). Đo trước đợt sửa lỗi bảo mật cuối; chưa đo lại.
+### Tốc độ hình
 
-| Người dùng ảo | Request/giây | p50 | p95 | p99 | Lỗi |
-|---|---|---|---|---|---|
-| 1 | 8 | 13 ms | 29 ms | 105 ms | 0 |
-| 10 | 78 | 22 ms | 40 ms | 64 ms | 0 |
-| 30 | 242 | 19 ms | 45 ms | 61 ms | 0 |
-| 50 | 358 | 27 ms | 106 ms | 185 ms | 0 |
+Máy i5-1035G1, 8 GB RAM, Intel UHD, cửa sổ 1280×720, mức "Vừa", trình duyệt chạy ẩn. Khi người dùng nhìn thấy cửa sổ, số có thể khác.
 
-Ở mức 50, PostgreSQL dùng khoảng 3 nhân CPU: tìm địa chỉ đang quét toàn bảng. Đây không phải số người chơi tối đa, vì chưa có đồng bộ vị trí.
+| Góc nhìn | Khung hình/giây | Lệnh vẽ | Tam giác |
+|---|---|---|---|
+| Gương mặt | 49–53 | 102–112 | 0,46–0,57 triệu |
+| Đường phố | 42–49 | 107–117 | 0,43–0,46 triệu |
+| Toàn thành phố | 53–57 | 36 | 0,59 triệu |
+
+Từ lúc mở trang đến màn hình tạo nhân vật: 4–7 giây trên máy chủ cục bộ, gồm cả thời gian kịch bản điền form. Lần đầu tải khoảng 15 MB.
+
+### Thời gian thực
+
+Mỗi mức 8 giây, mọi người đi lại quanh một chỗ, client và server cùng máy.
+
+| Người chơi | Khoảng cách giữa hai lần cập nhật, p95 | Phản hồi thao tác, p95 | Dữ liệu mỗi người | Rớt |
+|---|---|---|---|---|
+| 1 | 111 ms | 64 ms | 5,0 KB/s | 0 |
+| 10 | 112 ms | 65 ms | 7,3 KB/s | 0 |
+| 30 | 112 ms | 66 ms | 15,3 KB/s | 0 |
+| 50 | 113 ms | 64 ms | 24,1 KB/s | 0 |
+
+API dùng 104 MB RAM khi đo. Chưa thử trên 50 người. Server từ chối người thứ 201; đó là giới hạn đặt sẵn, không phải số đã đo.
+
+## Còn tồn tại
+
+- Mặt nhân vật chưa có biểu cảm và chưa mấp máy khi nói.
+- Tóc và quần áo không chuyển động riêng.
+- Phím chạy bộ mặc định có dáng khá gấp so với tốc độ.
+- Rủi ro bảo mật còn mở: xem Security.md. Chưa nên mở ra Internet.
 
 ## Lỗi đáng chú ý đã sửa
 
@@ -52,9 +68,3 @@ Tải API chỉ đọc, mỗi mức 12 giây, client và server cùng máy (i5-1
 - Phiên Nakama vẫn gia hạn được sau khi đăng xuất hoặc đổi mật khẩu.
 - Tạo nhân vật đồng thời có thể làm cạn connection pool.
 - Vai trò API có thể mở lại tin bán đã đóng hoặc thêm bút toán vào giao dịch cũ.
-
-## Còn tồn tại
-
-- Log migrate có dòng `Cannot load library libgssapi_krb5.so.2`: driver dò Kerberos, không dùng đến; kết nối vẫn hoạt động.
-- Rủi ro bảo mật còn mở: xem Security.md.
-- Máy phát triển 8 GB RAM, GPU tích hợp: dễ thiếu RAM khi chạy Unity cùng Docker.

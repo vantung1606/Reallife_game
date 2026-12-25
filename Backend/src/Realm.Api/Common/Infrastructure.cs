@@ -82,14 +82,11 @@ public static class Audit
             """, new { actor, action, entityType, entityId, ip, json = System.Text.Json.JsonSerializer.Serialize(data ?? new { }) });
 }
 
-/// <summary>Fixed one-minute windows in Redis, shared by every API instance.</summary>
-public sealed class RateLimiter(IConnectionMultiplexer redis)
+/// <summary>Fixed one-minute windows.</summary>
+public sealed class RateLimiter(IEphemeralStore store)
 {
-    private const string Script = "local n = redis.call('INCR', KEYS[1]); if n == 1 then redis.call('EXPIRE', KEYS[1], 60) end; return n";
-
     public async Task EnsureAsync(string scope, string? subject, int perMinute)
     {
-        var count = (long)await redis.GetDatabase().ScriptEvaluateAsync(Script, [new RedisKey($"rl:{scope}:{subject ?? "unknown"}")]);
-        if (count > perMinute) throw new AppException(429, "rate_limited", "Too many requests. Try again in a minute.");
+        if (await store.IncrementAsync($"rl:{scope}:{subject ?? "unknown"}", TimeSpan.FromMinutes(1)) > perMinute) throw new AppException(429, "rate_limited", "Too many requests. Try again in a minute.");
     }
 }

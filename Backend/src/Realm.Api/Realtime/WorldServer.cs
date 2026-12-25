@@ -1,0 +1,193 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net.WebSockets;
+using System.Text.Json;
+using System.Threading.Channels;
+using Dapper;
+using Npgsql;
+using Realm.Api.World;
+
+namespace Realm.Api.Realtime;
+
+public sealed record Look(string Gender, JsonElement Appearance, string[] Items);
+
+/// <summary>Anything that moves through the city. Changed only by the simulation loop.</summary>
+public sealed class Actor(int id, string name, Look look, bool npc)
+{
+    public int Id { get; } = id;
+    public string Name { get; } = name;
+    public Look Look { get; } = look;
+    public bool Npc { get; } = npc;
+    public double X, Z, Yaw;
+    public string Motion = "idle";
+}
+
+public sealed record MoveInput(int Seq, double Dx, double Dz, int Pace);
+
+public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket socket)
+{
+    public Actor Actor { get; } = actor;
+    public Guid UserId { get; } = userId;
+    public Guid CharacterId { get; } = characterId;
+    public WebSocket Socket { get; } = socket;
+    public ConcurrentQueue<MoveInput> Inputs { get; } = new();
+    public HashSet<int> Known { get; } = [];
+    public int LastSeq;
+    public double Budget = 4;
+    public double Quiet;
+    public string? Emote;
+    // A slow client loses old snapshots instead of growing server memory.
+    public Channel<byte[]> Outbox { get; } = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+    private readonly Queue<long> chatTimes = new();
+
+    public void Send(object message) => Outbox.Writer.TryWrite(JsonSerializer.SerializeToUtf8Bytes(message, WorldServer.Json));
+    public bool MayChat() { var now = Environment.TickCount64; while (chatTimes.TryPeek(out var t) && now - t > 10_000) chatTimes.Dequeue(); if (chatTimes.Count >= 5) return false; chatTimes.Enqueue(now); return true; }
+}
+
+/// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
+public sealed class WorldServer(WorldMap map, NpgsqlDataSource source, ILogger<WorldServer> logger) : BackgroundService
+{
+    public const double Step = 0.05;
+    public static readonly double[] Speeds = [0, 1.5, 3.4, 5.8];   // m/s: stand, walk, jog, sprint
+    public static readonly HashSet<string> Emotes = ["wave", "talk", "phone", "clap", "dance", "nod", "sit"];
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private const double ViewDistance = 110, ForgetDistance = 130, ChatDistance = 30;
+    private const int InputLimit = 40, MaxClients = 200;
+    private readonly ConcurrentDictionary<Guid, Client> clients = new();
+    private readonly List<(Actor Actor, NpcRoute Route)> npcs = [];
+    private int nextId;
+
+    public int Online => clients.Count;
+    public Actor NewActor(string name, Look look, double x, double z) => new(Interlocked.Increment(ref nextId), name, look, false) { X = x, Z = z };
+
+    public bool Join(Client client)
+    {
+        if (clients.Count >= MaxClients && !clients.ContainsKey(client.UserId)) return false;
+        // One live connection per account: a new one replaces the old.
+        clients.AddOrUpdate(client.UserId, client, (_, old) => { old.Send(new { t = "bye", reason = "replaced" }); old.Outbox.Writer.TryComplete(); return client; });
+        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds });
+        return true;
+    }
+
+    public async Task LeaveAsync(Client client)
+    {
+        // Saved before the socket closes, so an immediate reconnect starts from the right place.
+        await SaveAsync([client]);
+        clients.TryRemove(new(client.UserId, client));
+        client.Outbox.Writer.TryComplete();
+    }
+
+    public async Task ChatAsync(Client from, string text)
+    {
+        text = text.Trim();
+        if (text.Length is 0 or > 200 || text.Any(char.IsControl)) return;
+        if (!from.MayChat()) { from.Send(new { t = "notice", text = "Bạn gửi tin quá nhanh." }); return; }
+        await using (var db = await source.OpenConnectionAsync())
+            await db.ExecuteAsync("INSERT INTO chat_messages(channel, sender_character_id, body) VALUES ('nearby', @CharacterId, @text)", new { from.CharacterId, text });
+        foreach (var c in clients.Values) if (Distance(c.Actor, from.Actor) <= ChatDistance) c.Send(new { t = "chat", id = from.Actor.Id, name = from.Actor.Name, text });
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        await LoadNpcsAsync();
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Step));
+        var clock = Stopwatch.StartNew();
+        for (long tick = 1; await timer.WaitForNextTickAsync(stop); tick++)
+        {
+            try
+            {
+                var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart();
+                foreach (var c in clients.Values) Move(c, dt);
+                if (!clients.IsEmpty) foreach (var (actor, route) in npcs) route.Advance(actor, dt);
+                if (tick % 2 == 0) foreach (var c in clients.Values) Snapshot(c);
+                if (tick % 600 == 0) _ = SaveAsync(clients.Values.ToArray());
+            }
+            catch (Exception e) { logger.LogError(e, "Simulation tick failed"); }
+        }
+    }
+
+    public void Move(Client c, double elapsed)
+    {
+        // Movement is paid for with real time, so sending inputs faster does not move a player faster.
+        c.Budget = Math.Min(c.Budget + elapsed / Step, 8);
+        // Clients send nothing while standing still.
+        if (c.Inputs.IsEmpty) { c.Quiet += elapsed; if (c.Quiet > 0.25) c.Actor.Motion = c.Emote ?? "idle"; return; }
+        c.Quiet = 0;
+        while (c.Budget >= 1 && c.Inputs.TryDequeue(out var i))
+        {
+            c.Budget--; c.LastSeq = i.Seq;
+            var length = Math.Sqrt(i.Dx * i.Dx + i.Dz * i.Dz);
+            if (length < 0.01 || i.Pace == 0) { c.Actor.Motion = c.Emote ?? "idle"; continue; }
+            c.Emote = null;
+            var speed = Speeds[i.Pace] * Step / length;
+            (c.Actor.X, c.Actor.Z) = map.Resolve(c.Actor.X + i.Dx * speed, c.Actor.Z + i.Dz * speed);
+            c.Actor.Yaw = Math.Atan2(i.Dx, i.Dz);
+            c.Actor.Motion = i.Pace switch { 1 => "walk", 2 => "jog", _ => "sprint" };
+        }
+        while (c.Inputs.Count > InputLimit) c.Inputs.TryDequeue(out _);
+    }
+
+    private void Snapshot(Client c)
+    {
+        var seen = new List<object>();
+        foreach (var a in clients.Values.Select(x => x.Actor).Concat(npcs.Select(n => n.Actor)))
+        {
+            if (a == c.Actor) continue;
+            var known = c.Known.Contains(a.Id);
+            if (Distance(a, c.Actor) > (known ? ForgetDistance : ViewDistance)) { if (known) { c.Known.Remove(a.Id); c.Send(new { t = "gone", id = a.Id }); } continue; }
+            if (!known) { c.Known.Add(a.Id); c.Send(new { t = "actor", id = a.Id, name = a.Name, npc = a.Npc, look = a.Look }); }
+            seen.Add(new object[] { a.Id, Math.Round(a.X, 2), Math.Round(a.Z, 2), Math.Round(a.Yaw, 2), a.Motion });
+        }
+        var live = clients.Values.Select(x => x.Actor.Id).Concat(npcs.Select(n => n.Actor.Id)).ToHashSet();
+        foreach (var id in c.Known.Where(k => !live.Contains(k)).ToArray()) { c.Known.Remove(id); c.Send(new { t = "gone", id }); }
+        c.Send(new { t = "s", q = c.LastSeq, x = Math.Round(c.Actor.X, 3), z = Math.Round(c.Actor.Z, 3), n = clients.Count, a = seen });
+    }
+
+    private static double Distance(Actor a, Actor b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
+
+    private async Task SaveAsync(IReadOnlyCollection<Client> list)
+    {
+        try
+        {
+            await using var db = await source.OpenConnectionAsync();
+            foreach (var c in list) await db.ExecuteAsync("UPDATE characters SET last_x = @X, last_z = @Z WHERE id = @CharacterId", new { c.Actor.X, c.Actor.Z, c.CharacterId });
+        }
+        catch (Exception e) { logger.LogError(e, "Positions could not be saved"); }
+    }
+
+    private sealed record NpcRow { public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Clothing { get; init; } = []; }
+    private async Task LoadNpcsAsync()
+    {
+        await using var db = await source.OpenConnectionAsync();
+        var rows = (await db.QueryAsync<NpcRow>("SELECT name, gender, appearance::text, clothing FROM npc_profiles WHERE role = 'civilian' AND is_active ORDER BY name, id")).ToArray();
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var route = NpcRoute.Around(map.Wards[i % 2 == 0 ? 0 : i / 2 % map.Wards.Count], i);
+            var actor = new Actor(Interlocked.Increment(ref nextId), rows[i].Name, new(rows[i].Gender, JsonDocument.Parse(rows[i].Appearance).RootElement, rows[i].Clothing), true);
+            route.Place(actor); npcs.Add((actor, route));
+        }
+    }
+}
+
+/// <summary>A pedestrian's loop along the pavements of one ward's two streets.</summary>
+public sealed class NpcRoute((double X, double Z)[] points, double speed, int start, double pause)
+{
+    private int target = (start + 1) % points.Length;
+    private double wait;
+
+    public static NpcRoute Around(Ward w, int n)
+    {
+        double side = n % 4 < 2 ? 13.6 : -13.6, near = w.Bounds.Z0 + 115 + side, far = w.Bounds.Z0 + 345 - side, inset = 18 + n % 5 * 24;
+        double left = w.Bounds.X0 - 10.2, right = w.Bounds.X1 + 10.2, middle = w.Bounds.X0 + inset + 120;
+        (double, double)[] loop = n % 3 == 0 ? [(left, near), (middle, near), (right, near), (right, far), (middle, far), (left, far)] : [(left + inset, near), (middle, near), (right - inset, near), (middle + 60, near)];
+        return new(n % 2 == 0 ? loop : loop.Reverse().ToArray(), 1.15 + n % 7 * 0.06, n % loop.Length, 2 + n % 6);
+    }
+    public void Place(Actor a) { var (p, q) = (points[start], points[target]); var k = 0.13 * (start * 5 % 7 + 1); (a.X, a.Z) = (p.X + (q.X - p.X) * k, p.Z + (q.Z - p.Z) * k); }
+    public void Advance(Actor a, double dt)
+    {
+        if (wait > 0) { wait -= dt; return; }
+        var (x, z) = points[target]; double dx = x - a.X, dz = z - a.Z, left = Math.Sqrt(dx * dx + dz * dz), go = speed * dt;
+        if (left <= go) { (a.X, a.Z) = (x, z); target = (target + 1) % points.Length; wait = pause; a.Motion = target % 3 == 0 ? "phone" : "idle"; return; }
+        a.X += dx / left * go; a.Z += dz / left * go; a.Yaw = Math.Atan2(dx, dz); a.Motion = "walk";
+    }
+}

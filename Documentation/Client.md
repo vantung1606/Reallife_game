@@ -1,33 +1,28 @@
-# Thiết kế client 3D (chưa triển khai)
+# Client web
 
-Chưa có dòng code hay tài nguyên 3D nào. Các con số dưới đây là **ngân sách thiết kế ban đầu**, chưa phải kết quả đo.
+Three.js 0.188, TypeScript, Vite, Preact cho giao diện. Mã nguồn: `WebClient/src`.
 
-## Phong cách
+| Vì sao | |
+|---|---|
+| Three.js thay vì Babylon.js | Nhẹ hơn; thành phố cần vật liệu và lưới tự viết, không cần engine trọn gói |
+| Không dùng React Three Fiber | Vòng lặp game chạy mỗi khung hình, không nên đi qua React |
+| Preact chỉ cho giao diện | Bảng và form là DOM thật: gõ tiếng Việt, bàn phím và trình đọc màn hình hoạt động bình thường |
 
-Realistic PBR, ánh sáng ban ngày ấm, kiến trúc đô thị Việt Nam đương đại pha tương lai gần. Lightmap và probe nướng sẵn cho phần tĩnh, một đèn hướng thời gian thực có bóng; không dùng GI thời gian thực trên mobile.
+## Nhân vật (`src/character`)
 
-## Nhân vật
+Dữ liệu gốc CC0 của MakeHuman và Mesh2Motion, đóng gói bằng `Tools/art/build-characters.mjs`: một thân người 26.756 tam giác, 3 mức chi tiết, 54 biến dạng, 22 món đồ, 10 kiểu tóc, 20 động tác trên 61 xương. Hình dáng được tính **một lần** khi tạo nhân vật; sau đó mỗi người chỉ là một lưới có xương. Khóa thông số trùng với `appearance_parameters` trên server. `body.posture` có trong database nhưng chưa có hình, nên không hiện trong màn hình tạo nhân vật.
 
-- Một topology chung cho mỗi dáng cơ thể. Khuôn mặt dùng blend shape, cơ thể dùng scale xương có bù; khóa trùng với `appearance_parameters` trên server.
-- Trang phục skin theo cùng bộ xương, che phần da bên dưới để tránh xuyên mesh.
-- Humanoid rig, Animator với blend tree, foot IK chỉ ở LOD0.
+## Thành phố (`src/world`)
 
-| LOD | Tam giác | Xương | Animation |
-|---|---|---|---|
-| 0 | 25.000–35.000 | đủ, có ngón tay và mặt | mỗi khung hình, có IK |
-| 1 | 10.000–15.000 | bỏ mặt | mỗi khung hình |
-| 2 | 3.000–5.000 | rút gọn | giảm tần suất |
-| 3 | 500–1.000 | tối thiểu hoặc impostor | rất thấp |
+- Vị trí đường, lô đất và chân đế nhà lấy từ `GET /world/map`, cùng dữ liệu server dùng để tính va chạm.
+- Nhà được dựng bằng mã theo kiểu và số ngẫu nhiên cố định của từng thửa (`buildings.ts`, `facade.ts`): cửa sổ có chiều sâu, ban công, điều hòa, mái ngói, cột đá.
+- Mỗi nhà có bản nhẹ luôn hiển thị (một `BatchedMesh` cho cả thành phố, cửa sổ tính trong shader) và bản đầy đủ chỉ dựng quanh người chơi, mỗi khung hình tối đa một nhà, đi xa thì giải phóng.
+- Một vật liệu dùng chung với mảng texture: một tòa nhà là một lệnh vẽ. Cây, đèn, ghế dùng instancing.
 
-## Tài nguyên
+## Di chuyển và mạng (`src/game`, `src/net`)
 
-Nguồn dự kiến phải được kiểm tra giấy phép tại thời điểm tải, và ghi vào `Documentation/Assets.csv`: nguồn, giấy phép, định dạng, tam giác, texture, shader, dung lượng, LOD, trạng thái (`placeholder` hoặc `final`). Tài nguyên không có dòng tương ứng thì không được vào build.
+Client dự đoán bước đi bằng cùng quy tắc va chạm với server (`collision.ts` ↔ `WorldMap.Resolve`), rồi sửa theo vị trí server trả về. **Sửa một bên phải sửa cả hai.** Người khác được vẽ trễ 0,18 giây giữa hai vị trí đã biết.
 
-## Camera
+## Hiệu năng
 
-Một state machine với tham số zoom liên tục: nhân vật → nhóm/tòa nhà → đường phố → khu vực → toàn thành phố.
-Ở mức gần: orbit, sphere-cast chống xuyên tường. Từ mức khu vực: chuyển dần sang bản đồ 3D với HLOD, ẩn nhân vật và thay bằng ký hiệu.
-
-## Streaming và hiệu năng
-
-Mỗi phường là một nhóm Addressables; tải phường hiện tại và phường liền kề. Mục tiêu 30 FPS chuẩn, 60 FPS mức cao trên Redmi K90; chỉ công bố sau khi đo trên máy thật.
+Ba mức chất lượng trong Cài đặt. Độ phân giải tự giảm khi dưới 28 khung hình/giây và tự tăng lại khi còn dư. Số đo: Status.md.

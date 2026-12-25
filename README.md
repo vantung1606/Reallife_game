@@ -1,33 +1,44 @@
-# REALM – NOVA CITY
+# REALM: Thành phố NOVA
 
-Game mô phỏng xã hội 3D trực tuyến (Unity 6 / Android). Trạng thái từng hệ thống: [Documentation/Status.md](Documentation/Status.md).
+Game mô phỏng xã hội 3D nhiều người chơi, chạy trong trình duyệt. Trạng thái từng hệ thống: [Documentation/Status.md](Documentation/Status.md).
 
-## Chạy trên máy phát triển (Windows)
+## Chơi trên máy này (Windows, không cần Docker)
 
-Cần Docker Desktop đang chạy. Không cần cài .NET, PostgreSQL hay Redis: mọi thứ được build trong container.
+Bấm đúp [Play.cmd](Play.cmd), hoặc:
 
 ```powershell
-cd D:\REALM
-powershell -ExecutionPolicy Bypass -File Tools\init-env.ps1    # chỉ lần đầu: tạo .env với mật khẩu ngẫu nhiên
-powershell -ExecutionPolicy Bypass -File Tools\realm.ps1 up     # build, migrate, khởi động, chờ healthy
-node Tools\tests\smoke.mjs                                      # kiểm tra toàn hệ thống
+powershell -ExecutionPolicy Bypass -File Tools\dev.ps1 start    # rồi mở http://127.0.0.1:8090
+powershell -ExecutionPolicy Bypass -File Tools\dev.ps1 stop     # tắt server và database, giữ nguyên dữ liệu
 ```
 
-| Dịch vụ | Địa chỉ |
+Điều khiển: `W A S D` đi lại, `Shift` chạy nhanh, `C` đổi sang đi bộ, kéo chuột để nhìn, lăn chuột để phóng từ gương mặt lên toàn thành phố, bấm vào tòa nhà để xem địa chỉ. Trên điện thoại: kéo ở góc trái dưới để đi, kéo chỗ khác để nhìn, hai ngón để phóng.
+
+## Cài trên máy mới
+
+Cần Node.js 22 trở lên, và hai bộ công cụ giải nén vào `.runtime` (không cài vào Windows):
+
+- [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) bản zip vào `.runtime\dotnet`, hoặc bộ cài thông thường.
+- [PostgreSQL 17](https://www.enterprisedb.com/download-postgresql-binaries) bản zip vào `.runtime\pgsql`.
+
+Sau đó chạy `Tools\dev.ps1 setup` một lần: tạo `.env` với mật khẩu ngẫu nhiên, tạo database, build server và client.
+
+## Phát triển
+
+| Việc | Lệnh |
 |---|---|
-| API | http://127.0.0.1:8090/health/ready |
-| Nakama | 127.0.0.1:7350 |
-| Nakama Console | http://127.0.0.1:7351 (`admin`, mật khẩu `NAKAMA_CONSOLE_PASSWORD`) |
-| Hộp thư thử (Mailpit) | http://127.0.0.1:8025 |
-| Adminer (chạy `realm.ps1 tools` trước) | http://127.0.0.1:8091 (server `postgres`, user `realm_owner`, database `realm`) |
-| PostgreSQL | 127.0.0.1:5433 |
+| Sửa giao diện, xem ngay | `Tools\dev.ps1 start`, rồi `npm run dev` trong `WebClient` và mở http://127.0.0.1:5173 |
+| Build lại | `Tools\dev.ps1 build` |
+| Test server | `Tools\dev.ps1 test` |
+| Test client | `npm test` trong `WebClient` |
+| Chơi thử tự động trong Chrome hoặc Edge | `node Tools\tests\play.mjs anh- chrome` |
+| Màn hình điện thoại | `node Tools\tests\phone.mjs anh-` |
+| Tải thời gian thực | `Tools\dev.ps1 start -LoadTest`, rồi `node Tools\tests\crowd.mjs` |
+| Sao lưu | `Tools\dev.ps1 backup` |
 
-Tài khoản development: `test_player1`, `test_player2`; mật khẩu là `TEST_ACCOUNT_PASSWORD` trong `.env`. Chúng chỉ được tạo khi có `docker-compose.dev.yml`.
+Email (ví dụ mã đặt lại mật khẩu) được ghi thành tệp trong `.runtime\mail`. Tài khoản thử `test_player1`, `test_player2` dùng mật khẩu `TEST_ACCOUNT_PASSWORD` trong `.env`.
 
-Lệnh khác của `Tools\realm.ps1`: `status`, `logs [dịch vụ]`, `test`, `backup`, `restore <tệp>`, `down` (giữ nguyên dữ liệu).
+Cấu hình Docker và Nakama cũ vẫn nằm trong `Docker/`, `Tools/realm.ps1`, `Tools/tests/smoke.mjs`; bản web không dùng đến.
 
 ## Tài liệu
 
-- [Kiến trúc](Documentation/Architecture.md) · [Database](Documentation/Database.md) · [API](Documentation/API.md)
-- [Bảo mật](Documentation/Security.md) · [Thiết kế client 3D](Documentation/Client.md) · [Vận hành và triển khai](Documentation/Operations.md)
-- [Trạng thái, kết quả kiểm thử, rủi ro](Documentation/Status.md)
+[Kiến trúc](Documentation/Architecture.md) · [Client web](Documentation/Client.md) · [Database](Documentation/Database.md) · [API](Documentation/API.md) · [Bảo mật](Documentation/Security.md) · [Vận hành](Documentation/Operations.md) · [Tài nguyên và giấy phép](Documentation/Assets.csv)

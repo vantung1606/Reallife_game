@@ -1,0 +1,50 @@
+import { Group, type PerspectiveCamera, Vector3 } from 'three';
+import { Character, type CharacterLook } from '../character/character';
+import type { CharacterPack } from '../character/pack';
+import type { ActorState, ServerMessage } from '../net/socket';
+
+const DELAY = 0.18;   // others are drawn slightly in the past, between two known positions
+export const animate = (c: Character, gender: string, motion: string, speed: number) => {
+  const clip = motion === 'walk' && gender !== 'male' ? 'walkF' : motion; c.play(clip);
+  const natural: Record<string, number> = { walk: 1.35, walkF: 1.35, jog: 3.1, sprint: 5.6 }; c.setRate(natural[clip] ? Math.min(1.35, Math.max(0.75, speed / natural[clip])) : 1);
+};
+interface Sample { at: number; x: number; z: number; yaw: number; motion: string }
+interface Actor { id: number; name: string; npc: boolean; look: CharacterLook; body: Character; ready: boolean; samples: Sample[]; label: HTMLDivElement; bubble: HTMLSpanElement; until: number; x: number; z: number; yaw: number; skipped: number }
+
+/** Everyone else in view: other players and residents, as sent by the server. */
+export class Actors {
+  readonly object = new Group(); private readonly all = new Map<number, Actor>(); private readonly waiting: Actor[] = []; private busy = false;
+  constructor(private readonly pack: CharacterPack, private readonly labels: HTMLElement, private readonly height: (x: number, z: number) => number) {}
+  get count() { return this.all.size; }
+  add(m: Extract<ServerMessage, { t: 'actor' }>) {
+    this.remove(m.id); const label = document.createElement('div'), bubble = document.createElement('span'), name = document.createElement('b'); label.className = m.npc ? 'tag npc' : 'tag'; name.textContent = m.name; bubble.hidden = true; label.append(bubble, name); label.hidden = true; this.labels.append(label);
+    const a: Actor = { id: m.id, name: m.name, npc: m.npc, look: m.look, body: new Character(this.pack, 'low'), ready: false, samples: [], label, bubble, until: 0, x: 0, z: 0, yaw: 0, skipped: 0 }; this.all.set(m.id, a); this.waiting.push(a);
+  }
+  remove(id: number) { const a = this.all.get(id); if (!a) return; a.body.dispose(); a.label.remove(); this.all.delete(id); }
+  clear() { for (const id of [...this.all.keys()]) this.remove(id); this.waiting.length = 0; }
+  receive(states: ActorState[], now: number) { for (const [id, x, z, yaw, motion] of states) { const a = this.all.get(id); if (!a) continue; a.samples.push({ at: now, x, z, yaw, motion }); if (a.samples.length > 12) a.samples.shift(); } }
+  say(id: number, text: string, now: number) { const a = this.all.get(id); if (a) { a.bubble.textContent = text; a.bubble.hidden = false; a.until = now + 6; } }
+  /** Shapes at most one new person at a time, nearest first, to keep frames even. */
+  private async prepare(from: Vector3) {
+    if (this.busy || !this.waiting.length) return; this.busy = true;
+    this.waiting.sort((a, b) => Math.hypot((b.samples.at(-1)?.x ?? 1e6) - from.x, (b.samples.at(-1)?.z ?? 1e6) - from.z) - Math.hypot((a.samples.at(-1)?.x ?? 1e6) - from.x, (a.samples.at(-1)?.z ?? 1e6) - from.z));
+    const a = this.waiting.pop()!;
+    try { if (this.all.get(a.id) === a) { await a.body.setLook(a.look); if (this.all.get(a.id) === a) { a.ready = true; this.object.add(a.body.object); } } } catch (e) { console.error('Could not show a character', e); }
+    this.busy = false;
+  }
+  update(now: number, dt: number, camera: PerspectiveCamera, player: Vector3, wide: boolean) {
+    void this.prepare(player); const p = new Vector3(), at = now - DELAY;
+    for (const a of this.all.values()) {
+      const s = a.samples; if (!a.ready || !s.length) continue;
+      let i = s.length - 1; while (i > 0 && s[i].at > at) i--; const from = s[i], to = s[i + 1] ?? from, t = to === from ? 0 : Math.min(1, Math.max(0, (at - from.at) / (to.at - from.at))), x = from.x + (to.x - from.x) * t, z = from.z + (to.z - from.z) * t;
+      const speed = to === from ? 0 : Math.hypot(to.x - from.x, to.z - from.z) / Math.max(0.02, to.at - from.at), turn = Math.atan2(Math.sin(to.yaw - a.yaw), Math.cos(to.yaw - a.yaw)); a.x = x; a.z = z; a.yaw += turn * (1 - Math.exp(-dt * 10));
+      const far = Math.hypot(x - camera.position.x, z - camera.position.z); a.body.object.visible = !wide; if (wide) { a.label.hidden = true; continue; }
+      a.body.object.position.set(x, this.height(x, z), z); a.body.object.rotation.y = a.yaw; animate(a.body, a.look.gender, from.motion, speed); a.body.setLod(far < 9 ? 0 : far < 32 ? 1 : 2);
+      // Distant people are animated less often.
+      a.skipped += dt; if (far < 25 || a.skipped > (far < 60 ? 0.045 : 0.09)) { a.body.update(a.skipped); a.skipped = 0; }
+      if (a.until && now > a.until) { a.until = 0; a.bubble.hidden = true; }
+      p.set(x, a.body.object.position.y + a.body.height + 0.22, z).project(camera); const show = far < (a.npc ? 9 : 40) || (a.until > 0 && far < 45); a.label.hidden = !show || p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1;
+      if (!a.label.hidden) a.label.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
+    }
+  }
+}

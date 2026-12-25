@@ -1,29 +1,42 @@
 # Kiến trúc
 
 ```
-Unity 6 client ──HTTPS──► REALM API (ASP.NET Core) ──► PostgreSQL  (dữ liệu có giá trị, nguồn sự thật duy nhất)
-      │                          │  └──────────────► Redis       (giới hạn tần suất, vé dùng một lần)
-      │ vé 30 giây               └─► SMTP
-      └──WebSocket──► Nakama ──HTTP nội bộ (đổi vé)──► REALM API
-                        └────► PostgreSQL, database riêng "nakama"
+Trình duyệt ──HTTP──────► REALM API (ASP.NET Core, một tiến trình) ──► PostgreSQL (nguồn sự thật duy nhất)
+     │                      ├─ tệp game đã build (WebClient/dist)
+     └──WebSocket /ws─────► └─ WorldServer: mô phỏng 20 lần/giây, gửi vị trí 10 lần/giây
 ```
+
+## Thay đổi khi chuyển sang web và bỏ Docker (25/12/2026)
+
+| Trước | Nay | Lý do | Đánh đổi |
+|---|---|---|---|
+| Unity / Android | Three.js trong trình duyệt | Yêu cầu mới | – |
+| Nakama | `WorldServer` trong API | Nakama trên Windows cần thêm một tiến trình và database; API đã có bản đồ va chạm | Tự viết đồng bộ; một thành phố chạy trên một tiến trình |
+| Redis | `MemoryStore` khi `Realm:Redis` để trống | Windows không có bản Redis chính thức; một tiến trình không cần chia sẻ bộ đếm | Khởi động lại sẽ xóa bộ đếm giới hạn tần suất và vé 30 giây. Chạy nhiều tiến trình thì phải đặt lại Redis |
+| Mailpit | Ghi email ra tệp khi có `Realm:MailDirectory` | Bớt một dịch vụ | Chỉ dùng khi phát triển |
+
+Mã nối Nakama và cấu hình Docker vẫn được giữ.
 
 | Quyết định | Lý do | Đánh đổi |
 |---|---|---|
-| ASP.NET Core, .NET 10 LTS | Cùng ngôn ngữ C# với Unity; hỗ trợ dài hạn | Build trong Docker vì máy chỉ có SDK 9 |
-| API là nơi duy nhất giữ danh tính và tài sản; Nakama chỉ lo thời gian thực | Tiền và đất cần transaction SQL; Nakama mạnh ở socket và match | Phải đổi vé khi vào Nakama |
+| ASP.NET Core, .NET 10 LTS | Hỗ trợ dài hạn, chạy thẳng trên Windows | SDK nằm trong `.runtime` |
+| API là nơi duy nhất giữ danh tính và tài sản | Tiền và đất cần transaction SQL | – |
 | Dapper + SQL viết tay | Giao dịch tiền cần kiểm soát khóa chính xác | Tự viết SQL |
 | Monolith chia module (Auth, Characters, World, Land, Realtime) | Một transaction cho tiền + đất; dễ tách sau | Các module triển khai cùng nhau |
 | Database tự chặn trạng thái sai (trigger, constraint, quyền) | Lỗi trong API không thể làm hỏng sổ cái | Logic bất biến nằm ở hai nơi, cần test cả hai |
 | Migration tự viết, có checksum và khóa | Khoảng 60 dòng; phát hiện tệp bị sửa sau khi chạy | Không có rollback tự động: sửa lỗi bằng migration mới hoặc restore |
 
-## Multiplayer (thiết kế, chưa triển khai)
+## Multiplayer
 
-- Nakama authoritative match cho từng ô lưới của thành phố. Client gửi input, server kiểm tra tốc độ và va chạm thô rồi phát vị trí.
-- Interest management: chỉ nhận dữ liệu ô hiện tại và 8 ô liền kề; tần suất giảm theo khoảng cách.
-- Kích thước ô, tick rate và số người mỗi match **chưa chốt**: sẽ chọn sau khi đo 10/30/50 client.
-- Mọi hành động có giá trị (mua, trả, chuyển) đi qua API, không qua match.
+- Client xin vé dùng một lần (30 giây) qua API rồi mở `/ws`. Mỗi tài khoản một kết nối; kết nối mới thay kết nối cũ.
+- Client chỉ gửi hướng và nhịp đi. Server tính tốc độ, va chạm nhà và ranh giới thành phố. Mỗi bước đi được "trả" bằng thời gian thật, nên gửi nhanh hơn không đi nhanh hơn.
+- Mỗi người chỉ nhận người khác trong 110 m; chat trong 30 m, lưu vào `chat_messages`.
+- Client chậm bị bỏ bớt gói cũ, không làm tăng bộ nhớ server.
+- Mọi hành động có giá trị (mua, bán) đi qua API, không qua WebSocket.
+- Đổi đồ hoặc ngoại hình: client kết nối lại để mọi người thấy.
 
-## NPC (thiết kế, chưa triển khai)
+Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat). Server gửi `hello`, `s` (vị trí), `actor`, `gone`, `chat`, `notice`, `bye`.
 
-Ba mức mô phỏng: `full` (behavior tree + NavMesh gần người chơi), `reduced` (di chuyển theo lộ trình), `statistical` (chỉ tính theo lịch). Bảng `npc_behaviors.simulation_tier` và `npc_profiles.importance` đã có sẵn. Quân đội chỉ kích hoạt theo `city_events`, không phản ứng với đời sống thường ngày.
+## NPC
+
+Hiện có 40 cư dân do server điều khiển, đi theo lộ trình vỉa hè cố định và dừng nghỉ. Họ chưa có lịch sinh hoạt, công việc hay hội thoại. Bảng cho các mức mô phỏng sâu hơn đã có trong database.
