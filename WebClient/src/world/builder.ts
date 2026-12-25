@@ -14,9 +14,12 @@ export class Frame {
 }
 export const FLAT = new Frame(0, 0, 1, 0);
 
+/** Room for lettering over a shop; name is a number the sign painter turns into words. */
+export interface Board { at: V3; ux: number; uz: number; width: number; height: number; name: number }
 /** Collects triangles for one mesh. Texture coordinates are real metres, so every surface keeps a true scale. */
 export class Builder {
   private p: number[] = []; private n: number[] = []; private m: number[] = []; private c: number[] = []; private s: number[] = []; private i: number[] = [];
+  readonly boards: Board[] = [];
   get triangles() { return this.i.length / 3; }
 
   private vertex(p: V3, n: V3, u: number, v: number, surface: Surface, color: Rgb) {

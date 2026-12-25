@@ -31,7 +31,7 @@ export function wall(b: Builder, f: Frame, length: number, y0: number, floors: n
       b.block(f, l, l + t, low, top, -depth, -depth + 0.05, SURFACE.plain, s.trim, 'fr'); b.block(f, r - t, r, low, top, -depth, -depth + 0.05, SURFACE.plain, s.trim, 'fl');
       b.block(f, l + t, r - t, top - t, top, -depth, -depth + 0.05, SURFACE.plain, s.trim, 'fb'); b.block(f, l + t, r - t, low, low + t, -depth, -depth + 0.05, SURFACE.plain, s.trim, 'ft');
       b.block(f, c - t / 2, c + t / 2, low + t, top - t, -depth, -depth + 0.045, SURFACE.plain, s.trim, 'flr');
-      if (s.shutters && !balcony) for (const [a, z] of [[l - half * 0.92, l - 0.03], [r + 0.03, r + half * 0.92]]) if (a > i * bay && z < (i + 1) * bay) { b.block(f, a, z, low, top, 0, 0.05, SURFACE.wood, s.shutters); }
+      if (s.shutters && !balcony) for (const [a, z] of [[l - half * 0.92, l - 0.03], [r + 0.03, r + half * 0.92]]) if (a > i * bay && z < (i + 1) * bay) { b.block(f, a, z, low, top, 0, 0.05, SURFACE.oak, s.shutters); }
       if (balcony) balconyAt(b, f, c, half + 0.35, y, random);
       else b.block(f, l - 0.08, r + 0.08, low - 0.07, low, 0, 0.1, SURFACE.concrete, STONE);
       if (!balcony && random() < (s.ac ?? 0) && r + 0.95 < (i + 1) * bay + 0.4) airConditioner(b, f, r + 0.12, y + 0.35);
@@ -85,9 +85,9 @@ export function curtain(b: Builder, f: Frame, length: number, y0: number, floors
 export function shopfront(b: Builder, f: Frame, u0: number, u1: number, height: number, color: Rgb, random: Random, awning = true) {
   const w = u1 - u0, door = u0 + w * (0.25 + random() * 0.5), sign = height - 0.85;
   b.panel(f, u0, u0 + 0.18, 0, height, 0, SURFACE.painted, WHITE); b.panel(f, u1 - 0.18, u1, 0, height, 0, SURFACE.painted, WHITE);
-  b.block(f, u0 + 0.05, u1 - 0.05, sign, height - 0.1, 0, 0.16, SURFACE.plain, color); b.panel(f, u0, u1, height - 0.1, height, 0, SURFACE.painted, WHITE);
-  b.panel(f, u0 + 0.18, u1 - 0.18, 0, 0.35, -0.12, SURFACE.tile, DARK); b.panel(f, u0 + 0.18, u1 - 0.18, 0.35, sign, -0.12, SURFACE.glass, pane(random));
-  b.block(f, door - 0.55, door + 0.55, 0.02, 2.35, -0.12, -0.05, SURFACE.metal, FRAME); b.panel(f, door - 0.46, door + 0.46, 0.12, 2.26, -0.045, SURFACE.glass, rgb(0x26333b)); b.block(f, door + 0.3, door + 0.34, 0.9, 1.5, -0.045, 0.02, SURFACE.metal, rgb(0xc8ccd0));
+  b.block(f, u0 + 0.05, u1 - 0.05, sign, height - 0.1, 0, 0.16, SURFACE.plain, color); b.boards.push({ at: f.at((u0 + u1) / 2, (sign + height - 0.1) / 2, 0.168), ux: f.ux, uz: f.uz, width: w - 0.5, height: height - 0.1 - sign, name: Math.floor(random() * 9973) }); b.panel(f, u0, u1, height - 0.1, height, 0, SURFACE.painted, WHITE);
+  b.panel(f, u0 + 0.18, u1 - 0.18, 0, 0.35, -0.12, SURFACE.tile, DARK); b.panel(f, u0 + 0.18, u1 - 0.18, 0.35, sign, -0.12, SURFACE.display, pane(random));
+  b.block(f, door - 0.55, door + 0.55, 0.02, 2.35, -0.12, -0.05, SURFACE.metal, FRAME); b.panel(f, door - 0.46, door + 0.46, 0.12, 2.26, -0.045, SURFACE.display, rgb(0x26333b)); b.block(f, door + 0.3, door + 0.34, 0.9, 1.5, -0.045, 0.02, SURFACE.metal, rgb(0xc8ccd0));
   for (let u = u0 + 0.18; u < u1 - 0.2; u += Math.max(1.1, (w - 0.4) / 4)) b.block(f, u, u + 0.06, 0.35, sign, -0.12, -0.05, SURFACE.metal, FRAME, 'flr');
   if (!awning) return;
   const stripes = Math.max(4, Math.round(w / 0.45)), step = (w - 0.2) / stripes, y = sign - 0.02, out = 1.25;

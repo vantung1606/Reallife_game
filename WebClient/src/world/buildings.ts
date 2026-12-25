@@ -46,13 +46,14 @@ function shopfrontLobby(b: Builder, f: Frame, u0: number, u1: number, stone: Rgb
 
 /** A row of narrow, individually owned houses with shops below, each with its own height, colour and details. */
 function shophouses(s: Site) {
-  const { b, w, d, random } = s, units = Math.max(2, Math.round(w / 5.4)), unit = w / units, z = d / 2;
+  const { b, w, d } = s, units = Math.max(2, Math.round(w / 5.4)), unit = w / units, z = d / 2;
   for (let i = 0; i < units; i++) {
-    const x0 = -w / 2 + i * unit, x1 = x0 + unit, floors = Math.max(2, s.floors - 1 - Math.floor(random() * 3)), color = pick(PAINT, random), accent = pick(ACCENT, random), depth = z - random() * 1.2, top = GROUND_STOREY + floors * STOREY, front = new Frame(x0, depth, 1, 0), plan = rectangle(x0, -z, x1, depth), surface = random() < 0.2 ? SURFACE.brick : SURFACE.painted, body = surface === SURFACE.brick ? rgb(0xb06a4c) : color;
+    // Two streams of chance: the second is only for details, so a building looks the same from afar and up close.
+    const seed = Math.floor(s.random() * 1e9), random = randomFrom(seed), detail = randomFrom(seed + 1), x0 = -w / 2 + i * unit, x1 = x0 + unit, floors = Math.max(2, s.floors - 1 - Math.floor(random() * 3)), color = pick(PAINT, random), accent = pick(ACCENT, random), depth = z - random() * 1.2, top = GROUND_STOREY + floors * STOREY, front = new Frame(x0, depth, 1, 0), plan = rectangle(x0, -z, x1, depth), surface = random() < 0.2 ? SURFACE.brick : SURFACE.painted, body = surface === SURFACE.brick ? rgb(0xb89483) : color;
     const style: WallStyle = { surface, color: body, bay: unit / (random() < 0.5 ? 1 : 2), width: random() < 0.4 ? 2.6 : 1.3, sill: 0.85, head: 2.65, trim: random() < 0.5 ? WHITE : FRAME, balcony: 0.6, ac: 0.45, shutters: random() < 0.35 ? mix(accent, DARK, 0.3) : undefined };
     if (s.near) {
-      shopfront(b, front, 0, unit, GROUND_STOREY, accent, random, random() < 0.75); wall(b, front, unit, GROUND_STOREY, floors, style, random);
-      const back = new Frame(x1, -z, -1, 0); wall(b, back, unit, 0, 1, { ...style, balcony: 0, shutters: undefined }, random, GROUND_STOREY); wall(b, back, unit, GROUND_STOREY, floors, { ...style, balcony: 0.2, shutters: undefined }, random);
+      shopfront(b, front, 0, unit, GROUND_STOREY, accent, detail, detail() < 0.75); wall(b, front, unit, GROUND_STOREY, floors, style, detail);
+      const back = new Frame(x1, -z, -1, 0); wall(b, back, unit, 0, 1, { ...style, balcony: 0, shutters: undefined }, detail, GROUND_STOREY); wall(b, back, unit, GROUND_STOREY, floors, { ...style, balcony: 0.2, shutters: undefined }, detail);
       b.block(front, 0, unit, GROUND_STOREY - 0.06, GROUND_STOREY + 0.12, 0, 0.28, SURFACE.plaster, WHITE); b.block(front, 0, unit, top - 0.25, top, 0, 0.3, SURFACE.plaster, WHITE);
       for (const k of [0, unit - 0.22]) b.block(front, k, k + 0.22, GROUND_STOREY, top, 0, 0.07, SURFACE.plaster, WHITE, 'flr');
       b.panel(new Frame(x1, depth, 0, -1), 0, depth + z, 0, top, 0, surface, mix(body, DARK, 0.08)); b.panel(new Frame(x0, -z, 0, 1), 0, depth + z, 0, top, 0, surface, mix(body, DARK, 0.08));
@@ -76,7 +77,7 @@ function hipRoof(b: Builder, x0: number, x1: number, z0: number, z1: number, y: 
 function house(s: Site) {
   const { b, random } = s, w = s.w * 0.86, d = s.d * 0.72, x = w / 2, z = d / 2, floors = Math.min(3, s.floors), color = pick(PAINT, random), roof = pick(ROOF, random), top = 0.45 + floors * STOREY, wing = random() < 0.5 ? -1 : 1, plan = rectangle(-x, -z, x, z);
   const style: WallStyle = { surface: random() < 0.25 ? SURFACE.brick : SURFACE.plaster, color, bay: 3.6, width: 1.7, sill: 0.8, head: 2.6, trim: WHITE, balcony: 0.18, shutters: random() < 0.6 ? pick([rgb(0x3f5b4a), rgb(0x5b3d2a), rgb(0x3c566b)], random) : undefined };
-  if (style.surface === SURFACE.brick) style.color = rgb(0xb77a5c);
+  if (style.surface === SURFACE.brick) style.color = rgb(0xb99a88);
   // Forward wing under its own roof gives the plan an L shape.
   const wx = wing * x * 0.52, hw = x * 0.42, fz = Math.min(s.d / 2, z + s.d * 0.13), wingPlan = rectangle(wx - hw, z - 0.5, wx + hw, fz), wingFloors = Math.max(1, floors - 1), wingTop = 0.45 + wingFloors * STOREY;
   for (const [p, n, t] of [[plan, floors, top], [wingPlan, wingFloors, wingTop]] as const) {
@@ -89,11 +90,11 @@ function house(s: Site) {
   b.box(px - pw, px + pw, 0, 0.45, z, z + 2.1, SURFACE.tile, STONE); for (let k = 0; k < 2; k++) b.box(px - 1.3, px + 1.3, 0, 0.3 - k * 0.15, z + 2.1 + k * 0.32, z + 2.42 + k * 0.32, SURFACE.marble, STONE);
   for (const c of [px - pw + 0.25, px + pw - 0.25]) { if (s.near) { b.box(c - 0.24, c + 0.24, 0.45, 0.65, z + 1.55, z + 2.03, SURFACE.plaster, WHITE); b.column(c, z + 1.79, 0.65, 3.35, 0.15, SURFACE.plaster, WHITE, 18); } b.box(c - 0.22, c + 0.22, 3.35, 3.5, z + 1.57, z + 2.01, SURFACE.plaster, WHITE); }
   b.box(px - pw - 0.15, px + pw + 0.15, 3.5, 3.72, z, z + 2.2, SURFACE.plaster, WHITE, 'ftblrk');
-  if (s.near) { b.block(f, -0.62, 0.62, 0.45, 2.95, 0, 0.08, SURFACE.plain, WHITE); b.block(f, -0.5, 0.5, 0.45, 2.75, 0.02, 0.12, SURFACE.wood, rgb(0x8a5a38)); for (const [y0, y1] of [[0.65, 1.35], [1.55, 2.6]]) for (const u of [-0.42, 0.06]) b.block(f, u, u + 0.36, y0, y1, 0.12, 0.15, SURFACE.wood, rgb(0x9b6a45)); b.lathe(px + 0.4, z + 0.17, [[0.02, 1.4], [0.04, 1.43], [0.02, 1.47]], 8, SURFACE.metal, rgb(0xcaa85a)); for (const k of [-1.6, 1.6]) planter(b, px + k, z + 1.1, 0.45, 0.2, random); }
+  if (s.near) { b.block(f, -0.62, 0.62, 0.45, 2.95, 0, 0.08, SURFACE.plain, WHITE); b.block(f, -0.5, 0.5, 0.45, 2.75, 0.02, 0.12, SURFACE.oak, rgb(0x8a5a38)); for (const [y0, y1] of [[0.65, 1.35], [1.55, 2.6]]) for (const u of [-0.42, 0.06]) b.block(f, u, u + 0.36, y0, y1, 0.12, 0.15, SURFACE.oak, rgb(0x9b6a45)); b.lathe(px + 0.4, z + 0.17, [[0.02, 1.4], [0.04, 1.43], [0.02, 1.47]], 8, SURFACE.metal, rgb(0xcaa85a)); for (const k of [-1.6, 1.6]) planter(b, px + k, z + 1.1, 0.45, 0.2, random); }
 }
 
 function apartment(s: Site) {
-  const { b, w, d, floors, random } = s, x = w / 2, z = d / 2, color = pick(PAINT, random), second = pick([rgb(0x8c5a44), rgb(0x59656c), rgb(0xb9a78a), rgb(0x6f7d68)], random), top = GROUND_STOREY + (floors - 1) * STOREY, plan = rectangle(-x, -z, x, z);
+  const { b, w, d, floors, random } = s, x = w / 2, z = d / 2, color = pick(PAINT, random), second = pick([rgb(0x8c5a44), rgb(0x9a8f86), rgb(0xc4ab92), rgb(0xa07a68)], random), top = GROUND_STOREY + (floors - 1) * STOREY, plan = rectangle(-x, -z, x, z);
   if (s.near) edges(plan).forEach(({ frame, length }, k) => {
     if (k === 0) { const n = Math.max(3, Math.round(length / 6)), u = length / n; for (let i = 0; i < n; i++) i === n >> 1 ? shopfrontLobby(b, frame, i * u, (i + 1) * u, STONE, random, true) : shopfront(b, frame, i * u, (i + 1) * u, GROUND_STOREY - 0.25, pick(ACCENT, random), random); }
     else wall(b, frame, length, 0, 1, { surface: SURFACE.tile, color: STONE, bay: 4, width: 2, sill: 1.6, head: 3, trim: FRAME }, random, GROUND_STOREY - 0.25);

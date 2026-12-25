@@ -41,10 +41,35 @@ Nhân vật chi tiết tốn khoảng 1,5 đến 4 ms. Bóng đổ là phần đ
 
 Tám xe ngay trước mặt tốn thêm khoảng 2–4 ms mỗi khung hình và 220.000 tam giác (1280 × 720, cùng cách đo). Trang xem xe: `/vehicles.html`, chụp hàng loạt bằng `PAGE=vehicles node Tools/tests/showcase.mjs`.
 
+## Nhà, cây và đường
+
+| Trước | Nay |
+|---|---|
+| Cây có tán hình trái tim, lá to, thân cam | Cành mọc dần về chỗ còn ánh sáng ("space colonization"), thân có gốc loe, lá nhỏ, sáng lên khi ngược nắng, mỗi cây một sắc xanh. Bốn loại, trong đó có cọ ở ven sông. Ba mức chi tiết |
+| Bãi cỏ là một tấm ảnh lặp lại | Cỏ thật mọc trong 10 m quanh người chơi, tránh lối đi, nhà và hồ; xa hơn là mặt cỏ có mảng khô, mảng tươi |
+| Mặt đường một màu xanh đen | Màu nhựa đường, vết mòn, miếng vá, vết nứt, rãnh thoát nước, song chắn rác, nắp cống |
+| Tường sạch đều | Vết bẩn chân tường, vệt nước mưa, chỗ bạc màu |
+| Biển hiệu trống, tủ kính tối | 24 tên cửa hàng tự đặt, sáng vào ban đêm; trong tủ kính có kệ hàng; vài phòng kéo rèm |
+| Cửa và cánh chớp gần như đen, viên gạch quá to, cửa nhà khởi đầu hở ở giữa | Đã sửa |
+
+Trang thử kiến trúc: `/architecture.html` (chín kiểu công trình và cây, năm góc nhìn, ngày, chiều, đêm). Chụp hàng loạt: `PAGE=architecture node Tools/tests/showcase.mjs`.
+
+Chi phí ở sáu góc nhìn cố định, 1280 × 720, tỷ lệ 1,0, đo một lần trước và một lần sau:
+
+| Góc | Trước (ms) | Sau (ms) | Tam giác sau |
+|---|---|---|---|
+| Phố hàng quán | 35,3 | 40,4 | 0,70 triệu |
+| Biệt thự | 21,3 | 26,1 | 0,67 triệu |
+| Công viên từ ngoài | 25,3 | 27,3 | 0,67 triệu |
+| Đại lộ buổi chiều | 24,9 | 29,9 | 0,64 triệu |
+| Giữa công viên | 28,6 | 31,5 | 0,76 triệu |
+
+Tức là chậm hơn khoảng 2–5 ms mỗi khung. Khi chơi, game tự hạ độ phân giải để bù.
+
 ## Còn thiếu
 
 - Tóc là dải lưới, chưa bay theo gió hay chuyển động. Tóc xoăn ngắn nhìn sát vẫn thấy ô lưới.
 - Quần áo chưa có nếp nhăn thay đổi theo tư thế. Chỉ có 22 món.
-- Nhà, cây và đường vẫn ở mức cũ; nhà phố nhìn gần còn đơn giản.
+- Kệ hàng trong tủ kính là hình vẽ, không phải đồ vật thật. Phần lớn cửa hàng trên phố lớn chỉ để ngắm. Bụi cây và chậu cây vẫn là lá phẳng cỡ to. Tòa công sở còn đơn điệu.
 - Xe: chưa có hành khách, cửa chưa mở được, mẫu xe do dự án tự dựng nên chưa sắc nét như mẫu quét từ xe thật.
 - Kiểu hiển thị Ultra, đổ bóng nhiều tầng và khử răng cưa theo thời gian chưa có.

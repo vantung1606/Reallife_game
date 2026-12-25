@@ -4,6 +4,8 @@ import { Builder } from './builder';
 import { cityMaterial, SURFACE } from './material';
 import { nightLight, underLamps } from './night';
 import { Props } from './props';
+import { lightSigns, signMesh } from './signs';
+import { Grass } from './grass';
 import { KERB, StreetPlan } from './streets';
 import { SignalLights } from './traffic';
 import { rgb, type BuildingInfo, type HomeState, type Lot, type WorldMap } from './types';
@@ -14,7 +16,7 @@ export const QUALITY: Record<'low' | 'medium' | 'high', Quality> = {
   medium: { detail: 85, release: 110, props: 1, shadow: 2048, shadowRadius: 45, pixelRatio: 1 },
   high: { detail: 150, release: 190, props: 1.6, shadow: 4096, shadowRadius: 80, pixelRatio: 1.5 }
 };
-interface Near { mesh: Mesh; sign?: Mesh }
+interface Near { mesh: Mesh; sign?: Mesh; shops?: Mesh }
 
 /** The visible city. Every building always exists in a light form; full detail is built only near the player and freed later. */
 export class City {
@@ -24,7 +26,7 @@ export class City {
   private readonly farIds = new Map<string, number>();
   private readonly near = new Map<string, Near>(); private readonly plans = new Map<number, BuildingInfo>();
   private readonly built: Lot[];
-  private props!: Props; private signals!: SignalLights;
+  private props!: Props; private grass!: Grass; private signals!: SignalLights;
   private material!: Material;
   private readonly last = new Vector3(1e9, 0, 0);
   private queue: Lot[] = []; private hidden = '';
@@ -49,14 +51,14 @@ export class City {
     city.far = new BatchedMesh(shapes.length + spare, vertices, indices, city.material); city.far.receiveShadow = true; city.far.sortObjects = false;
     shapes.forEach((g, i) => city.place(city.built[i], g));
     city.object.add(city.far); progress(0.85); await pause();
-    city.props = new Props(map, city.plan, city.material, quality.props); city.object.add(city.props.object); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object); progress(1);
+    city.props = new Props(map, city.plan, city.material, quality.props); city.grass = new Grass(city.plan.lawns, quality.props); city.object.add(city.props.object, city.grass.object); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object); progress(1);
     return city;
   }
   private place(l: Lot, shape: BufferGeometry) { const id = this.far.addInstance(this.far.addGeometry(shape)); this.far.setMatrixAt(id, this.matrix(l)); this.farIds.set(l.code, id); shape.dispose(); }
   /** A house now stands on a newcomer's plot. Returns the lot when it is new. */
   raiseHome([index, level, wall, roof]: HomeState): Lot | null {
     const l = this.map.lots[index], plan = this.plans.get(index); if (!plan || l.building) return null;
-    l.building = { ...plan, level, wall, roof }; this.built.push(l); this.place(l, buildLot(l, false).build()); this.last.set(1e9, 0, 0); return l;
+    l.building = { ...plan, level, wall, roof }; this.built.push(l); this.place(l, buildLot(l, false).build()); const f = l.building.footprint, middle = (f.x0 + f.x1) / 2; this.plan.lawns.cover({ ...f, z0: f.z0 - 2.2, z1: f.z1 + 2.2 }); this.plan.lawns.cover({ x0: middle - 0.6, x1: middle + 0.6, z0: l.bounds.z0, z1: l.bounds.z1 }); this.grass.renew(); this.last.set(1e9, 0, 0); return l;
   }
   private matrix(l: Lot) { const f = l.building!.footprint, m = new Matrix4(); if (l.building!.facing < 0) m.makeRotationY(Math.PI); return m.setPosition((f.x0 + f.x1) / 2, KERB, (f.z0 + f.z1) / 2); }
   /** Traffic lights follow the server's clock, not the shown hour. */
@@ -66,7 +68,7 @@ export class City {
 
   /** Call every frame; builds at most one building per call so walking stays smooth. */
   update(focus: Vector3, time: number, wide: boolean) {
-    this.props.tick(time); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
+    this.props.tick(time); this.grass.update(focus, time, !wide); lightSigns(nightLight.night.value); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
     if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0)) {
       this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide);
       const away = (l: Lot) => { const f = l.building!.footprint; return Math.hypot(Math.max(f.x0 - focus.x, 0, focus.x - f.x1), Math.max(f.z0 - focus.z, 0, focus.z - f.z1)); };
@@ -79,11 +81,11 @@ export class City {
   settle(focus: Vector3) { this.update(focus, 0, false); while (this.queue.length) this.raise(this.queue.shift()!); }
 
   private raise(l: Lot) {
-    const mesh = new Mesh(buildLot(l, true).build(), this.material); mesh.applyMatrix4(this.matrix(l)); mesh.castShadow = mesh.receiveShadow = true; this.object.add(mesh);
-    const entry: Near = { mesh }; if (l.name) { entry.sign = sign(l); mesh.add(entry.sign); }
+    const shape = buildLot(l, true), mesh = new Mesh(shape.build(), this.material); mesh.applyMatrix4(this.matrix(l)); mesh.castShadow = mesh.receiveShadow = true; this.object.add(mesh);
+    const entry: Near = { mesh }; if (shape.boards.length) { entry.shops = signMesh(shape.boards); mesh.add(entry.shops); } if (l.name) { entry.sign = sign(l); mesh.add(entry.sign); }
     mesh.visible = l.code !== this.hidden; this.near.set(l.code, entry); this.far.setVisibleAt(this.farIds.get(l.code)!, false);
   }
-  private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, code !== this.hidden); }
+  private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); n.shops?.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, code !== this.hidden); }
 }
 
 /** Name over the entrance of public places, taken from the address register. */

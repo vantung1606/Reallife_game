@@ -3,7 +3,7 @@
 "22 món quần áo và giày, 10 kiểu tóc, mày, mi, răng, lưỡi, da",MakeHuman system assets (files.makehumancommunity.org),CC0,pack.bin + webp,theo món,1024px (da 2048px),MeshStandardMaterial,5.9,3,final; đã xóa logo và nhuộm lại áo
 20 động tác,Mesh2Motion (github.com/Mesh2Motion/mesh2motion-app),CC0,pack.bin,-,-,-,trong pack.bin,-,final
 14 bề mặt PBR,"ambientCG: Asphalt025C, PavingStones070, PavingStones128, Grass004, Bricks076C, Plaster001, Concrete034, RoofingTiles013A, Tiles074, WoodSiding008, Bark012, Ground037, Marble006, PaintedPlaster017",CC0,webp,-,"512px, màu + pháp tuyến + độ nhám",cityMaterial,1.8,mipmap,final
-"Công trình, đường, đèn, ghế, trạm xe buýt, cây",Tự viết: WebClient/src/world,của dự án,mã TypeScript,tối đa 130000 mỗi nhà khi ở gần,dùng 14 bề mặt trên; lá cây tự vẽ,cityMaterial,0,2,final
-"Xe: sedan, hatchback, SUV, xe tải, xe buýt",Tự dựng: WebClient/src/world/cars,của dự án,bin,21000-32000,-,riêng,2,2.4,final
+"Công trình, đường, đèn, ghế, trạm xe buýt, cây",Tự viết: WebClient/src/world,của dự án,mã TypeScript,tối đa 130000 mỗi nhà khi ở gần,dùng 14 bề mặt trên; lá cây và biển hiệu tự vẽ,cityMaterial,0,2,final
+"Xe: sedan, hatchback, SUV, xe tải, xe buýt",Tự dựng: WebClient/src/world/cars,của dự án,bin,21000-32000,-,riêng,2.4,2,final
 Bầu trời,Tự viết: WebClient/src/world/sky.ts,của dự án,shader,1216,-,riêng,0,-,final
 "Phông Be Vietnam Pro, Phudu",Fontsource,OFL 1.1,woff2,-,-,-,0.2,-,final
