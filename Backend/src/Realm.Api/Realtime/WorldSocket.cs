@@ -73,6 +73,7 @@ public static class WorldSocket
                     c.Inputs.Enqueue(new((int)Math.Clamp(q, 0, int.MaxValue), Math.Clamp(x, -1, 1), Math.Clamp(z, -1, 1), (int)p)); break;
                 case "u" when c.Commands.Count < 4: c.Commands.Enqueue("use"); break;
                 case "w" when c.Commands.Count < 4 && m.TryGetProperty("a", out var a) && a.ValueKind == JsonValueKind.String && a.GetString() is "start" or "stop": c.Commands.Enqueue(a.GetString()!); break;
+                case "t" when c.Talks.Count < 4 && Number(m, "id") is { } who && m.TryGetProperty("topic", out var topic) && topic.ValueKind == JsonValueKind.String: c.Talks.Enqueue(((int)Math.Clamp(who, 0, int.MaxValue), topic.GetString()!)); break;
                 case "e" when m.TryGetProperty("name", out var e) && e.ValueKind == JsonValueKind.String: if (c.Activity is null) c.Emote = WorldServer.Emotes.Contains(e.GetString()!) ? e.GetString() : null; break;
                 case "c" when m.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String: await world.ChatAsync(c, t.GetString()!); break;
             }

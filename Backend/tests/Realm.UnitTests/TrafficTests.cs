@@ -1,0 +1,86 @@
+using Realm.Domain;
+
+namespace Realm.UnitTests;
+
+public sealed class TrafficTests
+{
+    private const double Dt = 0.05;
+    private static readonly double[] Columns = [-20, 580, 1180, 1780, 2380];
+    /// <summary>The road layout of NOVA CITY.</summary>
+    private static List<TrafficRoad> City()
+    {
+        var roads = new List<TrafficRoad>(); double[] rows = [115, 345, 615, 845];
+        foreach (var z in rows) for (var c = 0; c < 4; c++) roads.Add(new(c * 600 - 40, z, c * 600 + 600, z, z < 400 && c < 2 ? 24 : 14));
+        roads.AddRange(Columns.Select(x => new TrafficRoad(x, -36, x, 996, 16))); return roads;
+    }
+    private static double Minute(double seconds) => seconds * CityClock.Rate % 1440;
+
+    /// <summary>Overlap of two vehicle bodies by the separating axis test, with a little tolerance.</summary>
+    private static bool Touch(Vehicle a, Vehicle b)
+    {
+        double dx = b.X - a.X, dz = b.Z - a.Z; if (dx * dx + dz * dz > 121) return false;
+        foreach (var yaw in new[] { a.Yaw, a.Yaw + Math.PI / 2, b.Yaw, b.Yaw + Math.PI / 2 })
+        {
+            double ax = Math.Sin(yaw), az = Math.Cos(yaw); double Half(Vehicle v) => Math.Abs(Math.Sin(v.Yaw) * ax + Math.Cos(v.Yaw) * az) * v.Kind.Length / 2 + Math.Abs(Math.Cos(v.Yaw) * ax - Math.Sin(v.Yaw) * az) * v.Kind.Width / 2;
+            if (Math.Abs(dx * ax + dz * az) > Half(a) + Half(b) - 0.1) return false;
+        }
+        return true;
+    }
+
+    [Fact]
+    public void Every_lane_leads_somewhere_and_every_way_joins_smoothly()
+    {
+        var lanes = TrafficNetwork.Build(City()); Assert.All(lanes, l => Assert.NotEmpty(l.Turns)); var reached = lanes.SelectMany(l => l.Turns).Select(t => t.To).ToHashSet(); Assert.All(lanes, l => Assert.Contains(l, reached));
+        Assert.All(lanes.SelectMany(l => l.Turns), t => { Assert.Equal(t.From!.End, t.Start); Assert.Equal(t.To!.Start, t.End); });
+    }
+
+    [Fact]
+    public void Twenty_minutes_of_traffic_have_no_crash_no_red_light_run_and_no_standstill()
+    {
+        var traffic = new Traffic(City(), 160, 7); Assert.True(traffic.Vehicles.Count >= 150); var pieces = traffic.Vehicles.Select(v => v.Piece).ToArray(); var driven = new double[pieces.Length]; var still = new double[pieces.Length]; var crashes = new List<string>(); var ran = 0;
+        for (var tick = 0; tick < 24_000; tick++)
+        {
+            var minute = Minute(tick * Dt); traffic.Step(Dt, minute, []);
+            foreach (var (v, i) in traffic.Vehicles.Select((v, i) => (v, i)))
+            {
+                driven[i] += v.Speed * Dt; still[i] = v.Speed < 0.1 ? still[i] + Dt : 0; Assert.True(still[i] < 200, $"vehicle {i} {v.Kind.Name} stands for {still[i]:0} s at {v.X:0},{v.Z:0}");
+                if (v.Piece != pieces[i]) { if (v.Piece.From is { } from && Signals.At(minute, from.NodeX, from.NodeZ, from.EastWest) == Signals.Light.Red) ran++; pieces[i] = v.Piece; }
+            }
+            if (tick % 4 == 0) for (var a = 0; a < traffic.Vehicles.Count; a++) for (var b = a + 1; b < traffic.Vehicles.Count; b++) if (Touch(traffic.Vehicles[a], traffic.Vehicles[b])) crashes.Add($"{tick * Dt:0.0}s {a}+{b} at {traffic.Vehicles[a].X:0},{traffic.Vehicles[a].Z:0} {traffic.Vehicles[a].Kind.Name}/{traffic.Vehicles[b].Kind.Name}");
+        }
+        Assert.True(crashes.Count == 0, $"{crashes.Count}: " + string.Join("; ", crashes.Take(6))); Assert.Equal(0, ran); Assert.True(driven.Average() / 1200 > 4, $"average {driven.Average() / 1200:0.0} m/s");
+    }
+
+    [Fact]
+    public void A_person_in_the_road_is_never_hit_and_is_passed_after_a_while()
+    {
+        var traffic = new Traffic(City(), 160, 3); var lane = traffic.Lanes.First(l => l.Length > 500 && l.Start.Z > 600 && l.EastWest); var (x, z) = lane.At(300); var passed = new HashSet<int>(); var horns = 0;
+        for (var tick = 0; tick < 6000; tick++)
+        {
+            traffic.Step(Dt, Minute(tick * Dt), [new(x, z, 0, 0)]); horns += traffic.Horns.Count; var (px, pz) = traffic.PushOut(x, z, 0.2); Assert.True(Math.Abs(px - x) + Math.Abs(pz - z) < 1e-9, $"hit after {tick * Dt:0.0} s");
+            foreach (var v in lane.Vehicles) if (v.S > 330 && v.S < 340) passed.Add(v.Id);
+        }
+        Assert.True(horns > 0); Assert.True(passed.Count >= 2, $"{passed.Count} passed");
+    }
+
+    [Fact]
+    public void People_crossing_at_walking_speed_are_not_hit()
+    {
+        var traffic = new Traffic(City(), 160, 5); var hits = 0;
+        // Sixteen people walk back and forth over the crossings beside the junctions, whatever the light shows.
+        for (var tick = 0; tick < 12_000; tick++)
+        {
+            var people = Enumerable.Range(0, 16).Select(i => { var t = (tick * Dt * 1.3 + i * 7) % 56; var z = (i % 4 is 0 ? 115 : i % 4 is 1 ? 345 : i % 4 is 2 ? 615 : 845) + (t < 28 ? t - 14 : 42 - t); return new Walker(Columns[i / 4] + 11.8, z, 0, t < 28 ? 1.3 : -1.3); }).ToArray();
+            traffic.Step(Dt, Minute(tick * Dt), people); foreach (var p in people) foreach (var v in traffic.Vehicles)
+            {
+                // Struck means: in front of the bumper of a vehicle that is still moving. Walking into the side of a passing one is the walker's doing.
+                double dx = p.X - v.X, dz = p.Z - v.Z, along = dx * Math.Sin(v.Yaw) + dz * Math.Cos(v.Yaw), side = dz * Math.Sin(v.Yaw) - dx * Math.Cos(v.Yaw);
+                if (v.Speed > 0.5 && along > v.Kind.Length * 0.4 && along < v.Kind.Length / 2 + 0.1 && Math.Abs(side) < v.Kind.Width / 2) hits++;
+            }
+        }
+        Assert.Equal(0, hits);
+    }
+
+    [Fact]
+    public void Lights_never_show_green_both_ways() { for (double m = 0; m < 1440; m += 0.1) foreach (var x in Columns) Assert.True(Signals.At(m, x, 345, true) == Signals.Light.Red || Signals.At(m, x, 345, false) == Signals.Light.Red); }
+}

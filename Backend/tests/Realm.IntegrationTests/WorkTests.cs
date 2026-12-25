@@ -32,7 +32,7 @@ internal static class Walk
 }
 
 [Collection("realm")]
-public sealed class WorkTests(RealmFixture realm)
+public sealed partial class WorkTests(RealmFixture realm)
 {
     private WorldMap Map => realm.App.Services.GetRequiredService<WorldMap>();
 
@@ -68,9 +68,9 @@ public sealed class WorkTests(RealmFixture realm)
                 if (t == type && (match is null || match(m))) return m;
             }
         }
-        public async Task ToAsync(double x, double z)
+        public async Task ToAsync(double x, double z, double near = 0.8)
         {
-            foreach (var (px, pz) in Walk.Path(Room!, X, Z, x, z, 0.8)!.Where((_, i) => i % 2 == 1))
+            foreach (var (px, pz) in Walk.Path(Room!, X, Z, x, z, near)!.Where((_, i) => i % 2 == 1))
             {
                 var d = Math.Sqrt((px - X) * (px - X) + (pz - Z) * (pz - Z)); for (var k = 0; k < Math.Ceiling(d / 0.17); k++) { await SendAsync(new { t = "i", q = ++seq, x = px - X, z = pz - Z, p = 2 }); }
                 var last = seq; await UntilAsync("s", m => m.GetProperty("q").GetInt32() >= last);

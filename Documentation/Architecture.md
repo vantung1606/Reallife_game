@@ -35,7 +35,7 @@ Mã nối Nakama và cấu hình Docker vẫn được giữ.
 - Mọi hành động có giá trị (mua, bán) đi qua API, không qua WebSocket.
 - Đổi đồ hoặc ngoại hình: client kết nối lại để mọi người thấy.
 
-Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (dùng cửa hoặc chỗ đang đứng), `w` (`start`/`stop` ca làm). Server gửi `hello`, `s` (vị trí), `actor`, `gone`, `chat`, `notice`, `bye`, `room`, `act`, `shift`, `paid`, `energy`, `money`.
+Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (dùng cửa hoặc chỗ đang đứng), `w` (`start`/`stop` ca làm), `t` (nói với cư dân). Server gửi `hello`, `s` (vị trí), `actor`, `gone`, `chat`, `notice`, `bye`, `room`, `act`, `shift`, `paid`, `energy`, `money`, `talk`, `horn`. Vị trí xe nằm trong `v` của `s`; loại và màu xe gửi một lần trong `hello`.
 
 ## Bên trong nhà và việc làm
 
@@ -46,4 +46,12 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 
 ## NPC
 
-Hiện có 40 cư dân do server điều khiển: 30 người đi theo lộ trình vỉa hè cố định và dừng nghỉ, 10 người đứng quầy trong công trình công cộng. Họ chưa có lịch sinh hoạt hay hội thoại. Bảng cho các mức mô phỏng sâu hơn đã có trong database.
+Hiện có 40 cư dân do server điều khiển: 30 người đi theo lộ trình vỉa hè cố định và dừng nghỉ, 10 người đứng quầy trong công trình công cộng. Họ chưa có lịch sinh hoạt. Hội thoại nằm trong `Conversations.cs`: chủ đề cố định, câu trả lời ghép từ dữ liệu thật; số lần gặp lưu ở `npc_acquaintances`.
+
+## Giao thông
+
+- `Traffic.cs` và `TrafficNetwork.cs` (trong `Realm.Domain`) dựng làn đường từ danh sách đường của thành phố, đi bên phải. Khoảng cách giữa các xe theo Intelligent Driver Model.
+- Đèn giao thông tính từ đồng hồ thành phố nên không cần gửi tin; quy tắc giống nhau ở `Signals.cs` và `traffic.ts`.
+- Xe chỉ vào ngã tư khi đèn cho phép, không có xe cắt ngang và phía sau ngã tư còn chỗ, nên không khóa ngã tư.
+- Gặp người đứng giữa đường: xe dừng, bấm còi sau 3 giây, lách qua trong làn sau 7 giây. Không có tai nạn hay thương tích.
+- Mô phỏng tạm dừng khi không có ai chơi. Bảng cho các mức mô phỏng sâu hơn đã có trong database.

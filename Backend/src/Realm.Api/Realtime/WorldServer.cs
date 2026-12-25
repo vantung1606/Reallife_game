@@ -44,11 +44,13 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     // Used by the simulation loop only, except for the queues.
     public Interior? Room;
     public bool OwnsRoom, Busy;
+    public volatile bool Talking;
     public volatile bool Gone;
     public double DoorX, DoorZ;
     public Shift? Shift;
     public Activity? Activity;
     public ConcurrentQueue<string> Commands { get; } = new();
+    public ConcurrentQueue<(int Id, string Topic)> Talks { get; } = new();
     public ConcurrentQueue<Action> Results { get; } = new();
     // A slow client loses old snapshots instead of growing server memory.
     public Channel<byte[]> Outbox { get; } = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
@@ -59,7 +61,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, Activities activities, NpgsqlDataSource source, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, Activities activities, Conversations conversations, NpgsqlDataSource source, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
     public static readonly double[] Speeds = [0, 1.5, 3.4, 5.8];   // m/s: stand, walk, jog, sprint
@@ -68,7 +70,10 @@ public sealed class WorldServer(WorldMap map, Activities activities, NpgsqlDataS
     private const double ViewDistance = 110, ForgetDistance = 130, ChatDistance = 30;
     private const int InputLimit = 40, MaxClients = 200;
     private readonly ConcurrentDictionary<Guid, Client> clients = new();
-    private readonly List<(Actor Actor, NpcRoute? Route)> npcs = [];
+    private readonly List<Resident> npcs = [];
+    private readonly Traffic traffic = new(map.Roads.Select(r => new TrafficRoad(r.X0, r.Z0, r.X1, r.Z1, r.Width)).ToArray(), VehicleCount, 2026);
+    private const int VehicleCount = 160;
+    private const double VehicleView = 170, HornDistance = 70;
     private int nextId;
 
     public int Online => clients.Count;
@@ -79,7 +84,7 @@ public sealed class WorldServer(WorldMap map, Activities activities, NpgsqlDataS
         if (clients.Count >= MaxClients && !clients.ContainsKey(client.UserId)) return false;
         // One live connection per account: a new one replaces the old.
         clients.AddOrUpdate(client.UserId, client, (_, old) => { old.Send(new { t = "bye", reason = "replaced" }); old.Outbox.Writer.TryComplete(); return client; });
-        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), tired = ShiftPay.Tired });
+        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }) });
         return true;
     }
 
@@ -111,13 +116,25 @@ public sealed class WorldServer(WorldMap map, Activities activities, NpgsqlDataS
             try
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart();
-                foreach (var c in clients.Values) { activities.Tick(c, dt); Move(c, dt); }
-                if (!clients.IsEmpty) foreach (var (actor, route) in npcs) route?.Advance(actor, dt);
+                foreach (var c in clients.Values) { activities.Tick(c, dt); Talk(c); Move(c, dt); }
+                if (!clients.IsEmpty)
+                {
+                    foreach (var r in npcs) r.Live(dt, traffic);
+                    traffic.Step(dt, CityClock.Minute(DateTimeOffset.UtcNow), clients.Values.Select(c => c.Actor).Concat(npcs.Select(n => n.Actor)).Where(a => a.Space == 0).Select(OnFoot).ToArray());
+                    foreach (var v in traffic.Horns) foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - v.X) + Math.Abs(c.Actor.Z - v.Z) < HornDistance) c.Send(new { t = "horn", x = Math.Round(v.X, 1), z = Math.Round(v.Z, 1) });
+                }
                 if (tick % 2 == 0) foreach (var c in clients.Values) Snapshot(c);
                 if (tick % 600 == 0) _ = SaveAsync(clients.Values.ToArray());
             }
             catch (Exception e) { logger.LogError(e, "Simulation tick failed"); }
         }
+    }
+
+    private static Walker OnFoot(Actor a) { var speed = a.Motion switch { "walk" => Speeds[1], "jog" => Speeds[2], "sprint" => Speeds[3], _ => 0 }; return new(a.X, a.Z, Math.Sin(a.Yaw) * speed, Math.Cos(a.Yaw) * speed); }
+
+    private void Talk(Client c)
+    {
+        while (c.Talks.TryDequeue(out var t)) if (npcs.Find(n => n.Actor.Id == t.Id) is { } resident) conversations.Say(c, resident, t.Topic, Online);
     }
 
     public void Move(Client c, double elapsed)
@@ -135,6 +152,7 @@ public sealed class WorldServer(WorldMap map, Activities activities, NpgsqlDataS
             activities.Cancel(c); c.Emote = null;
             // Tired people cannot sprint.
             var pace = c.Energy < ShiftPay.Tired ? Math.Min(i.Pace, 2) : i.Pace; var speed = Speeds[pace] * Step / length; double x = c.Actor.X + i.Dx * speed, z = c.Actor.Z + i.Dz * speed;
+            if (c.Room is null) (x, z) = traffic.PushOut(x, z);
             (c.Actor.X, c.Actor.Z) = c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z);
             c.Actor.Yaw = Math.Atan2(i.Dx, i.Dz);
             c.Actor.Motion = pace switch { 1 => "walk", 2 => "jog", _ => "sprint" };
@@ -155,7 +173,8 @@ public sealed class WorldServer(WorldMap map, Activities activities, NpgsqlDataS
         }
         var live = clients.Values.Select(x => x.Actor.Id).Concat(npcs.Select(n => n.Actor.Id)).ToHashSet();
         foreach (var id in c.Known.Where(k => !live.Contains(k)).ToArray()) { c.Known.Remove(id); c.Send(new { t = "gone", id }); }
-        c.Send(new { t = "s", q = c.LastSeq, x = Math.Round(c.Actor.X, 3), z = Math.Round(c.Actor.Z, 3), n = clients.Count, a = seen });
+        c.Send(new { t = "s", q = c.LastSeq, x = Math.Round(c.Actor.X, 3), z = Math.Round(c.Actor.Z, 3), n = clients.Count, a = seen,
+            v = traffic.Vehicles.Where(v => Math.Abs(v.X - c.Actor.X) < VehicleView && Math.Abs(v.Z - c.Actor.Z) < VehicleView).Select(v => new[] { v.Id, Math.Round(v.X, 2), Math.Round(v.Z, 2), Math.Round(v.Yaw, 3) }) });
     }
 
     // From inside, people passing the windows are visible; from outside, nobody can look in.
@@ -172,23 +191,47 @@ public sealed class WorldServer(WorldMap map, Activities activities, NpgsqlDataS
         catch (Exception e) { logger.LogError(e, "Positions could not be saved"); }
     }
 
-    private sealed record NpcRow { public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Clothing { get; init; } = []; }
+    private sealed record NpcRow { public Guid Id { get; init; } public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Clothing { get; init; } = []; }
     private async Task LoadNpcsAsync()
     {
         await using var db = await source.OpenConnectionAsync();
-        var rows = (await db.QueryAsync<NpcRow>("SELECT name, gender, appearance::text, clothing FROM npc_profiles WHERE role = 'civilian' AND is_active ORDER BY name, id")).ToArray();
+        var rows = (await db.QueryAsync<NpcRow>("SELECT id, name, gender, appearance::text, clothing FROM npc_profiles WHERE role = 'civilian' AND is_active ORDER BY name, id")).ToArray();
         // Every fourth resident works behind a counter in a public building; the others walk the streets.
         var posts = new Queue<Lot>(map.Lots.Where(l => l.Name is not null && l.Building is not null).Concat(map.Lots.Where(l => l.Building?.Style is "shophouse" or "tower")));
         for (var i = 0; i < rows.Length; i++)
         {
             if (i % 4 == 3 && posts.TryDequeue(out var lot) && activities.Room(activities.SpaceOf(lot)).Staff is { } post)
             {
-                npcs.Add((new Actor(Interlocked.Increment(ref nextId), rows[i].Name, new(rows[i].Gender, JsonDocument.Parse(rows[i].Appearance).RootElement, rows[i].Clothing), true) { X = post.X, Z = post.Z, Yaw = post.Yaw, Space = activities.SpaceOf(lot), Motion = i % 8 == 3 ? "idle" : "idle2" }, null)); continue;
+                npcs.Add(new(rows[i].Id, lot, new Actor(Interlocked.Increment(ref nextId), rows[i].Name, new(rows[i].Gender, JsonDocument.Parse(rows[i].Appearance).RootElement, rows[i].Clothing), true) { X = post.X, Z = post.Z, Yaw = post.Yaw, Space = activities.SpaceOf(lot), Motion = i % 8 == 3 ? "idle" : "idle2" }, null)); continue;
             }
             var route = NpcRoute.Around(map.Wards[i % 2 == 0 ? 0 : i / 2 % map.Wards.Count], i);
             var actor = new Actor(Interlocked.Increment(ref nextId), rows[i].Name, new(rows[i].Gender, JsonDocument.Parse(rows[i].Appearance).RootElement, rows[i].Clothing), true);
-            route.Place(actor); npcs.Add((actor, route));
+            route.Place(actor); npcs.Add(new(rows[i].Id, null, actor, route));
         }
+    }
+}
+
+/// <summary>Someone who lives in the city: behind a counter, or walking a route. Stops for a chat.</summary>
+public sealed class Resident(Guid id, Lot? post, Actor actor, NpcRoute? route)
+{
+    private readonly (double Yaw, string Motion) habit = (actor.Yaw, actor.Motion);
+    private double attention, speaking;
+    public Guid Id { get; } = id;
+    /// <summary>The place whose counter this resident works at.</summary>
+    public Lot? Post { get; } = post;
+    public Actor Actor { get; } = actor;
+    public void Listen(double yaw, double seconds, double talk) { Actor.Yaw = yaw; (attention, speaking) = (seconds, talk); }
+    public void Live(double dt, Traffic traffic)
+    {
+        if (attention > 0)
+        {
+            attention -= dt; speaking -= dt; Actor.Motion = speaking > 0 ? "talk" : "idle"; if (attention > 0) return;
+            if (route is null) (Actor.Yaw, Actor.Motion) = habit;
+        }
+        if (route is null) return;
+        var (x, z) = (Actor.X, Actor.Z); route.Advance(Actor, dt);
+        // Nobody walks through a vehicle: wait until it has gone.
+        if ((Actor.X, Actor.Z) != (x, z) && traffic.PushOut(Actor.X, Actor.Z) != (Actor.X, Actor.Z)) (Actor.X, Actor.Z, Actor.Motion) = (x, z, "idle");
     }
 }
 
@@ -201,7 +244,8 @@ public sealed class NpcRoute((double X, double Z)[] points, double speed, int st
     public static NpcRoute Around(Ward w, int n)
     {
         double side = n % 4 < 2 ? 13.6 : -13.6, near = w.Bounds.Z0 + 115 + side, far = w.Bounds.Z0 + 345 - side, inset = 18 + n % 5 * 24;
-        double left = w.Bounds.X0 - 10.2, right = w.Bounds.X1 + 10.2, middle = w.Bounds.X0 + inset + 120;
+        double left = w.Bounds.X0 - 8.2, right = w.Bounds.X1 + 8.2,   // the zebra crossings
+             middle = w.Bounds.X0 + inset + 120;
         (double, double)[] loop = n % 3 == 0 ? [(left, near), (middle, near), (right, near), (right, far), (middle, far), (left, far)] : [(left + inset, near), (middle, near), (right - inset, near), (middle + 60, near)];
         return new(n % 2 == 0 ? loop : loop.Reverse().ToArray(), 1.15 + n % 7 * 0.06, n % loop.Length, 2 + n % 6);
     }

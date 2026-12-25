@@ -28,7 +28,7 @@ builder.Services.AddSingleton(services => WorldMap.LoadAsync(services.GetRequire
 builder.Services.AddSingleton<WorldServer>().AddHostedService(services => services.GetRequiredService<WorldServer>());
 builder.Services.AddSingleton<RateLimiter>();
 if (settings.MailDirectory is { Length: > 0 }) builder.Services.AddSingleton<IEmailSender, FileEmailSender>(); else builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
-builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<Activities>();
+builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<Activities>().AddSingleton<Conversations>();
 builder.Services.AddExceptionHandler<ErrorHandler>().AddProblemDetails();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {

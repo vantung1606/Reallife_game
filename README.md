@@ -11,7 +11,7 @@ powershell -ExecutionPolicy Bypass -File Tools\dev.ps1 start    # rồi mở htt
 powershell -ExecutionPolicy Bypass -File Tools\dev.ps1 stop     # tắt server và database, giữ nguyên dữ liệu
 ```
 
-Điều khiển: `W A S D` đi lại, `Shift` chạy nhanh, `C` đổi sang đi bộ, `E` vào nhà, ra ngoài và làm việc tại chỗ đang đứng, kéo chuột để nhìn, lăn chuột để phóng từ gương mặt lên toàn thành phố, bấm vào tòa nhà để xem địa chỉ. Trên điện thoại: kéo ở góc trái dưới để đi, kéo chỗ khác để nhìn, hai ngón để phóng.
+Điều khiển: `W A S D` đi lại, `Shift` chạy nhanh, `C` đổi sang đi bộ, `E` vào nhà, ra ngoài và làm việc tại chỗ đang đứng, `T` nói chuyện với cư dân đứng gần, kéo chuột để nhìn, lăn chuột để phóng từ gương mặt lên toàn thành phố, bấm vào tòa nhà để xem địa chỉ. Trên điện thoại: kéo ở góc trái dưới để đi, kéo chỗ khác để nhìn, hai ngón để phóng.
 
 ## Cài trên máy mới
 
@@ -32,6 +32,7 @@ Sau đó chạy `Tools\dev.ps1 setup` một lần: tạo `.env` với mật kh�
 | Test client | `npm test` trong `WebClient` |
 | Chơi thử tự động trong Chrome hoặc Edge | `node Tools\tests\play.mjs anh- chrome` |
 | Vào nhà, làm một ca, nhận lương, mua suất ăn | `node Tools\tests\work.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
+| Xe cộ, dừng xe, hỏi chuyện cư dân | `node Tools\tests\street.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
 | Màn hình điện thoại | `node Tools\tests\phone.mjs anh-` |
 | Tải thời gian thực | `Tools\dev.ps1 start -LoadTest`, rồi `node Tools\tests\crowd.mjs` |
 | Sao lưu | `Tools\dev.ps1 backup` |

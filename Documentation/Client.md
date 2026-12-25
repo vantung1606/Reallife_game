@@ -23,6 +23,10 @@ Dữ liệu gốc CC0 của MakeHuman và Mesh2Motion, đóng gói bằng `Tools
 
 `furniture.ts` chứa mẫu đồ vật, `interior.ts` dựng tường, cửa sổ và va chạm của phòng. `RoomCollision` phải giống `Interior.Resolve` trên server. Xem nhanh một phòng khi phát triển: trang preview với `?room=<mã lô>&side=-1&hour=21`.
 
+## Xe cộ
+
+`vehicles.ts` dựng thân xe từ các mặt cắt làm mượt; kích thước phải khớp `Traffic.Kinds`. `traffic.ts` vẽ bằng instancing (thân, phần còn lại, bánh xe, đèn pha, bóng tiếp đất). `pushOut` và `signalAt` phải giống bản trên server. Xem nhanh: `city.html?cars=1&yaw=2`.
+
 ## Di chuyển và mạng (`src/game`, `src/net`)
 
 Client dự đoán bước đi bằng cùng quy tắc va chạm với server (`collision.ts` ↔ `WorldMap.Resolve`), rồi sửa theo vị trí server trả về. **Sửa một bên phải sửa cả hai.** Người khác được vẽ trễ 0,18 giây giữa hai vị trí đã biết.

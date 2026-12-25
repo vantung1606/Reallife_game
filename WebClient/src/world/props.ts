@@ -4,7 +4,7 @@ import { DARK, planter, RAIL, STONE } from './facade';
 import { SURFACE } from './material';
 import { lampLit, nightLight, paintLamps, type Spill } from './night';
 import type { StreetPlan } from './streets';
-import { randomFrom, rgb, type WorldMap } from './types';
+import { mix, randomFrom, rgb, type WorldMap } from './types';
 
 interface Leaf { at: V3; size: number; shade: number }
 /** A tree grown by repeated branching: bark is modelled, leaves are clusters on the twigs. */
@@ -69,7 +69,7 @@ function bin(): Builder { const b = new Builder(); b.lathe(0, 0, [[0.2, 0], [0.2
 function pit(): Builder { const b = new Builder(); b.box(-0.75, 0.75, 0, 0.07, -0.75, 0.75, SURFACE.concrete, STONE, 'ftlrk'); b.box(-0.62, 0.62, 0.02, 0.085, -0.62, 0.62, SURFACE.ground, rgb(0xb8a38a), 't'); return b; }
 function signal(): Builder {
   const b = new Builder(), c = rgb(0x3e464c); b.lathe(0, 0, [[0.16, 0], [0.16, 0.1], [0.08, 0.2], [0.07, 5.6]], 12, SURFACE.metal, c); b.tube([[0, 5.4, 0], [0, 5.6, 2], [0, 5.65, 4.6]], [0.06, 0.05, 0.04], 8, SURFACE.metal, c);
-  for (const [y, z] of [[4.6, 4.3], [2.6, 0.22]]) { b.box(-0.09, 0.09, y, y + 0.95, z - 0.17, z + 0.17, SURFACE.plain, DARK, 'ftblrk'); [0xd8332a, 0xe0a92a, 0x2fae5a].forEach((h, k) => { for (const s of [-1, 1]) b.tube([[s * 0.09, y + 0.79 - k * 0.3, z], [s * 0.12, y + 0.79 - k * 0.3, z]], [0.11, 0.11], 14, SURFACE.plain, rgb(h), true); }); }
+  for (const [y, z] of [[4.6, 4.3], [2.6, 0.22]]) { b.box(-0.09, 0.09, y, y + 0.95, z - 0.17, z + 0.17, SURFACE.plain, DARK, 'ftblrk'); [0xd8332a, 0xe0a92a, 0x2fae5a].forEach((h, k) => { for (const s of [-1, 1]) b.tube([[s * 0.09, y + 0.79 - k * 0.3, z], [s * 0.12, y + 0.79 - k * 0.3, z]], [0.11, 0.11], 14, SURFACE.plain, mix(rgb(h), DARK, 0.82), true); }); }
   return b;
 }
 function busStop(): Builder {
@@ -80,7 +80,7 @@ function busStop(): Builder {
 interface Kind { near: [BufferGeometry, Material][]; far?: [BufferGeometry, Material][]; nearDistance: number; farDistance: number; places: { x: number; z: number; turn: number; scale: number }[]; shadow: boolean }
 /** Street furniture and trees: each kind is drawn with instancing, only near the viewer, simpler when distant. */
 export class Props {
-  readonly object = new Group();
+  readonly object = new Group(); readonly signals: { x: number; z: number; turn: number; node: { x: number; z: number }; eastWest: boolean }[] = [];
   private readonly kinds: (Kind & { meshes: InstancedMesh[][] })[] = [];
   private readonly time = { value: 0 }; private halo!: Points<BufferGeometry, PointsMaterial>;
 
@@ -96,7 +96,7 @@ export class Props {
     const verticals = plan.northSouth, clear = (x: number) => verticals.every(v => Math.abs(x - v.x) > v.half + 9);
     for (const r of map.roads.filter(q => q.z0 === q.z1)) for (const s of [-1, 1]) { const kerb = r.z0 + s * (r.width / 2 + 0.95), kind = Math.abs(Math.round(r.z0 / 100 + r.x0 / 600)) % 3; let n = 0; for (let x = r.x0 + 46; x < r.x1 - 44; x += 9.5, n++) { if (!clear(x) || (Math.abs(x - map.spawn.x) < 5 && Math.abs(kerb - map.spawn.z) < 4)) continue; if (n % 3 === 1) put(lamps, x, kerb - s * 0.35, s > 0 ? Math.PI : 0); else plant(kind, x, kerb, true); if (n % 6 === 4) { put(benches, x + 4.5, kerb + s * 0.2, s > 0 ? 0 : Math.PI); put(bins, x + 6.3, kerb, 0); } if (n === 24) put(stops, x + 4, kerb + s * 0.6, s > 0 ? Math.PI : 0); } }
     for (const v of verticals) for (const s of [-1, 1]) for (let z = -26, n = 0; z < 990; z += 10, n++) { if (map.roads.some(r => r.z0 === r.z1 && Math.abs(r.z0 - z) < r.width / 2 + 9)) continue; const x = v.x + s * (v.half + 1.1); if (n % 3 === 0) put(lamps, x - s * 0.4, z, s > 0 ? -Math.PI / 2 : Math.PI / 2); else plant((n >> 3) % 3, x, z, true); }
-    for (const v of verticals) for (const z of new Set(map.roads.filter(r => r.z0 === r.z1).map(r => r.z0))) { const half = Math.max(...map.roads.filter(r => r.z0 === z).map(r => r.width / 2)); put(signals, v.x + v.half + 1, z + half + 1, Math.PI / 2 * 2); put(signals, v.x - v.half - 1, z - half - 1, 0); }
+    for (const v of verticals) for (const z of new Set(map.roads.filter(r => r.z0 === r.z1).map(r => r.z0))) { const half = Math.max(...map.roads.filter(r => r.z0 === z).map(r => r.width / 2)); for (const [sx, sz, turn, eastWest] of [[1, 1, Math.PI, true], [-1, -1, 0, true], [1, -1, -Math.PI / 2, false], [-1, 1, Math.PI / 2, false]] as const) { const px = v.x + sx * (v.half + 1), pz = z + sz * (half + 1); put(signals, px, pz, turn); this.signals.push({ x: px, z: pz, turn, node: { x: v.x, z }, eastWest }); } }
     for (const l of map.lots) { const b = l.bounds, w = b.x1 - b.x0, d = b.z1 - b.z0, inPark = l.kind === 'park', f = l.building?.footprint; const count = inPark ? Math.round(w * d / 75) : l.zone === 'R1' ? 3 : l.building ? 0 : 5;
       for (let k = 0; k < count; k++) { const x = b.x0 + 2.5 + random() * (w - 5), z = b.z0 + 2.5 + random() * (d - 5); if (f && x > f.x0 - 3 && x < f.x1 + 3 && z > f.z0 - 3 && z < f.z1 + 3) continue; if (inPark && (Math.abs(x - (b.x0 + b.x1) / 2) < 2.6 || Math.abs(z - (b.z0 + b.z1) / 2) < 2.6)) continue; plant(Math.floor(random() * 3), x, z, false); }
       if (inPark) for (let k = 0; k < 6; k++) put(k % 2 ? benches : pots, (b.x0 + b.x1) / 2 + (k - 2.5) * 5, (b.z0 + b.z1) / 2 + 2.1, Math.PI); }

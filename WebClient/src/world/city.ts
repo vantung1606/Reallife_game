@@ -5,6 +5,7 @@ import { cityMaterial, SURFACE } from './material';
 import { nightLight, underLamps } from './night';
 import { Props } from './props';
 import { KERB, StreetPlan } from './streets';
+import { SignalLights } from './traffic';
 import { rgb, type Lot, type WorldMap } from './types';
 
 export interface Quality { detail: number; release: number; props: number; shadow: number; shadowRadius: number; pixelRatio: number }
@@ -23,7 +24,7 @@ export class City {
   private readonly farIds = new Map<string, number>();
   private readonly near = new Map<string, Near>();
   private readonly built: Lot[];
-  private props!: Props;
+  private props!: Props; private signals!: SignalLights;
   private material!: Material;
   private readonly last = new Vector3(1e9, 0, 0);
   private queue: Lot[] = []; private hidden = '';
@@ -44,10 +45,12 @@ export class City {
     city.far = new BatchedMesh(shapes.length, vertices, indices, city.material); city.far.receiveShadow = true; city.far.sortObjects = false;
     shapes.forEach((g, i) => { const id = city.far.addInstance(city.far.addGeometry(g)); city.far.setMatrixAt(id, city.matrix(city.built[i])); city.farIds.set(city.built[i].code, id); g.dispose(); });
     city.object.add(city.far); progress(0.85); await pause();
-    city.props = new Props(map, city.plan, city.material, quality.props); city.object.add(city.props.object); progress(1);
+    city.props = new Props(map, city.plan, city.material, quality.props); city.object.add(city.props.object); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object); progress(1);
     return city;
   }
   private matrix(l: Lot) { const f = l.building!.footprint, m = new Matrix4(); if (l.building!.facing < 0) m.makeRotationY(Math.PI); return m.setPosition((f.x0 + f.x1) / 2, KERB, (f.z0 + f.z1) / 2); }
+  /** Traffic lights follow the server's clock, not the shown hour. */
+  setSignals(minute: number, x: number, z: number) { this.signals.update(minute, x, z, KERB); }
   height(x: number, z: number) { return this.plan.height(x, z); }
   get stats() { return { detailed: this.near.size, waiting: this.queue.length }; }
 

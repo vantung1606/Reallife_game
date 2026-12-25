@@ -1,0 +1,110 @@
+using Dapper;
+using Npgsql;
+using Realm.Api.World;
+using Realm.Domain;
+
+namespace Realm.Api.Realtime;
+
+/// <summary>Talks with residents. Every answer is built from the real state of the city: open jobs, land for sale, places, time.</summary>
+public sealed class Conversations(WorldMap map, NpgsqlDataSource source, ILogger<Conversations> logger)
+{
+    public const double Reach = 3.2;
+    private const double Attention = 25;
+    private static readonly (string Id, string Label)[] Topics = [("who", "Bạn làm gì ở đây?"), ("work", "Ở đâu đang tuyển người?"), ("land", "Gần đây có đất bán không?"), ("food", "Ăn ở đâu được?"), ("city", "Thành phố có gì hay?"), ("bye", "Tạm biệt")];
+    private sealed record Answer(string Text, object? Goto = null);
+    private sealed record JobRow { public string Code { get; init; } = ""; public string Title { get; init; } = ""; public long HourlyWage { get; init; } }
+    private sealed record LandRow { public Guid ParcelId { get; init; } public long Price { get; init; } }
+
+    /// <summary>Runs on the simulation loop; only the database part happens elsewhere.</summary>
+    public void Say(Client c, Resident r, string topic, int online)
+    {
+        var (a, n) = (c.Actor, r.Actor); double dx = a.X - n.X, dz = a.Z - n.Z;
+        if (a.Space != n.Space || dx * dx + dz * dz > Reach * Reach || c.Talking) return;
+        if (topic == "bye") { r.Listen(Math.Atan2(dx, dz), 1.5, 0); return; }
+        if (topic != "hello" && !Topics.Any(t => t.Id == topic)) return;
+        r.Listen(Math.Atan2(dx, dz), Attention, 3.5); c.Talking = true; var (x, z) = (a.X, a.Z);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var answer = await AnswerAsync(c, r, topic, x, z, online); c.Talking = false;   // before the answer leaves, so a quick next question is not lost
+                c.Send(new { t = "talk", id = n.Id, name = n.Name, text = answer.Text, @goto = answer.Goto, topics = Topics.Where(t => t.Id != topic).Select(t => new { id = t.Id, label = t.Label }) });
+            }
+            catch (Exception e) { c.Talking = false; logger.LogError(e, "Conversation failed"); c.Send(new { t = "notice", text = "Có lỗi, hãy thử lại." }); }
+        });
+    }
+
+    private async Task<Answer> AnswerAsync(Client c, Resident r, string topic, double x, double z, int online) => topic switch
+    {
+        "hello" => await GreetAsync(c, r), "who" => Introduce(r), "work" => await WorkAsync(r, x, z), "land" => await LandAsync(x, z), "food" => Food(r, x, z), _ => City(r, online)
+    };
+
+    private async Task<Answer> GreetAsync(Client c, Resident r)
+    {
+        await using var db = await source.OpenConnectionAsync();
+        // One meeting per ten minutes, however often the player presses the key.
+        var meetings = await db.ExecuteScalarAsync<int>("""
+            INSERT INTO npc_acquaintances AS k (character_id, npc_id) VALUES (@CharacterId, @Id)
+            ON CONFLICT (character_id, npc_id) DO UPDATE SET meetings = k.meetings + (k.last_met_at < now() - interval '10 minutes')::int, last_met_at = CASE WHEN k.last_met_at < now() - interval '10 minutes' THEN now() ELSE k.last_met_at END
+            RETURNING k.meetings
+            """, new { c.CharacterId, r.Id });
+        var hour = CityClock.Minute(DateTimeOffset.UtcNow) / 60; var time = hour switch { < 5 => "Khuya rồi mà bạn còn thức à", < 11 => "Chào buổi sáng", < 14 => "Chào buổi trưa", < 18 => "Chào buổi chiều", _ => "Chào buổi tối" }; var name = c.Actor.Name.Split(' ')[0];
+        return new(meetings switch { 1 => $"{time}! Tôi là {r.Actor.Name}. Hình như mình chưa gặp nhau bao giờ.", < 5 => $"{time}, {name}! Lại gặp bạn rồi.", _ => $"{time}, {name}! Người quen cả, đây là lần thứ {meetings} mình nói chuyện rồi đấy." });
+    }
+
+    private Answer Introduce(Resident r)
+    {
+        if (r.Post is { } post) return new($"Tôi trực quầy ở {Place(post)}, {Street(post)}. Bạn cần gì cứ hỏi.");
+        var ward = map.Wards.MinBy(w => Math.Pow((w.Bounds.X0 + w.Bounds.X1) / 2 - r.Actor.X, 2) + Math.Pow((w.Bounds.Z0 + w.Bounds.Z1) / 2 - r.Actor.Z, 2))!;
+        return new($"Tôi sống ở {ward.Name}, {ward.District}. Ngày nào tôi cũng đi bộ quanh mấy con phố này nên quen đường lắm.");
+    }
+
+    private async Task<Answer> WorkAsync(Resident r, double x, double z)
+    {
+        await using var db = await source.OpenConnectionAsync(); var jobs = (await db.QueryAsync<JobRow>("SELECT code, title, hourly_wage FROM job_types")).ToDictionary(j => j.Code);
+        // Among the nearest places of each kind, the best pay within a walk.
+        var best = map.Lots.Where(l => l.Building is not null).Select(l => (Lot: l, Away: Distance(l, x, z))).OrderBy(p => p.Away).Take(60).Select(p => (p.Lot, p.Away, Job: InteriorPlan.For(p.Lot).Job)).Where(p => p.Job is not null && jobs.ContainsKey(p.Job)).DistinctBy(p => p.Job).Take(3).OrderByDescending(p => jobs[p.Job!].HourlyWage).FirstOrDefault();
+        if (best.Lot is null) return new("Quanh đây thì không. Bạn thử vào khu trung tâm xem.");
+        var job = jobs[best.Job!]; if (best.Lot == r.Post) return new($"Ngay ở đây này! Chỗ tôi đang cần {job.Title.ToLowerInvariant()}, {job.HourlyWage / 100} RC một ca. Bạn bấm \"Vào ca\" là làm được luôn.");
+        return new($"{Capital(Place(best.Lot))} đang cần {job.Title.ToLowerInvariant()}, {job.HourlyWage / 100} RC một ca. {Way(best.Lot, best.Away)}", Target(best.Lot));
+    }
+
+    private async Task<Answer> LandAsync(double x, double z)
+    {
+        await using var db = await source.OpenConnectionAsync();
+        var offers = (await db.QueryAsync<LandRow>("SELECT parcel_id, price FROM property_listings WHERE status = 'active'")).ToDictionary(o => o.ParcelId, o => o.Price);
+        var near = map.Lots.Where(l => offers.ContainsKey(l.ParcelId)).Select(l => (Lot: l, Away: Distance(l, x, z))).OrderBy(p => p.Away).Take(12).OrderBy(p => offers[p.Lot.ParcelId]).FirstOrDefault();
+        if (near.Lot is null) return new("Dạo này không thấy ai rao bán cả.");
+        return new($"Có thửa số {near.Lot.Number} {Street(near.Lot)}, người ta rao {Money(offers[near.Lot.ParcelId])} RC. Mấy chỗ gần đây thì đó là rẻ nhất. {Way(near.Lot, near.Away)}", Target(near.Lot));
+    }
+
+    private Answer Food(Resident r, double x, double z)
+    {
+        var place = map.Lots.Where(l => l.Building?.Style is "shophouse" or "mall").Select(l => (Lot: l, Away: Distance(l, x, z))).MinBy(p => p.Away);
+        if (place.Lot == r.Post) return new("Ở đây luôn! Bạn lại quầy mua một suất, 15 RC là khỏe lại ngay.");
+        return new($"Bạn ra {Place(place.Lot)} mà ăn, một suất 15 RC là khỏe lại ngay. {Way(place.Lot, place.Away)}", Target(place.Lot));
+    }
+
+    private Answer City(Resident r, int online)
+    {
+        var night = CityClock.Minute(DateTimeOffset.UtcNow) / 60 is < 5 or > 18; string[] said =
+        [
+            night ? "Buổi tối đèn đường lên đẹp lắm. Bạn thử lăn chuột ra xa nhìn cả thành phố mà xem." : "Bạn thử lăn chuột ra xa nhìn cả thành phố mà xem, từ trên cao đẹp lắm.",
+            online > 1 ? $"Hôm nay có {online} người mới tới thành phố đang ở quanh đây, bạn thử làm quen đi." : "Hôm nay vắng người mới quá, chỉ có mình bạn thôi.",
+            "Qua đường nhớ nhìn đèn nhé. Xe ở đây biết nhường, nhưng đứng giữa đường lâu là người ta bấm còi đấy.",
+            "Mua được nhà riêng thì tối có chỗ ngủ, sáng dậy khỏe hẳn. Tôi thấy nhiều người bắt đầu từ mấy thửa nhỏ.",
+            $"Thành phố có {map.Lots.Count} thửa đất, mỗi thửa đều có địa chỉ. Bấm vào tòa nhà nào là biết của ai ngay, trừ khi chủ không muốn nói tên."
+        ];
+        return new(said[(r.Actor.Id + (int)(Environment.TickCount64 / 20_000)) % said.Length]);
+    }
+
+    private static string Place(Lot l) => l.Name ?? $"{(l.Building?.Style switch { "shophouse" => "quán cà phê", "tower" => "văn phòng", "industrial" => "nhà xưởng", "apartment" => "chung cư", _ => "nhà" })} số {l.Number} {l.Street}";
+    /// <summary>12.345,5 as written in Vietnamese; the server runs without regional data.</summary>
+    private static string Money(long cents) => (cents / 100m).ToString("#,0.##", new System.Globalization.NumberFormatInfo { NumberGroupSeparator = ".", NumberDecimalSeparator = "," });
+    private static string Street(Lot l) => l.Street.StartsWith("Đại lộ") || l.Street.StartsWith("Phố") ? l.Street : "đường " + l.Street;
+    private static string Capital(string s) => char.ToUpperInvariant(s[0]) + s[1..];
+    private static string Way(Lot l, double away) => away < 40 ? "Ngay cạnh đây thôi." : $"Cách đây chừng {Math.Round(away / 10) * 10:0} mét, {Street(l)}.";
+    private static double Distance(Lot l, double x, double z) { var (tx, tz) = Front(l); return Math.Sqrt((tx - x) * (tx - x) + (tz - z) * (tz - z)); }
+    private static (double X, double Z) Front(Lot l) => l.Building is { } b ? ((b.Footprint.X0 + b.Footprint.X1) / 2, b.Facing > 0 ? b.Footprint.Z1 + 2 : b.Footprint.Z0 - 2) : ((l.Bounds.X0 + l.Bounds.X1) / 2, (l.Bounds.Z0 + l.Bounds.Z1) / 2);
+    private static object Target(Lot l) { var (x, z) = Front(l); return new { x, z, label = Place(l) }; }
+}

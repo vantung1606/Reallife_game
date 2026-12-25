@@ -34,3 +34,7 @@ input:not([type='range']) { width: 100%; padding: .6rem .75rem; border: 1.5px so
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (max-width: 760px) { .job { right: auto; left: 1rem; bottom: auto; top: 7rem; width: calc(100vw - 10.5rem); padding: .7rem .8rem; gap: .4rem; font-size: .85rem; } .job h3 { font-size: 1.15rem; } }
 @media (prefers-reduced-motion: reduce) { .sleep { animation: none; opacity: .88; } }
+
+.greet { left: 50%; bottom: 12rem; transform: translateX(-50%); background: var(--paper); box-shadow: var(--shade); padding: .6rem 1rem; white-space: nowrap; } .greet:hover { background: #fff; } .greet kbd { margin-right: .5rem; }
+.talk { left: 50%; bottom: 4.4rem; transform: translateX(-50%); width: min(34rem, calc(100vw - 2rem)); background: var(--paper); border-radius: 12px; box-shadow: var(--shade); padding: 1rem 1.2rem 1.1rem; display: grid; gap: .6rem; justify-items: start; } .talk h3 { font: 700 1.35rem/1.1 var(--title); margin: 0; } .talk p { margin: 0; min-height: 2.6em; line-height: 1.45; } .topics { display: flex; flex-wrap: wrap; gap: .4rem; } .topics button { background: var(--paper-2); padding: .45rem .75rem; } .topics button:hover { background: #ffd58a; } .talk .close { position: absolute; right: .6rem; top: .5rem; }
+@media (max-width: 760px) { .greet { bottom: 12.2rem; } .talk { bottom: 8.4rem; } .topics button { font-size: .85rem; } }

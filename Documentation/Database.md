@@ -29,7 +29,7 @@ PostgreSQL 17, schema `realm`. Mã nguồn là các tệp trong `Database/Migrat
 
 ## Khác với danh sách yêu cầu
 
-Bổ sung: `refresh_tokens`, `password_reset_tokens`, `roles`, `ledger_accounts`, `ledger_transactions`, `appearance_parameters`, `stat_definitions`, `election_votes`, `office_terms`, `property_leases`, `inheritance_designations` và các bảng nối.
+Bổ sung: `refresh_tokens`, `password_reset_tokens`, `roles`, `ledger_accounts`, `ledger_transactions`, `npc_acquaintances`, `appearance_parameters`, `stat_definitions`, `election_votes`, `office_terms`, `property_leases`, `inheritance_designations` và các bảng nối.
 Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gốc, không lưu lần thứ hai.
 
 ## Giới hạn hiện tại

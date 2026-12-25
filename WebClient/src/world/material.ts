@@ -2,7 +2,7 @@ import { lampLit } from './night';
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three';
 
 /** Surface numbers stored per vertex. 0-13 are texture layers; the rest are computed in the shader. */
-export const SURFACE = { asphalt: 0, sidewalk: 1, plaza: 2, grass: 3, brick: 4, plaster: 5, concrete: 6, roofTile: 7, tile: 8, wood: 9, bark: 10, ground: 11, marble: 12, painted: 13, plain: 14, glass: 15, metal: 16, farPunched: 17, farCurtain: 18, farStrip: 19, lamp: 20, screen: 21, oak: 22 } as const;
+export const SURFACE = { asphalt: 0, sidewalk: 1, plaza: 2, grass: 3, brick: 4, plaster: 5, concrete: 6, roofTile: 7, tile: 8, wood: 9, bark: 10, ground: 11, marble: 12, painted: 13, plain: 14, glass: 15, metal: 16, farPunched: 17, farCurtain: 18, farStrip: 19, lamp: 20, screen: 21, oak: 22, paint: 23, carGlass: 24 } as const;
 export type Surface = (typeof SURFACE)[keyof typeof SURFACE];
 const LAYERS = 14, METRES = [4, 2.4, 3, 3, 2, 3, 3.5, 2.2, 1.6, 2, 1.2, 4, 3, 3];
 
@@ -47,7 +47,7 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
         if (pale) texel = mix(vec3(dot(texel, vec3(0.3, 0.6, 0.1))), texel, 0.45) * 3.6 + 0.06;
         diffuseColor.rgb *= texel; packed4 = textureGrad(surfaceNormal, at, dx * s, dy * s);
       } else if (layer == 20) { glow = vec3(6.0, 4.9, 3.4);
-      } else if (layer == 21) { glow = vec3(0.0);
+      } else if (layer == 21 || layer >= 23) { glow = vec3(0.0);
       } else if (layer >= 17) {
         // Windows on distant buildings.
         vec3 shape = layer == 17 ? vec3(3.4, 0.27, 0.73) : layer == 18 ? vec3(1.6, 0.04, 0.96) : vec3(6.0, 0.03, 0.97);
@@ -73,8 +73,8 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
         glow = lampTint(tone) * on * (0.4 + 0.6 * tone) * mix(vec3(0.55), room * 1.5 * exp(-p.z * 0.1), near);
         diffuseColor.rgb = mix(diffuseColor.rgb, room * (0.22 + 0.42 * step(0.4, id)) * exp(-p.z * 0.18) + diffuseColor.rgb * 0.25, near * 0.85);
       }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = layer < 14 ? max(clamp(packed4.b, 0.25, 1.0), layer == 3 ? 1.0 : layer == 0 ? 0.6 : 0.0) : layer == 14 ? 0.6 : layer == 16 ? 0.38 : mix(0.8, 0.05, glassy);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = layer == 16 ? 0.55 : 0.45 * glassy;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = layer < 14 ? max(clamp(packed4.b, 0.25, 1.0), layer == 3 ? 1.0 : layer == 0 ? 0.6 : 0.0) : layer == 14 ? 0.6 : layer == 16 ? 0.38 : layer == 23 ? 0.24 : layer == 24 ? 0.08 : mix(0.8, 0.05, glassy);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = layer == 16 ? 0.55 : layer == 23 ? 0.18 : layer == 24 ? 0.35 : 0.45 * glassy;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow * (layer == 20 ? max(night, indoors * 0.55) : night) + (layer == 21 ? diffuseColor.rgb * 0.9 : vec3(0.0));')
       .replace('#include <normal_fragment_maps>', `if (layer < 14) {
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), q1p = cross(q1, normal), q0p = cross(normal, q0);
