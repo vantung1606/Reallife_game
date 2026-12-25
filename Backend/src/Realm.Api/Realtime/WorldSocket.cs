@@ -5,7 +5,9 @@ using Dapper;
 using Npgsql;
 using Realm.Api.Common;
 using Realm.Api.Homes;
+using Realm.Api.Tutorials;
 using Realm.Api.World;
+using Realm.Domain;
 
 namespace Realm.Api.Realtime;
 
@@ -14,7 +16,7 @@ public static class WorldSocket
     private const int MaxMessage = 1024, MaxMessagesPerSecond = 60;
     private sealed record PlayerRow { public Guid UserId { get; init; } public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Items { get; init; } = []; public double? LastX { get; init; } public double? LastZ { get; init; } public decimal Energy { get; init; } }
 
-    public static void MapWorldSocket(this WebApplication app) => app.Map("/ws", async (HttpContext http, string? ticket, IEphemeralStore store, NpgsqlDataSource source, WorldServer world, WorldMap map, HomeService homes, ILogger<WorldServer> logger) =>
+    public static void MapWorldSocket(this WebApplication app) => app.Map("/ws", async (HttpContext http, string? ticket, IEphemeralStore store, NpgsqlDataSource source, WorldServer world, WorldMap map, HomeService homes, TutorialService tutorial, ILogger<WorldServer> logger) =>
     {
         if (!http.WebSockets.IsWebSocketRequest) throw AppException.Invalid("This address accepts WebSocket connections only.");
         // Browsers always send Origin; refusing other sites stops them from using a visitor's connection.
@@ -36,7 +38,7 @@ public static class WorldSocket
         var client = new Client(actor, row.UserId, Guid.Parse(characterId), socket) { Energy = (double)row.Energy };
         if (!world.Join(client)) { await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "full", CancellationToken.None); return; }
         var sending = SendLoop(client);
-        try { await ReceiveLoop(client, world, http.RequestAborted); }
+        try { await tutorial.OpenAsync(client); await ReceiveLoop(client, world, tutorial, http.RequestAborted); }
         catch (Exception e) when (e is WebSocketException or OperationCanceledException or JsonException or InvalidOperationException) { logger.LogInformation("Connection ended: {Reason}", e.GetType().Name); }
         finally { await world.LeaveAsync(client); await sending; }
     }).AllowAnonymous();
@@ -57,7 +59,7 @@ public static class WorldSocket
         catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException) { c.Socket.Abort(); }
     }
 
-    private static async Task ReceiveLoop(Client c, WorldServer world, CancellationToken aborted)
+    private static async Task ReceiveLoop(Client c, WorldServer world, TutorialService tutorial, CancellationToken aborted)
     {
         var buffer = new byte[MaxMessage]; long second = 0; var count = 0;
         while (c.Socket.State == WebSocketState.Open)
@@ -77,7 +79,9 @@ public static class WorldSocket
                 case "u" when c.Commands.Count < 4: c.Commands.Enqueue("use"); break;
                 case "w" when c.Commands.Count < 4 && m.TryGetProperty("a", out var a) && a.ValueKind == JsonValueKind.String && a.GetString() is "start" or "stop": c.Commands.Enqueue(a.GetString()!); break;
                 case "t" when c.Talks.Count < 4 && Number(m, "id") is { } who && m.TryGetProperty("topic", out var topic) && topic.ValueKind == JsonValueKind.String: c.Talks.Enqueue(((int)Math.Clamp(who, 0, int.MaxValue), topic.GetString()!)); break;
-                case "e" when m.TryGetProperty("name", out var e) && e.ValueKind == JsonValueKind.String: if (c.Activity is null) c.Emote = WorldServer.Emotes.Contains(e.GetString()!) ? e.GetString() : null; break;
+                case "e" when m.TryGetProperty("name", out var e) && e.ValueKind == JsonValueKind.String: if (c.Activity is null) c.Emote = WorldServer.Emotes.Contains(e.GetString()!) ? e.GetString() : null; if (c.Emote == "wave") tutorial.Note(c, "wave"); break;
+                case "ui" when m.TryGetProperty("name", out var screen) && screen.ValueKind == JsonValueKind.String && Tutorial.ScreenFacts.Contains("ui:" + screen.GetString()): tutorial.Note(c, "ui:" + screen.GetString()); break;
+                case "quest" when m.TryGetProperty("a", out var act) && act.ValueKind == JsonValueKind.String: tutorial.Choose(c, act.GetString()!, (int)Math.Clamp(Number(m, "id") ?? 0, 0, 99)); break;
                 case "c" when m.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String: await world.ChatAsync(c, t.GetString()!); break;
             }
         }

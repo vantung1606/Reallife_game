@@ -7,6 +7,7 @@ using Dapper;
 using Npgsql;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
+using Realm.Api.Tutorials;
 using Realm.Api.World;
 using Realm.Domain;
 
@@ -52,6 +53,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public double DoorX, DoorZ;
     public Shift? Shift;
     public Activity? Activity;
+    public Guide? Guide;
     public ConcurrentQueue<string> Commands { get; } = new();
     public ConcurrentQueue<(int Id, string Topic)> Talks { get; } = new();
     public ConcurrentQueue<Action> Results { get; } = new();
@@ -64,7 +66,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities activities, Conversations conversations, NpgsqlDataSource source, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities activities, Conversations conversations, TutorialService tutorial, NpgsqlDataSource source, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
     public static readonly double[] Speeds = [0, 1.5, 3.4, 5.8];   // m/s: stand, walk, jog, sprint
@@ -94,7 +96,7 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
     public async Task LeaveAsync(Client client)
     {
         // Saved before the socket closes, so an immediate reconnect starts from the right place.
-        await SaveAsync([client]); await activities.SettleLeavingAsync(client);
+        await SaveAsync([client]); await activities.SettleLeavingAsync(client); await tutorial.CloseAsync(client);
         clients.TryRemove(new(client.UserId, client));
         client.Outbox.Writer.TryComplete();
     }
@@ -158,7 +160,8 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
             // Tired people cannot sprint.
             var pace = c.Energy < ShiftPay.Tired ? Math.Min(i.Pace, 2) : i.Pace; var speed = Speeds[pace] * Step / length; double x = c.Actor.X + i.Dx * speed, z = c.Actor.Z + i.Dz * speed;
             if (c.Room is null) (x, z) = traffic.PushOut(x, z);
-            (c.Actor.X, c.Actor.Z) = c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z);
+            var (fromX, fromZ) = (c.Actor.X, c.Actor.Z); (c.Actor.X, c.Actor.Z) = c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z);
+            tutorial.Note(c, pace == 3 ? "run" : "walk", Math.Sqrt(Math.Pow(c.Actor.X - fromX, 2) + Math.Pow(c.Actor.Z - fromZ, 2)));
             c.Actor.Yaw = Math.Atan2(i.Dx, i.Dz);
             c.Actor.Motion = pace switch { 1 => "walk", 2 => "jog", _ => "sprint" };
         }

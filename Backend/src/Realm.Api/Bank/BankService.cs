@@ -2,6 +2,7 @@ using Dapper;
 using Npgsql;
 using Realm.Api.Characters;
 using Realm.Api.Common;
+using Realm.Api.Tutorials;
 
 namespace Realm.Api.Bank;
 
@@ -111,7 +112,7 @@ public static class BankEndpoints
         static string Key(HttpContext h) => h.Request.Headers["Idempotency-Key"].ToString();
         var bank = api.MapGroup("/characters/{id:guid}/bank");
         bank.MapGet("/", async (Guid id, long? before, BankService s, HttpContext h) => Reply.Ok(await s.ViewAsync(h.User.UserId(), id, before)));
-        bank.MapPost("/deposit", async (Guid id, MoneyRequest r, BankService s, HttpContext h) => { if (r.Amount <= 0) throw AppException.Invalid("The amount must be positive."); await s.MoveAsync(h.User.UserId(), id, r.Amount, Key(h), h.Ip()); return Reply.Ok(await s.ViewAsync(h.User.UserId(), id, null)); });
+        bank.MapPost("/deposit", async (Guid id, MoneyRequest r, BankService s, TutorialService tutorial, HttpContext h) => { if (r.Amount <= 0) throw AppException.Invalid("The amount must be positive."); await s.MoveAsync(h.User.UserId(), id, r.Amount, Key(h), h.Ip()); tutorial.Happened(id, "deposit"); return Reply.Ok(await s.ViewAsync(h.User.UserId(), id, null)); });
         bank.MapPost("/withdraw", async (Guid id, MoneyRequest r, BankService s, HttpContext h) => { if (r.Amount <= 0) throw AppException.Invalid("The amount must be positive."); await s.MoveAsync(h.User.UserId(), id, -r.Amount, Key(h), h.Ip()); return Reply.Ok(await s.ViewAsync(h.User.UserId(), id, null)); });
         bank.MapPost("/transfer", async (Guid id, TransferRequest r, BankService s, HttpContext h) => Reply.Ok(new { to = await s.TransferAsync(h.User.UserId(), id, r, Key(h), h.Ip()) }));
     }

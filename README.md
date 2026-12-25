@@ -31,7 +31,7 @@ Sau đó chạy `Tools\dev.ps1 setup` một lần: tạo `.env` với mật kh�
 | Test server | `Tools\dev.ps1 test` |
 | Test client | `npm test` trong `WebClient` |
 | Chơi thử tự động trong Chrome hoặc Edge | `node Tools\tests\play.mjs anh- chrome` |
-| Các bài chơi thử khác | `home.mjs` (nhà, ngân hàng), `work.mjs` (đi làm), `street.mjs` (xe, cư dân), `phone.mjs` (màn hình cảm ứng); mỗi lúc chạy tối đa hai bài |
+| Các bài chơi thử khác | `tutorial.mjs` (trọn phần hướng dẫn), `home.mjs` (nhà, ngân hàng), `work.mjs` (đi làm), `street.mjs` (xe, cư dân), `phone.mjs` (màn hình cảm ứng); mỗi lúc chạy tối đa hai bài |
 | Vào nhà, làm một ca, nhận lương, mua suất ăn | `node Tools\tests\work.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
 | Xe cộ, dừng xe, hỏi chuyện cư dân | `node Tools\tests\street.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
 | Màn hình điện thoại | `node Tools\tests\phone.mjs anh-` |

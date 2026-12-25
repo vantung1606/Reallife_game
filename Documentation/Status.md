@@ -11,8 +11,8 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Thành phố: 1.024 lô đất; khu Bắc Nova dành cho người mới có 691 lô nhỏ, trong đó 460 lô trống để cấp | có | có; vào được một phòng ở tầng trệt của mỗi công trình, chưa có tầng trên |
 | Cấp đất và nhà khởi đầu: một lô ngẫu nhiên trong 5 kiểu khu, nhà 4 phòng, 14 món đồ, 600 RC, tài khoản ngân hàng | có; mỗi tài khoản một lần, không bán được | có; vào nhà, ngồi, ngủ, bật tắt đèn, mở tủ quần áo. Chưa nâng cấp hay xếp lại đồ được |
 | Ngân hàng: gửi, rút, chuyển khoản, lịch sử, thu chi 7 ngày | có | có |
-| Điện thoại trong game | không cần | 6 ứng dụng: Ngân hàng, Việc làm, Bản đồ, Nhà đất, Hồ sơ, Cài đặt. Nhiệm vụ, Cửa hàng, Tin nhắn, Bạn bè chưa có nên chưa hiện |
-| Hướng dẫn người mới (7 nhiệm vụ) | chưa | mới có màn hình chào và thẻ giới thiệu nhà |
+| Điện thoại trong game | không cần | 7 ứng dụng: Nhiệm vụ, Ngân hàng, Việc làm, Bản đồ, Nhà đất, Hồ sơ, Cài đặt. Cửa hàng, Tin nhắn, Bạn bè chưa có nên chưa hiện |
+| Hướng dẫn người mới | có; 6 bài, 25 bước, tính theo việc người chơi thật sự làm, quà 20 RC cho mỗi bài từ bài 2, mỗi tài khoản một lần | có; thẻ của Hạnh, cột sáng chỉ đường, vòng vàng trên đồ vật, bỏ qua và làm lại. Bài "cải thiện nhà" chờ phần nâng cấp nhà. Hạnh mới chỉ nói qua thẻ, chưa có mặt trong thành phố |
 | Đi lại nhiều người, cử chỉ, chat gần | có | có |
 | Tìm địa chỉ, chỉ đường, mua, bán, lịch sử, ví | có | có |
 | Cư dân NPC | 80 người, 40 sống ở khu người mới: phần lớn đi theo lộ trình, số còn lại đứng quầy | có; hỏi được 5 chủ đề, câu trả lời lấy từ dữ liệu thật (việc đang tuyển, đất đang bán, chỗ ăn), nhớ người đã gặp. Câu chữ viết sẵn, không phải AI |
@@ -29,16 +29,17 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 
 | Bài | Kết quả |
 |---|---|
-| Unit test server | 44/44 |
-| Integration test, PostgreSQL chạy trực tiếp trên Windows | 66/66 |
+| Unit test server | 48/48 |
+| Integration test, PostgreSQL chạy trực tiếp trên Windows | 68/68 |
 | Test client (hình khối nhà, nội thất và xe, đèn giao thông, va chạm, dự đoán, ánh sáng trong ngày) | 29/29 |
 | Hai người đăng ký, gặp nhau, nói chuyện, tìm địa chỉ, đổi áo, tải lại trang | 10/10 trên Chrome |
 | Những phút đầu của người mới: nhà, đồ đạc, đèn, ngủ, điện thoại, ngân hàng | 16/16 trên Chrome |
+| Trọn 6 bài hướng dẫn, làm lại một bài, tải lại trang | 12/12 trên Chrome và Edge |
 | Vào tạp hóa, làm hai việc, nhận lương, sang quán mua suất ăn | 11/11 trên Chrome |
 | Xe chạy và dừng trước người chơi, hỏi chuyện cư dân, chỉ đường | 9/9 trên Chrome |
 | Bốn bài trên với Edge sau khi có khu mới | **chưa chạy lại** |
 | Mô phỏng 20 phút với 230 xe | không va chạm, không vượt đèn đỏ, không kẹt cứng (nằm trong unit test) |
-| Khung điện thoại 390×844, giả lập trên máy tính, gồm 6 ứng dụng | 12/12 |
+| Khung điện thoại 390×844, giả lập trên máy tính, gồm 7 ứng dụng | 14/14 |
 | Firefox, Safari, điện thoại thật | **chưa thử** |
 | Khôi phục backup bản native | **chưa thử** |
 | Độ phủ code | **chưa đo** |
@@ -51,7 +52,7 @@ Máy i5-1035G1, 8 GB RAM, Intel UHD, cửa sổ 1280×720, mức "Vừa", trình
 |---|---|---|---|
 | Gương mặt, khu người mới | 42–52 (độ phân giải 68%) | 66 | 0,59 triệu |
 | Phố nhìn từ trên, khu người mới | 41–45 (68%) | 55 | 0,57 triệu |
-| Toàn thành phố | 41–48 (68%) | 42 | 0,86 triệu |
+| Toàn thành phố | 34–48 (60–68%; mức thấp nhất đo khi máy đang bận việc khác) | 42 | 0,86 triệu |
 | Đường phố ban đêm, vừa vào game | 38 | | |
 | Đường phố có xe chạy | 36 (100%), 27–30 khi nhìn dọc phố dài (77–88%) | 96–135 | 0,43–0,57 triệu |
 | Trong bệnh viện | 48–59 qua ba lần đo (97%) | 49–98 | |
@@ -85,6 +86,7 @@ Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này.
 ## Lỗi đáng chú ý đã sửa
 
 - Xe dài vòng tránh người xong về làn quá sớm, đuôi xe chạm vào người đứng.
+- Bước "hỏi chuyện cư dân" có lúc không làm được vì đường vắng; giờ hỏi người bán trong tiệm.
 - Đứng dậy khỏi ghế có lúc bị kẹt giữa ghế và tường.
 - Tìm kiếm có dấu ("Đại lộ") không ra kết quả.
 - Đổi chữ hoa/thường trong URL né được giới hạn đăng nhập.

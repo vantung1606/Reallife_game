@@ -4,11 +4,14 @@ import type { VehicleState } from '../world/traffic';
 import type { HomeState } from '../world/types';
 /** A shift in progress; station is where the next task waits. */
 export interface Shift { title: string; done: number; total: number; station: number; label: string; wage: number; level: number }
+/** Where the player is in the guided first days. mission and the step fields are null when nothing is active. */
+export interface Quest { status: 'active' | 'skipped' | 'finished'; guide: string; role: string; praise: string | null; mission: number | null; title: string | null; say: string | null; step: number; steps: number | null; text: string | null; hint: string | null; touch: string | null; amount: number; count: number | null; station: string | null; target: Place | null; missions: { id: number; title: string; steps: string[]; reward: number; done: boolean }[] }
 export interface Place { x: number; z: number; label: string }
 export interface Talk { id: number; name: string; text: string; goto: Place | null; topics: { id: string; label: string }[] }
 export type ActorState = [id: number, x: number, z: number, yaw: number, motion: string];
 export type ServerMessage =
   | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; tired: number; vehicles: [number, number][]; homes: HomeState[] }
+  | ({ t: 'quest' } & Quest) | { t: 'step'; amount: number } | { t: 'reward'; amount: number; title: string }
   | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number }
   | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; lights?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }
   | { t: 'home'; home: HomeState } | { t: 'light'; on: boolean } | { t: 'open'; panel: string } | { t: 'seat'; x: number; z: number; yaw: number; rise: [number, number] }

@@ -6,7 +6,7 @@ using Realm.Domain;
 namespace Realm.Api.Realtime;
 
 /// <summary>Talks with residents. Every answer is built from the real state of the city: open jobs, land for sale, places, time.</summary>
-public sealed class Conversations(WorldMap map, NpgsqlDataSource source, ILogger<Conversations> logger)
+public sealed class Conversations(Realm.Api.Tutorials.TutorialService tutorial, WorldMap map, NpgsqlDataSource source, ILogger<Conversations> logger)
 {
     public const double Reach = 3.2;
     private const double Attention = 25;
@@ -28,7 +28,7 @@ public sealed class Conversations(WorldMap map, NpgsqlDataSource source, ILogger
             try
             {
                 var answer = await AnswerAsync(c, r, topic, x, z, online); c.Talking = false;   // before the answer leaves, so a quick next question is not lost
-                c.Send(new { t = "talk", id = n.Id, name = n.Name, text = answer.Text, @goto = answer.Goto, topics = Topics.Where(t => t.Id != topic).Select(t => new { id = t.Id, label = t.Label }) });
+                c.Send(new { t = "talk", id = n.Id, name = n.Name, text = answer.Text, @goto = answer.Goto, topics = Topics.Where(t => t.Id != topic).Select(t => new { id = t.Id, label = t.Label }) }); tutorial.Note(c, "talk");
             }
             catch (Exception e) { c.Talking = false; logger.LogError(e, "Conversation failed"); c.Send(new { t = "notice", text = "Có lỗi, hãy thử lại." }); }
         });

@@ -2,7 +2,7 @@ import { CircleGeometry, Color, CylinderGeometry, DirectionalLight, HemisphereLi
 import { Character, type CharacterLook } from '../character/character';
 import { CharacterPack } from '../character/pack';
 import type { Api } from '../net/api';
-import { WorldSocket, type Place, type ServerMessage, type Shift, type Talk } from '../net/socket';
+import { WorldSocket, type Place, type Quest, type ServerMessage, type Shift, type Talk } from '../net/socket';
 import { BUILDING_NAMES } from '../ui/labels';
 import { City, QUALITY } from '../world/city';
 import { FLOOR, InteriorView, RoomCollision, type Room } from '../world/interior';
@@ -19,7 +19,7 @@ import { Prediction, type Obstacles } from './prediction';
 
 export type QualityName = keyof typeof QUALITY;
 export interface Line { id: number; name: string; text: string; system?: boolean }
-export interface Events { progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string; clock: string; prompt: string; room: Room | null; act: { seconds: number; label: string; sleep: boolean }; shift: Shift | null; paid: { gross: number; tax: number; level: number; done: number; total: number }; energy: number; money: void; near: { id: number; name: string } | null; talk: Talk | null; target: Place; /** Houses were built somewhere in the city. */ homes: void; /** Something in the world opens a window. */ open: string }
+export interface Events { progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string; clock: string; prompt: string; room: Room | null; act: { seconds: number; label: string; sleep: boolean }; shift: Shift | null; paid: { gross: number; tax: number; level: number; done: number; total: number }; energy: number; money: void; near: { id: number; name: string } | null; talk: Talk | null; target: Place; quest: Quest; step: number; reward: { amount: number; title: string }; /** Houses were built somewhere in the city. */ homes: void; /** Something in the world opens a window. */ open: string }
 type Handler<K extends keyof Events> = (value: Events[K]) => void;
 export const savedQuality = (): QualityName => { const q = localStorage.getItem('realm.quality'); return q === 'low' || q === 'medium' || q === 'high' ? q : 'medium'; };
 
@@ -61,7 +61,7 @@ export class Game {
     const floor = new Mesh(new CircleGeometry(9, 64), new MeshStandardMaterial({ color: '#bcc4c3', roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; const stand = new Mesh(new CylinderGeometry(0.62, 0.66, 0.05, 64), new MeshStandardMaterial({ color: '#23424a', roughness: 0.5 })); stand.position.y = -0.024; stand.receiveShadow = true; floor.position.y = -0.05; this.studio.add(key, rim, new HemisphereLight('#eaf1f5', '#8d8a80', 0.9), floor, stand);
   }
   private bindInput() {
-    this.input.onTurn = (dx, dy) => { if (this.mode === 'studio') this.modelTurn += dx * 0.01; else this.view.turn(dx, dy); }; this.input.onZoom = s => { if (this.mode === 'studio') this.studioZoom = Math.min(1, Math.max(0, this.studioZoom - s * 0.12)); else this.view.zoom(s); };
+    this.input.onTurn = (dx, dy) => { if (this.mode === 'studio') this.modelTurn += dx * 0.01; else { this.view.turn(dx, dy); if (this.mode === 'play' && (this.turned += Math.abs(dx)) > 250) { this.turned = 0; this.saw('look'); } } }; this.input.onZoom = s => { if (this.mode === 'studio') this.studioZoom = Math.min(1, Math.max(0, this.studioZoom - s * 0.12)); else this.view.zoom(s); };
     this.input.onTap = (x, y) => { if (this.mode === 'play') { const lot = this.pick(x, y); if (lot) this.emit('parcel', lot); } }; this.input.onKey = code => { if (code === 'KeyC') this.input.walk = !this.input.walk; if (this.mode === 'play') this.emit('key', code); };
   }
   /** Finds the lot under the cursor from the map itself, so no triangle tests are needed. */
@@ -88,13 +88,13 @@ export class Game {
   private connect(api: Api, characterId: string) { this.socket = new WorldSocket(() => api.ticket(characterId), m => this.receive(m), s => { if (s !== 'online') this.actors.clear(); this.emit('state', s); }); }
   /** New clothes: the server reads the look when a connection starts, so everyone sees the change after a quick reconnect. */
   async wear(api: Api, characterId: string, look: CharacterLook) { this.look = look; await this.self?.setLook(look); await this.socket?.close(); this.connect(api, characterId); }
-  async leave() { this.setShift(null); this.showRoom(null); this.view.room = null; const s = this.socket; this.socket = null; this.actors.clear(); this.self?.dispose(); this.self = null; this.guide(null); this.showTitle(); await s?.close(); }
+  async leave() { this.currentQuest = null; this.setShift(null); this.showRoom(null); this.view.room = null; const s = this.socket; this.socket = null; this.actors.clear(); this.self?.dispose(); this.self = null; this.guide(null); this.showTitle(); await s?.close(); }
   private receive(m: ServerMessage) {
     const now = performance.now() / 1000;
     switch (m.t) {
       case 'hello': this.selfId = m.id; this.clock = { minute: m.minute, at: now }; this.showRoom(null); this.setShift(null); this.tired = m.tired; this.setEnergy(m.energy); this.traffic.announce(m.vehicles); this.settleHomes(m.homes); this.setTalk(null); this.motion.place(m.x, m.z, m.speeds); if (!this.settled) { this.settled = true; this.view.yaw = this.lookHome(m.x, m.z); this.view.focus.set(m.x, 1.5, m.z); this.city.settle(new Vector3(m.x, 0, m.z)); } break;
       case 's': this.motion.confirm(m.q, m.x, m.z); this.actors.receive(m.a, now); this.traffic.receive(m.v, now); this.emit('online', m.n); break;
-      case 'room': this.showRoom(m.room); this.motion.jump(m.x, m.z, m.room ? new RoomCollision(m.room) : this.streets); Object.assign(this.player, { x: m.x, z: m.z, yaw: m.yaw, y: this.ground(m.x, m.z) }); this.view.enter(m.room && { ...m.room, floor: FLOOR }, m.yaw); this.inside?.lights(m.lights ?? true); this.sound.door(); if (!m.room) this.setShift(null); break;
+      case 'room': this.showRoom(m.room); this.motion.jump(m.x, m.z, m.room ? new RoomCollision(m.room) : this.streets); Object.assign(this.player, { x: m.x, z: m.z, yaw: m.yaw, y: this.ground(m.x, m.z) }); this.view.enter(m.room && { ...m.room, floor: FLOOR }, m.yaw); this.inside?.lights(m.lights ?? true); this.sound.door(); if (!m.room) this.setShift(null); else this.placeMarker(); break;
       case 'act': if (m.seconds) { this.player.yaw = m.yaw ?? this.player.yaw; this.emote = m.motion ?? ''; this.emoteUntil = now + m.seconds; } else this.emote = ''; this.emit('act', { seconds: m.seconds, label: m.label ?? '', sleep: m.motion === 'sit' }); break;
       case 'home': this.settleHomes([m.home]); break; case 'light': this.inside?.lights(m.on); this.sound.door(); break; case 'open': this.emit('open', m.panel); break;
       case 'seat': if (this.room) { this.motion.sit(m.x, m.z, m.rise); this.player.yaw = m.yaw; this.emote = 'sit'; this.emoteUntil = Infinity; } break;
@@ -103,6 +103,8 @@ export class Game {
       case 'energy': this.setEnergy(m.value); break; case 'money': this.sound.cash(); this.emit('money', undefined); break;
       case 'actor': this.actors.add(m); break; case 'gone': this.actors.remove(m.id); break;
       case 'chat': this.sound.chat(); this.emit('chat', { id: now, name: m.name, text: m.text }); if (m.id === this.selfId) { this.ownBubble.replaceChildren(Object.assign(document.createElement('span'), { textContent: m.text })); this.bubbleUntil = now + 6; } else this.actors.say(m.id, m.text, now); break;
+      case 'quest': if (m.praise) this.sound.success(); this.currentQuest = m; this.placeMarker(); this.emit('quest', m); break; case 'step': this.emit('step', m.amount); break;
+      case 'reward': this.sound.cash(); this.emit('reward', m); this.emit('money', undefined); break;
       case 'talk': this.setTalk(m); this.actors.say(m.id, m.text, now); this.sound.chat(); break;
       case 'horn': { const s = this.earshot(m.x, m.z); this.sound.horn(s.distance, s.pan); break; }
       case 'notice': this.emit('chat', { id: now, name: '', text: m.text, system: true }); break;
@@ -120,8 +122,12 @@ export class Game {
     if (room) { this.inside = new InteriorView(room, this.city.surface); this.world.add(this.inside.object); } this.emit('room', room);
   }
   private setShift(shift: Shift | null) {
-    this.shift = shift; this.marker?.removeFromParent(); this.marker?.geometry.dispose(); if (this.marker) (this.marker.material as MeshBasicMaterial).dispose(); this.marker = null; const s = shift && this.room?.stations[shift.station];
-    if (s) { this.marker = new Mesh(new TorusGeometry(0.16, 0.045, 12, 28), new MeshBasicMaterial({ color: '#ffb238', fog: false })); this.marker.position.set(s.x + Math.sin(s.yaw) * 0.5, FLOOR + 1.9, s.z + Math.cos(s.yaw) * 0.5); this.world.add(this.marker); } this.emit('shift', shift);
+    this.shift = shift; this.placeMarker(); this.emit('shift', shift);
+  }
+  /** A ring over the place the current task, or else the guide, is about. */
+  private placeMarker() {
+    this.marker?.removeFromParent(); this.marker?.geometry.dispose(); if (this.marker) (this.marker.material as MeshBasicMaterial).dispose(); this.marker = null; const p = this.player, wanted = this.currentQuest?.station, s = this.shift ? this.room?.stations[this.shift.station] : wanted ? this.room?.stations.filter(q => q.action === wanted).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] : undefined;
+    if (s) { this.marker = new Mesh(new TorusGeometry(0.16, 0.045, 12, 28), new MeshBasicMaterial({ color: '#ffb238', fog: false })); this.marker.position.set(s.x + Math.sin(s.yaw) * 0.5, FLOOR + 1.9, s.z + Math.cos(s.yaw) * 0.5); this.world.add(this.marker); }
   }
   /** What the action key does here. The server decides again when it is pressed. */
   private findPrompt() {
@@ -142,6 +148,12 @@ export class Game {
     if (this.talk) { const w = this.actors.resident(p.x, p.z, 5); if (!w) this.setTalk(null); }
   }
   use() { this.socket?.send({ t: 'u' }); }
+  /** The last thing the guide said; kept for screens that open later. */
+  currentQuest: Quest | null = null;
+  quest(action: 'skip' | 'stop' | 'start', id = 0) { this.socket?.send({ t: 'quest', a: action, id }); }
+  /** Tells the guide which screen was opened or that the player looked around. Nothing of value depends on it. */
+  saw(name: string) { if (this.currentQuest?.status === 'active') this.socket?.send({ t: 'ui', name }); }
+  private turned = 0;
   work(action: 'start' | 'stop') { this.socket?.send({ t: 'w', a: action }); }
   chat(text: string) { this.socket?.send({ t: 'c', text }); }
   playEmote(name: string) { this.emote = name; const once = !this.pack.loops.get(name); this.emoteUntil = once ? performance.now() / 1000 + (this.self?.duration(name) ?? 2) : Infinity; this.socket?.send({ t: 'e', name }); }

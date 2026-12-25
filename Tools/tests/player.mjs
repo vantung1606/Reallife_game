@@ -32,9 +32,11 @@ async function walk(x, z, near) {
   const ok = await p.evaluate(([path, near]) => new Promise(done => { let k = 0; window.way = path; const t0 = performance.now(), end = path.at(-1), timer = setInterval(() => { const g = window.realm, me = g.player; while (k < path.length - 1 && Math.hypot(path[k][0] - me.x, path[k][1] - me.z) < 0.3) k++; if (Math.hypot(end[0] - me.x, end[1] - me.z) < near) { clearInterval(timer); done(true); } if (performance.now() - t0 > (window.realm.room ? 20000 : 100000)) { clearInterval(timer); done(false); } g.view.yaw = Math.atan2(me.x - path[k][0], me.z - path[k][1]); }, 16); }), [path, near]);
   await p.keyboard.up('KeyW'); await p.waitForTimeout(350); return ok;
 }
-async function join() {
+async function join(guided = false) {
   const user = 'play' + letters(9); await p.goto(url); await p.getByRole('button', { name: 'Tạo tài khoản mới' }).click(); await p.getByLabel('Tên đăng nhập').fill(user); await p.getByLabel('Email').fill(user + '@test.local'); await p.getByLabel('Mật khẩu mới').fill('e2e-Password-1'); await p.getByLabel('Nhập lại').fill('e2e-Password-1'); await p.locator('.sign form .primary').click();
-  await p.getByRole('button', { name: 'Tạo nhân vật' }).click({ timeout: 40000 }); await p.locator('.creator .slider').first().waitFor({ timeout: 40000 }); const name = 'Hoa ' + letters(9); await p.getByLabel('Tên nhân vật').fill(name); await p.getByRole('button', { name: 'Bắt đầu cuộc sống' }).click(); await p.locator('.who').waitFor({ timeout: 20000 }); await p.locator('.arrival dl').waitFor({ timeout: 8000 }); await shot('arrival'); await p.getByRole('button', { name: 'Bắt đầu', exact: true }).click(); await p.getByRole('button', { name: 'Đã hiểu' }).click(); await p.evaluate(() => { window.realm.hour = 10; }); return name;
+  await p.getByRole('button', { name: 'Tạo nhân vật' }).click({ timeout: 40000 }); await p.locator('.creator .slider').first().waitFor({ timeout: 40000 }); const name = 'Hoa ' + letters(9); await p.getByLabel('Tên nhân vật').fill(name); await p.getByRole('button', { name: 'Bắt đầu cuộc sống' }).click(); await p.locator('.who').waitFor({ timeout: 60000 }); await p.locator('.arrival dl').waitFor({ timeout: 20000 }); await shot('arrival'); await p.getByRole('button', { name: 'Bắt đầu', exact: true }).click(); await p.locator('.quest').waitFor({ timeout: 5000 });
+  // Only the tutorial's own scenario follows the guide; the others send her home, which brings up the short list of keys.
+  if (!guided) { await p.getByRole('button', { name: 'Bỏ qua' }).click(); await p.getByRole('button', { name: 'Bỏ hết' }).click(); await p.getByRole('button', { name: 'Đã hiểu' }).click(); } await p.evaluate(() => { window.realm.hour = 10; }); return name;
 }
 async function leave() { await p.keyboard.press('KeyP'); await p.locator('.app', { hasText: 'Cài đặt' }).click(); await p.getByRole('button', { name: /chọn nhân vật/ }).click(); await p.locator('.people button').waitFor({ timeout: 8000 }); }
 async function enter() { await p.locator('.people button').first().click(); await p.locator('.who').waitFor({ timeout: 15000 }); await p.waitForFunction(() => !document.querySelector('.banner')); await p.evaluate(() => { window.realm.hour = 10; }); }
@@ -48,8 +50,8 @@ async function visit(kind) {
   const [x, z, name] = await p.evaluate(kind => { const g = window.realm, l = g.map.lots.filter(l => l.kind === kind && l.building).sort((a, b) => Math.hypot(a.bounds.x0 - g.player.x, a.bounds.z0 - g.player.z) - Math.hypot(b.bounds.x0 - g.player.x, b.bounds.z0 - g.player.z))[0], b = l.building, f = b.footprint; return [(f.x0 + f.x1) / 2, b.facing > 0 ? f.z1 + 2 : f.z0 - 2, l.name]; }, kind), door = [x, z];
   await p.keyboard.down('Shift'); const there = await walk(...door, 0.8); await p.keyboard.up('Shift'); check('walks to ' + name, there); await p.locator('.prompt', { hasText: 'Vào ' + name }).waitFor({ timeout: 3000 }); await shot('door'); await p.keyboard.press('KeyE'); await p.waitForFunction(() => window.realm.room); await p.waitForTimeout(1500); return door;
 }
-async function run(scenario, near) {
-  try { const name = await join(); if (near) await moveNear(name, near); await scenario(); } catch (e) { check('scenario finished', false, e.message.slice(0, 500)); await shot('error').catch(() => {}); }
+async function run(scenario, near, guided = false) {
+  try { const name = await join(guided); if (near) await moveNear(name, near); await scenario(); } catch (e) { check('scenario finished', false, e.message.slice(0, 500)); await shot('error').catch(() => {}); }
   check('no browser errors', !problems.length, [...new Set(problems)].slice(0, 5).join(' | ')); await browser.close(); console.log(`${results.filter(Boolean).length}/${results.length} passed`); process.exit(results.every(Boolean) ? 0 : 1);
 }
 return { p, check, shot, walk, rise, visit, join, leave, enter, run };

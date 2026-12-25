@@ -106,7 +106,7 @@ public sealed class JobService(NpgsqlDataSource source, TimeProvider time)
         """, new { characterId, key, amount });
 
     /// <summary>Moves money between the city and a wallet; positive amounts go to the wallet. Null when this key was used before.</summary>
-    private static async Task<Guid?> TransferAsync(NpgsqlConnection db, Guid userId, Guid characterId, long amount, string kind, string key, string description)
+    internal static async Task<Guid?> TransferAsync(NpgsqlConnection db, Guid userId, Guid characterId, long amount, string kind, string key, string description)
     {
         var id = await db.ExecuteScalarAsync<Guid?>("""
             INSERT INTO ledger_transactions(kind, idempotency_scope, idempotency_key, actor_user_id, description) VALUES (@kind, @scope, @key, @userId, @description)

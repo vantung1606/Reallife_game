@@ -55,3 +55,9 @@ Hiện có 40 cư dân do server điều khiển: 30 người đi theo lộ trì
 - Xe chỉ vào ngã tư khi đèn cho phép, không có xe cắt ngang và phía sau ngã tư còn chỗ, nên không khóa ngã tư.
 - Gặp người đứng giữa đường: xe dừng, bấm còi sau 3 giây, lách qua trong làn sau 7 giây. Không có tai nạn hay thương tích.
 - Mô phỏng tạm dừng khi không có ai chơi. Bảng cho các mức mô phỏng sâu hơn đã có trong database.
+
+## Hướng dẫn người mới
+
+Các bài và bước nằm trong `Realm.Domain/Tutorial.cs`. Mỗi bước chờ một "sự việc" (`walk`, `sit`, `paid`, `deposit`…). Mô phỏng, socket và API báo sự việc cho `TutorialService.Note`; chỉ bước hiện tại lắng nghe. Sự việc `in:…`, `out`, `shift` là trạng thái, đang đúng sẵn thì bước tự qua. Chỉ sự việc `ui:…` do trình duyệt báo, vì server không thấy màn hình; giả mạo chúng không có lợi gì ngoài một món quà vốn chỉ trả một lần. Tiến độ lưu trong `tutorial_progress`, quà đi qua sổ cái với khóa `tutorial:<bài>`.
+
+Thêm bài: thêm vào cuối danh sách. Thêm loại sự việc: gọi `Note` ở nơi việc xảy ra và ghi tên vào `TutorialTests`.

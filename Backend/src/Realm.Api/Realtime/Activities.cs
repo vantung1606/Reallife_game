@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Realm.Api.Common;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
+using Realm.Api.Tutorials;
 using Realm.Api.World;
 using Realm.Domain;
 
@@ -11,7 +12,7 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, TutorialService tutorial, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     private readonly Dictionary<Guid, (Lot Lot, int Space)> places = map.Lots.Select((l, i) => (l, i + 1)).Where(p => p.l.Building is not null).ToDictionary(p => p.l.ParcelId, p => p);
@@ -44,7 +45,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         {
             case "use": Use(c); break;
             case "start" when c.Room?.Job is { } job && c.Shift is null:
-                Run(c, async () => { var shift = await jobs.StartAsync(c.CharacterId, job); return () => { if (c.Gone) return; c.Shift = shift; NextTask(c, shift); }; }); break;
+                Run(c, async () => { var shift = await jobs.StartAsync(c.CharacterId, job); return () => { if (c.Gone) return; c.Shift = shift; NextTask(c, shift); tutorial.Note(c, "shift"); }; }); break;
             case "stop" when c.Shift is not null: Cancel(c); Settle(c); break;
         }
     }
@@ -57,14 +58,14 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         if (room.StationAt(a.X, a.Z) is { } s)
         {
             if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { Begin(c, s, shift.Job.TaskSeconds, "fix", () => FinishTask(c, shift)); return; }
-            if (s.Action == "eat") { Begin(c, s, EatSeconds, "eat", () => Run(c, async () => { var energy = await jobs.EatAsync(c.UserId, c.CharacterId, Guid.NewGuid()); return () => { SetEnergy(c, energy); c.Send(new { t = "money" }); }; })); return; }
-            if (s.Action == "sit") { var seat = room.Seat(s); (a.X, a.Z, a.Yaw) = seat; c.Rise = (s.X, s.Z); c.Emote = "sit"; c.Inputs.Clear(); c.Send(new { t = "seat", x = seat.X, z = seat.Z, yaw = seat.Yaw, rise = new[] { s.X, s.Z } }); return; }
+            if (s.Action == "eat") { Begin(c, s, EatSeconds, "eat", () => Run(c, async () => { var energy = await jobs.EatAsync(c.UserId, c.CharacterId, Guid.NewGuid()); return () => { SetEnergy(c, energy); c.Send(new { t = "money" }); tutorial.Note(c, "meal"); }; })); return; }
+            if (s.Action == "sit") { var seat = room.Seat(s); (a.X, a.Z, a.Yaw) = seat; c.Rise = (s.X, s.Z); c.Emote = "sit"; c.Inputs.Clear(); c.Send(new { t = "seat", x = seat.X, z = seat.Z, yaw = seat.Yaw, rise = new[] { s.X, s.Z } }); tutorial.Note(c, "sit"); return; }
             if (s.Action == "wardrobe" && c.OwnsRoom) { c.Send(new { t = "open", panel = "wardrobe" }); return; }
-            if (s.Action == "light") { SwitchLight(c); return; }
+            if (s.Action == "light") { SwitchLight(c); tutorial.Note(c, "light"); return; }
             if (s.Action == "rest")
             {
                 if (!c.OwnsRoom) { c.Send(new { t = "notice", text = "Bạn chỉ ngủ được trong nhà của mình." }); return; }
-                Begin(c, s, RestSeconds, "sit", () => Run(c, async () => { var energy = await jobs.RestAsync(c.CharacterId); return () => SetEnergy(c, energy); })); return;
+                Begin(c, s, RestSeconds, "sit", () => Run(c, async () => { var energy = await jobs.RestAsync(c.CharacterId); return () => { SetEnergy(c, energy); tutorial.Note(c, "rest"); }; })); return;
             }
         }
         if (room.AtDoor(a.X, a.Z)) { Leave(c); return; }
@@ -107,12 +108,12 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void Move(Client c, Interior room, int space, bool mine)
     {
         var a = c.Actor; (c.DoorX, c.DoorZ) = (a.X, a.Z); (a.X, a.Z) = room.Inside; a.Space = space; a.Yaw = room.Front > 0 ? Math.PI : 0;
-        c.Room = room; c.Rise = null; c.OwnsRoom = mine; c.Inputs.Clear(); c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, mine, lights = !(darkened.TryGetValue(space, out var dark) && dark), room = room.View() });
+        c.Room = room; c.Rise = null; c.OwnsRoom = mine; c.Inputs.Clear(); c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, mine, lights = !(darkened.TryGetValue(space, out var dark) && dark), room = room.View() }); tutorial.Note(c, "enter");
     }
     private void Leave(Client c)
     {
         Settle(c); var a = c.Actor; (a.X, a.Z) = (c.DoorX, c.DoorZ); a.Space = 0; a.Yaw = c.Room!.Front > 0 ? 0 : Math.PI; c.Room = null; c.Rise = null; c.OwnsRoom = false; c.Inputs.Clear();
-        c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null });
+        c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); tutorial.Note(c, "leave");
     }
 
     private static void NextTask(Client c, Shift shift)
@@ -124,13 +125,13 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void FinishTask(Client c, Shift shift)
     {
         if (c.Shift != shift) return;
-        shift.Done++; if (shift.Done < shift.Job.Tasks) NextTask(c, shift); else Settle(c);
+        shift.Done++; tutorial.Note(c, "task"); if (shift.Done < shift.Job.Tasks) NextTask(c, shift); else Settle(c);
     }
     private void Settle(Client c)
     {
         if (c.Shift is not { } shift) return;
         c.Shift = null; var energy = c.Energy;
-        Run(c, async () => { var slip = await jobs.PayAsync(c.UserId, c.CharacterId, shift, energy); return () => { c.Send(new { t = "paid", gross = slip?.Gross ?? 0, tax = slip?.Tax ?? 0, level = slip?.Level ?? shift.Level, done = shift.Done, total = shift.Job.Tasks }); if (slip is not null) SetEnergy(c, slip.Energy); }; });
+        Run(c, async () => { var slip = await jobs.PayAsync(c.UserId, c.CharacterId, shift, energy); return () => { c.Send(new { t = "paid", gross = slip?.Gross ?? 0, tax = slip?.Tax ?? 0, level = slip?.Level ?? shift.Level, done = shift.Done, total = shift.Job.Tasks }); if (slip is not null) { SetEnergy(c, slip.Energy); tutorial.Note(c, "paid"); } }; });
     }
     /// <summary>A closed browser does not lose finished work.</summary>
     public async Task SettleLeavingAsync(Client c)
