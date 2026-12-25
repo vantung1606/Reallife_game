@@ -19,6 +19,14 @@ Dữ liệu gốc CC0 của MakeHuman và Mesh2Motion, đóng gói bằng `Tools
 - Mỗi nhà có bản nhẹ luôn hiển thị (một `BatchedMesh` cho cả thành phố, cửa sổ tính trong shader) và bản đầy đủ chỉ dựng quanh người chơi, mỗi khung hình tối đa một nhà, đi xa thì giải phóng.
 - Một vật liệu dùng chung với mảng texture: một tòa nhà là một lệnh vẽ. Cây, đèn, ghế dùng instancing.
 
+## Nhà của người mới (`cottage.ts`)
+
+Server gửi kiểu nhà cho mọi lô trống, nhưng nhà chỉ được dựng khi lô có chủ: danh sách nhà nằm trong tin `hello`, nhà mới lên thì có tin `home` (`City.raiseHome`, `Collision.add`). Phòng có vách ngăn: `partitions` và `doorways` được dựng riêng để ẩn khi chắn giữa camera và người chơi.
+
+## Điện thoại (`src/ui/phone.tsx`)
+
+Mỗi ứng dụng là một component trong khung điện thoại. Chỉ thêm biểu tượng khi ứng dụng đã làm được việc thật.
+
 ## Nội thất
 
 `furniture.ts` chứa mẫu đồ vật, `interior.ts` dựng tường, cửa sổ và va chạm của phòng. `RoomCollision` phải giống `Interior.Resolve` trên server. Xem nhanh một phòng khi phát triển: trang preview với `?room=<mã lô>&side=-1&hour=21`.

@@ -36,8 +36,9 @@ public sealed class JobService(NpgsqlDataSource source, TimeProvider time)
     {
         await using var db = await source.OpenConnectionAsync();
         return await db.QuerySingleOrDefaultAsync<(bool, bool)>("""
-            SELECT coalesce(o.character_id = @characterId, false), o.owner_type <> 'government' AND o.character_id IS DISTINCT FROM @characterId
-            FROM parcel_ownership o WHERE o.parcel_id = @parcelId AND o.released_at IS NULL
+            -- Characters of one account share a household.
+            SELECT coalesce(o.user_id = me.user_id, false), o.owner_type <> 'government' AND o.user_id IS DISTINCT FROM me.user_id
+            FROM (SELECT o.*, c.user_id FROM parcel_ownership o LEFT JOIN characters c ON c.id = o.character_id) o, characters me WHERE me.id = @characterId AND o.parcel_id = @parcelId AND o.released_at IS NULL
             """, new { characterId, parcelId });
     }
 

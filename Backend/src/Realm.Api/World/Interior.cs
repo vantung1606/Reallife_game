@@ -1,8 +1,10 @@
+using Realm.Api.Homes;
+
 namespace Realm.Api.World;
 
 /// <summary>A piece of furniture in world coordinates; Turn counts quarter turns.</summary>
 public sealed record Furniture(string Kind, double X, double Z, int Turn);
-/// <summary>A spot where a player can do something. Action: work, eat or rest.</summary>
+/// <summary>A spot where a player can do something. Action: work, eat, rest, sit, light or wardrobe.</summary>
 public sealed record Station(int Id, string Action, double X, double Z, double Yaw, string Label);
 
 /// <summary>The ground floor of one building. The server owns the layout, uses it for collision and sends it to the player who enters.</summary>
@@ -13,11 +15,12 @@ public sealed class Interior(string style, string name, string? job, bool isPriv
     {
         ["desk"] = (1.6, 0.8), ["chair"] = (0.5, 0.5), ["counter"] = (2, 0.7), ["bar"] = (2.4, 0.8), ["shelf"] = (2, 0.45), ["gondola"] = (2.4, 0.9), ["hospitalbed"] = (1.1, 2.1), ["bed"] = (1.7, 2.1),
         ["sofa"] = (2, 0.9), ["table"] = (0.9, 0.9), ["dining"] = (1.6, 0.9), ["cabinet"] = (1, 0.5), ["plant"] = (0.5, 0.5), ["machine"] = (2.2, 1.4), ["crate"] = (1.2, 1), ["conveyor"] = (4, 0.9),
-        ["kitchen"] = (2.6, 0.65), ["fridge"] = (0.75, 0.7), ["tv"] = (1.6, 0.4), ["wardrobe"] = (1.4, 0.6), ["bench"] = (1.8, 0.5), ["sorter"] = (2.4, 0.6), ["board"] = (0, 0), ["rug"] = (0, 0), ["picture"] = (0, 0)
+        ["kitchen"] = (2.6, 0.65), ["fridge"] = (0.75, 0.7), ["tv"] = (1.6, 0.4), ["wardrobe"] = (1.4, 0.6), ["bench"] = (1.8, 0.5), ["sorter"] = (2.4, 0.6), ["singlebed"] = (1.02, 2.06), ["toilet"] = (0.42, 0.7), ["basin"] = (0.62, 0.5), ["shower"] = (0.92, 0.92), ["floorlamp"] = (0.4, 0.4), ["board"] = (0, 0), ["rug"] = (0, 0), ["picture"] = (0, 0)
     };
     private readonly List<Furniture> items = [];
     private readonly List<Rect> solids = [];
     private readonly List<Station> stations = [];
+    private readonly List<Rect> partitions = [], doorways = [];
     public string Style { get; } = style;
     public string Name { get; } = name;
     public string? Job { get; } = job;
@@ -41,6 +44,28 @@ public sealed class Interior(string style, string name, string? job, bool isPriv
         var (w, d) = Sizes[kind]; if (w == 0) return; if (t % 2 == 1) (w, d) = (d, w);
         solids.Add(new(wx - w / 2, wz - d / 2, wx + w / 2, wz + d / 2));
     }
+    private Rect Area((double X0, double Z0, double X1, double Z1) r) { var (a, b) = (World(r.X0, r.Z0), World(r.X1, r.Z1)); return new(Math.Round(Math.Min(a.X, b.X), 3), Math.Round(Math.Min(a.Z, b.Z), 3), Math.Round(Math.Max(a.X, b.X), 3), Math.Round(Math.Max(a.Z, b.Z), 3)); }
+    internal void Wall((double, double, double, double) r) { var w = Area(r); partitions.Add(w); solids.Add(w); }
+    internal void Doorway((double, double, double, double) r) => doorways.Add(Area(r));
+    /// <summary>Adds the spots from which a person can use the furniture of a home; call when everything is in place.</summary>
+    internal void UseFurniture(IReadOnlyList<PlacedItem> list)
+    {
+        foreach (var i in list)
+        {
+            var (action, label) = i.Kind switch { "singlebed" or "bed" => ("rest", "Nằm nghỉ"), "chair" or "sofa" => ("sit", "Ngồi xuống"), "wardrobe" => ("wardrobe", "Mở tủ quần áo"), _ => ("", "") }; if (action == "") continue;
+            var (w, d) = Sizes[i.Kind]; const double reach = 0.42;
+            // In front of the piece where possible, otherwise beside it: whichever place is free.
+            (double U, double V, int Look)[] spots = action == "rest" ? [(w / 2 + reach, 0.1, 3), (-w / 2 - reach, 0.1, 1), (0, d / 2 + reach, 2)] : [(0, d / 2 + reach, 2), (w / 2 + reach, 0, 3), (-w / 2 - reach, 0, 1)];
+            foreach (var (u, v, look) in spots)
+            {
+                var (dx, dz) = i.Turn switch { 1 => (v, -u), 2 => (-u, -v), 3 => (-v, u), _ => (u, v) }; var (x, z) = World(i.X + dx, i.Z + dz); var (rx, rz) = Resolve(x, z);
+                if (Math.Abs(rx - x) > 1e-6 || Math.Abs(rz - z) > 1e-6) continue;
+                Spot(action, i.X + dx, i.Z + dz, (look + i.Turn) % 4, label); if (action == "sit") { var (sx, sz) = World(i.X, i.Z); seats[stations[^1].Id] = (sx, sz, (i.Turn + (Front > 0 ? 0 : 2)) * Math.PI / 2); } break;
+            }
+        }
+    }
+    private readonly Dictionary<int, (double X, double Z, double Yaw)> seats = [];
+    public (double X, double Z, double Yaw) Seat(Station s) => seats[s.Id];
     /// <param name="look">Direction to face, in quarter turns from +z.</param>
     internal void Spot(string action, double x, double z, int look, string label) { var (wx, wz) = World(x, z); stations.Add(new(stations.Count, action, Math.Round(wx, 3), Math.Round(wz, 3), (look + (Front > 0 ? 0 : 2)) * Math.PI / 2, label)); }
     internal void Clerk(double x, double z) { var (wx, wz) = World(x, z); Staff = (wx, wz, Front > 0 ? 0 : Math.PI); }
@@ -61,7 +86,7 @@ public sealed class Interior(string style, string name, string? job, bool isPriv
     public Station? StationAt(double x, double z) => stations.Where(s => Distance(s, x, z) < 1.1).MinBy(s => Distance(s, x, z));
     public static double Distance(Station s, double x, double z) => Math.Sqrt((s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z));
 
-    public object View() => new { Style, Name, Job, Bounds.X0, Bounds.Z0, Bounds.X1, Bounds.Z1, Height, Front, DoorX, items = Items.Select(i => new object[] { i.Kind, i.X, i.Z, i.Turn }), Stations, solids = solids.Select(r => new[] { r.X0, r.Z0, r.X1, r.Z1 }) };
+    public object View() => new { Style, Name, Job, Bounds.X0, Bounds.Z0, Bounds.X1, Bounds.Z1, Height, Front, DoorX, items = Items.Select(i => new object[] { i.Kind, i.X, i.Z, i.Turn }), Stations, partitions = partitions.Select(r => new[] { r.X0, r.Z0, r.X1, r.Z1 }), doorways = doorways.Select(r => new[] { r.X0, r.Z0, r.X1, r.Z1 }), solids = solids.Select(r => new[] { r.X0, r.Z0, r.X1, r.Z1 }) };
 }
 
 public static class InteriorPlan
@@ -74,25 +99,30 @@ public static class InteriorPlan
         return out_ is >= 0 and <= DoorReach && x > f.X0 - 0.5 && x < f.X1 + 0.5;
     }
 
-    public static Interior For(Lot lot)
+    public static Interior For(Lot lot, IReadOnlyList<PlacedItem>? furniture = null)
     {
         var b = lot.Building ?? throw new ArgumentException("The lot has no building.");
         var (style, name, job, w, d, h) = lot.Kind switch
         {
-            "hospital" => ("hospital", "Khoa nội trú", "nurse_aide", 18d, 13d, 3.6), "school" => ("school", "Phòng học", "tutor", 14, 11, 3.6), "mall" => ("mall", "Siêu thị", "stocker", 20, 14, 4.4),
+            "hospital" => ("hospital", "Khoa nội trú", "nurse_aide", 18d, 13d, 3.6), "school" => ("school", "Phòng học", "tutor", 14, 11, 3.6), "mall" or "shop" => ("mall", "Siêu thị", "stocker", 20, 14, lot.Kind == "shop" ? 3.6 : 4.4),
             "post_office" => ("post", "Sảnh bưu điện", "mail_sorter", 16, 12, 4), "city_hall" or "court" or "land_registry" or "police" => ("civic", "Phòng tiếp dân", "clerk", 16, 12, 4), "bank" => ("office", "Sàn giao dịch", "office", 16, 12, 3.8),
             "utility" => ("factory", "Xưởng kỹ thuật", "packer", 20, 14, 5.2), "bus_station" or "fire_station" or "military" => ("hall", "Sảnh chờ", null, 14, 11, 4),
             _ => b.Style switch
             {
-                "tower" => ("office", "Văn phòng", "office", 18, 13, 3.6), "shophouse" => ("cafe", "Quán cà phê", "barista", 13, 10, 3.8), "industrial" => ("factory", "Nhà xưởng", "packer", 20, 14, 5.2),
+                "cottage" => ("cottage", "Nhà", null, StarterHome.Width, StarterHome.Depth, StarterHome.Height), "tower" => ("office", "Văn phòng", "office", 18, 13, 3.6), "shophouse" => ("cafe", "Quán cà phê", "barista", 13, 10, 3.8), "industrial" => ("factory", "Nhà xưởng", "packer", 20, 14, 5.2),
                 _ => ("home", "Nhà ở", (string?)null, 10.5, 8.5, 3.0)
             }
         };
         var f = b.Footprint; double rw = Math.Min(w, f.Width - 0.6), rd = Math.Min(d, f.Depth - 0.6), cx = (f.X0 + f.X1) / 2;
         // The room sits behind the front wall of the building.
         var bounds = b.Facing > 0 ? new Rect(cx - rw / 2, f.Z1 - 0.3 - rd, cx + rw / 2, f.Z1 - 0.3) : new Rect(cx - rw / 2, f.Z0 + 0.3, cx + rw / 2, f.Z0 + 0.3 + rd);
-        var room = new Interior(style, lot.Name is null ? $"{name}, {lot.Number} {lot.Street}" : lot.Name, job, style == "home", bounds, h, b.Facing, cx);
-        Furnish(room, style, rw / 2, rd / 2);
+        var room = new Interior(style, lot.Name is null ? $"{name}, {lot.Number} {lot.Street}" : lot.Name, job, style is "home" or "cottage", bounds, h, b.Facing, cx);
+        if (style == "cottage")
+        {
+            var list = furniture ?? StarterHome.Furniture; foreach (var part in StarterHome.Walls) room.Wall(part); foreach (var gap in StarterHome.Doorways) room.Doorway(gap);
+            foreach (var i in list) room.Put(i.Kind, i.X, i.Z, i.Turn); room.Spot("light", -1.45, 3.2, 0, "Bật hoặc tắt đèn"); room.UseFurniture(list);
+        }
+        else Furnish(room, style, rw / 2, rd / 2);
         return room;
     }
 

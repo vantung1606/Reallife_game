@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using Realm.Api.Common;
+using Realm.Api.Homes;
 using Realm.Api.Jobs;
 using Realm.Api.World;
 using Realm.Domain;
@@ -9,11 +11,14 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, JobService jobs, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     private readonly Dictionary<Guid, (Lot Lot, int Space)> places = map.Lots.Select((l, i) => (l, i + 1)).Where(p => p.l.Building is not null).ToDictionary(p => p.l.ParcelId, p => p);
     private readonly Interior?[] rooms = new Interior?[map.Lots.Count + 1];
+    private readonly ConcurrentDictionary<int, bool> darkened = new();
+    /// <summary>Asks the simulation to send something to everyone in one room.</summary>
+    public event Action<int, object>? RoomMessage;
 
     public Interior Room(int space) => rooms[space] ??= InteriorPlan.For(map.Lots[space - 1]);
     public int SpaceOf(Lot lot) => places[lot.ParcelId].Space;
@@ -53,13 +58,22 @@ public sealed class Activities(WorldMap map, JobService jobs, ILogger<Activities
         {
             if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { Begin(c, s, shift.Job.TaskSeconds, "fix", () => FinishTask(c, shift)); return; }
             if (s.Action == "eat") { Begin(c, s, EatSeconds, "eat", () => Run(c, async () => { var energy = await jobs.EatAsync(c.UserId, c.CharacterId, Guid.NewGuid()); return () => { SetEnergy(c, energy); c.Send(new { t = "money" }); }; })); return; }
+            if (s.Action == "sit") { var seat = room.Seat(s); (a.X, a.Z, a.Yaw) = seat; c.Rise = (s.X, s.Z); c.Emote = "sit"; c.Inputs.Clear(); c.Send(new { t = "seat", x = seat.X, z = seat.Z, yaw = seat.Yaw, rise = new[] { s.X, s.Z } }); return; }
+            if (s.Action == "wardrobe" && c.OwnsRoom) { c.Send(new { t = "open", panel = "wardrobe" }); return; }
+            if (s.Action == "light") { SwitchLight(c); return; }
             if (s.Action == "rest")
             {
                 if (!c.OwnsRoom) { c.Send(new { t = "notice", text = "Bạn chỉ ngủ được trong nhà của mình." }); return; }
                 Begin(c, s, RestSeconds, "sit", () => Run(c, async () => { var energy = await jobs.RestAsync(c.CharacterId); return () => SetEnergy(c, energy); })); return;
             }
         }
-        if (room.AtDoor(a.X, a.Z)) Leave(c);
+        if (room.AtDoor(a.X, a.Z)) { Leave(c); return; }
+    }
+
+    private void SwitchLight(Client c)
+    {
+        var space = c.Actor.Space; var on = darkened.TryGetValue(space, out var dark) && dark; darkened[space] = !on; RoomMessage?.Invoke(space, new { t = "light", on });
+        if (c.OwnsRoom) Run(c, async () => { await homes.SetLightsAsync(map.Lots[space - 1].ParcelId, on); return () => { }; });
     }
 
     private static void Begin(Client c, Station s, double seconds, string motion, Action finish)
@@ -70,8 +84,9 @@ public sealed class Activities(WorldMap map, JobService jobs, ILogger<Activities
 
     private void Enter(Client c)
     {
-        var a = c.Actor; var lot = map.Lots.FirstOrDefault(l => l.Building is { } b && InteriorPlan.AtFront(b, a.X, a.Z)); if (lot is null) return;
-        var space = SpaceOf(lot); var room = Room(space);
+        var a = c.Actor; var lot = map.Lots.FirstOrDefault(l => l.Building is { } b && InteriorPlan.AtFront(b, a.X, a.Z) && map.Stands(map.IndexOf(l.ParcelId))); if (lot is null) return;
+        var space = SpaceOf(lot); if (lot.Building!.Style == "cottage") { EnterHome(c, lot, space); return; }
+        var room = Room(space);
         if (!room.IsPrivate) { Move(c, room, space, false); return; }
         Run(c, async () =>
         {
@@ -79,14 +94,24 @@ public sealed class Activities(WorldMap map, JobService jobs, ILogger<Activities
             return () => { if (closed) c.Send(new { t = "notice", text = "Đây là nhà riêng của người khác." }); else if (InteriorPlan.AtFront(lot.Building!, a.X, a.Z)) Move(c, room, space, mine); };
         });
     }
-    private static void Move(Client c, Interior room, int space, bool mine)
+    private void EnterHome(Client c, Lot lot, int space)
+    {
+        if (!lot.Starter) { c.Send(new { t = "notice", text = "Nhà này đã có cư dân ở. Cửa đang khóa." }); return; }
+        Run(c, async () =>
+        {
+            var (mine, _) = await jobs.HomeAsync(c.CharacterId, lot.ParcelId); if (!mine) return () => c.Send(new { t = "notice", text = "Đây là nhà riêng của người khác." });
+            var room = rooms[space] ?? InteriorPlan.For(lot, await homes.FurnitureAsync(lot.ParcelId)); var lights = await homes.LightsAsync(lot.ParcelId);
+            return () => { rooms[space] = room; darkened[space] = !lights; if (InteriorPlan.AtFront(lot.Building!, c.Actor.X, c.Actor.Z)) Move(c, room, space, true); };
+        });
+    }
+    private void Move(Client c, Interior room, int space, bool mine)
     {
         var a = c.Actor; (c.DoorX, c.DoorZ) = (a.X, a.Z); (a.X, a.Z) = room.Inside; a.Space = space; a.Yaw = room.Front > 0 ? Math.PI : 0;
-        c.Room = room; c.OwnsRoom = mine; c.Inputs.Clear(); c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, mine, room = room.View() });
+        c.Room = room; c.Rise = null; c.OwnsRoom = mine; c.Inputs.Clear(); c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, mine, lights = !(darkened.TryGetValue(space, out var dark) && dark), room = room.View() });
     }
     private void Leave(Client c)
     {
-        Settle(c); var a = c.Actor; (a.X, a.Z) = (c.DoorX, c.DoorZ); a.Space = 0; a.Yaw = c.Room!.Front > 0 ? 0 : Math.PI; c.Room = null; c.OwnsRoom = false; c.Inputs.Clear();
+        Settle(c); var a = c.Actor; (a.X, a.Z) = (c.DoorX, c.DoorZ); a.Space = 0; a.Yaw = c.Room!.Front > 0 ? 0 : Math.PI; c.Room = null; c.Rise = null; c.OwnsRoom = false; c.Inputs.Clear();
         c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null });
     }
 

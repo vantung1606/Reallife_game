@@ -6,7 +6,7 @@ import { nightLight, underLamps } from './night';
 import { Props } from './props';
 import { KERB, StreetPlan } from './streets';
 import { SignalLights } from './traffic';
-import { rgb, type Lot, type WorldMap } from './types';
+import { rgb, type BuildingInfo, type HomeState, type Lot, type WorldMap } from './types';
 
 export interface Quality { detail: number; release: number; props: number; shadow: number; shadowRadius: number; pixelRatio: number }
 export const QUALITY: Record<'low' | 'medium' | 'high', Quality> = {
@@ -22,7 +22,7 @@ export class City {
   readonly plan: StreetPlan;
   private far!: BatchedMesh;
   private readonly farIds = new Map<string, number>();
-  private readonly near = new Map<string, Near>();
+  private readonly near = new Map<string, Near>(); private readonly plans = new Map<number, BuildingInfo>();
   private readonly built: Lot[];
   private props!: Props; private signals!: SignalLights;
   private material!: Material;
@@ -32,7 +32,9 @@ export class City {
   hide(code: string) { const show = (c: string, on: boolean) => { const n = this.near.get(c); if (n) n.mesh.visible = on; else if (c) this.far.setVisibleAt(this.farIds.get(c)!, on); }; show(this.hidden, true); this.hidden = code; show(code, false); }
   get surface() { return this.material; }
 
-  private constructor(readonly map: WorldMap, private readonly quality: Quality) { this.plan = new StreetPlan(map); this.built = map.lots.filter(l => l.building); }
+  private constructor(readonly map: WorldMap, private readonly quality: Quality) {
+    // The server describes the house every plot could have; it stands only once the plot has an owner.
+    map.lots.forEach((l, i) => { if (l.starter && l.building) { this.plans.set(i, l.building); l.building = null; } }); this.plan = new StreetPlan(map); this.built = map.lots.filter(l => l.building); }
 
   static async create(map: WorldMap, quality: Quality, anisotropy: number, progress: (part: number) => void = () => {}): Promise<City> {
     const city = new City(map, quality), pause = () => new Promise(r => setTimeout(r)); city.material = await cityMaterial(anisotropy); progress(0.2);
@@ -41,12 +43,20 @@ export class City {
     const land = new Builder(), S = 5000; land.face([[-S, -0.06, S], [S, -0.06, S], [S, -0.06, -S], [-S, -0.06, -S]], SURFACE.grass, rgb(0xc4d0b0)); city.object.add(new Mesh(land.build(), city.material));
     progress(0.35);
     const shapes: BufferGeometry[] = []; let vertices = 0, indices = 0;
+    // Room for the houses newcomers will get while the game is open.
+    const spare = map.lots.filter(l => l.starter).length, sample = city.plans.values().next().value, size = sample ? buildLot({ ...map.lots[[...city.plans.keys()][0]], building: sample }, false).build() : null; if (size) { vertices += (size.attributes.position.count + 8) * spare; indices += (size.index!.count + 24) * spare; }
     for (const [i, l] of city.built.entries()) { const g = buildLot(l, false).build(); shapes.push(g); vertices += g.attributes.position.count; indices += g.index!.count; if (i % 24 === 0) { progress(0.35 + 0.45 * i / city.built.length); await pause(); } }
-    city.far = new BatchedMesh(shapes.length, vertices, indices, city.material); city.far.receiveShadow = true; city.far.sortObjects = false;
-    shapes.forEach((g, i) => { const id = city.far.addInstance(city.far.addGeometry(g)); city.far.setMatrixAt(id, city.matrix(city.built[i])); city.farIds.set(city.built[i].code, id); g.dispose(); });
+    city.far = new BatchedMesh(shapes.length + spare, vertices, indices, city.material); city.far.receiveShadow = true; city.far.sortObjects = false;
+    shapes.forEach((g, i) => city.place(city.built[i], g));
     city.object.add(city.far); progress(0.85); await pause();
     city.props = new Props(map, city.plan, city.material, quality.props); city.object.add(city.props.object); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object); progress(1);
     return city;
+  }
+  private place(l: Lot, shape: BufferGeometry) { const id = this.far.addInstance(this.far.addGeometry(shape)); this.far.setMatrixAt(id, this.matrix(l)); this.farIds.set(l.code, id); shape.dispose(); }
+  /** A house now stands on a newcomer's plot. Returns the lot when it is new. */
+  raiseHome([index, level, wall, roof]: HomeState): Lot | null {
+    const l = this.map.lots[index], plan = this.plans.get(index); if (!plan || l.building) return null;
+    l.building = { ...plan, level, wall, roof }; this.built.push(l); this.place(l, buildLot(l, false).build()); this.last.set(1e9, 0, 0); return l;
   }
   private matrix(l: Lot) { const f = l.building!.footprint, m = new Matrix4(); if (l.building!.facing < 0) m.makeRotationY(Math.PI); return m.setPosition((f.x0 + f.x1) / 2, KERB, (f.z0 + f.z1) / 2); }
   /** Traffic lights follow the server's clock, not the shown hour. */

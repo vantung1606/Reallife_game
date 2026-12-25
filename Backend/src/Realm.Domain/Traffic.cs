@@ -88,7 +88,7 @@ public sealed class Traffic
 
         var person = Ahead(v, people);
         if (person is { } p) { Obstacle(p.Distance, 0, PersonGap); if (v.Speed < 0.4 && p.Distance < 6) Impatient(v, p.Side, dt); }
-        else { v.Blocked = 0; if (v.AsideTarget != 0 && (v.Return -= dt) < 0) v.AsideTarget = 0; }
+        else { v.Blocked = 0; if (v.AsideTarget != 0 && (v.Return -= dt) < 0 && !Beside(v, people)) v.AsideTarget = 0; }
         if (v.Aside != v.AsideTarget) { wish = 2; if (v.Speed > wish) push = Math.Min(push, -1.5); }
 
         v.Speed = Math.Max(0, v.Speed + Math.Max(-Hard, push) * dt);
@@ -131,6 +131,14 @@ public sealed class Traffic
             if (along - half - 0.35 < best) { best = along - half - 0.35; found = (best, side); }
         }
         return found;
+    }
+
+    /// <summary>Someone is still next to the body, so the vehicle must not swing back into the lane yet.</summary>
+    private static bool Beside(Vehicle v, IReadOnlyList<Walker> people)
+    {
+        double sin = Math.Sin(v.Yaw), cos = Math.Cos(v.Yaw), half = v.Kind.Length / 2 + 0.8, wide = v.Kind.Width / 2 + Aside + 0.6;
+        foreach (var p in people) { double dx = p.X - v.X, dz = p.Z - v.Z; if (Math.Abs(dx * sin + dz * cos) < half && Math.Abs(dz * sin - dx * cos) < wide) return true; }
+        return false;
     }
 
     private void Advance(Vehicle v, double go)

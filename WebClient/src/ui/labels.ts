@@ -1,3 +1,4 @@
+import type { Lot } from '../world/types';
 export const LABELS: Record<string, string> = {
   'body.height_cm': 'Chiều cao (cm)', 'body.weight_kg': 'Cân nặng (kg)', 'body.muscle': 'Cơ bắp', 'body.shoulder_ratio': 'Vai', 'body.chest_ratio': 'Ngực', 'body.waist_ratio': 'Eo', 'body.hip_ratio': 'Hông', 'body.arm_ratio': 'Độ dài tay', 'body.leg_ratio': 'Độ dài chân',
   'face.head_shape': 'Dáng khuôn mặt', 'face.forehead': 'Trán', 'face.brow_height': 'Độ cao lông mày', 'face.brow_thickness': 'Độ dày lông mày', 'face.eye_size': 'Cỡ mắt', 'face.eye_spacing': 'Khoảng cách mắt', 'face.eye_tilt': 'Độ xếch mắt', 'face.nose_width': 'Bề ngang mũi', 'face.nose_length': 'Độ dài mũi', 'face.mouth_width': 'Bề ngang miệng', 'face.lip_fullness': 'Độ dày môi', 'face.chin': 'Cằm', 'face.jaw_width': 'Hàm', 'face.cheekbones': 'Gò má', 'face.ear_size': 'Tai',
@@ -5,5 +6,8 @@ export const LABELS: Record<string, string> = {
 };
 export const HAIR_NAMES = ['Ngắn gọn', 'Ngắn rẽ ngôi', 'Ngắn tém', 'Ngắn phồng', 'Bob ngang vai', 'Bob cong', 'Dài thả', 'Đuôi ngựa', 'Tết bím', 'Xoăn afro', 'Cạo trọc'];
 export const ZONES: Record<string, string> = { P1: 'Công trình công cộng', C1: 'Thương mại', R1: 'Nhà ở thấp tầng', R2: 'Nhà ở cao tầng', I1: 'Công nghiệp' };
-export const BUILDING_NAMES: Record<string, string> = { tower: 'văn phòng', shophouse: 'quán cà phê', house: 'nhà', apartment: 'căn hộ', industrial: 'nhà xưởng' };
+export const BUILDING_NAMES: Record<string, string> = { tower: 'văn phòng', shophouse: 'quán cà phê', house: 'nhà', apartment: 'căn hộ', industrial: 'nhà xưởng', cottage: 'nhà' };
+export const SETTINGS: Record<string, string> = { central: 'Gần trung tâm', working: 'Khu lao động', lakeside: 'Ven hồ', suburb: 'Ngoại ô', growth: 'Khu đang phát triển' };
+/** Where each kind of work is done. */
+export const WORKPLACES: Record<string, (l: Lot) => boolean> = { nurse_aide: l => l.kind === 'hospital', tutor: l => l.kind === 'school', stocker: l => l.kind === 'mall' || l.kind === 'shop', mail_sorter: l => l.kind === 'post_office', clerk: l => ['city_hall', 'court', 'land_registry', 'police'].includes(l.kind), office: l => l.kind === 'bank' || (l.kind === 'private' && l.building?.style === 'tower'), packer: l => l.kind === 'utility' || (l.kind === 'private' && l.building?.style === 'industrial'), barista: l => l.kind === 'cafe' || (l.kind === 'private' && l.building?.style === 'shophouse') };
 export const EMOTES = [['wave', 'Chào'], ['nod', 'Gật đầu'], ['talk', 'Nói chuyện'], ['phone', 'Gọi điện'], ['clap', 'Vỗ tay'], ['dance', 'Nhảy']] as const;

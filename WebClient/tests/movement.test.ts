@@ -3,11 +3,13 @@ import { Collision, rayBox } from '../src/game/collision';
 import { Prediction, STEP } from '../src/game/prediction';
 import type { WorldMap } from '../src/world/types';
 
-const house = { x0: 10, z0: -5, x1: 20, z1: 5 }, map = { lots: [{ building: { footprint: house } }] } as unknown as WorldMap, speeds = [0, 1.5, 3.4, 5.8];
+const house = { x0: 10, z0: -5, x1: 20, z1: 5 }, map = { lots: [{ building: { footprint: house } }, { starter: true, building: { footprint: { x0: 100, z0: 0, x1: 109, z1: 8 } } }], lakes: [{ name: 'Hồ', x: 300, z: 0, rx: 60, rz: 20 }], limits: { x0: -36, z0: -400, x1: 2396, z1: 996 } } as unknown as WorldMap, speeds = [0, 1.5, 3.4, 5.8];
 test('a body cannot enter a building from any side and leaves by the nearest one', () => {
   const c = new Collision(map); for (let a = 0; a < 6.28; a += 0.1) { const [x, z] = c.resolve(15 + Math.cos(a) * 4.9, Math.sin(a) * 4.9); expect(x > house.x0 && x < house.x1 && z > house.z0 && z < house.z1).toBe(false); }
-  expect(c.resolve(10.1, 0)).toEqual([expect.closeTo(9.65), 0]); expect(c.resolve(-999, 5000)).toEqual([-36, 996]);
+  expect(c.resolve(10.1, 0)).toEqual([expect.closeTo(9.65), 0]); expect(c.resolve(-999, 5000)).toEqual([-36, 996]); expect(c.resolve(0, -999)[1]).toBe(-400);
 });
+test('an empty plot is open ground until its house stands', () => { const c = new Collision(map); expect(c.resolve(101, 4)).toEqual([101, 4]); c.add({ x0: 100, z0: 0, x1: 109, z1: 8 }); expect(c.resolve(101, 4)[0]).toBeCloseTo(99.65); });
+test('nobody walks on the lake', () => { const c = new Collision(map); for (let z = -17; z < 17; z += 1.3) { let x = 230; for (let k = 0; k < 400; k++) [x] = c.resolve(x + 0.3, z); expect(x).toBeLessThan(300); } });
 test('prediction needs no correction when the server applies the same inputs', () => {
   const c = new Collision(map), client = new Prediction(c, speeds), sent: { q: number; x: number; z: number; p: number }[] = []; client.place(0, 0); let sx = 0, sz = 0, applied = 0;
   for (let frame = 0; frame < 600; frame++) { client.update(1 / 60, { x: 0.8, z: 0.6 }, 3, i => sent.push(i)); if (frame % 6 === 5) { while (applied < sent.length - 3) { const i = sent[applied++], l = Math.hypot(i.x, i.z), s = speeds[i.p] * STEP / l; [sx, sz] = c.resolve(sx + i.x * s, sz + i.z * s); } if (applied) client.confirm(sent[applied - 1].q, sx, sz); } }

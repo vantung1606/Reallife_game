@@ -28,6 +28,10 @@ export function SignIn({ api, onDone }: { api: Api; onDone: () => void }) {
     <nav>{view !== 'login' && <button onClick={() => go('login')}>Đã có tài khoản</button>}{view !== 'register' && <button onClick={() => go('register')}>Tạo tài khoản mới</button>}{view === 'login' && <button onClick={() => go('forgot')}>Quên mật khẩu</button>}</nav>
   </main>;
 }
+/** The first thing a new player reads. */
+export function Welcome({ ready, onStart }: { ready: boolean; onStart: () => void }) {
+  return <main class="sign"><h1>REALM</h1><p class="city">Chào mừng đến thành phố NOVA</p><p>Bạn bắt đầu như mọi người ở đây: một mảnh đất nhỏ, một căn nhà đơn sơ và một ít tiền trong ví.</p><p>Đi làm, để dành, sửa nhà, kết bạn. Bạn sẽ sống thế nào là do bạn chọn.</p><button class="primary" disabled={!ready} onClick={onStart}>{ready ? 'Tạo nhân vật' : 'Đang dựng thành phố…'}</button></main>;
+}
 export function Choose({ list, max, onPick, onNew, onLogout, busy }: { list: CharacterSummary[]; max: number; busy: boolean; onPick: (c: CharacterSummary) => void; onNew: () => void; onLogout: () => void }) {
   return <main class="sign"><h1>REALM</h1><p class="city">Bạn là ai hôm nay?</p><ul class="people">{list.map(c => <li key={c.id}><button disabled={busy} onClick={() => onPick(c)}><b>{c.name}</b><span>{c.age} tuổi</span></button></li>)}</ul>{list.length < max && <button class="primary" disabled={busy} onClick={onNew}>Tạo nhân vật mới</button>}<nav><button onClick={onLogout}>Đăng xuất</button></nav></main>;
 }

@@ -6,12 +6,14 @@ export interface Parameter { key: string; category: string; min: number; max: nu
 export interface Outfit { id: string; name: string; isEquipped: boolean; items: string[] }
 export interface Parcel { parcelId: string; parcelCode: string; placeName: string | null; kind: string; address: string; position: { x: number; z: number }; areaM2: number; zoningCode: string; referencePrice: number; owner: { type: string; name: string | null; mine: boolean }; listing: { id?: string; listingId?: string; price: number } | null }
 export interface Work { level: number; xp: number; nextLevelXp: number | null; shiftsToday: number; maxShifts: number; mealPrice: number; taxBps: number; jobs: { code: string; title: string; wage: number; tasks: number; taskSeconds: number; energyCost: number }[] }
+export interface Home { parcelId: string; parcelCode: string; address: string; areaM2: number; referencePrice: number; setting: string; terrain: string; level: number; lightsOn: boolean; builtAt: string; gate: { x: number; z: number }; buildings: unknown[]; expansion: { maxFloors: number; maxCoveragePct: number; freeM2: number }; furniture: { id: string; code: string; name: string; referencePrice: number; parcelId: string | null }[] }
+export interface Bank { accountNumber: string; balance: number; status: string; entries: { id: number; kind: string; description: string; amount: number; balanceAfter: number; createdAt: string }[]; week: { income: number; spending: number } }
 export interface Wallet { balance: number; entries: { id: number; description: string; amount: number; balanceAfter: number; createdAt: string }[] }
 
 const MESSAGES: Record<string, string> = {
   invalid_login: 'Sai tên đăng nhập hoặc mật khẩu.', unauthorized: 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.', rate_limited: 'Bạn thao tác quá nhanh. Chờ một phút rồi thử lại.', account_locked: 'Tài khoản tạm khóa do nhập sai nhiều lần. Thử lại sau.', account_disabled: 'Tài khoản này không thể đăng nhập.',
   invalid_credentials: 'Sai tên đăng nhập hoặc mật khẩu.', self_trade: 'Bạn không thể tự mua đất của mình.', character_limit: 'Bạn đã có đủ số nhân vật.', already_listed: 'Thửa đất này đang được rao bán.', not_tradable: 'Thửa đất này không được mua bán.',
-  insufficient_funds: 'Bạn không đủ tiền.', price_changed: 'Giá vừa thay đổi. Hãy xem lại.', listing_closed: 'Lô đất này vừa được bán hoặc ngừng bán.', name_taken: 'Tên nhân vật này đã có người dùng.', account_exists: 'Tên đăng nhập hoặc email đã được dùng.', offline: 'Không kết nối được máy chủ.'
+  insufficient_funds: 'Bạn không đủ tiền.', price_changed: 'Giá vừa thay đổi. Hãy xem lại.', listing_closed: 'Lô đất này vừa được bán hoặc ngừng bán.', name_taken: 'Tên nhân vật này đã có người dùng.', starter_home: 'Đây là nhà khởi đầu của bạn nên không bán được.', self_transfer: 'Đây là tài khoản của chính bạn.', idempotency_mismatch: 'Giao dịch này đã được gửi với nội dung khác. Hãy thử lại.', account_frozen: 'Tài khoản ngân hàng đang bị khóa.', account_exists: 'Tên đăng nhập hoặc email đã được dùng.', offline: 'Không kết nối được máy chủ.'
 };
 const KEY = 'realm.session';
 
@@ -68,6 +70,10 @@ export class Api {
   async history(id: string) { return (await this.call<{ acquiredAt: string; releasedAt: string | null; ownerType: string; ownerName: string | null; certificateNumber: string; price: number | null }[]>('GET', `/parcels/${id}/history`)).data; }
   async buy(listing: string, characterId: string, expectedPrice: number, key: string) { await this.call('POST', `/listings/${listing}/purchase`, { characterId, expectedPrice }, { 'Idempotency-Key': key }); }
   async sell(parcel: string, characterId: string, price: number) { await this.call('POST', `/parcels/${parcel}/listings`, { characterId, price }); }
+  async home(id: string) { return (await this.call<Home | null>('GET', `/characters/${id}/home`)).data; }
+  async bank(id: string, before?: number) { return (await this.call<Bank>('GET', `/characters/${id}/bank${before ? `?before=${before}` : ''}`)).data; }
+  async moveMoney(id: string, way: 'deposit' | 'withdraw', amount: number, key: string) { return (await this.call<Bank>('POST', `/characters/${id}/bank/${way}`, { amount }, { 'Idempotency-Key': key })).data; }
+  async transfer(id: string, accountNumber: string, amount: number, note: string, key: string) { return (await this.call<{ to: string }>('POST', `/characters/${id}/bank/transfer`, { accountNumber, amount, note }, { 'Idempotency-Key': key })).data.to; }
   async work(id: string) { return (await this.call<Work>('GET', `/characters/${id}/work`)).data; }
   async ticket(characterId: string) { return (await this.call<{ ticket: string }>('POST', '/realtime/tickets', { characterId })).data.ticket; }
 }

@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Text.Json;
 using Dapper;
 using Npgsql;
 using Realm.Api.Common;
@@ -31,11 +33,19 @@ public static class WorldEndpoints
 
     public static void MapWorld(this RouteGroupBuilder api)
     {
-        api.MapGet("/world/map", (WorldMap map, HttpContext http) =>
+        // The map never changes while the server runs, so it is packed once.
+        var packed = new Lazy<byte[]>(() => Pack(((IEndpointRouteBuilder)api).ServiceProvider.GetRequiredService<WorldMap>()));
+        api.MapGet("/world/map", (HttpContext http) =>
         {
-            http.Response.Headers.CacheControl = "public, max-age=300";
-            return Reply.Ok(new { map.Wards, map.Roads, map.Lots, spawn = new { x = WorldMap.SpawnX, z = WorldMap.SpawnZ } });
+            http.Response.Headers.CacheControl = "public, max-age=300"; http.Response.Headers.Vary = "Accept-Encoding";
+            if (!http.Request.Headers.AcceptEncoding.ToString().Contains("gzip")) return Results.Stream(new GZipStream(new MemoryStream(packed.Value), CompressionMode.Decompress), "application/json");
+            http.Response.Headers.ContentEncoding = "gzip"; return Results.Bytes(packed.Value, "application/json");
         }).AllowAnonymous();
+        static byte[] Pack(WorldMap map)
+        {
+            var data = new Envelope(true, new { map.Wards, map.Roads, map.Lots, map.Lakes, limits = new { x0 = WorldMap.MinX, z0 = WorldMap.MinZ, x1 = WorldMap.MaxX, z1 = WorldMap.MaxZ }, spawn = new { x = WorldMap.SpawnX, z = WorldMap.SpawnZ } }, null);
+            using var bytes = new MemoryStream(); using (var gzip = new GZipStream(bytes, CompressionLevel.SmallestSize, true)) JsonSerializer.Serialize(gzip, data, JsonSerializerOptions.Web); return bytes.ToArray();
+        }
         api.MapGet("/addresses/search", async (string? q, string? owner, int? page, int? limit, NpgsqlDataSource source, HttpContext http) =>
         {
             var size = Math.Clamp(limit ?? 20, 1, MaxPageSize);

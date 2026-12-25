@@ -19,7 +19,7 @@ public sealed class FakeMailbox : IEmailSender
 
 public sealed record Player(HttpClient Http, string Username, string Email, string AccessToken, string RefreshToken);
 
-/// <summary>Real PostgreSQL and Redis. The schema of the separate realm_test database is rebuilt for each run.</summary>
+/// <summary>Real PostgreSQL and Redis. Each half of the suite rebuilds the schema of its own test database.</summary>
 public sealed class RealmFixture : IAsyncLifetime
 {
     public const string Password = "integration-Pass-9";
@@ -27,14 +27,17 @@ public sealed class RealmFixture : IAsyncLifetime
     public static readonly string AppConnection = Environment.GetEnvironmentVariable("Realm__Database")!;
     public static readonly string DatabaseDir = Environment.GetEnvironmentVariable("REALM_DATABASE_DIR") ?? "/database";
     public static readonly string MigrationsDir = Path.Combine(DatabaseDir, "Migrations"), SeedsDir = Path.Combine(DatabaseDir, "Seeds");
+    public string SeededGrant { get; private set; } = "";
     public FakeMailbox Mailbox { get; } = new();
     public WebApplicationFactory<Program> App { get; private set; } = null!;
 
     public async Task InitializeAsync()
     {
-        if (!OwnerConnection.Contains("Database=realm_test")) throw new InvalidOperationException("Tests must only run against realm_test.");
+        if (!OwnerConnection.Contains("Database=realm_test_")) throw new InvalidOperationException("Tests must only run against realm_test.");
         await ExecuteAsync(OwnerConnection, "DROP SCHEMA IF EXISTS realm CASCADE");
         await new MigrationRunner(OwnerConnection, _ => { }).RunAsync(MigrationsDir, SeedsDir);
+        // Most tests are about spending, so they start with more than the real, small amount.
+        SeededGrant = await ScalarAsync<string>("SELECT value #>> '{}' FROM system_configs WHERE key = 'newcomer_grant_cents'"); await ExecuteAsync(OwnerConnection + ";Search Path=realm,public", "UPDATE system_configs SET value = '500000' WHERE key = 'newcomer_grant_cents'");
         App = CreateApp(100_000);
     }
 

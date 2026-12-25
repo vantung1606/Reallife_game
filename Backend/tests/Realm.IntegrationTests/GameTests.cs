@@ -131,7 +131,7 @@ public class GameTests(RealmFixture realm)
         var seen = (await other.Http.GetAsync($"/api/v1/parcels/{parcel}").DataAsync()).GetProperty("owner");
         Assert.False(seen.GetProperty("mine").GetBoolean());
         Assert.Equal(System.Text.Json.JsonValueKind.Null, seen.GetProperty("name").ValueKind);
-        Assert.Equal(1, (await buyer.Http.GetAsync($"/api/v1/characters/{character}/parcels").DataAsync()).GetArrayLength());
+        Assert.Equal(2, (await buyer.Http.GetAsync($"/api/v1/characters/{character}/parcels").DataAsync()).GetArrayLength());   // the starter home and this one
         Assert.Equal(0, (await other.Http.GetAsync($"/api/v1/characters/{character}/parcels").DataAsync()).GetArrayLength());
     }
 

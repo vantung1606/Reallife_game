@@ -19,6 +19,10 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | GET | `/characters/{id}/wallet?before=` | số dư và 50 bút toán gần nhất |
 | GET | `/characters/{id}/work` | danh sách nghề, bậc nghề, số ca đã làm hôm nay |
 | GET | `/addresses/search?q=&owner=&page=&limit=` | không phân biệt dấu; `owner` chỉ tìm người cho phép công khai |
+| GET | `/characters/{id}/home` | nhà khởi đầu: lô đất, khu, cấp nhà, cổng, đồ đạc; `null` nếu chưa có |
+| GET | `/characters/{id}/bank?before=` | số tài khoản, số dư, thu chi 7 ngày, 50 giao dịch |
+| POST | `/characters/{id}/bank/deposit`, `/withdraw` | `{amount}` tính bằng xu, cần `Idempotency-Key` |
+| POST | `/characters/{id}/bank/transfer` | `{accountNumber, amount, note}`, cần `Idempotency-Key` |
 | GET | `/parcels/{id}`, `/parcels/{id}/history` | |
 | POST, DELETE | `/parcels/{id}/listings`, `/listings/{id}` | đăng bán, hủy đăng |
 | POST | `/listings/{id}/purchase` | bắt buộc header `Idempotency-Key`; `expectedPrice` chống đổi giá |

@@ -1,0 +1,66 @@
+import { useEffect, useState } from 'preact/hooks';
+import { savedQuality, type Game, type QualityName } from '../game/game';
+import { money, type Api, type CharacterDetail, type Home, type Parcel, type Wallet, type Work } from '../net/api';
+import { Bank } from './bank';
+import { SETTINGS, WORKPLACES } from './labels';
+import { CityMap, type Target } from './map';
+import { Owned } from './property';
+
+export type AppName = 'home' | 'bank' | 'work' | 'map' | 'property' | 'profile' | 'settings';
+/** Only apps that do something are on the phone. */
+const APPS: { id: AppName; name: string; color: string; icon: string }[] = [
+  { id: 'bank', name: 'Ngân hàng', color: '#2c6b4f', icon: 'M4 10 12 5l8 5M5 10h14M6.5 10v7M10 10v7M14 10v7M17.5 10v7M4 19h16' }, { id: 'work', name: 'Việc làm', color: '#b8432a', icon: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16M12 12v2' },
+  { id: 'map', name: 'Bản đồ', color: '#2f6f8f', icon: 'M9 5 4 7v12l5-2 6 2 5-2V5l-5 2zM9 5v12M15 7v12' }, { id: 'property', name: 'Nhà đất', color: '#c27c1c', icon: 'M4 11 12 4l8 7M6 10v9h12v-9M10 19v-5h4v5' },
+  { id: 'profile', name: 'Hồ sơ', color: '#5b4a78', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20c.6-4 3.6-6 7.5-6s6.900 2 7.500 6' }, { id: 'settings', name: 'Cài đặt', color: '#4b5b60', icon: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3M15 5v4M9 10v4M15 15v4' }
+];
+interface Props { game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; onLeave: () => void }
+
+export function Phone(p: Props) {
+  const { app, onApp } = p, here = APPS.find(a => a.id === app);
+  return <section class="phone" aria-label="Điện thoại"><div class="screen">
+    <div class="status"><time>{p.clock}</time><span>NOVA Mobile</span></div>
+    {here ? <header><button class="back" aria-label="Về màn hình chính" onClick={() => onApp('home')}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button><h2>{here.name}</h2></header> : null}
+    <div class={here ? 'page' : 'launcher'} key={app}>
+      {app === 'home' && APPS.map(a => <button key={a.id} class="app" onClick={() => onApp(a.id)}><svg viewBox="0 0 24 24" style={{ background: a.color }}><path d={a.icon} /></svg>{a.name}</button>)}
+      {app === 'bank' && <Bank api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} />}
+      {app === 'work' && <Jobs {...p} />}
+      {app === 'map' && <MapApp {...p} />}
+      {app === 'property' && <Property {...p} />}
+      {app === 'profile' && <Profile {...p} />}
+      {app === 'settings' && <Settings game={p.game} onLeave={p.onLeave} />}
+    </div>
+    <button class="bar" aria-label="Cất điện thoại" onClick={p.onClose} />
+  </div></section>;
+}
+
+function Jobs({ api, me, game, onGuide, onClose }: Props) {
+  const [work, setWork] = useState<Work | null>(null), [error, setError] = useState(''); useEffect(() => { api.work(me.character.id).then(setWork, e => setError(e.message)); }, []);
+  if (!work) return error ? <p class="error">{error}</p> : <p>Đang tải…</p>;
+  const go = (code: string, title: string) => { const { x, z } = game.player, near = game.map.lots.filter(l => l.building && WORKPLACES[code]?.(l)).map(l => { const f = l.building!.footprint, at = { x: (f.x0 + f.x1) / 2, z: l.building!.facing > 0 ? f.z1 + 1.5 : f.z0 - 1.5 }; return { at, d: Math.hypot(at.x - x, at.z - z) }; }).sort((a, b) => a.d - b.d)[0]; if (near) { onGuide({ label: title, position: near.at }); onClose(); } };
+  return <><p>Bậc nghề {work.level}{work.nextLevelXp !== null && `, ${work.xp}/${work.nextLevelXp} điểm để lên bậc`}. Hôm nay đã làm {work.shiftsToday}/{work.maxShifts} ca.</p><ul class="rows">{work.jobs.map(j => <li key={j.code}><span>{j.title}<small>{money(j.wage)} một ca, {j.tasks} việc, tốn {j.energyCost} thể lực</small></span><button onClick={() => go(j.code, j.title)}>Chỉ đường</button></li>)}</ul><small>Tới nơi, vào trong rồi bấm “Vào ca”.</small></>;
+}
+function MapApp({ game, api, target, onParcel, onGuide }: Props) {
+  return <><Search api={api} onPick={p => { onParcel(p.parcelId); onGuide({ label: p.placeName ?? p.address.split(',')[0], position: p.position }); }} /><CityMap game={game} target={target} onPick={onParcel} />{target && <button onClick={() => onGuide(null)}>Bỏ chỉ đường tới {target.label}</button>}</>;
+}
+export function HomeCard({ home }: { home: Home }) {
+  return <dl><dt>Địa chỉ</dt><dd>{home.address}</dd><dt>Khu</dt><dd>{SETTINGS[home.setting] ?? home.setting}</dd><dt>Địa hình</dt><dd>{home.terrain}</dd><dt>Diện tích đất</dt><dd>{home.areaM2.toLocaleString('vi-VN')} m²</dd><dt>Giá trị đất</dt><dd>{money(home.referencePrice)}</dd></dl>;
+}
+function Property({ api, me, home, onGuide, onParcel }: Props) {
+  const things = home ? [...home.furniture.reduce((m, f) => m.set(f.name, (m.get(f.name) ?? 0) + 1), new Map<string, number>())] : [];
+  return <>{home ? <><h3>Nhà của bạn</h3><HomeCard home={home} /><p>Nhà cấp {home.level}. Đất còn trống {Math.round(home.expansion.freeM2)} m², quy hoạch cho xây tối đa {home.expansion.maxFloors} tầng.</p><div class="row"><button class="primary" onClick={() => onGuide({ label: 'Nhà của bạn', position: home.gate })}>Chỉ đường về nhà</button><button onClick={() => onParcel(home.parcelId)}>Giấy tờ đất</button></div><h3>Đồ đạc trong nhà</h3><ul class="rows">{things.map(([name, n]) => <li key={name}><span>{name}</span><b>{n}</b></li>)}</ul></> : <p>Bạn chưa có nhà.</p>}<Owned api={api} id={me.character.id} onPick={p => onParcel(p.parcelId)} /></>;
+}
+function Profile({ api, me, wallet, home, onWardrobe }: Props) {
+  const id = me.character.id, [work, setWork] = useState<Work | null>(null), [bank, setBank] = useState<number | null>(null), [land, setLand] = useState<Parcel[]>([]); useEffect(() => { api.work(id).then(setWork, () => {}); api.bank(id).then(b => setBank(b.balance), () => {}); api.properties(id).then(setLand, () => {}); }, []);
+  const ground = land.reduce((s, l) => s + l.referencePrice, 0), things = home?.furniture.reduce((s, f) => s + f.referencePrice, 0) ?? 0, ready = wallet && bank !== null;
+  return <><h3 class="name">{me.character.name}</h3><p>{me.character.age} tuổi{work && `, bậc nghề ${work.level}`}</p><dl><dt>Tiền mặt</dt><dd>{wallet ? money(wallet.balance) : '…'}</dd><dt>Trong ngân hàng</dt><dd>{bank === null ? '…' : money(bank)}</dd><dt>Đất</dt><dd>{money(ground)}</dd><dt>Đồ đạc</dt><dd>{money(things)}</dd><dt>Tổng tài sản</dt><dd><b>{ready ? money(wallet.balance + bank + ground + things) : '…'}</b></dd></dl><small>Đất và đồ đạc tính theo giá tham khảo.</small><button onClick={onWardrobe}>Mở tủ quần áo</button></>;
+}
+function Search({ api, onPick }: { api: Api; onPick: (p: Parcel) => void }) {
+  const [query, setQuery] = useState(''), [page, setPage] = useState(1), [found, setFound] = useState<{ data: Parcel[]; total: number } | null>(null), [error, setError] = useState('');
+  useEffect(() => { if (query.trim().length < 2) { setFound(null); return; } let live = true; const t = setTimeout(() => api.search(query.trim(), page).then(r => { if (live) { setFound(r); setError(''); } }, e => live && setError(e.message)), 250); return () => { live = false; clearTimeout(t); }; }, [query, page]);
+  return <><input autofocus type="search" placeholder="Số nhà, tên đường, bệnh viện…" value={query} onInput={e => { setQuery(e.currentTarget.value); setPage(1); }} />{error && <p class="error">{error}</p>}{found && (found.data.length ? <><ul class="rows">{found.data.map(p => <li key={p.parcelId}><button onClick={() => onPick(p)}><span>{p.placeName ?? p.address.split(',').slice(0, 1)}<small>{p.address}</small></span>{p.listing && <b>{money(p.listing.price)}</b>}</button></li>)}</ul><div class="pages"><button disabled={page === 1} onClick={() => setPage(page - 1)}>Trước</button><span>{page} / {Math.ceil(found.total / 8)}</span><button disabled={page * 8 >= found.total} onClick={() => setPage(page + 1)}>Sau</button></div></> : <p>Không có địa chỉ nào khớp. Thử tên đường ngắn hơn.</p>)}</>;
+}
+
+function Settings({ game, onLeave }: { game: Game; onLeave: () => void }) {
+  const [quality, setQuality] = useState(savedQuality()), [volume, setVolume] = useState(game.sound.volume), [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t); }, []);
+  return <><div class="choice" role="radiogroup" aria-label="Chất lượng hình">{([['low', 'Nhẹ máy'], ['medium', 'Vừa'], ['high', 'Đẹp nhất']] as [QualityName, string][]).map(([k, n]) => <button role="radio" aria-checked={quality === k} onClick={() => { setQuality(k); localStorage.setItem('realm.quality', k); }}>{n}</button>)}</div>{quality !== savedQuality() || <p class="note">Chất lượng hình đổi sau khi tải lại trang. <button onClick={() => location.reload()}>Tải lại</button></p>}<label>Âm lượng<input type="range" min={0} max={1} step={0.05} value={volume} onInput={e => { const v = Number(e.currentTarget.value); setVolume(v); game.sound.volume = v; }} /></label><p>{game.fps} khung hình/giây</p><button onClick={onLeave}>Về màn hình chọn nhân vật</button></>;
+}

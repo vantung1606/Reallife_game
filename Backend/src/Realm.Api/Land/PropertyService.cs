@@ -28,6 +28,7 @@ public sealed class PropertyService(NpgsqlDataSource source)
             SELECT o.id FROM parcel_ownership o JOIN land_parcels p ON p.id = o.parcel_id JOIN zoning_rules z ON z.code = p.zoning_code
             WHERE o.parcel_id = @parcelId AND o.character_id = @CharacterId AND o.released_at IS NULL AND p.status = 'active' AND z.is_tradable FOR UPDATE OF o
             """, new { parcelId, request.CharacterId }) ?? throw new AppException(403, "not_owner", "This character cannot sell this parcel.");
+        if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM starter_grants WHERE parcel_id = @parcelId)", new { parcelId })) throw AppException.Conflict("starter_home", "The plot the city gave you to start with cannot be sold.");
         Guid id;
         try { id = await db.ExecuteScalarAsync<Guid>("INSERT INTO property_listings(parcel_id, ownership_id, price) VALUES (@parcelId, @ownership, @Price) RETURNING id", new { parcelId, ownership, request.Price }); }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation) { throw AppException.Conflict("already_listed", "This parcel is already for sale."); }

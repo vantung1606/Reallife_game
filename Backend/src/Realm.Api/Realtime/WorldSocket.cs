@@ -4,6 +4,7 @@ using System.Text.Json;
 using Dapper;
 using Npgsql;
 using Realm.Api.Common;
+using Realm.Api.Homes;
 using Realm.Api.World;
 
 namespace Realm.Api.Realtime;
@@ -13,7 +14,7 @@ public static class WorldSocket
     private const int MaxMessage = 1024, MaxMessagesPerSecond = 60;
     private sealed record PlayerRow { public Guid UserId { get; init; } public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Items { get; init; } = []; public double? LastX { get; init; } public double? LastZ { get; init; } public decimal Energy { get; init; } }
 
-    public static void MapWorldSocket(this WebApplication app) => app.Map("/ws", async (HttpContext http, string? ticket, IEphemeralStore store, NpgsqlDataSource source, WorldServer world, WorldMap map, ILogger<WorldServer> logger) =>
+    public static void MapWorldSocket(this WebApplication app) => app.Map("/ws", async (HttpContext http, string? ticket, IEphemeralStore store, NpgsqlDataSource source, WorldServer world, WorldMap map, HomeService homes, ILogger<WorldServer> logger) =>
     {
         if (!http.WebSockets.IsWebSocketRequest) throw AppException.Invalid("This address accepts WebSocket connections only.");
         // Browsers always send Origin; refusing other sites stops them from using a visitor's connection.
@@ -28,7 +29,9 @@ public static class WorldSocket
                 FROM characters c JOIN character_appearances a ON a.character_id = c.id JOIN users u ON u.id = c.user_id WHERE c.id = @id AND c.deleted_at IS NULL AND u.status = 'active'
                 """, new { id = Guid.Parse(characterId) }) ?? throw AppException.NotFound("Character");
         using var socket = await http.WebSockets.AcceptWebSocketAsync();
-        var (x, z) = map.Resolve(row.LastX ?? WorldMap.SpawnX, row.LastZ ?? WorldMap.SpawnZ);
+        // The first day begins in front of one's own house.
+        var arrival = (X: WorldMap.SpawnX, Z: WorldMap.SpawnZ); if (row.LastX is null && await homes.LotAsync(row.UserId) is { } own) arrival = HomeService.Gate(own);
+        var (x, z) = map.Resolve(row.LastX ?? arrival.X, row.LastZ ?? arrival.Z);
         var actor = world.NewActor(row.Name, new(row.Gender, JsonDocument.Parse(row.Appearance).RootElement, row.Items), x, z);
         var client = new Client(actor, row.UserId, Guid.Parse(characterId), socket) { Energy = (double)row.Energy };
         if (!world.Join(client)) { await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "full", CancellationToken.None); return; }

@@ -6,8 +6,10 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using Realm.Api.Auth;
+using Realm.Api.Bank;
 using Realm.Api.Characters;
 using Realm.Api.Common;
+using Realm.Api.Homes;
 using Realm.Api.Jobs;
 using Realm.Api.Land;
 using Realm.Api.Realtime;
@@ -25,10 +27,11 @@ builder.Services.AddSingleton(TimeProvider.System);
 if (settings.Redis is { Length: > 0 } redisAddress) builder.Services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisAddress)).AddSingleton<IEphemeralStore, RedisStore>();
 else builder.Services.AddSingleton<IEphemeralStore, MemoryStore>();
 builder.Services.AddSingleton(services => WorldMap.LoadAsync(services.GetRequiredService<NpgsqlDataSource>()).GetAwaiter().GetResult());   // once, at startup
+builder.Services.AddSingleton(services => HomeRegistry.LoadAsync(services.GetRequiredService<NpgsqlDataSource>(), services.GetRequiredService<WorldMap>()).GetAwaiter().GetResult());
 builder.Services.AddSingleton<WorldServer>().AddHostedService(services => services.GetRequiredService<WorldServer>());
 builder.Services.AddSingleton<RateLimiter>();
 if (settings.MailDirectory is { Length: > 0 }) builder.Services.AddSingleton<IEmailSender, FileEmailSender>(); else builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
-builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<Activities>().AddSingleton<Conversations>();
+builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<BankService>().AddSingleton<Activities>().AddSingleton<Conversations>();
 builder.Services.AddExceptionHandler<ErrorHandler>().AddProblemDetails();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -91,6 +94,8 @@ api.MapAuth();
 api.MapCharacters();
 api.MapWorld();
 api.MapJobs();
+api.MapHomes();
+api.MapBank();
 // Development only: room layouts for the drawing preview page.
 if (app.Environment.IsDevelopment()) api.MapGet("/world/interiors/{code}", (string code, WorldMap map) => map.Lots.FirstOrDefault(l => l.Code == code && l.Building is not null) is { } lot ? Reply.Ok(InteriorPlan.For(lot).View()) : throw AppException.NotFound("Building")).AllowAnonymous();
 api.MapProperty();

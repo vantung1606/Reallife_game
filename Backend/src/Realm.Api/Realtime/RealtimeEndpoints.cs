@@ -4,6 +4,7 @@ using Dapper;
 using Npgsql;
 using Realm.Api.Characters;
 using Realm.Api.Common;
+using Realm.Api.Homes;
 
 namespace Realm.Api.Realtime;
 
@@ -17,10 +18,10 @@ public static class RealtimeEndpoints
 
     public static void MapRealtime(this WebApplication app, RouteGroupBuilder api)
     {
-        api.MapPost("/realtime/tickets", async (TicketRequest r, NpgsqlDataSource source, IEphemeralStore store, HttpContext h) =>
+        api.MapPost("/realtime/tickets", async (TicketRequest r, NpgsqlDataSource source, HomeService homes, IEphemeralStore store, HttpContext h) =>
         {
-            await using var db = await source.OpenConnectionAsync();
-            await CharacterService.EnsureOwnedAsync(db, h.User.UserId(), r.CharacterId);
+            await using (var db = await source.OpenConnectionAsync()) await CharacterService.EnsureOwnedAsync(db, h.User.UserId(), r.CharacterId);
+            await homes.EnsureAsync(h.User.UserId(), r.CharacterId);
             var ticket = Secrets.NewToken();
             await store.SetAsync(Key(ticket), r.CharacterId.ToString(), TicketLifetime);
             return Reply.Created(new { ticket, expiresInSeconds = (int)TicketLifetime.TotalSeconds });

@@ -13,7 +13,12 @@ public sealed class WorldTests(RealmFixture realm)
 {
     private async Task<string> TicketAsync(Player p, Guid character) => (await p.Http.PostAsJsonAsync("/api/v1/realtime/tickets", new { characterId = character }).DataAsync(201)).GetProperty("ticket").GetString()!;
     private Task<WebSocket> ConnectAsync(string ticket) => realm.App.Server.CreateWebSocketClient().ConnectAsync(new($"ws://localhost/ws?ticket={ticket}"), CancellationToken.None);
-    private async Task<WebSocket> EnterAsync() { var p = await realm.RegisterAsync(); return await ConnectAsync(await TicketAsync(p, await RealmFixture.CreateCharacterAsync(p))); }
+    private async Task<WebSocket> EnterAsync() 
+    {
+        // Everybody starts at their own house, so people who should meet are placed on the main square.
+        var p = await realm.RegisterAsync(); var c = await RealmFixture.CreateCharacterAsync(p); await RealmFixture.ExecuteAsync(RealmFixture.OwnerConnection + ";Search Path=realm,public", FormattableString.Invariant($"UPDATE characters SET last_x = {WorldMap.SpawnX}, last_z = {WorldMap.SpawnZ} WHERE id = '{c}'"));
+        return await ConnectAsync(await TicketAsync(p, c));
+    }
     private static Task SendAsync(WebSocket s, object m) => s.SendAsync(JsonSerializer.SerializeToUtf8Bytes(m), WebSocketMessageType.Text, true, CancellationToken.None);
 
     private static async Task<JsonElement> UntilAsync(WebSocket s, Func<JsonElement, bool> match)
@@ -35,7 +40,7 @@ public sealed class WorldTests(RealmFixture realm)
     public async Task Map_contains_every_parcel_and_buildings_stay_inside_their_lots()
     {
         var map = await realm.App.CreateClient().GetAsync("/api/v1/world/map").DataAsync();
-        Assert.Equal(320, map.GetProperty("lots").GetArrayLength());
+        Assert.Equal(await RealmFixture.ScalarAsync<long>("SELECT count(*) FROM land_parcels"), map.GetProperty("lots").GetArrayLength());
         var world = realm.App.Services.GetRequiredService<WorldMap>();
         Assert.All(world.Lots.Where(l => l.Building is not null), l =>
         {
@@ -50,12 +55,18 @@ public sealed class WorldTests(RealmFixture realm)
     public void Nobody_can_stand_inside_a_building_or_leave_the_city()
     {
         var world = realm.App.Services.GetRequiredService<WorldMap>();
-        foreach (var b in world.Lots.Where(l => l.Building is not null).Select(l => l.Building!.Footprint))
+        foreach (var b in world.Lots.Where(l => l.Building is not null && !l.Starter).Select(l => l.Building!.Footprint))
         {
             var (x, z) = world.Resolve(b.X0 + 0.2, (b.Z0 + b.Z1) / 2);
             Assert.False(x > b.X0 && x < b.X1 && z > b.Z0 && z < b.Z1);
         }
         Assert.Equal((WorldMap.MinX, WorldMap.MaxZ), world.Resolve(-9999, 9999));
+        // Nor walk on water.
+        foreach (var lake in world.Lakes) for (var z = lake.Z - lake.Rz - 3; z < lake.Z + lake.Rz + 3; z += 0.7)
+        {
+            var x = lake.X - lake.Rx - 5; for (var k = 0; k < 400; k++) (x, _) = world.Resolve(x + 0.3, z);
+            if (Math.Abs(z - lake.Z) < lake.Rz - 2) Assert.True(x < lake.X, $"{z}");
+        }
     }
 
     [Fact]

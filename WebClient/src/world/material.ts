@@ -75,7 +75,7 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
       }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = layer < 14 ? max(clamp(packed4.b, 0.25, 1.0), layer == 3 ? 1.0 : layer == 0 ? 0.6 : 0.0) : layer == 14 ? 0.6 : layer == 16 ? 0.38 : layer == 23 ? 0.24 : layer == 24 ? 0.08 : mix(0.8, 0.05, glassy);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = layer == 16 ? 0.55 : layer == 23 ? 0.18 : layer == 24 ? 0.35 : 0.45 * glassy;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow * (layer == 20 ? max(night, indoors * 0.55) : night) + (layer == 21 ? diffuseColor.rgb * 0.9 : vec3(0.0));')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow * (layer == 20 ? (indoors > 0.0 ? roomLamp * max(night, 0.55) : night) : night) + (layer == 21 ? diffuseColor.rgb * 0.9 : vec3(0.0));')
       .replace('#include <normal_fragment_maps>', `if (layer < 14) {
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), q1p = cross(q1, normal), q0p = cross(normal, q0);
         vec3 T = q1p * dx.x + q0p * dy.x, B = q1p * dx.y + q0p * dy.y; float det = max(dot(T, T), dot(B, B)), k = det == 0.0 ? 0.0 : inversesqrt(det);

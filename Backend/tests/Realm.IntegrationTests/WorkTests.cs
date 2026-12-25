@@ -77,6 +77,7 @@ public sealed partial class WorkTests(RealmFixture realm)
             }
         }
         public async Task EnterAsync(Lot lot) { await SendAsync(new { t = "u" }); var m = await UntilAsync("room"); Assert.Equal(JsonValueKind.Object, m.GetProperty("room").ValueKind); Room = InteriorPlan.For(lot); _ = map; }
+        public void Continue(int from) => seq = from;
         public async Task CloseAsync() { await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None); }
         public void Dispose() => socket.Dispose();
     }

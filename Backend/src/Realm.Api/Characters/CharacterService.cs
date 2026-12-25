@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dapper;
 using Npgsql;
 using Realm.Api.Common;
+using Realm.Api.Homes;
 using Realm.Domain;
 
 namespace Realm.Api.Characters;
@@ -12,7 +13,7 @@ public sealed record OutfitRequest(string? Name, string[]? Items, bool Equip);
 public sealed record CharacterSummary { public Guid Id { get; init; } public string Name { get; init; } = ""; public int Age { get; init; } public string DisplayGender { get; init; } = ""; public DateTime CreatedAt { get; init; } }
 public sealed record StatValue { public string Key { get; init; } = ""; public string Category { get; init; } = ""; public string Name { get; init; } = ""; public string Unit { get; init; } = ""; public decimal Value { get; init; } public decimal Min { get; init; } public decimal? Max { get; init; } }
 
-public sealed class CharacterService(NpgsqlDataSource source)
+public sealed class CharacterService(NpgsqlDataSource source, HomeService homes)
 {
     private sealed record LimitRow { public string Key { get; init; } = ""; public decimal Min { get; init; } public decimal Max { get; init; } public decimal Default { get; init; } }
     private sealed record OutfitRow { public Guid Id { get; init; } public string Name { get; init; } = ""; public bool IsEquipped { get; init; } public string[] Items { get; init; } = []; }
@@ -58,8 +59,11 @@ public sealed class CharacterService(NpgsqlDataSource source)
             INSERT INTO wallets(character_id, ledger_account_id) SELECT @id, id FROM a;
             """, new { id, appearance });
         await GrantStartingMoneyAsync(db, userId, id);
+        await HomeService.OpenBankAccountAsync(db, id);
+        var home = await homes.GrantAsync(db, userId, id);
         await Audit.WriteAsync(db, userId, "character.create", "character", id.ToString(), ip);
         await tx.CommitAsync();
+        homes.Announce(home);
         return id;
     }
 
@@ -68,7 +72,7 @@ public sealed class CharacterService(NpgsqlDataSource source)
         WITH t AS (INSERT INTO ledger_transactions(kind, idempotency_scope, idempotency_key, actor_user_id, description)
                    VALUES ('starting_grant', 'starting_grant', @userId::text, @userId, 'Tiền khởi đầu')
                    ON CONFLICT (idempotency_scope, idempotency_key) DO NOTHING RETURNING id),
-             c AS (SELECT (value #>> '{}')::bigint AS amount FROM system_configs WHERE key = 'starting_grant_cents')
+             c AS (SELECT (value #>> '{}')::bigint AS amount FROM system_configs WHERE key = 'newcomer_grant_cents')
         INSERT INTO ledger_entries(transaction_id, account_id, amount, balance_after)
         SELECT t.id, a.id, CASE WHEN a.code = 'ISSUANCE' THEN -c.amount ELSE c.amount END, 0
         FROM t, c, ledger_accounts a WHERE a.code = 'ISSUANCE' OR a.id = (SELECT ledger_account_id FROM wallets WHERE character_id = @characterId)

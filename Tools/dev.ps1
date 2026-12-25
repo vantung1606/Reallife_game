@@ -40,6 +40,16 @@ function Initialize-Database($s) {
   try { Invoke-Checked (Join-Path $pg 'psql.exe') @('-q', '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1', '-p', $pgPort, '-U', 'postgres', '-v', "owner_pw=$($s.REALM_OWNER_PASSWORD)", '-v', "app_pw=$($s.REALM_APP_PASSWORD)", '-f', (Join-Path $root 'Database\Setup\roles.sql')) }
   finally { $env:PGPASSWORD = $null }
 }
+# The integration tests run in two halves at the same time, each with a database of its own.
+function Initialize-TestDatabases($s) {
+  $env:PGPASSWORD = $s.POSTGRES_PASSWORD; $psql = Join-Path $pg 'psql.exe'; $login = @('-q', '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1', '-p', $pgPort, '-U', 'postgres')
+  try {
+    foreach ($name in 'realm_test_1', 'realm_test_2') {
+      if ((& $psql @login -tAc "SELECT 1 FROM pg_database WHERE datname = '$name'") -eq '1') { continue }
+      foreach ($sql in "CREATE DATABASE $name OWNER realm_owner", "REVOKE CONNECT ON DATABASE $name FROM PUBLIC", "GRANT CONNECT ON DATABASE $name TO realm_app") { Invoke-Checked $psql ($login + @('-c', $sql)) }
+    }
+  } finally { $env:PGPASSWORD = $null }
+}
 function Update-Database($s) {
   Start-Database
   $env:REALM_OWNER_CONNECTION = Get-Connection 'realm_owner' $s.REALM_OWNER_PASSWORD 'realm' 4
@@ -83,11 +93,17 @@ switch ($Command) {
   'status'  { "database: $(Test-Port $pgPort)"; "api: $(Test-Port $apiPort)" }
   'test'    {
     Start-Database
-    $env:TEST_OWNER_CONNECTION = Get-Connection 'realm_owner' $s.REALM_OWNER_PASSWORD 'realm_test' 10; Set-ApiEnvironment $s 'realm_test'; $env:REALM_DATABASE_DIR = Join-Path $root 'Database'
-    # Both suites are already built; they run at the same time and share nothing.
-    $runs = 'UnitTests','IntegrationTests' | ForEach-Object { Start-Process $dotnet -ArgumentList "test `"$root\Backend\tests\Realm.$_`" -c Release --no-build" -NoNewWindow -PassThru -RedirectStandardOutput "$logs\$_.log" }
+    Initialize-TestDatabases $s; $env:REALM_DATABASE_DIR = Join-Path $root 'Database'
+    # The suites are already built; the three parts run at the same time and share nothing.
+    $parts = @(@('UnitTests', 'UnitTests', ''), @('IntegrationTests-1', 'IntegrationTests', 'FullyQualifiedName~WorkTests'), @('IntegrationTests-2', 'IntegrationTests', 'FullyQualifiedName!~WorkTests'))
+    $runs = foreach ($part in $parts) {
+      $database = "realm_test_$(if ($part[0].EndsWith('-2')) { 2 } else { 1 })"
+      $env:TEST_OWNER_CONNECTION = Get-Connection 'realm_owner' $s.REALM_OWNER_PASSWORD $database 10; Set-ApiEnvironment $s $database
+      $filter = if ($part[2]) { " --filter `"$($part[2])`"" } else { '' }
+      Start-Process $dotnet -ArgumentList "test `"$root\Backend\tests\Realm.$($part[1])`" -c Release --no-build$filter" -NoNewWindow -PassThru -RedirectStandardOutput "$logs\$($part[0]).log"
+    }
     foreach ($r in $runs) { $null = $r.Handle; $r.WaitForExit() }
-    Get-Content "$logs\UnitTests.log", "$logs\IntegrationTests.log" | Select-Object -Last 400
+    Get-Content "$logs\UnitTests.log", "$logs\IntegrationTests-1.log", "$logs\IntegrationTests-2.log" | Select-Object -Last 400
     if ($runs | Where-Object { $_.ExitCode -ne 0 }) { throw 'Tests failed.' }
   }
   'backup'  {

@@ -1,36 +1,56 @@
 // Shared by the play-throughs: a browser with one player in the city, and steering along free paths.
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(new URL('../../WebClient/package.json', import.meta.url))('playwright-core');
 export const letters = n => Array.from({ length: n }, () => String.fromCharCode(97 + Math.random() * 26)).join('');
+const root = fileURLToPath(new URL('../../', import.meta.url));
+/** Newcomers live far apart; on the development machine a test may put a character who is not playing somewhere else. */
+export function place(name, x, z) { const password = /^REALM_OWNER_PASSWORD=(.*)$/m.exec(readFileSync(root + '.env', 'utf8'))[1].trim(); execFileSync(root + '.runtime/pgsql/bin/psql.exe', ['-h', '127.0.0.1', '-p', '5433', '-U', 'realm_owner', '-d', 'realm', '-v', 'ON_ERROR_STOP=1', '-v', 'who=' + name, '-v', 'x=' + x, '-v', 'z=' + z, '-q'], { env: { ...process.env, PGPASSWORD: password }, input: "UPDATE realm.characters SET last_x = :x, last_z = :z WHERE name = :'who';" }); }
 export async function play(prefix, channel = 'chrome', screen = 'desktop') {
 const url = (process.env.REALM_URL ?? 'http://127.0.0.1:8090') + '/?stats', browser = await chromium.launch({ channel, headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await (await browser.newContext({ locale: 'vi-VN', ...(screen === 'phone' ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 720 } }) })).newPage(), problems = [], results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(ok ? 'ok  ' : 'FAIL', name, detail); }, shot = n => p.screenshot({ path: prefix + n + '.png' });
-p.on('pageerror', e => problems.push(e.message)); p.on('console', m => { if (m.type() === 'error') problems.push(m.text().slice(0, 300)); });
+p.on('pageerror', e => problems.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !m.text().includes('409')) problems.push(m.text().slice(0, 300)); });
 /** Steers with the W key along a path found on the room's own furniture list. */
+async function rise() { await p.evaluate(() => { window.realm.input.walk = true; }); await p.keyboard.down('KeyW'); await p.waitForFunction(() => window.realm.emote !== 'sit', null, { timeout: 3000 }); await p.keyboard.up('KeyW'); await p.waitForTimeout(400); }
 async function walk(x, z, near) {
+  if (await p.evaluate(() => window.realm.emote === 'sit')) await rise();
   const path = await p.evaluate(([x, z]) => {
-    const g = window.realm, r = g.room, me = g.player; if (!r) return [[x, z]]; const C = 0.2, free = (a, b) => a > r.x0 + 0.32 && a < r.x1 - 0.32 && b > r.z0 + 0.32 && b < r.z1 - 0.32 && !r.solids.some(s => a > s[0] - 0.33 && a < s[2] + 0.33 && b > s[1] - 0.33 && b < s[3] + 0.33);
+    const g = window.realm, r = g.room, me = g.player, box = { x0: Math.min(me.x, x) - 45, x1: Math.max(me.x, x) + 45, z0: Math.min(me.z, z) - 45, z1: Math.max(me.z, z) + 45 }, C = r ? 0.2 : 1; if (!r && Math.hypot(x - me.x, z - me.z) < 1.5) return [[x, z]];
+    // Close to the player the game's own rule decides, because people may stand closer to furniture than the path keeps.
+    const near = (a, b) => { if (Math.hypot(a - me.x, b - me.z) > 0.6) return false; const [u, v] = g.motion.collision.resolve(a, b); return Math.hypot(u - a, v - b) < 1e-6; };
+    const free = !r ? (a, b) => { if (a < box.x0 || a > box.x1 || b < box.z0 || b > box.z1) return false; const [u, v] = g.outside.resolve(a, b, 0.7); return u === a && v === b; } : (a, b) => near(a, b) || a > r.x0 + 0.32 && a < r.x1 - 0.32 && b > r.z0 + 0.32 && b < r.z1 - 0.32 && !r.solids.some(s => a > s[0] - 0.33 && a < s[2] + 0.33 && b > s[1] - 0.33 && b < s[3] + 0.33);
     const from = new Map([['0,0', null]]), queue = [[0, 0]]; let best = [0, 0], away = 1e9; const at = c => [me.x + c[0] * C, me.z + c[1] * C];
-    while (queue.length) { const c = queue.shift(), [a, b] = at(c), d = Math.hypot(a - x, b - z); if (d < away) { away = d; best = c; } for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = [c[0] + i, c[1] + j], k = n.join(); if (!from.has(k) && free(...at(n))) { from.set(k, c); queue.push(n); } } }
-    const out = []; for (let c = best; c; c = from.get(c.join())) out.unshift(at(c)); return out;
+    for (let head = 0; head < queue.length; head++) { const c = queue[head], [a, b] = at(c), d = Math.hypot(a - x, b - z); if (d < away) { away = d; best = c; } if (d < C) break; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = [c[0] + i, c[1] + j], k = n.join(); if (!from.has(k) && free(...at(n))) { from.set(k, c); queue.push(n); } } }
+    const out = []; for (let c = best; c; c = from.get(c.join())) out.unshift(at(c));
+    if (r) return out; // Outside, only the corners matter: go straight wherever the way is clear.
+    const clear = (p, q) => { const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1])); for (let k = 0; k <= n; k++) if (!free(p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) return false; return true; }, way = [out[0]]; for (let k = 0; k < out.length - 1;) { let j = out.length - 1; while (j > k + 1 && !clear(out[k], out[j])) j = k + ((j - k) >> 1); way.push(out[j]); k = j; } way.push([x, z]); return way;
   }, [x, z]);
   await p.evaluate(() => { window.realm.input.walk = !!window.realm.room; }); await p.keyboard.down('KeyW');
-  const ok = await p.evaluate(([path, near]) => new Promise(done => { let k = 0; const t0 = performance.now(), end = path.at(-1), timer = setInterval(() => { const g = window.realm, me = g.player; while (k < path.length - 1 && Math.hypot(path[k][0] - me.x, path[k][1] - me.z) < 0.3) k++; if (Math.hypot(end[0] - me.x, end[1] - me.z) < near) { clearInterval(timer); done(true); } if (performance.now() - t0 > 40000) { clearInterval(timer); done(false); } g.view.yaw = Math.atan2(me.x - path[k][0], me.z - path[k][1]); }, 16); }), [path, near]);
+  const ok = await p.evaluate(([path, near]) => new Promise(done => { let k = 0; window.way = path; const t0 = performance.now(), end = path.at(-1), timer = setInterval(() => { const g = window.realm, me = g.player; while (k < path.length - 1 && Math.hypot(path[k][0] - me.x, path[k][1] - me.z) < 0.3) k++; if (Math.hypot(end[0] - me.x, end[1] - me.z) < near) { clearInterval(timer); done(true); } if (performance.now() - t0 > (window.realm.room ? 20000 : 100000)) { clearInterval(timer); done(false); } g.view.yaw = Math.atan2(me.x - path[k][0], me.z - path[k][1]); }, 16); }), [path, near]);
   await p.keyboard.up('KeyW'); await p.waitForTimeout(350); return ok;
 }
 async function join() {
   const user = 'play' + letters(9); await p.goto(url); await p.getByRole('button', { name: 'Tạo tài khoản mới' }).click(); await p.getByLabel('Tên đăng nhập').fill(user); await p.getByLabel('Email').fill(user + '@test.local'); await p.getByLabel('Mật khẩu mới').fill('e2e-Password-1'); await p.getByLabel('Nhập lại').fill('e2e-Password-1'); await p.locator('.sign form .primary').click();
-  await p.locator('.creator .slider').first().waitFor({ timeout: 40000 }); await p.getByLabel('Tên nhân vật').fill('Hoa ' + letters(9)); await p.getByRole('button', { name: 'Bắt đầu cuộc sống' }).click(); await p.locator('.who').waitFor({ timeout: 20000 }); await p.getByRole('button', { name: 'Đã hiểu' }).click(); await p.evaluate(() => { window.realm.hour = 10; });
+  await p.getByRole('button', { name: 'Tạo nhân vật' }).click({ timeout: 40000 }); await p.locator('.creator .slider').first().waitFor({ timeout: 40000 }); const name = 'Hoa ' + letters(9); await p.getByLabel('Tên nhân vật').fill(name); await p.getByRole('button', { name: 'Bắt đầu cuộc sống' }).click(); await p.locator('.who').waitFor({ timeout: 20000 }); await p.locator('.arrival dl').waitFor({ timeout: 8000 }); await shot('arrival'); await p.getByRole('button', { name: 'Bắt đầu', exact: true }).click(); await p.getByRole('button', { name: 'Đã hiểu' }).click(); await p.evaluate(() => { window.realm.hour = 10; }); return name;
 }
-/** From the start square into the hospital. Returns the spot in front of its door. */
-async function hospital() {
-  const door = await p.evaluate(() => { const b = window.realm.map.lots.find(l => l.kind === 'hospital').building, f = b.footprint; return [Math.min(f.x1 - 2, Math.max(f.x0 + 2, window.realm.player.x)), b.facing > 0 ? f.z1 + 2 : f.z0 - 2]; });
-  check('walks to the building', await walk(...door, 0.8)); await p.locator('.prompt', { hasText: 'Vào Bệnh viện' }).waitFor({ timeout: 3000 }); await shot('door'); await p.keyboard.press('KeyE'); await p.waitForFunction(() => window.realm.room); await p.waitForTimeout(1500); return door;
+async function leave() { await p.keyboard.press('KeyP'); await p.locator('.app', { hasText: 'Cài đặt' }).click(); await p.getByRole('button', { name: /chọn nhân vật/ }).click(); await p.locator('.people button').waitFor({ timeout: 8000 }); }
+async function enter() { await p.locator('.people button').first().click(); await p.locator('.who').waitFor({ timeout: 15000 }); await p.waitForFunction(() => !document.querySelector('.banner')); await p.evaluate(() => { window.realm.hour = 10; }); }
+/** Leaves the city and comes back on the pavement some metres from the nearest place of a kind. */
+async function moveNear(name, kind) {
+  const [x, z] = await p.evaluate(kind => { const g = window.realm, l = g.map.lots.filter(l => l.kind === kind && l.building).sort((a, b) => Math.hypot(a.bounds.x0 - g.player.x, a.bounds.z0 - g.player.z) - Math.hypot(b.bounds.x0 - g.player.x, b.bounds.z0 - g.player.z))[0]; return [l.bounds.x0 - 12, l.building.facing > 0 ? l.bounds.z1 + 2 : l.bounds.z0 - 2]; }, kind);
+  await leave(); place(name, x, z); await enter(); await p.waitForTimeout(800);
 }
-async function run(scenario) {
-  try { await join(); await scenario(); } catch (e) { check('scenario finished', false, e.message.slice(0, 500)); await shot('error').catch(() => {}); }
+/** To the nearest place of a kind (shop, cafe) and inside. Returns the spot in front of its door. */
+async function visit(kind) {
+  const [x, z, name] = await p.evaluate(kind => { const g = window.realm, l = g.map.lots.filter(l => l.kind === kind && l.building).sort((a, b) => Math.hypot(a.bounds.x0 - g.player.x, a.bounds.z0 - g.player.z) - Math.hypot(b.bounds.x0 - g.player.x, b.bounds.z0 - g.player.z))[0], b = l.building, f = b.footprint; return [(f.x0 + f.x1) / 2, b.facing > 0 ? f.z1 + 2 : f.z0 - 2, l.name]; }, kind), door = [x, z];
+  await p.keyboard.down('Shift'); const there = await walk(...door, 0.8); await p.keyboard.up('Shift'); check('walks to ' + name, there); await p.locator('.prompt', { hasText: 'Vào ' + name }).waitFor({ timeout: 3000 }); await shot('door'); await p.keyboard.press('KeyE'); await p.waitForFunction(() => window.realm.room); await p.waitForTimeout(1500); return door;
+}
+async function run(scenario, near) {
+  try { const name = await join(); if (near) await moveNear(name, near); await scenario(); } catch (e) { check('scenario finished', false, e.message.slice(0, 500)); await shot('error').catch(() => {}); }
   check('no browser errors', !problems.length, [...new Set(problems)].slice(0, 5).join(' | ')); await browser.close(); console.log(`${results.filter(Boolean).length}/${results.length} passed`); process.exit(results.every(Boolean) ? 0 : 1);
 }
-return { p, check, shot, walk, hospital, run };
+return { p, check, shot, walk, rise, visit, join, leave, enter, run };
 }

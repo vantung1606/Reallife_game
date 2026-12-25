@@ -9,9 +9,9 @@ public sealed class TrafficTests
     /// <summary>The road layout of NOVA CITY.</summary>
     private static List<TrafficRoad> City()
     {
-        var roads = new List<TrafficRoad>(); double[] rows = [115, 345, 615, 845];
-        foreach (var z in rows) for (var c = 0; c < 4; c++) roads.Add(new(c * 600 - 40, z, c * 600 + 600, z, z < 400 && c < 2 ? 24 : 14));
-        roads.AddRange(Columns.Select(x => new TrafficRoad(x, -36, x, 996, 16))); return roads;
+        var roads = new List<TrafficRoad>(); double[] rows = [-345, -115, 115, 345, 615, 845];
+        foreach (var z in rows) for (var c = 0; c < 4; c++) roads.Add(new(c * 600 - 40, z, c * 600 + 600, z, z is > 0 and < 400 && c < 2 ? 24 : 14));
+        roads.AddRange(Columns.Select(x => new TrafficRoad(x, -400, x, 996, 16))); return roads;
     }
     private static double Minute(double seconds) => seconds * CityClock.Rate % 1440;
 
@@ -37,7 +37,7 @@ public sealed class TrafficTests
     [Fact]
     public void Twenty_minutes_of_traffic_have_no_crash_no_red_light_run_and_no_standstill()
     {
-        var traffic = new Traffic(City(), 160, 7); Assert.True(traffic.Vehicles.Count >= 150); var pieces = traffic.Vehicles.Select(v => v.Piece).ToArray(); var driven = new double[pieces.Length]; var still = new double[pieces.Length]; var crashes = new List<string>(); var ran = 0;
+        var traffic = new Traffic(City(), 230, 7); Assert.True(traffic.Vehicles.Count >= 150); var pieces = traffic.Vehicles.Select(v => v.Piece).ToArray(); var driven = new double[pieces.Length]; var still = new double[pieces.Length]; var crashes = new List<string>(); var ran = 0;
         for (var tick = 0; tick < 24_000; tick++)
         {
             var minute = Minute(tick * Dt); traffic.Step(Dt, minute, []);
@@ -51,10 +51,10 @@ public sealed class TrafficTests
         Assert.True(crashes.Count == 0, $"{crashes.Count}: " + string.Join("; ", crashes.Take(6))); Assert.Equal(0, ran); Assert.True(driven.Average() / 1200 > 4, $"average {driven.Average() / 1200:0.0} m/s");
     }
 
-    [Fact]
-    public void A_person_in_the_road_is_never_hit_and_is_passed_after_a_while()
+    [Theory, InlineData(3), InlineData(4), InlineData(11)]
+    public void A_person_in_the_road_is_never_hit_and_is_passed_after_a_while(int seed)
     {
-        var traffic = new Traffic(City(), 160, 3); var lane = traffic.Lanes.First(l => l.Length > 500 && l.Start.Z > 600 && l.EastWest); var (x, z) = lane.At(300); var passed = new HashSet<int>(); var horns = 0;
+        var traffic = new Traffic(City(), 230, seed); var lane = traffic.Lanes.First(l => l.Length > 500 && l.Start.Z > 600 && l.EastWest); var (x, z) = lane.At(300); var passed = new HashSet<int>(); var horns = 0;
         for (var tick = 0; tick < 6000; tick++)
         {
             traffic.Step(Dt, Minute(tick * Dt), [new(x, z, 0, 0)]); horns += traffic.Horns.Count; var (px, pz) = traffic.PushOut(x, z, 0.2); Assert.True(Math.Abs(px - x) + Math.Abs(pz - z) < 1e-9, $"hit after {tick * Dt:0.0} s");
@@ -66,7 +66,7 @@ public sealed class TrafficTests
     [Fact]
     public void People_crossing_at_walking_speed_are_not_hit()
     {
-        var traffic = new Traffic(City(), 160, 5); var hits = 0;
+        var traffic = new Traffic(City(), 230, 5); var hits = 0;
         // Sixteen people walk back and forth over the crossings beside the junctions, whatever the light shows.
         for (var tick = 0; tick < 12_000; tick++)
         {

@@ -1,4 +1,5 @@
 import { Builder, FLAT, Frame } from './builder';
+import { cottage, cottageYard } from './cottage';
 import { SURFACE, type Surface } from './material';
 import { curtain, DARK, edges, flatRoof, FRAME, pane, pick, planter, RAIL, rectangle, roofPlant, rounded, shopfront, shrub, STONE, STOREY, wall, WHITE, type Point, type Random, type WallStyle } from './facade';
 import { mix, randomFrom, rgb, type Lot, type Rgb } from './types';
@@ -169,6 +170,7 @@ export function buildLot(lot: Lot, near: boolean): Builder {
   switch (i.style) {
     case 'tower': tower(s); break; case 'shophouse': shophouses(s); break; case 'house': house(s); break; case 'apartment': apartment(s); break; case 'civic': civic(s); break; case 'industrial': industrial(s); break;
     case 'hospital': ribbon(s, { color: rgb(0xf3f4f2), accent: rgb(0x4aa0a8), glazed: false, canopy: 'cross' }); break; case 'school': ribbon(s, { color: rgb(0xf1dc9a), accent: rgb(0xb8543a), glazed: false, canopy: 'flag' }); break; case 'mall': ribbon(s, { color: rgb(0xe6e2da), accent: rgb(0x8c2f3e), glazed: true, canopy: '' }); break;
+    case 'cottage': cottage(b, i, near, s.random); if (near) cottageYard(b, lot, randomFrom(i.seed + 9)); return b;
     default: throw new Error(`Unknown building style ${i.style}`);
   }
   if (near) { const setback = i.facing > 0 ? lot.bounds.z1 - f.z1 : f.z0 - lot.bounds.z0; forecourt({ ...s, random: randomFrom(i.seed + 9) }, i.style, lot.bounds.x1 - lot.bounds.x0, setback); }
