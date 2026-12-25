@@ -33,7 +33,20 @@ Mỗi ứng dụng là một component trong khung điện thoại. Chỉ thêm 
 
 ## Xe cộ
 
-`vehicles.ts` dựng thân xe từ các mặt cắt làm mượt; kích thước phải khớp `Traffic.Kinds`. `traffic.ts` vẽ bằng instancing (thân, phần còn lại, bánh xe, đèn pha, bóng tiếp đất). `pushOut` và `signalAt` phải giống bản trên server. Xem nhanh: `city.html?cars=1&yaw=2`.
+Năm mẫu xe: sedan, hatchback, SUV, xe tải nhỏ, xe buýt. Hình khối do `src/world/cars` dựng, rồi `node Tools/art/build-vehicles.mjs` đóng thành `public/assets/world/vehicles.bin` (2,4 MB). **Sửa hình xe thì phải chạy lại lệnh này.** Kích thước phải khớp `Traffic.Kinds` trên server; sedan và hatchback là cùng một loại với server.
+
+| Khoảng cách | Vẽ gì |
+|---|---|
+| dưới 15 m | 21.000–32.000 tam giác: nội thất, đèn, biển số |
+| 15–65 m | 8.000–10.000 tam giác, vẫn có kính, bánh và đèn |
+| xa hơn | một khối cho mỗi loại (`vehicles.ts`) |
+
+- Đèn phanh và xi nhan theo tín hiệu server gửi (`Vehicle.Lamps`: 1 trái, 2 phải, 4 phanh).
+- Thân xe chúi khi phanh, nghiêng khi rẽ, bánh trước xoay theo hướng đi.
+- Người lái là nhân vật thật của game, tối đa bốn người cho các xe gần nhất trong 24 m.
+- Mỗi đỉnh chỉ lưu số vật liệu; màu, độ nhám và loại đèn nằm trong `LOOKS` (`shell.ts`).
+
+Trang xem xe: `/vehicles.html`. `pushOut` và `signalAt` phải giống bản trên server. Xem trên phố: `city.html?cars=1&yaw=2`.
 
 ## Máy quay (`src/game/camera.ts`)
 

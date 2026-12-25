@@ -17,7 +17,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Đi lại nhiều người, cử chỉ, chat gần | có | có |
 | Tìm địa chỉ, chỉ đường, mua, bán, lịch sử, ví | có | có |
 | Cư dân NPC | 80 người, 40 sống ở khu người mới: phần lớn đi theo lộ trình, số còn lại đứng quầy | có; hỏi được 5 chủ đề, câu trả lời lấy từ dữ liệu thật (việc đang tuyển, đất đang bán, chỗ ăn), nhớ người đã gặp. Câu chữ viết sẵn, không phải AI |
-| Xe cộ: 230 xe con, xe tải, xe buýt; đèn giao thông, dừng trạm, nhường người đi bộ, bấm còi | có | có; chưa lái được, chưa lên được xe buýt, chưa có xe máy |
+| Xe cộ: 230 xe con, xe tải, xe buýt; đèn giao thông, dừng trạm, nhường người đi bộ, bấm còi | có | có; xe có nội thất, người lái, đèn phanh và xi nhan. Chưa lái được, chưa lên được xe buýt, chưa mở được cửa, chưa có xe máy |
 | Việc làm: 8 nghề, làm từng việc tại chỗ, lương, thuế, bậc nghề, tối đa 12 ca mỗi ngày | có; mọi nghề đều do thành phố thuê | có |
 | Ăn và nghỉ hồi thể lực | có; chỉ ngủ được ở nhà mình | có |
 | Ngày đêm: một ngày dài 48 phút thật, đèn đường, cửa sổ sáng đèn, trăng sao | có | có |
@@ -32,7 +32,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 |---|---|
 | Unit test server | 55/55 |
 | Integration test, PostgreSQL chạy trực tiếp trên Windows | 68/68 |
-| Test client (hình khối nhà, nội thất và xe, đèn giao thông, va chạm, dự đoán, ánh sáng trong ngày) | 42/42 |
+| Test client (hình khối nhà, nội thất và xe, đèn giao thông, va chạm, dự đoán, ánh sáng trong ngày) | 43/43 |
 | Hai người đăng ký, gặp nhau, nói chuyện, tìm địa chỉ, đổi áo, tải lại trang | 10/10 trên Chrome |
 | Những phút đầu của người mới: nhà, đồ đạc, đèn, ngủ, điện thoại, ngân hàng | 16/16 trên Chrome |
 | Bốn kiểu nhìn, tùy chỉnh máy quay, tải lại cài đặt | 12/12 trên Chrome |

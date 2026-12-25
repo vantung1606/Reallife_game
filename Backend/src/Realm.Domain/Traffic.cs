@@ -16,6 +16,8 @@ public sealed class Vehicle(int id, VehicleKind kind, int color)
     /// <summary>The lane or way the front bumper is on, and how far along.</summary>
     public Piece Piece { get; internal set; } = null!;
     public double S { get; internal set; }
+    /// <summary>What the lamps show: 1 left, 2 right, 4 brake.</summary>
+    public int Lamps { get; internal set; }
     internal Piece? Before;
     internal Piece Way = null!;
     internal bool Granted, Served;
@@ -104,9 +106,11 @@ public sealed class Traffic
         if (v.Aside != v.AsideTarget) { wish = 2; if (v.Speed > wish) push = Math.Min(push, -1.5); }
 
         v.Stuck = v.Speed < 0.3 && v.Piece.From is not null ? v.Stuck + dt : 0; if (v.Stuck > GiveUpAfter && MoveElsewhere(v, people)) return;
-        v.Speed = Math.Max(0, v.Speed + Math.Max(-Hard, push) * dt);
+        var was = v.Speed; v.Speed = Math.Max(0, v.Speed + Math.Max(-Hard, push) * dt);
         var go = Math.Min(v.Speed * dt, Math.Max(0, clear)); if (go < v.Speed * dt) v.Speed = go / dt;
         var before = v.Aside; v.Aside += Math.Clamp(v.AsideTarget - v.Aside, -go * 0.7, go * 0.7);
+        var turning = lane is null || left < 45 ? v.Way.Turn : 0; if (v.Dwell > 0 || v.AsideTarget > 0) turning = 2; else if (v.AsideTarget < 0) turning = 1;
+        v.Lamps = turning | (v.Speed < 0.3 || v.Speed < was - 0.6 * dt ? 4 : 0);
         Advance(v, go); Place(v, go > 0.001 ? Math.Atan2(v.Aside - before, go) : 0);
     }
 

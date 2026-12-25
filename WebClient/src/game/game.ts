@@ -7,6 +7,8 @@ import { BUILDING_NAMES } from '../ui/labels';
 import { City, QUALITY } from '../world/city';
 import { FLOOR, InteriorView, RoomCollision, type Room } from '../world/interior';
 import { Sky } from '../world/sky';
+import { Drivers } from '../world/cars/drivers';
+import { loadVehicles } from '../world/cars/models';
 import { pushOut, TrafficView } from '../world/traffic';
 import type { HomeState, Lot, WorldMap } from '../world/types';
 import { cityMinute, CLOCK_RATE, clockText } from '../world/daylight';
@@ -54,8 +56,8 @@ export class Game {
     const response = await fetch('/api/v1/world/map'); if (!response.ok) throw new Error('Máy chủ chưa sẵn sàng.');
     this.map = (await response.json()).data; this.sky = new Sky(this.world, this.renderer, this.quality.shadow); this.studio.environment = this.sky.studioLight; this.studio.environmentIntensity = 0.5; this.buildStudio();
     this.view = new FollowCamera(this.map, loadCamera()); this.outside = new Collision(this.map); const walls = this.outside; this.streets = { resolve: (x, z) => walls.resolve(...pushOut(x, z, this.traffic.solid())) }; this.motion = new Prediction(this.streets, [0, 1.5, 3.4, 5.8]); this.resize(); this.bindInput();
-    const pack = CharacterPack.load(); this.city = await City.create(this.map, this.quality, Math.min(4, this.renderer.capabilities.getMaxAnisotropy()), p => this.emit('progress', p * 0.8)); this.world.add(this.city.object); this.traffic = new TrafficView(this.city.surface); this.world.add(this.traffic.object);
-    this.renderer.setAnimationLoop(t => this.frame(t / 1000)); this.pack = await pack; this.actors = new Actors(this.pack, this.labels, (x, z) => this.ground(x, z)); this.world.add(this.actors.object); this.emit('progress', 1); this.emit('ready', undefined);
+    const pack = CharacterPack.load(), vehicles = loadVehicles(); this.city = await City.create(this.map, this.quality, Math.min(4, this.renderer.capabilities.getMaxAnisotropy()), p => this.emit('progress', p * 0.8)); this.world.add(this.city.object); this.traffic = new TrafficView(this.city.surface, await vehicles); this.world.add(this.traffic.object);
+    this.renderer.setAnimationLoop(t => this.frame(t / 1000)); this.pack = await pack; this.traffic.drivers = new Drivers(this.pack); this.world.add(this.traffic.drivers.object); this.actors = new Actors(this.pack, this.labels, (x, z) => this.ground(x, z)); this.world.add(this.actors.object); this.emit('progress', 1); this.emit('ready', undefined);
   }
   private buildStudio() {
     this.studio.background = new Color('#cfd6d6'); const key = new DirectionalLight('#fff0dc', 2.6); key.position.set(1.6, 3.2, 3); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.normalBias = 0.02; const c = key.shadow.camera; c.left = c.bottom = -1.6; c.right = c.top = 2.2; const rim = new DirectionalLight('#a9cdf0', 1.8); rim.position.set(-2.5, 2.6, -2.4);

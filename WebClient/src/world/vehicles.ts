@@ -6,7 +6,6 @@ import { rgb, type Rgb } from './types';
 /** Sizes agree with Traffic.Kinds on the server. */
 export const VEHICLES = [{ name: 'sedan', length: 4.5, width: 1.8 }, { name: 'suv', length: 4.6, width: 1.88 }, { name: 'van', length: 5.8, width: 2 }, { name: 'bus', length: 10.4, width: 2.5 }] as const;
 export const PAINTS = [0xf3f3f0, 0xf3f3f0, 0x1d2226, 0x8f979c, 0xa32a26, 0x274c74, 0x5d6b52, 0xc9b48c], BUS_PAINT = 0x2f7f63;
-export interface VehicleModel { paint: BufferGeometry; trim: BufferGeometry; far: BufferGeometry; wheels: { x: number; z: number; radius: number }[] }
 
 const DARK = rgb(0x15181a), BLACK = rgb(0x0c0e0f), GLASS = rgb(0x1a2429), WHITE: Rgb = [1, 1, 1], CHROME = rgb(0xc9cdd0), RED = rgb(0xc01f1a);
 /** One cross-section: z along the vehicle (+ is forward), half widths at the bottom and top, heights, corner radius. */
@@ -34,18 +33,8 @@ function loft(stations: readonly Station[], pick: Pick, caps?: Pick) {
 }
 const blob = (b: Builder, x: number, y: number, z: number, half: number, r: number, surface: Surface, color: Rgb) => b.tube([[x - half, y, z], [x - half * 0.8, y, z], [x, y, z + 0.01], [x + half * 0.8, y, z], [x + half, y, z]], [r * 0.25, r * 0.85, r, r * 0.85, r * 0.25], 10, surface, color, true);
 
-export function wheelGeometry(): BufferGeometry {
-  // Radius 1, half width 0.33, turning around x.
-  const b = new Builder(); b.tube([[-0.33, 0, 0], [-0.33, 0, 0], [-0.25, 0, 0], [0.25, 0, 0], [0.33, 0, 0], [0.33, 0, 0]], [0.62, 0.92, 1, 1, 0.92, 0.62], 22, SURFACE.plain, DARK);
-  for (const s of [-1, 1]) {
-    b.tube([[s * 0.2, 0, 0], [s * 0.24, 0, 0]], [0.66, 0.66], 22, SURFACE.plain, BLACK, true); b.tube([[s * 0.24, 0, 0], [s * 0.34, 0, 0]], [0.66, 0.62], 22, SURFACE.metal, CHROME); b.tube([[s * 0.2, 0, 0], [s * 0.32, 0, 0]], [0.17, 0.14], 12, SURFACE.metal, CHROME, true);
-    for (let k = 0; k < 5; k++) { const q = k / 5 * Math.PI * 2, d: V3 = [0, Math.cos(q), Math.sin(q)], o = (r: number, w: number): V3 => [s * 0.3, d[1] * r - d[2] * w, d[2] * r + d[1] * w], p = [o(0.1, -0.09), o(0.64, -0.06), o(0.64, 0.06), o(0.1, 0.09)]; b.face(s > 0 ? p : p.reverse(), SURFACE.metal, CHROME); }
-  }
-  return b.build();
-}
-
-function car(kind: 0 | 1, steps: number, taxi = false): { paint: Builder; trim: Builder } {
-  void taxi; const paint = new Builder(), trim = new Builder(), tall = kind === 1, seam = 0.012, f = tall ? 1.05 : 1, up = tall ? 0.14 : 0;
+function car(kind: 0 | 1, steps: number): { paint: Builder; trim: Builder } {
+  const paint = new Builder(), trim = new Builder(), tall = kind === 1, seam = 0.012, f = tall ? 1.05 : 1, up = tall ? 0.14 : 0;
   const body: Station[] = [[2.24, 0.62, 0.6, 0.36, 0.6 + up, 0.09], [2.17, 0.8, 0.74, 0.27, 0.69 + up, 0.12], [1.95, 0.88, 0.8, 0.21, 0.76 + up, 0.13], [1.35, 0.9, 0.83, 0.2, 0.84 + up, 0.13], [0.8, 0.9, 0.84, 0.2, 0.9 + up, 0.11], [0, 0.9, 0.85, 0.2, 0.93 + up, 0.09], [-1.2, 0.9, 0.85, 0.2, 0.96 + up, 0.1], [-1.85, 0.88, 0.8, 0.23, 0.95 + up, 0.13], [-2.14, 0.8, 0.72, 0.3, 0.88 + up, 0.13], [-2.24, 0.64, 0.6, 0.4, 0.76 + up, 0.1]];
   const wide = (s: readonly Station[]) => s.map(q => [q[0] * (tall ? 1.022 : 1), q[1] * f, q[2] * f, q[3] + (tall ? 0.06 : 0), q[4], q[5]] as Station);
   // Doors are thin dark stations in the skin.
@@ -90,13 +79,10 @@ function bus(steps: number): { paint: Builder; trim: Builder } {
   return { paint, trim };
 }
 
-export function vehicleModel(kind: number): VehicleModel {
-  const make = (steps: number) => kind === 3 ? bus(steps) : kind === 2 ? van(steps) : car(kind as 0 | 1, steps), full = make(4), axles = kind === 3 ? [3.05, -2.75] : kind === 2 ? [2.02, -1.75] : [1.4, -1.36], radius = kind === 3 ? 0.48 : kind === 2 ? 0.37 : kind === 1 ? 0.37 : 0.33, half = VEHICLES[kind].width / 2;
-  // Wheel arches: a dark disc in the body side behind every wheel.
-  const wheels = axles.flatMap(z => [-1, 1].map(s => ({ x: s * (half - 0.1), z, radius }))); for (const w of wheels) { const s = Math.sign(w.x), arch = (b: Builder) => b.tube([[s * (half - 0.32), radius, w.z], [s * (half + 0.004), radius, w.z]], [radius * 1.2, radius * 1.2], 20, SURFACE.plain, BLACK, true); arch(full.trim); }
-  // Far away one mesh is enough: the trim keeps its colours and the paint is tinted by the instance.
-  const far = make(1);
-  return { paint: full.paint.build(), trim: full.trim.build(), far: mergeFar(far.paint, far.trim, wheels), wheels };
+/** For vehicles far down the street; near ones come from cars/. */
+export function farVehicle(kind: number): BufferGeometry {
+  const { paint, trim } = kind === 3 ? bus(1) : kind === 2 ? van(1) : car(kind as 0 | 1, 1), axles = kind === 3 ? [3.05, -2.75] : kind === 2 ? [2.02, -1.75] : [1.4, -1.36], radius = kind === 3 ? 0.48 : kind === 0 ? 0.33 : 0.37, half = VEHICLES[kind].width / 2;
+  return mergeFar(paint, trim, axles.flatMap(z => [-1, 1].map(s => ({ x: s * (half - 0.1), z, radius }))));
 }
 /** Distant version: body and trim in one geometry. Trim is dark or glass, so a tint hardly shows on it. */
-function mergeFar(paint: Builder, trim: Builder, wheels: VehicleModel['wheels']): BufferGeometry { paint.append(trim); for (const w of wheels) paint.tube([[w.x - 0.1, w.radius, w.z], [w.x + 0.1, w.radius, w.z]], [w.radius, w.radius], 8, SURFACE.plain, DARK, true); return paint.build(); }
+function mergeFar(paint: Builder, trim: Builder, wheels: { x: number; z: number; radius: number }[]): BufferGeometry { paint.append(trim); for (const w of wheels) paint.tube([[w.x - 0.1, w.radius, w.z], [w.x + 0.1, w.radius, w.z]], [w.radius, w.radius], 8, SURFACE.plain, DARK, true); return paint.build(); }

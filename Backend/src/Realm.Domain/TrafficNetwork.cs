@@ -21,6 +21,8 @@ public sealed class Piece(double[] xs, double[] zs)
     public Piece? From { get; init; }
     public Piece? To { get; init; }
     public bool Straight { get; init; }
+    /// <summary>0 straight on, 1 left, 2 right.</summary>
+    public int Turn { get; init; }
     public List<Piece> Conflicts { get; } = [];
     /// <summary>All ways through the same junction, this one included.</summary>
     public IReadOnlyList<Piece> Junction { get; internal set; } = [];
@@ -87,17 +89,17 @@ public static class TrafficNetwork
         // Right turns leave from and arrive in the outer lane, left turns use the inner one.
         if (strict && (cross > 0 ? InnerLane(from) || InnerLane(to) : OuterLane(from) || OuterLane(to))) return null;
         var corner = dx != 0 ? (X: q.X, Z: p.Z) : (X: p.X, Z: q.Z);
-        return Curve(from, to, (p.X + (corner.X - p.X) * 0.62, p.Z + (corner.Z - p.Z) * 0.62), (q.X + (corner.X - q.X) * 0.62, q.Z + (corner.Z - q.Z) * 0.62), false);
+        return Curve(from, to, (p.X + (corner.X - p.X) * 0.62, p.Z + (corner.Z - p.Z) * 0.62), (q.X + (corner.X - q.X) * 0.62, q.Z + (corner.Z - q.Z) * 0.62), false, cross > 0 ? 2 : 1);
     }
     private static (double, double) Direction(Piece l) => (Math.Sign(l.End.X - l.Start.X), Math.Sign(l.End.Z - l.Start.Z));
     private static double Side(Piece l) => l.EastWest ? Math.Abs(l.Start.Z - l.NodeZ) : 0;
     private static bool InnerLane(Piece l) => Math.Abs(Side(l) - 3) < 0.01;
     private static bool OuterLane(Piece l) => Math.Abs(Side(l) - 9) < 0.01;
-    private static Piece Curve(Piece from, Piece to, (double X, double Z) c1, (double X, double Z) c2, bool straight)
+    private static Piece Curve(Piece from, Piece to, (double X, double Z) c1, (double X, double Z) c2, bool straight, int turn = 0)
     {
         const int n = 20; double[] xs = new double[n + 1], zs = new double[n + 1]; var (p, q) = (from.End, to.Start);
         for (var i = 0; i <= n; i++) { double t = i / (double)n, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t; (xs[i], zs[i]) = (a * p.X + b * c1.X + c * c2.X + d * q.X, a * p.Z + b * c1.Z + c * c2.Z + d * q.Z); }
-        return new(xs, zs) { From = from, To = to, Straight = straight };
+        return new(xs, zs) { From = from, To = to, Straight = straight, Turn = turn };
     }
     private static bool Near(Piece p, Piece q)
     {

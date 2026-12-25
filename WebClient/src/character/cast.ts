@@ -1,4 +1,4 @@
-import type { CharacterLook } from '../character/character';
+import type { CharacterLook } from './character';
 
 /** Six people who differ in build, age, skin, hair and dress. The first one is the reference character for quality work. */
 export const CAST: (CharacterLook & { name: string })[] = [

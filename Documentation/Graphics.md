@@ -37,9 +37,14 @@ Kiểm tra ngày 26/12/2026 trên máy phát triển (Intel UHD, i5-1035G1), Chr
 
 Nhân vật chi tiết tốn khoảng 1,5 đến 4 ms. Bóng đổ là phần đắt nhất đo được. Gói nhân vật nặng 14,9 MB (trước đó 13,2 MB).
 
+## Xe
+
+Tám xe ngay trước mặt tốn thêm khoảng 2–4 ms mỗi khung hình và 220.000 tam giác (1280 × 720, cùng cách đo). Trang xem xe: `/vehicles.html`, chụp hàng loạt bằng `PAGE=vehicles node Tools/tests/showcase.mjs`.
+
 ## Còn thiếu
 
 - Tóc là dải lưới, chưa bay theo gió hay chuyển động. Tóc xoăn ngắn nhìn sát vẫn thấy ô lưới.
 - Quần áo chưa có nếp nhăn thay đổi theo tư thế. Chỉ có 22 món.
-- Nhà, cây, xe và đường vẫn ở mức cũ; nhà phố nhìn gần còn đơn giản. Bầu trời có vài vệt thẳng trong mây.
+- Nhà, cây và đường vẫn ở mức cũ; nhà phố nhìn gần còn đơn giản.
+- Xe: chưa có hành khách, cửa chưa mở được, mẫu xe do dự án tự dựng nên chưa sắc nét như mẫu quét từ xe thật.
 - Kiểu hiển thị Ultra, đổ bóng nhiều tầng và khử răng cưa theo thời gian chưa có.

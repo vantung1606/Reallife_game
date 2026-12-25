@@ -16,9 +16,9 @@ export class Sky {
       side: BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: this.uniforms,
       vertexShader: 'varying vec3 dir; void main() { dir = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }',
       fragmentShader: `varying vec3 dir; uniform vec3 sun, haze, zenith; uniform float time, night, day;
-        float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-        float cloud(vec2 p) { float s = 0.0, a = 0.5; for (int k = 0; k < 5; k++) { s += a * n(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+        float cloud(vec2 p) { float s = 0.0, a = 0.5; for (int k = 0; k < 5; k++) { s += a * n(p); p = mat2(1.62, 1.22, -1.22, 1.62) * p + 17.1; a *= 0.5; } return s; }
         void main() {
           vec3 d = normalize(dir), moon = normalize(vec3(-sun.x, -sun.y, 0.55)); float up = max(d.y, 0.0), s = max(dot(d, sun), 0.0), low = exp(-sun.y * sun.y * 30.0);
           vec3 c = mix(haze, zenith, pow(up, mix(0.38, 0.5, day)));

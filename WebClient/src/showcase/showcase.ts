@@ -4,7 +4,7 @@ import { Character } from '../character/character';
 import { MOODS, type Mood } from '../character/face';
 import { CharacterPack } from '../character/pack';
 import { Sky } from '../world/sky';
-import { CAST } from './cast';
+import { CAST } from '../character/cast';
 
 interface View { name: string; yaw: number; distance: number; fov: number; /** Share of body height the camera looks at. */ at: number; bone?: string }
 const VIEWS: Record<string, View> = {

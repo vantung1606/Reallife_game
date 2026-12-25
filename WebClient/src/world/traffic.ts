@@ -1,11 +1,14 @@
-import { AdditiveBlending, CanvasTexture, CircleGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
+import { AdditiveBlending, CanvasTexture, CircleGeometry, Color, DynamicDrawUsage, Euler, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from 'three';
+import { glassMaterial, lampState, paintMaterial, trimMaterial, withLamps } from './cars/material';
+import type { Cab, Drivers } from './cars/drivers';
+import type { Piece, VehicleParts } from './cars/models';
 import { nightLight } from './night';
-import { BUS_PAINT, PAINTS, vehicleModel, VEHICLES, wheelGeometry, type VehicleModel } from './vehicles';
+import { BUS_PAINT, farVehicle, PAINTS, VEHICLES } from './vehicles';
 
-const DELAY = 0.18, NEAR = 55, MOST = 60, GREEN = 15, AMBER = 3, CYCLE = 40, RATE = 0.5;
-export type VehicleState = [id: number, x: number, z: number, yaw: number];
+const DELAY = 0.18, /** Metres: up to here a vehicle has every detail, and up to here its own wheels, glass and lamps. */ CLOSE = 15, STREET = 65, /** Drivers are visible up to here. */ CABIN = 24, MOST = 60, GREEN = 15, AMBER = 3, CYCLE = 40, RATE = 0.5;
+export type VehicleState = [id: number, x: number, z: number, yaw: number, lamps: number];
 interface Sample { at: number; x: number; z: number; yaw: number }
-interface Vehicle { kind: number; color: Color; samples: Sample[]; x: number; z: number; yaw: number; rolled: number; speed: number; seen: number }
+interface Vehicle { id: number; kind: number; model: number; color: Color; samples: Sample[]; x: number; z: number; yaw: number; rolled: number; speed: number; seen: number; /** From the server: 1 left, 2 right, 4 brake. */ lamps: number; brake: number; dive: number; lean: number; steer: number }
 
 /** 0 green, 1 amber, 2 red. The same rule as Signals.At on the server. */
 export function signalAt(minute: number, x: number, z: number, eastWest: boolean): 0 | 1 | 2 {
@@ -24,43 +27,80 @@ export function pushOut(x: number, z: number, vehicles: Iterable<{ kind: number;
   return [x, z];
 }
 
-/** Draws the vehicles the server sends. Every kind is one instanced mesh for paint and one for the rest; all wheels share a mesh. */
+interface Batch { meshes: Record<Piece, InstancedMesh>; lamps: InstancedBufferAttribute; wheelLamps: InstancedBufferAttribute; count: number }
+interface Model { parts: VehicleParts; levels: Batch[] }
+const PLATES = 64;
+
+/** Draws the vehicles the server sends: near ones with cabin and lamps, those down the street lighter, distant ones as one mesh per kind. */
 export class TrafficView {
   readonly object = new Group(); private fleet: Vehicle[] = []; private readonly live = new Set<Vehicle>();
-  private readonly models: VehicleModel[]; private readonly meshes: Record<'paint' | 'trim' | 'far', InstancedMesh>[]; private readonly wheels: InstancedMesh; private readonly beams: InstancedMesh<PlaneGeometry, MeshBasicMaterial>; private readonly contact: InstancedMesh;
-  constructor(surface: Material) {
-    const add = <T extends InstancedMesh>(m: T, shadow: boolean) => { m.count = 0; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.instanceMatrix.setUsage(DynamicDrawUsage); this.object.add(m); return m; };
-    this.models = VEHICLES.map((_, k) => vehicleModel(k)); this.meshes = this.models.map(m => { const make = (g: VehicleModel['paint'], shadow: boolean, tint: boolean) => { const i = add(new InstancedMesh(g, surface, MOST), shadow); if (tint) i.setColorAt(0, new Color()); return i; }; return { paint: make(m.paint, true, true), trim: make(m.trim, true, false), far: make(m.far, false, true) }; });
-    this.wheels = add(new InstancedMesh(wheelGeometry(), surface, MOST * 4), false);
+  private readonly models: Model[]; private readonly far: InstancedMesh[]; private readonly beams: InstancedMesh<PlaneGeometry, MeshBasicMaterial>; private readonly contact: InstancedMesh; private readonly plates: InstancedMesh; private readonly plateNumber = new InstancedBufferAttribute(new Float32Array(MOST * 2), 1);
+  drivers: Drivers | null = null;
+  constructor(surface: Material, vehicles: VehicleParts[]) {
+    const add = <T extends InstancedMesh>(m: T, shadow: boolean) => { m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.instanceMatrix.setUsage(DynamicDrawUsage); this.object.add(m); return m; };
+    const materials = { paint: paintMaterial(), trim: trimMaterial(), glass: glassMaterial() };
+    this.models = vehicles.map(parts => ({ parts, levels: parts.levels.map(l => {
+      const lamps = lampState(MOST), wheelLamps = lampState(MOST * 4), boxy = parts.name === 'van' || parts.name === 'bus', paint = add(withLamps(new InstancedMesh(l.paint, materials.paint, MOST), lamps), true), trim = add(withLamps(new InstancedMesh(l.trim, materials.trim, MOST), lamps), boxy), glass = add(withLamps(new InstancedMesh(l.glass, materials.glass, MOST), lamps), false), wheel = add(withLamps(new InstancedMesh(l.wheel, materials.trim, MOST * 4), wheelLamps), false);
+      paint.setColorAt(0, new Color()); glass.renderOrder = 2; glass.receiveShadow = false; return { meshes: { paint, trim, glass, wheel }, lamps, wheelLamps, count: 0 };
+    }) }));
+    this.far = VEHICLES.map((_, k) => { const m = add(new InstancedMesh(farVehicle(k), surface, MOST), false); m.setColorAt(0, new Color()); return m; });
     const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d')!; for (const x of [23, 41]) { const f = g.createRadialGradient(0, 0, 0, 0, -26, 62); f.addColorStop(0, 'rgba(255,238,205,.8)'); f.addColorStop(0.45, 'rgba(255,232,195,.32)'); f.addColorStop(1, 'rgba(255,225,180,0)'); g.setTransform(0.34, 0, 0, 1.25, x, 114); g.fillStyle = f; g.beginPath(); g.arc(0, -26, 62, 0, 7); g.fill(); }
     const plane = new PlaneGeometry(6, 13); plane.rotateX(-Math.PI / 2); plane.rotateY(Math.PI); plane.translate(0, 0.04, 6.3); this.beams = add(new InstancedMesh(plane, new MeshBasicMaterial({ map: new CanvasTexture(c), transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: true }), MOST), false); this.beams.receiveShadow = false;
     // The soft dark patch under a vehicle, where no sky light reaches.
     const k = document.createElement('canvas'); k.width = 64; k.height = 128; const h = k.getContext('2d')!; h.filter = 'blur(7px)'; h.fillStyle = 'rgba(0,0,0,.8)'; h.fillRect(12, 14, 40, 100); const patch = new PlaneGeometry(1.45, 1.2); patch.rotateX(-Math.PI / 2); patch.translate(0, 0.03, 0); this.contact = add(new InstancedMesh(patch, new MeshBasicMaterial({ map: new CanvasTexture(k), transparent: true, depthWrite: false }), MOST), false); this.contact.receiveShadow = false;
+    this.plates = add(plateMesh(this.plateNumber), false);
   }
   /** Kind and colour of every vehicle in the city, by number. */
-  announce(list: [number, number][]) { this.live.clear(); this.fleet = list.map(([kind, color]) => ({ kind, color: new Color(kind === 3 ? BUS_PAINT : PAINTS[color]), samples: [], x: 0, z: 0, yaw: 0, rolled: 0, speed: 0, seen: 0 })); }
-  receive(states: VehicleState[], now: number) { for (const [id, x, z, yaw] of states) { const v = this.fleet[id]; if (!v) continue; if (now - v.seen > 1) v.samples = []; v.seen = now; v.samples.push({ at: now, x, z, yaw }); if (v.samples.length > 8) v.samples.shift(); this.live.add(v); } }
+  announce(list: [number, number][]) {
+    const named = (n: string) => this.models.findIndex(m => m.parts.name === n), sedan = named('sedan'), hatch = named('hatch');
+    // Sedan and hatchback have the same size, so the server treats them as one kind.
+    this.live.clear(); this.fleet = list.map(([kind, color], id) => ({ id, kind, model: kind === 0 ? id % 3 === 0 ? hatch : sedan : named(VEHICLES[kind].name), color: new Color(kind === 3 ? BUS_PAINT : PAINTS[color]), samples: [], x: 0, z: 0, yaw: 0, rolled: 0, speed: 0, seen: 0, lamps: 0, brake: 0, dive: 0, lean: 0, steer: 0 }));
+  }
+  receive(states: VehicleState[], now: number) { for (const [id, x, z, yaw, lamps] of states) { const v = this.fleet[id]; if (!v) continue; if (now - v.seen > 1) v.samples = []; v.seen = now; v.lamps = lamps; v.samples.push({ at: now, x, z, yaw }); if (v.samples.length > 8) v.samples.shift(); this.live.add(v); } }
   /** Where the server last had them, for collision. */
   *solid() { for (const v of this.live) { const s = v.samples.at(-1); if (s) yield { kind: v.kind, x: s.x, z: s.z, yaw: s.yaw }; } }
   get count() { return this.live.size; }
   /** The nearest engine and how fast it runs, for sound. */
   nearest(x: number, z: number) { let best: Vehicle | null = null, near = Infinity; for (const v of this.live) { const d = Math.hypot(v.x - x, v.z - z); if (d < near) { near = d; best = v; } } return best && { distance: near, speed: best.speed, dx: best.x - x, dz: best.z - z, heavy: best.kind > 1 }; }
 
+  /** Moves a vehicle to its place at the given time; the body dives when braking and leans in bends. */
+  private drive(v: Vehicle, at: number, dt: number) {
+    const s = v.samples; let i = s.length - 1; while (i > 0 && s[i].at > at) i--; const a = s[i], b = s[i + 1] ?? a, t = a === b ? 0 : Math.min(1, Math.max(0, (at - a.at) / (b.at - a.at))), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, yaw = a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)) * t;
+    const known = v.x !== 0 || v.z !== 0, moved = known ? (x - v.x) * Math.sin(yaw) + (z - v.z) * Math.cos(yaw) : 0, turned = known ? Math.atan2(Math.sin(yaw - v.yaw), Math.cos(yaw - v.yaw)) : 0, before = v.speed, soft = (rate: number) => 1 - Math.exp(-dt * rate), step = Math.max(dt, 0.004);
+    v.speed += (Math.min(20, Math.abs(moved) / step) - v.speed) * Math.min(1, dt * 6); v.rolled += Math.abs(moved) < 5 ? moved : 0;
+    const limit = (n: number, m: number) => Math.min(m, Math.max(-m, n)), size = v.kind > 1 ? 0.7 : 1; v.dive += (limit((v.speed - before) / step * -0.007, 0.03) * size - v.dive) * soft(5); v.lean += (limit(turned / step * v.speed * 0.006, 0.035) * size - v.lean) * soft(5);
+    v.steer += (limit(Math.abs(moved) > 0.004 ? Math.atan(turned / moved * VEHICLES[v.kind].length * 0.6) : v.steer, 0.6) - v.steer) * soft(8); v.brake += ((v.lamps & 4 ? 1 : 0) - v.brake) * soft(18); v.x = x; v.z = z; v.yaw = yaw;
+  }
   update(now: number, dt: number, eye: Vector3) {
-    const at = now - DELAY, m = new Matrix4(), w = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1), p = new Vector3(), roll = new Quaternion(), axle = new Vector3(1, 0, 0), size = new Vector3(), spot = new Vector3(), counts = VEHICLES.map(() => [0, 0]), night = nightLight.night.value; let wheel = 0, beam = 0, patch = 0;
+    const at = now - DELAY, m = new Matrix4(), w = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1), p = new Vector3(), size = new Vector3(), spot = new Vector3(), tilt = new Euler(0, 0, 0, 'YXZ'), spin = new Euler(0, 0, 0, 'YXZ'), night = nightLight.night.value, far = VEHICLES.map(() => 0); const cabs: (Cab & { away: number })[] = []; let beam = 0, patch = 0, plate = 0;
+    for (const k of this.models) for (const l of k.levels) l.count = 0;
     for (const v of this.live) {
       if (now - v.seen > 1) { this.live.delete(v); continue; }
-      const s = v.samples; let i = s.length - 1; while (i > 0 && s[i].at > at) i--; const a = s[i], b = s[i + 1] ?? a, t = a === b ? 0 : Math.min(1, Math.max(0, (at - a.at) / (b.at - a.at))), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, yaw = a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)) * t;
-      const moved = v.x || v.z ? (x - v.x) * Math.sin(yaw) + (z - v.z) * Math.cos(yaw) : 0; v.speed += (Math.min(20, Math.abs(moved) / dt) - v.speed) * Math.min(1, dt * 6); v.rolled += Math.abs(moved) < 5 ? moved : 0; v.x = x; v.z = z; v.yaw = yaw;
-      const near = Math.hypot(x - eye.x, z - eye.z, eye.y) < NEAR, c = counts[v.kind], set = this.meshes[v.kind]; if (c[0] + c[1] >= MOST) continue; m.compose(p.set(x, 0, z), q.setFromAxisAngle(up, yaw), one);
-      const long = VEHICLES[v.kind]; w.compose(p, q, size.set(long.width, 1, long.length)); this.contact.setMatrixAt(patch++, w);
-      if (near) { const n = c[0]++; set.paint.setMatrixAt(n, m); set.paint.setColorAt(n, v.color); set.trim.setMatrixAt(n, m); for (const o of this.models[v.kind].wheels) { w.compose(spot.set(o.x, o.radius, o.z), roll.setFromAxisAngle(axle, v.rolled / o.radius), size.set(o.radius, o.radius, o.radius)); if (wheel < MOST * 4) this.wheels.setMatrixAt(wheel++, w.premultiply(m)); } }
-      else { const n = c[1]++; set.far.setMatrixAt(n, m); set.far.setColorAt(n, v.color); }
-      if (night > 0.05 && beam < MOST) { spot.set(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(VEHICLES[v.kind].length / 2 - 0.4); m.setPosition(x + spot.x, 0, z + spot.z); this.beams.setMatrixAt(beam++, m); }
+      this.drive(v, at, dt); const away = Math.hypot(v.x - eye.x, v.z - eye.z, eye.y), long = VEHICLES[v.kind]; q.setFromAxisAngle(up, v.yaw); p.set(v.x, 0, v.z);
+      if (patch < MOST) { w.compose(p, q, size.set(long.width, 1, long.length)); this.contact.setMatrixAt(patch++, w); }
+      if (night > 0.05 && beam < MOST) { spot.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)).multiplyScalar(long.length / 2 - 0.4); w.compose(p, q, one).setPosition(v.x + spot.x, 0, v.z + spot.z); this.beams.setMatrixAt(beam++, w); }
+      if (away > STREET) { if (far[v.kind] < MOST) { this.far[v.kind].setMatrixAt(far[v.kind], m.compose(p, q, one)); this.far[v.kind].setColorAt(far[v.kind]++, v.color); } continue; }
+      const model = this.models[v.model], level = model.levels[away < CLOSE ? 0 : 1]; if (level.count >= MOST) continue; const n = level.count++, blink = (now * 1.45 + v.id * 0.37) % 1 < 0.5 ? 1 : 0, set = level.meshes;
+      m.compose(p, q.setFromEuler(tilt.set(v.dive, v.yaw, v.lean)), one); set.paint.setMatrixAt(n, m); set.paint.setColorAt(n, v.color); set.trim.setMatrixAt(n, m); set.glass.setMatrixAt(n, m); level.lamps.setXYZW(n, v.brake, v.lamps & 1 ? blink : 0, v.lamps & 2 ? blink : 0, 0);
+      if (away < CABIN && this.drivers) cabs.push({ id: v.id, matrix: m.clone(), seat: model.parts.driver, lean: model.parts.lean, away });
+      if (away < CLOSE) for (const [i, side] of (['front', 'back'] as const).entries()) { if (plate >= MOST * 2) break; const o = model.parts.plates[side]; w.compose(spot.set(...o), q.setFromAxisAngle(up, i * Math.PI), one).premultiply(m); this.plates.setMatrixAt(plate, w); this.plateNumber.setX(plate++, v.id % PLATES); }
+      // The wheels stay on the ground while the body moves on its springs.
+      m.compose(p, q.setFromAxisAngle(up, v.yaw), one); model.parts.wheels.forEach((o, i) => { const left = o.x < 0, turn = o.z > 0 ? v.steer : 0; q.setFromEuler(spin.set(0, turn + (left ? Math.PI : 0), 0)).multiply(TURN.setFromAxisAngle(AXLE, (left ? -1 : 1) * v.rolled / o.radius)); w.compose(spot.set(o.x, o.radius, o.z), q, size.set(o.radius, o.radius, o.radius)).premultiply(m); set.wheel.setMatrixAt(n * 4 + i, w); });
     }
-    const show = (mesh: InstancedMesh, n: number) => { mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; };
-    this.meshes.forEach((set, k) => { show(set.paint, counts[k][0]); show(set.trim, counts[k][0]); show(set.far, counts[k][1]); }); show(this.wheels, wheel); show(this.beams, beam); show(this.contact, patch); this.beams.material.opacity = night * 0.55;
+    this.drivers?.place(cabs.sort((a, b) => a.away - b.away), dt);
+    const show = (mesh: InstancedMesh, n: number) => { mesh.count = n; mesh.visible = n > 0; if (!n) return; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; };
+    for (const k of this.models) for (const l of k.levels) { show(l.meshes.paint, l.count); show(l.meshes.trim, l.count); show(l.meshes.glass, l.count); show(l.meshes.wheel, l.count * 4); if (l.count) l.lamps.needsUpdate = true; }
+    this.far.forEach((f, k) => show(f, far[k])); show(this.beams, beam); show(this.contact, patch); show(this.plates, plate); if (plate) this.plateNumber.needsUpdate = true; this.beams.material.opacity = night * 0.55;
   }
+}
+const TURN = new Quaternion(), AXLE = new Vector3(1, 0, 0);
+/** Number plates share one picture with 64 numbers. */
+function plateMesh(number: InstancedBufferAttribute): InstancedMesh {
+  const c = document.createElement('canvas'), W = 256, H = 64; c.width = W * 4; c.height = H * PLATES / 4; const g = c.getContext('2d')!; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i < PLATES; i++) { const x = i % 4 * W, y = Math.floor(i / 4) * H; g.fillStyle = '#f2f2ee'; g.fillRect(x, y, W, H); g.strokeStyle = '#15181a'; g.lineWidth = 3; g.strokeRect(x + 5, y + 5, W - 10, H - 10); g.fillStyle = '#15181a'; g.font = '700 40px "Be Vietnam Pro", "Segoe UI", sans-serif'; g.fillText(`NV ${String((i * 7919 + 1203) % 90000 + 10000).replace(/(..)$/, '.$1')}`, x + W / 2, y + H / 2 + 3, W - 28); }
+  const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4; const geometry = new PlaneGeometry(0.46, 0.115); geometry.setAttribute('number', number); number.setUsage(DynamicDrawUsage);
+  const material = new MeshStandardMaterial({ map, roughness: 0.4 }); material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float number;').replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = (vec2(mod(number, 4.0), ${(PLATES / 4 - 1).toFixed(1)} - floor(number / 4.0)) + uv) / vec2(4.0, ${(PLATES / 4).toFixed(1)});`); };
+  return new InstancedMesh(geometry, material, MOST * 2);
 }
 
 /** The lit lens of every traffic light. The posts and dark lenses are street furniture. */
