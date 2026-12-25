@@ -22,6 +22,8 @@ public sealed class Piece(double[] xs, double[] zs)
     public Piece? To { get; init; }
     public bool Straight { get; init; }
     public List<Piece> Conflicts { get; } = [];
+    /// <summary>All ways through the same junction, this one included.</summary>
+    public IReadOnlyList<Piece> Junction { get; internal set; } = [];
     /// <summary>Vehicles that may be, or partly still are, in the junction on this way.</summary>
     public List<Vehicle> Occupants { get; } = [];
 
@@ -65,7 +67,7 @@ public static class TrafficNetwork
             foreach (var from in node) foreach (var to in leaving) if (Way(from, to, true) is { } way) from.Turns.Add(way);
             // At the city's edge the usual turn may not exist; then a lane may use, or be reached by, the other one.
             foreach (var from in node) foreach (var to in leaving) if ((from.Turns.Count == 0 || !node.Any(l => l.Turns.Any(t => t.To == to))) && Way(from, to, false) is { } way) from.Turns.Add(way);
-            var ways = node.SelectMany(l => l.Turns).ToArray();
+            var ways = node.SelectMany(l => l.Turns).ToArray(); foreach (var w in ways) w.Junction = ways;
             foreach (var p in ways) foreach (var q in ways) if (p != q && (p.From == q.From || Near(p, q))) p.Conflicts.Add(q);
         }
         return lanes;

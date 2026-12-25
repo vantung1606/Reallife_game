@@ -19,7 +19,7 @@ public sealed class Vehicle(int id, VehicleKind kind, int color)
     internal Piece? Before;
     internal Piece Way = null!;
     internal bool Granted, Served;
-    internal double Blocked, Dwell, Aside, AsideTarget, Return;
+    internal double Blocked, Stuck, Dwell, Aside, AsideTarget, Return;
 }
 
 /// <summary>City traffic: vehicles keep right and their distance, obey the lights, and stop for people.</summary>
@@ -27,7 +27,7 @@ public sealed class Traffic
 {
     public static readonly VehicleKind[] Kinds = [new("sedan", 4.5, 1.8, 11, 2.2), new("suv", 4.6, 1.88, 10.5, 2), new("van", 5.8, 2, 9.5, 1.6), new("bus", 10.4, 2.5, 8.5, 1.1)];
     public const int Colors = 8;
-    private const double Comfort = 2.5, Hard = 8, Gap = 2.2, PersonGap = 3, TurnSpeed = 5, BusWait = 5, HornAfter = 3, PassAfter = 7, Aside = 1.9;
+    private const double Comfort = 2.5, Hard = 8, Gap = 2.2, PersonGap = 3, TurnSpeed = 5, BusWait = 5, HornAfter = 3, PassAfter = 7, GiveUpAfter = 45, Aside = 1.9;
     private readonly List<Piece> lanes;
     private readonly Random random;
     public IReadOnlyList<Vehicle> Vehicles { get; }
@@ -84,6 +84,18 @@ public sealed class Traffic
             if (!v.Granted) Obstacle(left, 0, 0.6); else if (v.Way.Vehicles is [.., var last]) Obstacle(left + last.S - last.Kind.Length, last.Speed, Gap); else Beyond(v.Way, left + v.Way.Length);
         }
         else Beyond(v.Piece, left);
+        if (lane is null || index == 0) Leaving(lane is null ? v.Piece : v.Way, lane is null ? v.S : -left);
+        // Ways out of one lane share their first metres: keep behind whoever is still there, whichever way they turn.
+        void Leaving(Piece way, double at)
+        {
+            foreach (var other in way.From!.Turns) foreach (var o in other.Occupants)
+            {
+                if (o == v || o.Piece.From is null && o.Piece != other.To) continue;
+                var tail = (o.Piece == other ? o.S : other.Length + o.S) - o.Kind.Length; if (tail < at || tail > way.Length) continue;
+                var (mine, theirs) = (way.At(Math.Max(0, tail)), other.At(Math.Max(0, tail)));
+                if (Math.Pow(mine.X - theirs.X, 2) + Math.Pow(mine.Z - theirs.Z, 2) < 2.6 * 2.6) Obstacle(tail - at, o.Speed, Gap);
+            }
+        }
         void Beyond(Piece way, double distance) { if (way.To!.Vehicles is [.., var last]) Obstacle(distance + last.S - last.Kind.Length, last.Speed, Gap); }
 
         var person = Ahead(v, people);
@@ -91,18 +103,31 @@ public sealed class Traffic
         else { v.Blocked = 0; if (v.AsideTarget != 0 && (v.Return -= dt) < 0 && !Beside(v, people)) v.AsideTarget = 0; }
         if (v.Aside != v.AsideTarget) { wish = 2; if (v.Speed > wish) push = Math.Min(push, -1.5); }
 
+        v.Stuck = v.Speed < 0.3 && v.Piece.From is not null ? v.Stuck + dt : 0; if (v.Stuck > GiveUpAfter && MoveElsewhere(v, people)) return;
         v.Speed = Math.Max(0, v.Speed + Math.Max(-Hard, push) * dt);
         var go = Math.Min(v.Speed * dt, Math.Max(0, clear)); if (go < v.Speed * dt) v.Speed = go / dt;
         var before = v.Aside; v.Aside += Math.Clamp(v.AsideTarget - v.Aside, -go * 0.7, go * 0.7);
         Advance(v, go); Place(v, go > 0.001 ? Math.Atan2(v.Aside - before, go) : 0);
     }
 
-    /// <summary>Someone stands in the way and does not move: sound the horn, then steer around them inside the lane.</summary>
+    /// <summary>Someone stands in the way and does not move: sound the horn, then steer around them, also on a junction: one person standing there would otherwise stop the whole city within the hour.</summary>
     private void Impatient(Vehicle v, double side, double dt)
     {
         var before = v.Blocked; v.Blocked += dt; if (before < HornAfter && v.Blocked >= HornAfter) Horns.Add(v);
-        if (v.Blocked < PassAfter || v.Piece.From is not null) return;
+        if (v.Blocked < PassAfter) return;
+        // On a junction only when nobody else is on it; others then wait until this vehicle is through.
+        if (v.Piece.From is not null && v.Piece.Junction.Any(w => w.Occupants.Any(o => o != v && o.Piece.From is not null && o.Way != v.Way))) return;
         v.AsideTarget = v.AsideTarget != 0 ? -v.AsideTarget : side > 0 ? -Aside : Aside; v.Return = 4; v.Blocked = 0;
+    }
+
+    /// <summary>The last resort for a junction that people keep closed: the vehicle continues on an empty stretch out of everybody's sight, so the city does not come to a standstill.</summary>
+    private bool MoveElsewhere(Vehicle v, IReadOnlyList<Walker> people)
+    {
+        var lane = lanes[random.Next(lanes.Count)]; var s = lane.Length / 2; var (x, z) = lane.At(s);
+        if (lane.Vehicles.Any(o => Math.Abs(o.S - s) < 30) || people.Any(p => Math.Abs(p.X - x) + Math.Abs(p.Z - z) < 200)) return false;   // tried again on the next step
+        v.Piece.Vehicles.Remove(v); v.Piece.Occupants.Remove(v); v.Before?.Occupants.Remove(v);
+        (v.Piece, v.Before, v.S, v.Speed, v.Granted, v.Served, v.Blocked, v.Stuck, v.Aside, v.AsideTarget) = (lane, null, s, 0, false, false, 0, 0, 0, 0); v.Way = Choose(lane);
+        lane.Vehicles.Add(v); lane.Vehicles.Sort((a, b) => b.S.CompareTo(a.S)); Place(v, 0); return true;
     }
 
     private static bool MayEnter(Vehicle v, double left, double minute)
@@ -113,6 +138,7 @@ public sealed class Traffic
         // The junction is kept clear: enter only when there is room behind the last vehicle on the other side.
         if (v.Way.To!.Vehicles is [.., var last] && last.S - last.Kind.Length < v.Kind.Length + Gap + 1) return false;
         if (v.Way.Occupants.Any(o => o.Piece != v.Way || o.Way != v.Way) && v.Way.To.Vehicles is [.., var tail] && tail.S - tail.Kind.Length < 2 * v.Kind.Length + 6) return false;
+        if (v.Way.Junction.Any(w => w.Occupants.Any(o => o.Aside != 0 || o.AsideTarget != 0))) return false;
         foreach (var other in v.Way.Conflicts) foreach (var o in other.Occupants) if (other.From != lane || o.Piece != other.To && o.S - o.Kind.Length < 1.5) return false;
         return true;
     }

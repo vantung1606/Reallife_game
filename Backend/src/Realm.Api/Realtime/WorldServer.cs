@@ -214,9 +214,9 @@ public sealed class WorldServer(WorldMap map, HomeRegistry homes, Activities act
             {
                 npcs.Add(new(rows[i].Id, lot, new Actor(Interlocked.Increment(ref nextId), rows[i].Name, new(rows[i].Gender, JsonDocument.Parse(rows[i].Appearance).RootElement, rows[i].Clothing), true) { X = post.X, Z = post.Z, Yaw = post.Yaw, Space = activities.SpaceOf(lot), Motion = i % 8 == 3 ? "idle" : "idle2" }, null)); continue;
             }
-            var route = NpcRoute.Around(map.Wards[ward >= 0 ? ward : i % 2 == 0 ? 0 : i / 2 % map.Wards.Count], i);
-            var actor = new Actor(Interlocked.Increment(ref nextId), rows[i].Name, new(rows[i].Gender, JsonDocument.Parse(rows[i].Appearance).RootElement, rows[i].Clothing), true);
-            route.Place(actor); npcs.Add(new(rows[i].Id, null, actor, route));
+            var area = map.Wards[ward >= 0 ? ward : i % 2 == 0 ? 0 : i / 2 % map.Wards.Count].Bounds; var route = NpcRoute.Around(area.X0, area.Z0, area.X1, i);
+            var actor = new Actor(Interlocked.Increment(ref nextId), rows[i].Name, new(rows[i].Gender, JsonDocument.Parse(rows[i].Appearance).RootElement, rows[i].Clothing), true) { X = route.X, Z = route.Z };
+            npcs.Add(new(rows[i].Id, null, actor, route));
         }
     }
 }
@@ -239,32 +239,6 @@ public sealed class Resident(Guid id, Lot? post, Actor actor, NpcRoute? route)
             if (route is null) (Actor.Yaw, Actor.Motion) = habit;
         }
         if (route is null) return;
-        var (x, z) = (Actor.X, Actor.Z); route.Advance(Actor, dt);
-        // Nobody walks through a vehicle: wait until it has gone.
-        if ((Actor.X, Actor.Z) != (x, z) && traffic.PushOut(Actor.X, Actor.Z) != (Actor.X, Actor.Z)) (Actor.X, Actor.Z, Actor.Motion) = (x, z, "idle");
-    }
-}
-
-/// <summary>A pedestrian's loop along the pavements of one ward's two streets.</summary>
-public sealed class NpcRoute((double X, double Z)[] points, double speed, int start, double pause)
-{
-    private int target = (start + 1) % points.Length;
-    private double wait;
-
-    public static NpcRoute Around(Ward w, int n)
-    {
-        double side = n % 4 < 2 ? 13.6 : -13.6, near = w.Bounds.Z0 + 115 + side, far = w.Bounds.Z0 + 345 - side, inset = 18 + n % 5 * 24;
-        double left = w.Bounds.X0 - 8.2, right = w.Bounds.X1 + 8.2,   // the zebra crossings
-             middle = w.Bounds.X0 + inset + 120;
-        (double, double)[] loop = n % 3 == 0 ? [(left, near), (middle, near), (right, near), (right, far), (middle, far), (left, far)] : [(left + inset, near), (middle, near), (right - inset, near), (middle + 60, near)];
-        return new(n % 2 == 0 ? loop : loop.Reverse().ToArray(), 1.15 + n % 7 * 0.06, n % loop.Length, 2 + n % 6);
-    }
-    public void Place(Actor a) { var (p, q) = (points[start], points[target]); var k = 0.13 * (start * 5 % 7 + 1); (a.X, a.Z) = (p.X + (q.X - p.X) * k, p.Z + (q.Z - p.Z) * k); }
-    public void Advance(Actor a, double dt)
-    {
-        if (wait > 0) { wait -= dt; return; }
-        var (x, z) = points[target]; double dx = x - a.X, dz = z - a.Z, left = Math.Sqrt(dx * dx + dz * dz), go = speed * dt;
-        if (left <= go) { (a.X, a.Z) = (x, z); target = (target + 1) % points.Length; wait = pause; a.Motion = target % 3 == 0 ? "phone" : "idle"; return; }
-        a.X += dx / left * go; a.Z += dz / left * go; a.Yaw = Math.Atan2(dx, dz); a.Motion = "walk";
+        route.Advance(dt, traffic); (Actor.X, Actor.Z, Actor.Yaw, Actor.Motion) = (route.X, route.Z, route.Yaw, route.Motion);
     }
 }

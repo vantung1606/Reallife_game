@@ -81,6 +81,23 @@ public sealed class TrafficTests
         Assert.Equal(0, hits);
     }
 
+    /// <summary>Residents on foot once locked the whole city within an hour: someone waited for a vehicle that waited for them.</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public void Ninety_minutes_with_residents_never_end_in_a_standstill(bool someoneStandsOnAJunction)
+    {
+        var traffic = new Traffic(City(), 230, 2026); double[] tops = [-460, 0, 500]; var residents = Enumerable.Range(0, 80).Select(i => NpcRoute.Around(i % 4 * 600, tops[i / 4 % 3], i % 4 * 600 + 560, i)).ToArray();
+        Walker[] idle = someoneStandsOnAJunction ? [new(1176, 118.4, 0, 0)] : []; var still = new double[traffic.Vehicles.Count]; var crashes = 0;
+        for (var tick = 0; tick < 108_000; tick++)
+        {
+            foreach (var r in residents) r.Advance(Dt, traffic);
+            traffic.Step(Dt, Minute(tick * Dt), residents.Select(r => { var pace = r.Motion == "walk" ? 1.5 : 0; return new Walker(r.X, r.Z, Math.Sin(r.Yaw) * pace, Math.Cos(r.Yaw) * pace); }).Concat(idle).ToArray());
+            foreach (var v in traffic.Vehicles) still[v.Id] = v.Speed < 0.1 ? still[v.Id] + Dt : 0;
+            if (tick % 40 == 0) for (var a = 0; a < traffic.Vehicles.Count; a++) for (var b = a + 1; b < traffic.Vehicles.Count; b++) if (Touch(traffic.Vehicles[a], traffic.Vehicles[b])) crashes++;
+            if (tick % 6000 == 5999) Assert.True(still.Count(s => s > 200) <= (someoneStandsOnAJunction ? 12 : 0), $"{still.Count(s => s > 200)} vehicles stand after {tick * Dt / 60:0} min");
+        }
+        Assert.Equal(0, crashes);
+    }
+
     [Fact]
     public void Lights_never_show_green_both_ways() { for (double m = 0; m < 1440; m += 0.1) foreach (var x in Columns) Assert.True(Signals.At(m, x, 345, true) == Signals.Light.Red || Signals.At(m, x, 345, false) == Signals.Light.Red); }
 }
