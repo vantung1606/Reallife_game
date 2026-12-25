@@ -1,0 +1,107 @@
+# Base definition for every environment. Development additions live in docker-compose.dev.yml.
+name: realm
+x-common: &common
+  restart: unless-stopped
+  networks: [backend]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+services:
+  postgres:
+    <<: *common
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      REALM_OWNER_PASSWORD: ${REALM_OWNER_PASSWORD:?}
+      REALM_APP_PASSWORD: ${REALM_APP_PASSWORD:?}
+      NAKAMA_DB_PASSWORD: ${NAKAMA_DB_PASSWORD:?}
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=100", "-c", "log_min_duration_statement=250"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./Config/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "nakama"], interval: 5s, timeout: 3s, retries: 20 }
+    mem_limit: 512m
+
+  redis:
+    <<: *common
+    image: redis:7.4-alpine
+    environment: { REDISCLI_AUTH: "${REDIS_PASSWORD:?}" }
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDISCLI_AUTH\" --appendonly yes --maxmemory 96mb --maxmemory-policy volatile-ttl"]
+    volumes: [redis_data:/data]
+    healthcheck: { test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"], interval: 5s, timeout: 3s, retries: 20 }
+    mem_limit: 128m
+
+  migrate:
+    <<: *common
+    restart: "no"
+    image: realm/migrator:dev
+    build: { context: .., dockerfile: Docker/Dockerfiles/backend.Dockerfile, target: migrator }
+    environment:
+      REALM_ENVIRONMENT: Production
+      REALM_OWNER_CONNECTION: Host=postgres;Database=realm;Username=realm_owner;Password=${REALM_OWNER_PASSWORD:?}
+    depends_on: { postgres: { condition: service_healthy } }
+    mem_limit: 192m
+
+  api:
+    <<: *common
+    image: realm/api:dev
+    build: { context: .., dockerfile: Docker/Dockerfiles/backend.Dockerfile, target: api }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Realm__Database: Host=postgres;Database=realm;Username=realm_app;Password=${REALM_APP_PASSWORD:?};Search Path=realm,public;Maximum Pool Size=30
+      Realm__Redis: redis:6379,password=${REDIS_PASSWORD:?},abortConnect=false
+      Realm__JwtKey: ${JWT_KEY:?}
+      Realm__InternalKey: ${INTERNAL_KEY:?}
+      Realm__SmtpHost: ${SMTP_HOST:?}
+      Realm__SmtpPort: ${SMTP_PORT:?}
+      Realm__MailFrom: ${MAIL_FROM:?}
+      Realm__SmtpTls: ${SMTP_TLS:-false}
+      Realm__SmtpUser: ${SMTP_USER:-}
+      Realm__SmtpPassword: ${SMTP_PASSWORD:-}
+      Realm__TrustedProxies: ${TRUSTED_PROXIES:-}
+      Realm__RequestsPerMinute: ${REQUESTS_PER_MINUTE:-300}
+    ports: ["${BIND_ADDRESS:?}:${API_PORT:?}:8080"]
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health/ready"], interval: 10s, timeout: 5s, retries: 10, start_period: 10s }
+    mem_limit: 384m
+
+  nakama:
+    <<: *common
+    image: heroiclabs/nakama:3.43.1
+    environment:
+      DB: nakama:${NAKAMA_DB_PASSWORD:?}@postgres:5432/nakama
+      SERVER_KEY: ${NAKAMA_SERVER_KEY:?}
+      SESSION_KEY: ${NAKAMA_SESSION_KEY:?}
+      REFRESH_KEY: ${NAKAMA_REFRESH_KEY:?}
+      HTTP_KEY: ${NAKAMA_HTTP_KEY:?}
+      CONSOLE_PASSWORD: ${NAKAMA_CONSOLE_PASSWORD:?}
+      CONSOLE_KEY: ${NAKAMA_CONSOLE_KEY:?}
+      INTERNAL_KEY: ${INTERNAL_KEY:?}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        # Secrets go to a private file in memory, not to process arguments that other users can list.
+        umask 077
+        cat > /run/realm/nakama.yml <<EOF
+        name: realm1
+        database: { address: ["$$DB"] }
+        logger: { level: INFO }
+        socket: { server_key: "$$SERVER_KEY" }
+        session: { encryption_key: "$$SESSION_KEY", refresh_encryption_key: "$$REFRESH_KEY", token_expiry_sec: 900 }
+        runtime:
+          path: /nakama/data/modules
+          http_key: "$$HTTP_KEY"
+          env: ["REALM_API_URL=http://api:8080", "REALM_INTERNAL_KEY=$$INTERNAL_KEY"]
+        console: { username: admin, password: "$$CONSOLE_PASSWORD", signing_key: "$$CONSOLE_KEY" }
+        EOF
+        /nakama/nakama migrate up --config /run/realm/nakama.yml
+        exec /nakama/nakama --config /run/realm/nakama.yml
+    tmpfs: ["/run/realm:mode=0700"]
+    volumes: ["./Config/nakama/modules:/nakama/data/modules:ro"]
+    ports: ["${BIND_ADDRESS:?}:${NAKAMA_PORT:?}:7350"]
+    depends_on: { postgres: { condition: service_healthy }, api: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "/nakama/nakama", "healthcheck"], interval: 10s, timeout: 5s, retries: 10, start_period: 15s }
+    mem_limit: 384m
+
+networks: { backend: {} }
+volumes: { postgres_data: {}, redis_data: {} }

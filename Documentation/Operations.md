@@ -1,0 +1,23 @@
+# Vận hành và triển khai
+
+## Sao lưu và khôi phục
+
+```powershell
+Tools\realm.ps1 backup                      # Backups\realm-<thời điểm>.dump
+Tools\realm.ps1 restore Backups\<tệp>       # khôi phục sang "realm_restore" và kiểm tra, không đụng dữ liệu đang chạy
+Tools\realm.ps1 restore Backups\<tệp> -Force  # đưa bản khôi phục vào dùng; database cũ được đổi tên và giữ lại
+```
+
+Bản backup chỉ gồm database `realm`, không gồm database `nakama` và Redis. Tệp chứa email và hash mật khẩu: hãy lưu ở nơi an toàn, ngoài máy chạy server.
+
+## Kiểm thử trên điện thoại cùng Wi-Fi
+
+Đặt `BIND_ADDRESS=0.0.0.0` trong `.env`, chạy lại `up`, và cho phép cổng 8090, 7350 trong Windows Firewall ở mạng Private. PostgreSQL, console và hộp thư vẫn chỉ mở cho máy này.
+
+## Chuyển lên VPS (chưa thực hiện)
+
+1. Chỉ dùng `Docker/docker-compose.yml`; tệp `dev` thêm tài khoản test và cổng database.
+2. Tạo `.env` mới trên server, không chép từ máy phát triển. Đặt SMTP thật bằng `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS=true`, `SMTP_USER`, `SMTP_PASSWORD`.
+3. Đặt reverse proxy có TLS phía trước, chặn `/internal/*`, và đặt `TRUSTED_PROXIES` (CIDR của proxy) để giới hạn tần suất theo IP thật. Giữ `BIND_ADDRESS=127.0.0.1`.
+4. Build image trong CI, gắn tag theo phiên bản, chạy backup trước mỗi lần migrate.
+5. Lên lịch backup hằng ngày và thử restore định kỳ.

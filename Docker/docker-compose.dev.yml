@@ -1,0 +1,37 @@
+# Development only: local mailbox, database port, test accounts, test runner, Nakama console.
+x-log: &log { driver: json-file, options: { max-size: 5m, max-file: "2" } }
+services:
+  postgres: { ports: ["127.0.0.1:${POSTGRES_PORT:?}:5432"] }
+  migrate:
+    environment: { REALM_ENVIRONMENT: Development, REALM_TEST_ACCOUNT_PASSWORD: "${TEST_ACCOUNT_PASSWORD:?}" }
+  nakama: { ports: ["127.0.0.1:${NAKAMA_CONSOLE_PORT:?}:7351"] }
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    networks: [backend]
+    ports: ["127.0.0.1:${MAILPIT_PORT:?}:8025"]
+    logging: *log
+    mem_limit: 64m
+  adminer:
+    image: adminer:5
+    profiles: [tools]
+    networks: [backend]
+    ports: ["127.0.0.1:${ADMINER_PORT:?}:8080"]
+    logging: *log
+    mem_limit: 128m
+  tests:
+    image: realm/tests:dev
+    profiles: [test]
+    build: { context: .., dockerfile: Docker/Dockerfiles/backend.Dockerfile, target: tests }
+    command: ["sh", "tests/run.sh"]
+    networks: [backend]
+    environment:
+      TEST_OWNER_CONNECTION: Host=postgres;Database=realm_test;Username=realm_owner;Password=${REALM_OWNER_PASSWORD:?}
+      Realm__Database: Host=postgres;Database=realm_test;Username=realm_app;Password=${REALM_APP_PASSWORD:?};Search Path=realm,public
+      Realm__Redis: redis:6379,password=${REDIS_PASSWORD:?},defaultDatabase=1
+      Realm__JwtKey: ${JWT_KEY:?}
+      Realm__InternalKey: ${INTERNAL_KEY:?}
+      Realm__SmtpHost: unused
+      Realm__MailFrom: test@realm.local
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    mem_limit: 1g

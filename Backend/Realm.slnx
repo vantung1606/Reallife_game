@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Realm.Domain/Realm.Domain.csproj" />
+    <Project Path="src/Realm.Migrations/Realm.Migrations.csproj" />
+    <Project Path="src/Realm.Migrator/Realm.Migrator.csproj" />
+    <Project Path="src/Realm.Api/Realm.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Realm.UnitTests/Realm.UnitTests.csproj" />
+    <Project Path="tests/Realm.IntegrationTests/Realm.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,37 @@
+# Database
+
+PostgreSQL 17, schema `realm`. Mã nguồn là các tệp trong `Database/Migrations`; tài liệu này chỉ ghi điều không đọc ra được từ SQL.
+
+## Quy ước
+
+- Tiền là `bigint`, đơn vị cent (100 = 1 RC). Không dùng số thực.
+- Tọa độ là mét trong hệ NOVA CITY, tương ứng X và Z của Unity.
+- Không sửa tệp migration đã chạy: migrator so checksum và dừng lại. Hãy thêm tệp mới.
+
+## Bất biến do database bảo vệ
+
+| Bất biến | Cơ chế |
+|---|---|
+| Mọi giao dịch sổ cái có tổng bằng 0 | constraint trigger kiểm tra lúc commit |
+| Số dư chỉ đổi khi có bút toán; ví không âm | trigger `apply_ledger_entry`, `ck_sufficient_funds` |
+| Nguồn cung tiền có trần | `min_balance` của tài khoản `ISSUANCE`; xem view `money_supply` |
+| Mỗi lô đất luôn có đúng một chủ | unique index một phần + trigger lúc commit |
+| Lô đất không chồng nhau, không xóa, không đổi mã hay hình dạng | `EXCLUDE USING gist`, `protect_parcel` |
+| Bán đất phải gắn với bút toán tiền | CHECK trên `property_transactions` |
+| Sổ cái, lịch sử, bằng chứng, phiếu bầu, audit chỉ được thêm | `forbid_mutation` |
+| Một phiếu cho mỗi tài khoản, không theo nhân vật | khóa chính của `election_votes` |
+| Tên cũ của địa chỉ vẫn tìm được | `record_rename` ghi lịch sử và alias |
+
+## Vai trò
+
+`realm_owner` sở hữu schema và chỉ chạy migration. `realm_app` (API) đọc được các bảng nhưng chỉ ghi phần đang dùng; không sửa được số dư, thuế, vai trò hay thêm đất. Module mới phải tự cấp quyền trong migration của nó.
+
+## Khác với danh sách yêu cầu
+
+Bổ sung: `refresh_tokens`, `password_reset_tokens`, `roles`, `ledger_accounts`, `ledger_transactions`, `appearance_parameters`, `stat_definitions`, `election_votes`, `office_terms`, `property_leases`, `inheritance_designations` và các bảng nối.
+Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gốc, không lưu lần thứ hai.
+
+## Giới hạn hiện tại
+
+- Lô đất là hình chữ nhật (`box`). Lô hình đa giác cần migration sang PostGIS hoặc `polygon`.
+- 320 lô trong seed là địa chính ban đầu; mô hình 3D của thành phố phải dựng theo tọa độ này.

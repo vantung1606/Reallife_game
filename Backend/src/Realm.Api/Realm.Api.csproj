@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup>
+<PackageReference Include="Npgsql" Version="10.0.0" /><PackageReference Include="Dapper" Version="2.1.66" />
+<PackageReference Include="StackExchange.Redis" Version="2.10.1" /><PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
+<ProjectReference Include="../Realm.Domain/Realm.Domain.csproj" /></ItemGroup></Project>

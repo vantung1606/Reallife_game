@@ -1,0 +1,26 @@
+# API v1
+
+Gốc: `/api/v1`. Mọi phản hồi có dạng `{ success, data, error: { code, message, details }, meta }`. Tiền tính bằng cent.
+Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessToken>`. Access token sống 10 phút; refresh token xoay vòng sau mỗi lần dùng.
+
+| Method | Đường dẫn | Ghi chú |
+|---|---|---|
+| POST ○ | `/auth/register` | `username, email, password` |
+| POST ○ | `/auth/login` | `identifier` (username hoặc email), `password` |
+| POST ○ | `/auth/refresh` | `refreshToken`; dùng lại token cũ sẽ hủy phiên |
+| POST ○ | `/auth/forgot-password`, `/auth/reset-password` | mã gửi qua email, hiệu lực 30 phút |
+| POST | `/auth/logout`, `/auth/change-password` | có hiệu lực ngay |
+| GET, PATCH | `/account`, `/account/profile` | |
+| GET ○ | `/character-creator/parameters` | giới hạn cho giao diện Character Creator |
+| GET, POST | `/characters` | tối đa 3 nhân vật mỗi tài khoản |
+| GET | `/characters/{id}` | ngoại hình và 15 chỉ số |
+| PUT | `/characters/{id}/appearance` | |
+| GET, PUT | `/characters/{id}/wardrobe`, `/characters/{id}/outfits` | |
+| GET | `/characters/{id}/wallet?before=` | số dư và 50 bút toán gần nhất |
+| GET | `/addresses/search?q=&owner=&page=&limit=` | không phân biệt dấu; `owner` chỉ tìm người cho phép công khai |
+| GET | `/parcels/{id}`, `/parcels/{id}/history` | |
+| POST, DELETE | `/parcels/{id}/listings`, `/listings/{id}` | đăng bán, hủy đăng |
+| POST | `/listings/{id}/purchase` | bắt buộc header `Idempotency-Key`; `expectedPrice` chống đổi giá |
+| POST | `/realtime/tickets` | vé 30 giây, dùng làm `id` của Nakama `authenticate/custom`. Token Nakama sống 15 phút và không refresh được: hãy xin vé mới |
+
+`GET /health/live`, `GET /health/ready` không cần đăng nhập. `/internal/*` chỉ dành cho Nakama; reverse proxy phải chặn khi triển khai.

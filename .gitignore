@@ -1,0 +1,15 @@
+.env
+Backups/
+**/bin/
+**/obj/
+.vs/
+GameClient/[Ll]ibrary/
+GameClient/[Tt]emp/
+GameClient/[Ll]ogs/
+GameClient/[Bb]uild*/
+GameClient/UserSettings/
+
+# Portable tools, local database, raw art sources
+.runtime/
+node_modules/
+dist/

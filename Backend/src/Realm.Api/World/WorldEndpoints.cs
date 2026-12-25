@@ -1,0 +1,72 @@
+using Dapper;
+using Npgsql;
+using Realm.Api.Common;
+using Realm.Domain;
+
+namespace Realm.Api.World;
+
+public static class WorldEndpoints
+{
+    private const int MaxPageSize = 50;
+    private sealed record AddressRow
+    {
+        public Guid ParcelId { get; init; } public string ParcelCode { get; init; } = ""; public string? PlaceName { get; init; } public string Kind { get; init; } = "";
+        public string Address { get; init; } = ""; public double X { get; init; } public double Z { get; init; } public decimal AreaM2 { get; init; } public string ZoningCode { get; init; } = "";
+        public long ReferencePrice { get; init; } public string OwnerType { get; init; } = ""; public string? OwnerName { get; init; } public Guid? ListingId { get; init; } public long? ListingPrice { get; init; } public int Total { get; init; }
+    }
+    private sealed record HistoryRow { public DateTime AcquiredAt { get; init; } public DateTime? ReleasedAt { get; init; } public string OwnerType { get; init; } = ""; public string? OwnerName { get; init; } public string CertificateNumber { get; init; } = ""; public long? Price { get; init; } }
+
+    // A character's name is exposed only when that player opted in to public ownership.
+    private const string OwnerName = "CASE o.owner_type WHEN 'business' THEN b.name::text WHEN 'character' THEN CASE WHEN ch.public_ownership THEN ch.name::text END ELSE 'NOVA CITY' END";
+    private const string Select = $"""
+        SELECT p.id AS parcel_id, p.parcel_code, l.place_name, l.kind, concat_ws(', ', l.house_number || ' ' || s.name, w.name, d.name, c.name) AS address,
+          l.position[0] AS x, l.position[1] AS z, p.area_m2, p.zoning_code, p.reference_price, o.owner_type, {OwnerName} AS owner_name,
+          pl.id AS listing_id, pl.price AS listing_price, count(*) OVER ()::int AS total
+        FROM land_parcels p JOIN locations l ON l.id = p.location_id JOIN streets s ON s.id = l.street_id JOIN wards w ON w.id = s.ward_id
+        JOIN districts d ON d.id = w.district_id JOIN cities c ON c.id = d.city_id
+        JOIN parcel_ownership o ON o.parcel_id = p.id AND o.released_at IS NULL
+        LEFT JOIN characters ch ON ch.id = o.character_id LEFT JOIN businesses b ON b.id = o.business_id
+        LEFT JOIN property_listings pl ON pl.parcel_id = p.id AND pl.status = 'active'
+        """;
+
+    public static void MapWorld(this RouteGroupBuilder api)
+    {
+        api.MapGet("/addresses/search", async (string? q, string? owner, int? page, int? limit, NpgsqlDataSource source) =>
+        {
+            var size = Math.Clamp(limit ?? 20, 1, MaxPageSize);
+            var number = Math.Clamp(page ?? 1, 1, 10_000);
+            if ((q?.Trim().Length ?? 0) < 1 && (owner?.Trim().Length ?? 0) < 2) throw AppException.Invalid("Provide 'q' or 'owner'.");
+            if (q?.Length > 100 || owner?.Length > 100) throw AppException.Invalid("Search text is too long.");
+            await using var db = await source.OpenConnectionAsync();
+            var rows = (await db.QueryAsync<AddressRow>($"""
+                {Select}
+                WHERE (@code = '' OR p.parcel_code = upper(@code) OR (cardinality(@tokens) > 0 AND l.search_text LIKE ALL(ARRAY(SELECT '%' || normalize_text(t) || '%' FROM unnest(@tokens) t))))
+                  AND (@owner = '' OR normalize_text({OwnerName}) = normalize_text(@owner))
+                ORDER BY (p.parcel_code = upper(@code)) DESC, (l.place_name IS NOT NULL) DESC, p.parcel_code LIMIT @size OFFSET @offset
+                """, new { code = q?.Trim() ?? "", tokens = AddressQuery.ToTokens(q ?? ""), owner = owner?.Trim() ?? "", size, offset = (number - 1) * size })).ToArray();
+            return Reply.Ok(rows.Select(View), new { total = rows.FirstOrDefault()?.Total ?? 0, page = number, limit = size });
+        });
+        api.MapGet("/parcels/{id:guid}", async (Guid id, NpgsqlDataSource source) =>
+        {
+            await using var db = await source.OpenConnectionAsync();
+            return Reply.Ok(View(await db.QuerySingleOrDefaultAsync<AddressRow>($"{Select} WHERE p.id = @id", new { id }) ?? throw AppException.NotFound("Parcel")));
+        });
+        api.MapGet("/parcels/{id:guid}/history", async (Guid id, NpgsqlDataSource source) =>
+        {
+            await using var db = await source.OpenConnectionAsync();
+            var rows = (await db.QueryAsync<HistoryRow>($"""
+                SELECT o.acquired_at, o.released_at, o.owner_type, {OwnerName} AS owner_name, pc.certificate_number, t.price
+                FROM parcel_ownership o JOIN property_certificates pc ON pc.ownership_id = o.id
+                LEFT JOIN characters ch ON ch.id = o.character_id LEFT JOIN businesses b ON b.id = o.business_id
+                LEFT JOIN property_transactions t ON t.to_ownership_id = o.id WHERE o.parcel_id = @id ORDER BY o.acquired_at DESC LIMIT 100
+                """, new { id })).ToArray();
+            return rows.Length > 0 ? Reply.Ok(rows) : throw AppException.NotFound("Parcel");
+        });
+    }
+
+    private static object View(AddressRow r) => new
+    {
+        r.ParcelId, r.ParcelCode, r.PlaceName, r.Kind, r.Address, position = new { r.X, r.Z }, r.AreaM2, r.ZoningCode, r.ReferencePrice,
+        owner = new { type = r.OwnerType, name = r.OwnerName }, listing = r.ListingId is null ? null : new { id = r.ListingId, price = r.ListingPrice }
+    };
+}
