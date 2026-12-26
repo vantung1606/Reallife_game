@@ -1,0 +1,48 @@
+# REALM trên điện thoại
+
+Cùng một trang web với bản máy tính. Màn hình cảm ứng tự nhận giao diện riêng; không có ứng dụng native.
+
+## Màn hình theo việc đang làm
+
+| Việc | Trên màn hình |
+|---|---|
+| Sinh hoạt | cần điều khiển, chạy, nhảy, một nút tương tác theo ngữ cảnh, bản đồ nhỏ, thanh sáu mục phía dưới |
+| Lái xe | vô lăng, ga, phanh, góc máy, xuống xe |
+| Xây nhà | danh mục đồ, xoay, hoàn tác, làm lại, giá, xác nhận |
+| Quy hoạch | lớp bản đồ, thông tin lô, đặt công trình, hoàn tác, bỏ phiếu |
+| Nói chuyện | trò chuyện gần, cử chỉ; nhắn riêng và bạn bè ở Điện thoại |
+| Chụp ảnh, ẩn giao diện | chỉ còn nút cần cho việc đó |
+
+Kịch bản `mobile.mjs` đo phần thành phố còn nhìn thấy: ít nhất 70% ở màn hình rộng từ 350 px, 58% ở màn hình 320 px.
+
+## Thao tác
+
+- Chạm: chọn người, xe hoặc nhà; hiện tên, khoảng cách và việc làm được. Chạm hai lần: tới chỗ đó. Giữ: làm ngay việc hợp nhất (hỏi chuyện, xem lô đất, đi tới).
+- Một ngón ở nửa phải: xoay máy quay. Hai ngón: phóng to, thu nhỏ.
+- "Tự đi" tìm đường tránh nhà, hàng rào, hồ; chạm cần điều khiển là dừng. Nó không chờ đèn giao thông.
+- Người đang tìm tới mà đi khuất thì có thông báo.
+- Cỡ nút, độ trong, tay thuận, độ nhạy, rung và vị trí từng nhóm nút chỉnh ở Cài đặt; dọc và ngang lưu riêng.
+
+## Mạng yếu và mất mạng
+
+| Tình huống | Game làm gì |
+|---|---|
+| Tệp tải hỏng | thử lại sau 0,6, 1,8 và 4,5 giây; vẫn hỏng thì hiện nút "Tải lại" |
+| Mở trang khi không tới được máy chủ | giữ phiên đăng nhập, thử lại mỗi 4 giây |
+| Đường truyền im lặng quá 8 giây | coi là mất kết nối, báo người chơi, nhân vật đứng yên, nối lại |
+| Có mạng trở lại | nối ngay, không chờ hết nhịp |
+| Trang bị hệ điều hành cho ngủ | không tính thời gian ngủ là mất mạng |
+| Thiết bị thu hồi chip đồ họa (hay gặp khi trang ở nền) | mở lại trang và vào tiếp đúng nhân vật, đúng chỗ. Nếu lặp lại trong một phút thì hỏi người chơi thay vì tự mở |
+| Trễ 250 ms mỗi chiều | bước đi vẫn đáp ngay nhờ dự đoán |
+
+Giao dịch tiền có khóa chống trùng, nên gửi lại không trả hai lần.
+
+## Giữ đều 30 hình/giây
+
+Ở Cài đặt → Hình ảnh. Bật sẵn trên điện thoại có chip đồ họa yếu, tắt sẵn ở máy khác. Khi bật, bộ tự giảm độ nét so với mốc 30 chứ không phải 60.
+
+## Chưa làm, chưa kiểm
+
+- **Chưa thử trên điện thoại thật.** Mọi kết quả là Chrome trên máy tính giả lập khung 390×844 và các cỡ khác. Chưa thử Safari trên iPhone.
+- Chưa có phiên bản chơi khi không có mạng.
+- Chưa có chat nhóm, chat thoại.

@@ -1,3 +1,4 @@
+import { load } from '../net/files';
 import { lampLit } from './night';
 import { wetness } from './weather';
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three';
@@ -8,8 +9,7 @@ export type Surface = (typeof SURFACE)[keyof typeof SURFACE];
 const LAYERS = 14, METRES = [4, 2.4, 3, 3, 0.95, 3, 3.5, 2.2, 1.6, 2, 1.2, 4, 3, 3];
 
 async function strip(url: string, color: boolean, anisotropy: number): Promise<DataArrayTexture> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Cannot load ${url} (${response.status})`);
+  const response = await load(url);
   const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' }), size = bitmap.width;
   const canvas = new OffscreenCanvas(size, bitmap.height), context = canvas.getContext('2d', { willReadFrequently: true })!;
   context.drawImage(bitmap, 0, 0); bitmap.close();

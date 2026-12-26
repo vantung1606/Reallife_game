@@ -1,0 +1,15 @@
+import type { Lot } from '../world/types';
+
+/** Kinds of places a person looks for on the map. */
+export interface Sight { id: string; name: string; color: string; icon: string; is: (l: Lot) => boolean }
+const kinds = (...k: string[]) => (l: Lot) => k.includes(l.kind);
+export const SIGHTS: Sight[] = [
+  { id: 'food', name: 'Ăn uống', color: '#b4532a', icon: 'M6 9h10v5a5 5 0 0 1-10 0zM16 10h2a2 2 0 0 1 0 4h-2M9 4v2M13 4v2', is: l => l.shop ? l.shop.style === 'cafe' : l.kind === 'cafe' },
+  { id: 'shop', name: 'Mua sắm', color: '#8f3f63', icon: 'M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0', is: l => l.shop ? l.shop.style === 'shop' : l.kind === 'mall' || l.kind === 'shop' },
+  { id: 'bank', name: 'Ngân hàng', color: '#3b5b8c', icon: 'M4 10l8-5 8 5zM6 10v7M10 10v7M14 10v7M18 10v7M4 19h16', is: kinds('bank') },
+  { id: 'hospital', name: 'Bệnh viện', color: '#b3262e', icon: 'M12 5v14M5 12h14', is: kinds('hospital') },
+  { id: 'school', name: 'Trường học', color: '#8a6a12', icon: 'M3 9l9-4 9 4-9 4zM7 11v5q5 3 10 0v-5', is: kinds('school') },
+  { id: 'park', name: 'Công viên', color: '#3d7a3a', icon: 'M12 20v-6M12 4l5 7h-3l3 4H7l3-4H7z', is: l => l.kind === 'park' || l.grounds?.style === 'garden' },
+  { id: 'office', name: 'Cơ quan', color: '#4b4f6b', icon: 'M6 20V6h12v14M10 10h4M10 14h4M4 20h16', is: kinds('city_hall', 'court', 'land_registry', 'police', 'post_office') }
+];
+export const sightOf = (l: Lot) => SIGHTS.find(s => s.is(l));

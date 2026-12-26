@@ -1,13 +1,20 @@
-import { CanvasTexture, SRGBColorSpace, Texture, TextureLoader } from 'three';
+import { CanvasTexture, SRGBColorSpace, Texture } from 'three';
+import { load } from '../net/files';
 import type { CharacterPack } from './pack';
 import type { Appearance, Gender } from './shape';
 
-const BASE = '/assets/characters/', images = new Map<string, Promise<HTMLImageElement>>(), textures = new Map<string, Texture>(), loader = new TextureLoader();
-const image = (name: string) => { let p = images.get(name); if (!p) { const i = new Image(); i.src = `${BASE}${name}.webp`; images.set(name, p = i.decode().then(() => i)); } return p; };
+const BASE = '/assets/characters/', images = new Map<string, Promise<HTMLImageElement>>(), textures = new Map<string, Texture>();
+const image = (name: string) => { let p = images.get(name); if (!p) { const i = new Image(); i.src = `${BASE}${name}.webp`; images.set(name, p = i.decode().then(() => i)); p.catch(() => images.delete(name)); } return p; };
 
+/** Unpacks a picture beside the main thread, so that sending it to the graphics card does not stop the game. */
+async function unpack(name: string, t: Texture): Promise<void> {
+  try { const r = await load(`${BASE}${name}.webp`); t.image = await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); t.flipY = false; }
+  catch { t.image = await image(name); }   // browsers without these options
+  t.needsUpdate = true;
+}
 export function sharedTexture(name: string, color = true): Texture {
   let t = textures.get(name);
-  if (!t) { t = loader.load(`${BASE}${name}.webp`); if (color) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; textures.set(name, t); }
+  if (!t) { t = new Texture(); const fetchIt = (again: number) => { unpack(name, t!).catch(e => { console.error('Could not load the picture', name, e); if (again) setTimeout(() => fetchIt(again - 1), 15000); }); }; fetchIt(8); if (color) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; textures.set(name, t); }
   return t;
 }
 

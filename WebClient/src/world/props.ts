@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Group, InstancedMesh, type Material, Matrix4, Points, PointsMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, Group, InstancedMesh, type Material, Matrix4, type PerspectiveCamera, Points, PointsMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 import { Builder, FLAT, type V3 } from './builder';
 import { driveway } from './cottage';
 import { treeModels } from './trees';
@@ -36,7 +36,9 @@ function busStop(): Builder {
 
 /** Room for trees and benches of gardens that are laid out while the game is open. */
 const PALM = 3, SPARE = 400;
-interface Kind { /** Shapes from the closest view to the most distant one, and how far each is used. */ levels: [BufferGeometry, Material][][]; reach: number[]; places: { x: number; z: number; turn: number; scale: number; /** The garden it was planted for. */ of?: string }[]; shadow: boolean }
+/** Things closer than this stay even behind the viewer, for their shadows. The picture may turn by half the spare angle before the choice is made again. */
+const CLOSE = 60, SPARE_ANGLE = 0.45, FORWARD = new Vector3();
+interface Kind { /** Shapes from the closest view to the most distant one, and how far each is used. */ levels: [BufferGeometry, Material][][]; reach: number[]; places: { x: number; z: number; turn: number; scale: number; /** The garden it was planted for. */ of?: string; /** Where it is drawn; worked out when first needed. */ at?: Matrix4 }[]; shadow: boolean }
 /** Street furniture and trees: each kind is drawn with instancing, only near the viewer, simpler when distant. */
 export class Props {
   readonly object = new Group(); readonly signals: { x: number; z: number; turn: number; node: { x: number; z: number }; eastWest: boolean }[] = [];
@@ -44,9 +46,10 @@ export class Props {
   private readonly time = { value: 0 }; private halo!: Points<BufferGeometry, PointsMaterial>;
 
   constructor(map: WorldMap, plan: StreetPlan, city: Material, density: number) {
+    this.density = density;
     const add = (k: Omit<Kind, 'places'>) => { const kind = { ...k, places: [] as Kind['places'], meshes: [] as InstancedMesh[][] }; this.kinds.push(kind); return kind.places; };
-    const simple = (b: Builder, distance: number) => add({ levels: [[[b.build(), city]]], reach: [distance * density], shadow: true });
-    const trees = treeModels(this.time).map(t => add({ levels: [0, 1, 2].map(i => [[t.bark[i], city], [t.leaves[i], t.material]] as [BufferGeometry, Material][]), reach: [15, 50, 700].map(d => d * density), shadow: true }));
+    const simple = (b: Builder, distance: number) => add({ levels: [[[b.build(), city]]], reach: [distance], shadow: true });
+    const trees = treeModels(this.time).map(t => add({ levels: [0, 1, 2].map(i => [[t.bark[i], city], [t.leaves[i], t.material]] as [BufferGeometry, Material][]), reach: [15, 50, 700], shadow: true }));
     const pits = simple(pit(), 120), lamps = simple(lamp(), 260), benches = simple(bench(), 90), bins = simple(bin(), 90), signals = simple(signal(), 180), stops = simple(busStop(), 160); const pots = simple((() => { const b = new Builder(); planter(b, 0, 0, 0, 0.42, randomFrom(4)); return b; })(), 90);
     // Nothing stands where cars drive onto a plot.
     const drives = map.lots.filter(l => l.setting && l.building).map(l => ({ x: driveway(l), z: l.building!.facing > 0 ? l.bounds.z1 : l.bounds.z0 })), gates = map.lots.filter(l => l.kind === 'park').map(l => parkGate(map, l)), blocked = (x: number, z: number) => gates.some(g => Math.abs(g.x - x) < 1.6 && z > g.z0 - 2 && z < g.z1 + 6) || drives.some(d => Math.abs(d.x - x) < 2.3 && Math.abs(d.z - z) < 12);
@@ -64,7 +67,7 @@ export class Props {
     for (const k of plan.blocks) for (let x = k.x0 + 16; x < k.x1 - 14; x += 13) for (let z = k.z0 + 20; z < k.z1 - 18; z += 13) { const px = x + (random() - 0.5) * 9, pz = z + (random() - 0.5) * 9; if (random() < 0.42 && !map.lots.some(l => px > l.bounds.x0 - 2.5 && px < l.bounds.x1 + 2.5 && pz > l.bounds.z0 - 2.5 && pz < l.bounds.z1 + 2.5)) plant(Math.floor(random() * 3), px, pz, false); }
     this.light(map, lamps);
     const matrixCount = (k: Kind) => k.places.length + SPARE; [this.trees, this.benches, this.lamps] = [trees, benches, lamps];
-    for (const k of this.kinds) for (const [i, set] of k.levels.entries()) k.meshes[i] = set.map(([g, m]) => { const mesh = new InstancedMesh(g, m, Math.max(1, matrixCount(k))); mesh.count = 0; mesh.castShadow = k.shadow && i < 2; mesh.receiveShadow = true; mesh.frustumCulled = false; this.object.add(mesh); return mesh; });
+    for (const k of this.kinds) for (const [i, set] of k.levels.entries()) k.meshes[i] = set.map(([g, m]) => { const mesh = new InstancedMesh(g, m, Math.max(1, matrixCount(k))); mesh.count = 0; mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.castShadow = k.shadow && i < 2; mesh.receiveShadow = true; mesh.frustumCulled = false; this.object.add(mesh); return mesh; });
   }
   /** Light pools on the ground, shop light on the pavement, and a soft halo around every bulb. */
   private light(map: WorldMap, lamps: Kind['places']) {
@@ -81,13 +84,26 @@ export class Props {
   /** Takes away what was planted for a garden, or everything that stands inside an area. */
   clear(of: string, area?: Rect) { for (const k of this.kinds) for (let i = k.places.length - 1; i >= 0; i--) { const p = k.places[i]; if (p.of === of || (area && p.x > area.x0 && p.x < area.x1 && p.z > area.z0 && p.z < area.z1)) k.places.splice(i, 1); } }
   tick(time: number) { this.time.value = time; const n = nightLight.night.value; this.halo.visible = n > 0.02; this.halo.material.opacity = n * 0.8; }
-  /** Chooses what is drawn around a point. wide = looking at the city from above. */
-  select(x: number, z: number, height: (x: number, z: number) => number, wide: boolean) {
-    const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), at = new Vector3(), size = new Vector3();
-    for (const k of this.kinds) {
-      const counts = k.levels.map(() => 0), last = counts.length - 1;
-      for (const p of k.places) { const d = Math.hypot(p.x - x, p.z - z), level = wide ? (last || d < k.reach[0] ? last : -1) : k.reach.findIndex(r => d < r); if (level < 0) continue; m.compose(at.set(p.x, height(p.x, p.z), p.z), q.setFromAxisAngle(up, p.turn), size.setScalar(p.scale)); const n = counts[level]++; for (const mesh of k.meshes[level]) mesh.setMatrixAt(n, m); }
-      k.meshes.forEach((set, level) => set.forEach(mesh => { mesh.count = counts[level]; mesh.visible = counts[level] > 0; mesh.instanceMatrix.needsUpdate = true; }));
-    }
+  /** Factor for all distances; takes effect with the next select. */
+  density = 1; private readonly chosen: Matrix4[][][] = []; private stale = true; private seen: { yaw: number; half: number } | null = null;
+  /** Chooses what is drawn around a point. wide = looking at the city from above; fresh = the ground may have changed. */
+  select(x: number, z: number, height: (x: number, z: number) => number, wide: boolean, fresh: boolean) {
+    const q = new Quaternion(), up = new Vector3(0, 1, 0), at = new Vector3(), size = new Vector3(); this.stale = true;
+    this.kinds.forEach((k, i) => {
+      const sets: Matrix4[][] = this.chosen[i] = k.levels.map(() => []), last = sets.length - 1, reach = k.reach.map(r => r * this.density);
+      for (const p of k.places) { const d = Math.hypot(p.x - x, p.z - z), level = wide ? (last || d < reach[0] ? last : -1) : reach.findIndex(r => d < r); if (level < 0) continue; if (fresh || !p.at) p.at = new Matrix4().compose(at.set(p.x, height(p.x, p.z), p.z), q.setFromAxisAngle(up, p.turn), size.setScalar(p.scale)); sets[level].push(p.at); }
+    });
+  }
+  /** Writes what was chosen for drawing, without what is far away and out of the picture. Does nothing until the view has turned. */
+  aim(eye?: PerspectiveCamera) {
+    let cone: { yaw: number; half: number } | null = null;
+    if (eye) { eye.getWorldDirection(FORWARD); if (Math.abs(FORWARD.y) < 0.6) cone = { yaw: Math.atan2(FORWARD.x, FORWARD.z), half: Math.atan(Math.tan(eye.fov * Math.PI / 360) * eye.aspect / Math.sqrt(1 - FORWARD.y ** 2)) + SPARE_ANGLE }; }
+    const was = this.seen; if (!this.stale && (cone && was ? Math.abs(Math.atan2(Math.sin(cone.yaw - was.yaw), Math.cos(cone.yaw - was.yaw))) < SPARE_ANGLE * 0.5 && Math.abs(cone.half - was.half) < 0.1 : !was && !cone)) return;
+    this.stale = false; this.seen = cone; const fx = cone ? Math.sin(cone.yaw) : 0, fz = cone ? Math.cos(cone.yaw) : 0, least = cone && cone.half < Math.PI / 2 ? Math.cos(cone.half) : -1, x = eye?.position.x ?? 0, z = eye?.position.z ?? 0;
+    this.kinds.forEach((k, i) => k.meshes.forEach((set, level) => {
+      const list = this.chosen[i]?.[level] ?? [], [first] = set, out = first.instanceMatrix.array as Float32Array; let n = 0;
+      for (const m of list) { const e = m.elements, dx = e[12] - x, dz = e[14] - z, d = Math.hypot(dx, dz); if (d > CLOSE && dx * fx + dz * fz < least * d) continue; out.set(e, n++ * 16); }
+      for (const mesh of set) { if (mesh !== first) (mesh.instanceMatrix.array as Float32Array).set(out.subarray(0, n * 16)); mesh.count = n; mesh.visible = n > 0; const a = mesh.instanceMatrix; if (!n) continue; a.clearUpdateRanges(); a.addUpdateRange(0, n * 16); a.needsUpdate = true; }
+    }));
   }
 }

@@ -29,6 +29,6 @@ const scenes = {
 await run(async name => {
   await p.waitForFunction(() => window.realm.festival, null, { timeout: 10000 }); const now = await p.evaluate(() => window.realm.festival.now); check('a festival is on', !!now, now?.title ?? '');
   await app('Sự kiện'); await page.locator('.tonight').waitFor({ timeout: 6000 }); await p.waitForTimeout(500); await shot('app'); check('the phone tells what is on', (await page.locator('.tonight h3').textContent()) === now.title);
-  if (now.place) { await page.getByRole('button', { name: 'Chỉ đường' }).click(); await p.waitForTimeout(1500); await shot('guide'); check('it shows the way', await p.getByText(now.title + ': còn').count() > 0); } else await p.locator('.bar').click();
+  if (now.place) { await page.getByRole('button', { name: 'Chỉ đường' }).click(); await p.waitForTimeout(1500); await shot('guide'); check('it shows the way', await p.getByText(now.title + ': còn').count() > 0); } else await p.locator(':is(.bar, .phone .shut)').click();
   await scenes[now.kind](name, now);
 }, null);

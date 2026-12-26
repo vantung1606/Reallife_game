@@ -8,7 +8,7 @@ export type CameraMode = 'follow' | 'eyes' | 'cinema' | 'sky' | 'build';
 export interface Subject { x: number; y: number; z: number; height: number; yaw: number; pace: number; /** In a car: metres per second, and where the eyes are. */ car?: { speed: number; long: number; eye: { x: number; y: number; z: number } } }
 /** Behind a car: distance from its rear, height angle. The last view is through the eyes. */
 export const CAR_VIEWS = [{ name: 'Gần', back: 2.6, tilt: 0.17 }, { name: 'Xa', back: 4.8, tilt: 0.24 }, { name: 'Rộng', back: 9.5, tilt: 0.42 }, { name: 'Ghế lái', back: 0, tilt: 0 }] as const;
-const NONE = { right: 0, bottom: 0, top: 0 }, NEAR = 0.7, FAR = 1900, SHOT = 9, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const NEAR = 0.7, FAR = 1900, SHOT = 9, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 /** Camera angle from the player's face, height angle, distance, lens, share of body height in the middle, and how fast it travels round. */
 const SHOTS = [[0.5, 0.06, 2.1, 34, 0.86, 0.05], [2.6, 0.12, 5.5, 40, 0.6, -0.04], [-1.4, -0.05, 3.4, 30, 0.7, 0.06], [3.0, 0.62, 16, 36, 0.5, 0.05], [-0.6, 0.02, 1.3, 26, 0.92, -0.03]] as const;
 
@@ -18,6 +18,7 @@ export class FollowCamera {
   private shown: number; private reach: number; private readonly city: Vector3; private readonly over = new Vector3(); private untouched = 0; private step = 0; private shot = 0; private shotAge = 0; private shotYaw = 0; private readonly direction = new Vector3();
   constructor(private readonly map: WorldMap, public settings: CameraSettings = DEFAULT_CAMERA) { const l = map.limits; this.city = new Vector3((l.x0 + l.x1) / 2, 0, (l.z0 + l.z1) / 2); this.pitch = settings.tilt; this.distance = this.shown = this.reach = settings.distance; }
 
+  /** The player is being led somewhere, so the view comes along behind. */ led = false;
   carView = 1; private drove = 0;
   /** In and out of a car, and from one of its views to the next. */
   ride(view: number, s: Subject) { this.carView = view; const v = CAR_VIEWS[view]; if (v.back) { this.mode = 'follow'; this.distance = v.back + (s.car?.long ?? 4.5) / 2; this.pitch = v.tilt; this.reach = Math.min(this.reach, this.distance); } else { this.mode = 'eyes'; this.yaw = s.yaw + Math.PI; this.pitch = 0.06; } this.drove = s.yaw; }
@@ -25,13 +26,13 @@ export class FollowCamera {
   /** Walls and ceiling that hold the camera while the player is indoors. */
   room: (Rect & { floor: number; height: number }) | null = null;
   enter(room: FollowCamera['room'], yaw: number) { this.room = room; this.yaw = yaw + Math.PI; if (this.mode === 'sky') this.mode = 'follow'; if (room) this.distance = this.shown = Math.min(this.shown, this.settings.distance); this.pitch = 0.22; }
-  get wide() { return this.mode === 'sky' || ((this.mode === 'follow' || this.mode === 'build') && this.shown > 70); }
+  get wide() { return (this.mode === 'follow' || this.mode === 'build' || this.mode === 'sky') && this.shown > 70; }
   get closeUp() { return this.mode === 'follow' && this.shown < 1.6; }
   /** The place on the ground the view is about. */
   get centre(): Vector3 | null { return this.mode === 'sky' || this.mode === 'build' ? this.over : null; }
 
   /** The part of the screen covered by panels, so that the subject stands in the middle of the rest. */
-  inset = { right: 0, bottom: 0, top: 0 }; private plot: Rect = { x0: 0, z0: 0, x1: 0, z1: 0 }; private range: readonly [number, number] = [3.5, 48];
+  inset = { right: 0, bottom: 0, top: 0 }; /** The same for a panel over the walking view; the picture glides there. */ readonly cover = { right: 0, bottom: 0 }; private readonly slid = { right: 0, bottom: 0, top: 0 }; private plot: Rect = { x0: 0, z0: 0, x1: 0, z1: 0 }; private range: readonly [number, number] = [3.5, 48];
   /** Moves the view of a survey to another place, gliding there. */
   goTo(x: number, z: number, distance: number, pitch = this.pitch) { this.over.x = clamp(x, this.plot.x0, this.plot.x1); this.over.z = clamp(z, this.plot.z0, this.plot.z1); this.distance = clamp(distance, ...this.range); this.pitch = pitch; }
   /** Goes round a house; plot is how far the view may wander. */
@@ -44,7 +45,7 @@ export class FollowCamera {
 
   use(mode: CameraMode, subject: Subject) {
     if (mode === 'sky' && this.room) return;
-    if (mode === 'sky') { this.over.set(subject.x, 0, subject.z); this.distance = clamp(this.distance, 90, FAR); this.pitch = 0.9; } else if (this.mode === 'sky' || this.distance > 60) { this.distance = this.settings.distance; this.pitch = this.settings.tilt; }
+    if (mode === 'sky') { this.over.set(subject.x, 1, subject.z); this.distance = clamp(this.distance * 6, 28, FAR); this.pitch = 0.5; } else if (this.mode === 'sky' || this.distance > 60) { this.distance = this.settings.distance; this.pitch = this.settings.tilt; }
     if (mode === 'eyes') { this.yaw = subject.yaw + Math.PI; this.pitch = 0.02; } if (mode === 'cinema') this.cut(subject.yaw, 0); if (this.mode === 'eyes' && mode === 'follow') this.distance = this.settings.distance; this.mode = mode;
   }
   turn(dx: number, dy: number) { const s = this.settings.sensitivity * (this.mode === 'eyes' ? 0.75 : 1); this.untouched = 0; this.yaw -= dx * 0.0045 * s; const eyes = this.mode === 'eyes'; this.pitch = clamp(this.pitch + dy * 0.0035 * s * (this.settings.invertY ? -1 : 1), eyes ? -1.2 : this.mode === 'sky' ? 0.12 : this.mode === 'build' ? 0.06 : -0.35, eyes ? 1.2 : 1.5); }
@@ -52,10 +53,10 @@ export class FollowCamera {
     if (this.mode === 'build') { this.distance = clamp(this.distance * Math.exp(steps * 0.14 * this.settings.zoomSpeed), ...this.range); return; }
     if (this.mode === 'eyes') { if (steps > 0) { this.mode = 'follow'; this.distance = 1.8; this.shown = this.reach = NEAR; this.pitch = 0.15; } return; } if (this.mode === 'cinema') return;
     // Going closer than the back of the head means looking through the eyes.
-    if (this.mode === 'follow' && steps < 0 && this.distance <= NEAR) { this.mode = 'eyes'; return; } this.distance = clamp(this.distance * Math.exp(steps * 0.18 * this.settings.zoomSpeed), this.mode === 'sky' ? 25 : NEAR, FAR);
+    if (this.mode === 'follow' && steps < 0 && this.distance <= NEAR) { this.mode = 'eyes'; return; } this.distance = clamp(this.distance * Math.exp(steps * 0.18 * this.settings.zoomSpeed), this.mode === 'sky' ? 6 : NEAR, FAR);
   }
   /** Moves the free camera over the city; faster from higher up. */
-  pan(dt: number, x: number, z: number, pace: number) { if (this.mode === 'build') { const v = pace ? this.shown * 0.55 * dt : 0; this.over.x = clamp(this.over.x + x * v, this.plot.x0, this.plot.x1); this.over.z = clamp(this.over.z + z * v, this.plot.z0, this.plot.z1); return; } const speed = this.shown * (0.35 + pace * 0.22), l = this.map.limits; this.over.x = clamp(this.over.x + x * speed * dt, l.x0, l.x1); this.over.z = clamp(this.over.z + z * speed * dt, l.z0, l.z1); }
+  pan(dt: number, x: number, z: number, pace: number) { if (this.mode === 'build') { const v = pace ? this.shown * 0.55 * dt : 0; this.over.x = clamp(this.over.x + x * v, this.plot.x0, this.plot.x1); this.over.z = clamp(this.over.z + z * v, this.plot.z0, this.plot.z1); return; } const speed = Math.max(8, this.shown) * (0.35 + pace * 0.22), l = this.map.limits; this.over.x = clamp(this.over.x + x * speed * dt, l.x0, l.x1); this.over.z = clamp(this.over.z + z * speed * dt, l.z0, l.z1); }
   private cut(yaw: number, shot: number) { this.shot = shot % SHOTS.length; this.shotAge = 0; this.shotYaw = yaw + SHOTS[this.shot][0]; }
 
   update(dt: number, s: Subject) {
@@ -67,7 +68,8 @@ export class FollowCamera {
     else if (this.mode === 'sky' || this.mode === 'build') this.fly(dt);
     else this.follow(dt, s);
     const near = this.mode === 'eyes' ? 0.05 : this.mode === 'sky' || this.shown > 60 ? this.shown * 0.03 : 0.08; if (Math.abs(this.camera.near - near) > near * 0.05 || Math.abs(this.camera.fov - fov) > 0.01) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
-    const { right, bottom: low, top } = this.mode === 'build' ? this.inset : NONE, bottom = low - top, v = this.camera.view; if (right || bottom) { if (!v?.enabled || v.offsetX !== right / 2 || v.offsetY !== bottom / 2 || v.fullWidth !== innerWidth || v.fullHeight !== innerHeight) this.camera.setViewOffset(innerWidth, innerHeight, right / 2, bottom / 2, innerWidth, innerHeight); } else if (v?.enabled) this.camera.clearViewOffset();
+    const slid = this.slid, ease = 1 - Math.exp(-dt * 10); for (const k of ['right', 'bottom'] as const) { slid[k] += (this.cover[k] - slid[k]) * ease; if (Math.abs(slid[k] - this.cover[k]) < 0.5) slid[k] = this.cover[k]; }
+    const { right, bottom: low, top } = this.mode === 'build' ? this.inset : slid, bottom = low - top, v = this.camera.view; if (right || bottom) { if (!v?.enabled || v.offsetX !== right / 2 || v.offsetY !== bottom / 2 || v.fullWidth !== innerWidth || v.fullHeight !== innerHeight) this.camera.setViewOffset(innerWidth, innerHeight, right / 2, bottom / 2, innerWidth, innerHeight); } else if (v?.enabled) this.camera.clearViewOffset();
   }
   private aim(yaw: number, pitch: number) { return this.direction.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); }
   private sway(pace: number) { return pace > 1 ? this.settings.shake * (pace - 1) : 0; }
@@ -85,7 +87,7 @@ export class FollowCamera {
   private fly(dt: number) { this.shown += (this.distance - this.shown) * (1 - Math.exp(-dt * 6)); this.focus.lerp(this.over, 1 - Math.exp(-dt * 10)); this.camera.position.copy(this.focus).addScaledVector(this.aim(this.yaw, Math.max(this.mode === 'build' ? 0.06 : 0.12, this.pitch)), this.shown); this.camera.lookAt(this.focus); }
 
   private follow(dt: number, p: Subject) {
-    if (p.car) this.distance = Math.max(this.distance, p.car.long / 2 + 1.6); if (!p.car && this.settings.auto && p.pace && this.untouched > 1.2 && this.shown < 30) { const behind = wrap(p.yaw + Math.PI - this.yaw); if (Math.abs(behind) < 2.2) this.yaw += behind * (1 - Math.exp(-dt * 0.9)); }
+    if (p.car) this.distance = Math.max(this.distance, p.car.long / 2 + 1.6); if (!p.car && (this.settings.auto || this.led) && p.pace && this.untouched > 1.2 && this.shown < 30) { const behind = wrap(p.yaw + Math.PI - this.yaw); if (Math.abs(behind) < 2.2) this.yaw += behind * (1 - Math.exp(-dt * 0.9)); }
     this.shown += (this.distance - this.shown) * (1 - Math.exp(-dt * 9));
     const s = this.shown, lift = clamp(Math.log(s / 12) / Math.log(20), 0, 1), pitch = Math.max(-0.35, this.pitch * (1 - lift) + (0.95 + this.pitch * 0.25) * lift);
     // Close to the face the camera looks at the eyes; further away at the chest.

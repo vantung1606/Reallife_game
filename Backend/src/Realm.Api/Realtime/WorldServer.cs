@@ -60,6 +60,8 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     /// <summary>Changed by the simulation loop only, saved with the position.</summary>
     public Needs Needs = Needs.Fresh;
     internal double NeedsTold;
+    /// <summary>Seconds until the player may jump again, and a jump others have not been told of.</summary>
+    internal double HopRest; internal bool Hops;
     /// <summary>People this player does not hear, and who do not hear this player. Replaced as a whole.</summary>
     public volatile IReadOnlySet<Guid> Muted = new HashSet<Guid>();
     // Used by the simulation loop only, except for the queues.
@@ -169,7 +171,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             try
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart();
-                foreach (var c in clients.Values) { activities.Tick(c, dt); Talk(c); Move(c, dt); Feel(c, dt); }
+                foreach (var c in clients.Values) { activities.Tick(c, dt); Talk(c); Move(c, dt); Feel(c, dt); Hop(c, dt); }
                 if (tick % 20 == 1) { Look(Weather.At(DateTimeOffset.UtcNow)); Celebrate(DateTimeOffset.UtcNow); } garage.Tick(dt);
                 if (!clients.IsEmpty)
                 {
@@ -218,6 +220,14 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     private const double TellNeedsEvery = 20;
     /// <summary>Time makes people hungry; the screen is told now and then.</summary>
     private static void Feel(Client c, double dt) { c.Needs = c.Needs.After(dt / 3600); if ((c.NeedsTold += dt) >= TellNeedsEvery) { c.NeedsTold = 0; Activities.TellNeeds(c); } }
+    private const double HopEvery = 0.7;
+    /// <summary>A jump is only seen: it carries nobody over a fence. Those who see the player see the jump.</summary>
+    private void Hop(Client c, double dt)
+    {
+        c.HopRest = Math.Max(0, c.HopRest - dt); if (!c.Hops) return; c.Hops = false;
+        if (c.HopRest > 0 || c.Car is not null || c.Activity is not null || c.Rise is not null) return;
+        c.HopRest = HopEvery; var told = new { t = "jump", id = c.Actor.Id }; foreach (var o in clients.Values) if (o != c && o.Known.Contains(c.Actor.Id)) o.Send(told);
+    }
     private void Honk(double x, double z) { foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - x) + Math.Abs(c.Actor.Z - z) < HornDistance) c.Send(new { t = "horn", x = Math.Round(x, 1), z = Math.Round(z, 1) }); }
     /// <summary>Where a player is in the open city, or the door of the building they are in.</summary>
     public (double X, double Z)? WhereIs(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is { } c ? c.Actor.Space == 0 ? (c.Actor.X, c.Actor.Z) : (c.DoorX, c.DoorZ) : null;

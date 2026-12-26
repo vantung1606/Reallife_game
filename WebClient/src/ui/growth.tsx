@@ -8,13 +8,13 @@ const count = (n: number) => n.toLocaleString('vi-VN');
 /** These are counted in cents. */
 const inMoney = (f: Feat) => f.code === 'saver' || f.code === 'wealth' || f.code === 'sales', far = (f: Feat) => (inMoney(f) ? `${count(Math.floor(f.value / 100))}/${count(f.goal / 100)} RC` : `${count(f.value)}/${count(f.goal)}`);
 const Medal = ({ done }: { done: boolean }) => <svg class={done ? 'medal done' : 'medal'} viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l2.500 6M16 3l-2.500 6" /><circle cx="12" cy="15" r="6" />{done && <path d="M9.500 15l1.800 1.800 3.200-3.600" />}</svg>;
-const part = (l: { xp: number; from: number; next: number | null }) => (l.next === null ? 1 : (l.xp - l.from) / (l.next - l.from));
+export const levelPart = (l: { xp: number; from: number; next: number | null }) => (l.next === null ? 1 : (l.xp - l.from) / (l.next - l.from));
 
 export function useLevel(game: Game) { const [l, setL] = useState<LevelInfo | null>(game.level); useEffect(() => game.on('level', setL), []); return l; }
 /** The level beside the name, with a ring that fills. */
 export function LevelBadge({ game, onOpen }: { game: Game; onOpen: () => void }) {
   const l = useLevel(game); if (!l) return null;
-  return <button class="level" onClick={onOpen} aria-label={`Cấp ${l.level}. Mở thành tựu`} title={l.next === null ? `Cấp ${l.level}` : `Cấp ${l.level}, còn ${l.next - l.xp} điểm nữa lên cấp`}><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.500" /><circle class="full" cx="18" cy="18" r="15.500" pathLength={1} stroke-dasharray={`${part(l)} 1`} /></svg><b>{l.level}</b></button>;
+  return <button class="level" onClick={onOpen} aria-label={`Cấp ${l.level}. Mở thành tựu`} title={l.next === null ? `Cấp ${l.level}` : `Cấp ${l.level}, còn ${l.next - l.xp} điểm nữa lên cấp`}><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.500" /><circle class="full" cx="18" cy="18" r="15.500" pathLength={1} stroke-dasharray={`${levelPart(l)} 1`} /></svg><b>{l.level}</b></button>;
 }
 
 /** Shows new achievements one after the other. */
@@ -31,7 +31,7 @@ export function Feats({ game, api, id }: { game: Game; api: Api; id: string }) {
   if (!g) return error ? <p class="error">{error}</p> : <p>Đang tải…</p>;
   const earned = g.feats.filter(f => f.earnedAt).sort((a, b) => b.earnedAt!.localeCompare(a.earnedAt!)), titles = earned.filter(f => f.title), list = group === 'earned' ? earned : g.feats.filter(f => f.group === group);
   const wear = async (code: string | null) => { setBusy(true); setError(''); try { await api.wearTitle(id, code); setG({ ...g, title: code }); } catch (e) { setError((e as Error).message); } setBusy(false); };
-  return <><div class="rank"><b>Cấp {g.level}</b><span>{g.next === null ? `${count(g.xp)} điểm` : `${count(g.xp)}/${count(g.next)} điểm`}</span><div class="meter"><i style={{ transform: `scaleX(${part(g)})` }} /></div><small>Đi làm, học nghề và đạt thành tựu đều cho điểm.</small></div>
+  return <><div class="rank"><b>Cấp {g.level}</b><span>{g.next === null ? `${count(g.xp)} điểm` : `${count(g.xp)}/${count(g.next)} điểm`}</span><div class="meter"><i style={{ transform: `scaleX(${levelPart(g)})` }} /></div><small>Đi làm, học nghề và đạt thành tựu đều cho điểm.</small></div>
     <label>Danh hiệu dưới tên bạn<select value={g.title ?? ''} disabled={busy || !titles.length} onChange={e => void wear(e.currentTarget.value || null)}><option value="">{titles.length ? 'Không mang danh hiệu' : 'Chưa có danh hiệu nào'}</option>{titles.map(f => <option key={f.code} value={f.code}>{f.title}</option>)}</select></label>
     {error && <p class="error" role="alert">{error}</p>}
     <div class="groups" role="tablist" aria-label="Nhóm thành tựu"><button role="tab" aria-selected={group === 'earned'} onClick={() => setGroup('earned')}>Đã đạt {earned.length}/{g.feats.length}</button>{Object.entries(GROUPS).map(([k, n]) => <button role="tab" key={k} aria-selected={group === k} onClick={() => setGroup(k)}>{n}</button>)}</div>

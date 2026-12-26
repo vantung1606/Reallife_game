@@ -9,7 +9,7 @@ import { refine, strandDirections, type Surface } from './refine';
 import { paintSkin, sharedTexture } from './skin';
 
 export interface CharacterLook { gender: Gender; appearance: Appearance; items: string[] }
-interface Part { mesh: SkinnedMesh; indices: BufferAttribute[]; near: boolean; /** Sits on the head: hair. */ head: boolean }
+interface Part { mesh: SkinnedMesh; indices: BufferAttribute[]; near: boolean; /** The same surface with four times as many triangles, for close-ups. */ fine?: BufferAttribute; /** Eyes are drawn a little further than lashes and teeth. */ eyes?: boolean; /** Sits on the head: hair. */ head: boolean }
 const lit = (p: MeshStandardMaterialParameters) => underLamps(new MeshStandardMaterial(p));
 /** Eye colours by how much light the iris reflects: near black, dark brown, brown, hazel, green, blue. */
 const IRIS = ['#24140d', '#40261a', '#653f22', '#86662f', '#65744a', '#6789a3'];
@@ -18,6 +18,8 @@ const UNDERWEAR = { top: 'top_sport_f', bottom: 'bottom_shorts_f' };
 
 /** One animated person. The mesh is shaped once on the CPU, so many characters cost no per-frame morphing. */
 export class Character {
+  /** Pixels of a painted skin: of the player, and of everyone else. */
+  static readonly skin = { high: 2048, low: 512 };
   readonly object = new Group();
   height = 1.7;
   private mixer!: AnimationMixer;
@@ -34,12 +36,14 @@ export class Character {
   async setLook(look: CharacterLook): Promise<void> {
     const build = ++this.build, a = look.appearance, { pack } = this;
     const hairColor = new Color().setHSL((a['hair.color_hue'] ?? 25) / 360, 0.4, 0.0035 + (a['hair.color_value'] ?? 0.15) ** 1.7 * 0.42).lerp(new Color('#97928c'), Math.min(0.85, Math.max(0, (a['skin.ageing'] ?? 0) - 0.55) * 2.2)), style = Math.round(a['hair.style'] ?? 0), hair = style < pack.info.hair.length ? pack.garment(`hair_${pack.info.hair[style]}`) : undefined;
-    const skin = await paintSkin(pack, look.gender, a, this.detail === 'high' ? 2048 : 512, hair?.scalp ? { scalp: hair.scalp, color: `#${hairColor.getHexString()}` } : undefined);
+    const skin = await paintSkin(pack, look.gender, a, Character.skin[this.detail], hair?.scalp ? { scalp: hair.scalp, color: `#${hairColor.getHexString()}` } : undefined);
     if (build !== this.build) { skin.dispose(); return; }   // a newer look replaced this one while loading
+    // People in the street are shaped piece by piece between pictures; nobody sees them before they are complete.
+    const rest = this.detail === 'low' ? () => new Promise<void>(r => { setTimeout(r, 4); }) : null; if (rest) await rest();
     const { positions, scale } = shapeBody(pack, look.gender, a);
     const items = look.items.filter(i => pack.garment(i)), slots = new Map(pack.info.clothes.map(c => [c.code, c.slot]));
     for (const [slot, code] of Object.entries(UNDERWEAR)) if (!items.some(i => slots.get(i) === slot || slots.get(i) === 'dress')) items.push(code);
-    const fitted = items.map(code => ({ code, garment: pack.garment(code)!, positions: fitGarment(pack.garment(code)!, positions) }));
+    const fitted: { code: string; garment: NonNullable<ReturnType<CharacterPack['garment']>>; positions: Float32Array }[] = []; for (const code of items) { if (rest) await rest(); fitted.push({ code, garment: pack.garment(code)!, positions: fitGarment(pack.garment(code)!, positions) }); }
     let floor = 1e9;
     for (const v of pack.body.source) floor = Math.min(floor, positions[v * 3 + 1]);
     for (const f of fitted) if (slots.get(f.code) === 'footwear') for (let i = 1; i < f.positions.length; i += 3) floor = Math.min(floor, f.positions[i]);
@@ -57,6 +61,7 @@ export class Character {
     pack.info.bones.forEach((b, i) => { bones[i].position.copy(heads[i]); if (b.parent >= 0) { bones[i].position.sub(heads[b.parent]); bones[b.parent].add(bones[i]); } });
     const skeleton = new Skeleton(bones, heads.map(h => new Matrix4().makeTranslation(-h.x, -h.y, -h.z)));
 
+    if (rest) await rest(); if (build !== this.build) { skin.dispose(); return; }
     this.clear();
     this.object.add(bones[0]);
     this.hip = [heads[0].x, heads[0].y, heads[0].z]; this.height = (a['body.height_cm'] ?? 168) / 100;
@@ -79,19 +84,22 @@ export class Character {
       if (strands) { const c = heads[headBone]; for (let i = 0; i < position.length; i += 3) { const x = position[i] - c.x, y = Math.max(0, position[i + 1] - c.y - 0.07), z = position[i + 2] - c.z - 0.01, l = Math.hypot(x, y, z) || 1, way = Math.sign(x * normal[i] + y * normal[i + 1] + z * normal[i + 2]) || 1; let sum = 0; [x, y, z].forEach((d, k) => { sum += (normal[i + k] = normal[i + k] * way * 0.35 + d / l) ** 2; }); sum = Math.sqrt(sum) || 1; for (let k = 0; k < 3; k++) normal[i + k] /= sum; } }
       const indices = data.lods.map(l => { if (!skip?.size) return new BufferAttribute(l, 1); const kept: number[] = []; for (let i = 0; i < l.length; i += 3) if (![0, 1, 2].every(k => skip.has(data.source[l[i + k]]))) kept.push(l[i], l[i + 1], l[i + 2]); return new BufferAttribute(Uint16Array.from(kept), 1); });
       let surface: Surface = { position, normal, uv: data.uv, joints: data.joints, weights: data.weights, index: indices[0].array as Uint16Array | Uint32Array };
-      if (round && high) { surface = refine(surface); indices[0] = new BufferAttribute(surface.index, 1); }
+      let fine: BufferAttribute | undefined; if (round && high) { surface = refine(surface); fine = new BufferAttribute(surface.index, 1); }
       const g = new BufferGeometry(); if (strands) g.setAttribute('strand', new BufferAttribute(strandDirections(surface), 3));
       g.setAttribute('position', new BufferAttribute(surface.position, 3)); g.setAttribute('normal', new BufferAttribute(surface.normal, 3)); g.setAttribute('uv', new BufferAttribute(surface.uv, 2));
       g.setAttribute('skinIndex', new BufferAttribute(surface.joints, 4)); g.setAttribute('skinWeight', new BufferAttribute(surface.weights, 4, true));
       g.setIndex(indices[0]);
       const mesh = new SkinnedMesh(g, material); mesh.bind(skeleton, new Matrix4()); mesh.castShadow = !near; mesh.receiveShadow = true;
       mesh.boundingSphere = new Sphere(new Vector3(0, this.height / 2, 0), this.height);   // fixed bound: avoids per-frame skinning on the CPU
-      this.object.add(mesh); this.parts.push({ mesh, indices, near, head: strands }); return g;
+      // A shadow has no small details: it is drawn from the next simpler shape.
+      let shown: BufferAttribute | null = null; mesh.onBeforeShadow = () => { shown = g.index; g.index = indices[Math.min(this.lod + 1, indices.length - 1)]; }; mesh.onAfterShadow = () => { g.index = shown; };
+      this.object.add(mesh); this.parts.push({ mesh, indices, near, fine, eyes: data === small[0].garment, head: strands }); return g;
     };
     const moves = (key: string, data: MeshData, g: BufferGeometry) => face.attach(key, data, g.getAttribute('position') as BufferAttribute, g.getAttribute('normal') as BufferAttribute);
     const age = a['skin.ageing'] ?? 0, relief = `relief_${look.gender === 'male' ? 'male' : 'female'}_${age > 0.75 ? 'old' : age > 0.25 ? 'middleage' : 'young'}`;
     moves('body', pack.body, add(pack.body, positions, skinMaterial(skin, relief, finish), false, hidden));
-    for (const f of fitted) add(f.garment, f.positions, clothMaterial(f.garment.map, f.garment.normalMap, slots.get(f.code) === 'footwear' ? 'leather' : 'cloth', finish), false, f === shoes ? tucked : undefined, true);
+    for (const f of fitted) { if (rest) await rest(); add(f.garment, f.positions, clothMaterial(f.garment.map, f.garment.normalMap, slots.get(f.code) === 'footwear' ? 'leather' : 'cloth', finish), false, f === shoes ? tucked : undefined, true); }
+    if (rest) await rest();
     if (hair && hairPositions) { add(hair, hairPositions, hairMaterial(hair.map, hairColor, hair.mean, false), false, undefined, true, true); add(hair, hairPositions, hairMaterial(hair.map, hairColor, hair.mean, true), true, undefined, true, true); }
     add(small[0].garment, small[0].positions, eyeMaterial(irisColor(a['eyes.color'] ?? 0.3)), true);
     moves('lashes', small[1].garment, add(small[1].garment, small[1].positions, lit({ map: sharedTexture('lashes'), color: '#3a3230', transparent: true, depthWrite: false, side: DoubleSide }), true));
@@ -119,6 +127,7 @@ export class Character {
     this.current = name;
   }
   get playing() { return this.current; }
+  get level() { return this.lod; }
   /** Matches foot speed to ground speed. */
   setRate(rate: number) { const a = this.actions.get(this.current); if (a) a.timeScale = rate; }
   duration(name: string) { return this.pack.info.clips.find(c => c.name === name)?.duration ?? 0; }
@@ -149,13 +158,14 @@ export class Character {
     for (const s of ['L', 'R']) this.lean(`eye_${s}`, f.gaze.y + pitch * 0.2, f.gaze.x + yaw * 0.15);
   }
 
-  private hollow = false;
+  private close = true; private shadow = true; private hollow = false;
   /** Hides hair, eyes and brows while the player looks out of this head. */
   set headless(on: boolean) { if (on === this.hollow) return; this.hollow = on; const lod = Math.max(0, this.lod); this.lod = -1; this.setLod(lod); }
-  setLod(level: number) {
-    if (level === this.lod) return;
-    this.lod = level;
-    for (const p of this.parts) { p.mesh.visible = (level === 0 || !p.near) && !(this.hollow && (p.near || p.head)); p.mesh.geometry.setIndex(p.indices[Math.min(level, p.indices.length - 1)]); p.mesh.castShadow = level < 2 && !p.near; }
+  /** 0 everything, 1 for people nearby, 2 for people far away. close: round outlines, for a camera within arm's reach; shadow: throws one. */
+  setLod(level: number, close = true, shadow = level < 2) {
+    if (level === this.lod && close === this.close && shadow === this.shadow) return;
+    this.lod = level; this.close = close; this.shadow = shadow;
+    for (const p of this.parts) { p.mesh.visible = (level === 0 || !p.near || (level === 1 && !!p.eyes)) && !(this.hollow && (p.near || p.head)); p.mesh.geometry.setIndex(level === 0 && close && p.fine ? p.fine : p.indices[Math.min(level, p.indices.length - 1)]); p.mesh.castShadow = shadow && !p.near; }
   }
 
   private clear() {

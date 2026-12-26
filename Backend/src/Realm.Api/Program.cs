@@ -108,7 +108,7 @@ var api = app.MapGroup("/api/v1");
 api.MapAuth();
 api.MapCharacters();
 api.MapWorld();
-api.MapJobs(); api.MapGoods(); api.MapShops(); api.MapSocial(); api.MapGrowth();
+api.MapJobs(); api.MapGoods(); api.MapShops(); api.MapSocial(); api.MapGrowth(); api.MapFavourites();
 api.MapHomes();
 api.MapBank();
 api.MapVehicles();

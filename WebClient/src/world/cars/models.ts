@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry } from 'three';
+import { load } from '../../net/files';
 import type { V3 } from './shell';
 
 export type Piece = 'paint' | 'trim' | 'glass' | 'wheel';
@@ -14,4 +15,4 @@ export function unpack(file: ArrayBuffer): VehicleParts[] {
   };
   return header.models.map(m => ({ ...m, levels: m.levels.map(l => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, mesh(v)])) as Record<Piece, BufferGeometry>) }));
 }
-export async function loadVehicles(): Promise<VehicleParts[]> { const r = await fetch('/assets/world/vehicles.bin'); if (!r.ok) throw new Error(`Cannot load the vehicles (${r.status})`); return unpack(await r.arrayBuffer()); }
+export async function loadVehicles(): Promise<VehicleParts[]> { const r = await load('/assets/world/vehicles.bin'); return unpack(await r.arrayBuffer()); }

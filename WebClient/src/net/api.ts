@@ -59,7 +59,7 @@ export class Api {
   private async call<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<{ data: T; total: number }> {
     let r = await this.send(method, path, body, headers);
     if (r.status === 401 && !path.startsWith('/auth/') && await this.renew()) r = await this.send(method, path, body, headers);
-    if (!r.json.success) { const e = r.json.error!; if (r.status === 401 && !path.startsWith('/auth/')) { this.forget(); this.onSignedOut(); } throw new ApiError(r.status, e.code, MESSAGES[e.code] ?? e.message); }
+    if (!r.json.success) { const e = r.json.error!; if (r.status === 401 && !path.startsWith('/auth/')) { if (localStorage.getItem(KEY)) throw new ApiError(0, 'offline', MESSAGES.offline); this.forget(); this.onSignedOut(); } throw new ApiError(r.status, e.code, MESSAGES[e.code] ?? e.message); }
     return { data: r.json.data as T, total: r.json.meta?.total ?? 0 };
   }
   private accept(t: Tokens) { this.access = t.accessToken; localStorage.setItem(KEY, t.refreshToken); }
@@ -74,7 +74,8 @@ export class Api {
       this.accept(r.json.data as Tokens); return true;
     }).finally(() => { this.renewing = null; }) as Promise<boolean>;
   }
-  resume() { return localStorage.getItem(KEY) ? this.renew().catch(() => false) : Promise.resolve(false); }
+  /** False when somebody has to sign in; an error when the server cannot be asked now, for then the session is still good. */
+  async resume(): Promise<boolean> { if (!localStorage.getItem(KEY)) return false; if (await this.renew()) return true; if (localStorage.getItem(KEY)) throw new ApiError(0, 'offline', MESSAGES.offline); return false; }
   async login(identifier: string, password: string) { this.accept((await this.call<Tokens>('POST', '/auth/login', { identifier, password })).data); }
   async register(username: string, email: string, password: string) { this.accept((await this.call<Tokens>('POST', '/auth/register', { username, email, password })).data); }
   async forgotPassword(email: string) { await this.call('POST', '/auth/forgot-password', { email }); }
@@ -88,6 +89,8 @@ export class Api {
   async saveAppearance(id: string, appearance: Record<string, number>) { await this.call('PUT', `/characters/${id}/appearance`, { appearance }); }
   async wardrobe(id: string) { return (await this.call<{ items: string[]; outfits: Outfit[] }>('GET', `/characters/${id}/wardrobe`)).data; }
   async wear(id: string, name: string, items: string[]) { await this.call('PUT', `/characters/${id}/outfits`, { name, items, equip: true }); }
+  async favourites(id: string) { return (await this.call<string[]>('GET', `/characters/${id}/favourites`)).data; }
+  async favour(id: string, parcel: string, on: boolean) { await this.call(on ? 'PUT' : 'DELETE', `/characters/${id}/favourites/${parcel}`); }
   async wallet(id: string) { return (await this.call<Wallet>('GET', `/characters/${id}/wallet`)).data; }
   async search(query: string, page: number, limit = 8) { return this.call<Parcel[]>('GET', `/addresses/search?q=${encodeURIComponent(query)}&page=${page}&limit=${limit}`); }
   async parcel(id: string) { return (await this.call<Parcel>('GET', `/parcels/${id}`)).data; }

@@ -1,11 +1,12 @@
 // Development page: the city from chosen viewpoints and hours, with measured cost. Not part of the game build.
 import { NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
-import { City, QUALITY } from './city';
+import { PRESETS, qualityOf, type PresetName } from '../game/graphics';
+import { City } from './city';
 import { FLOOR, InteriorView, type Room } from './interior';
 import { Sky } from './sky';
 import { loadVehicles } from './cars/models';
 import { TrafficView } from './traffic';
-let q = new URLSearchParams(location.search); const n = (k: string, d: number) => +(q.get(k) ?? d), quality = QUALITY[(q.get('q') ?? 'medium') as 'medium'];
+let q = new URLSearchParams(location.search); const n = (k: string, d: number) => +(q.get(k) ?? d), quality = qualityOf(PRESETS[(q.get('q') ?? 'medium') as PresetName]);
 const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(quality.pixelRatio); renderer.shadowMap.enabled = true; renderer.toneMapping = NeutralToneMapping; document.body.append(renderer.domElement);
 const map = (await (await fetch('/api/v1/world/map')).json()).data, scene = new Scene(), sky = new Sky(scene, renderer, quality.shadow), city = await City.create(map, quality, 4), camera = new PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 5000); scene.add(city.object);
 const gl = renderer.getContext(), pixel = new Uint8Array(4); let frames = 0, start = 0;

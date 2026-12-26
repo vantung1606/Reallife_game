@@ -56,6 +56,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         {
             case "use": Use(c); break;
             case "lock": garage.ToggleLock(c); break;
+            case "jump": c.Hops = true; break;
             case "horn": garage.SoundHorn(c); break;
             case "start" when c.Room?.Job is { } job && c.Shift is null:
                 Run(c, async () => { var shift = await jobs.StartAsync(c.CharacterId, job); return () => { if (c.Gone) return; c.Shift = shift; NextTask(c, shift); tutorial.Note(c, "shift"); }; }); break;

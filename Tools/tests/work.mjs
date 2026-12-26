@@ -2,7 +2,7 @@
 // Usage: node Tools/tests/work.mjs <screenshot-prefix> [chrome|msedge] [desktop|phone]
 import { play } from './player.mjs';
 const { p, check, shot, solve, walk, visit, run } = await play(...process.argv.slice(2));
-const cash = async () => Number((await p.locator('.cash').textContent()).replace(/[^\d,]/g, '').replace(',', '.'));
+const cash = async () => Number((await p.locator('.cash').evaluate(e => e.getAttribute('aria-label') ?? e.textContent)).replace(/[^\d,]/g, '').replace(',', '.'));
 await run(async () => {
   const door = await visit('shop'); check('goes inside', true, await p.locator('.who').textContent()); await shot('inside');
   const staff = await p.evaluate(() => window.realm.diagnostics.actors); check('someone works here', staff > 0, String(staff)); await p.getByRole('button', { name: 'Vào ca' }).click(); await p.locator('.job .steps').waitFor({ timeout: 5000 }); const before = await cash(); check('signs on', true);

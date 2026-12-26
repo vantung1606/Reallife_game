@@ -52,6 +52,8 @@ export class Sky {
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(shadowSize, shadowSize); this.sun.shadow.normalBias = 0.05; this.sun.shadow.bias = -0.0004;
     scene.fog = new Fog('#fff', 120, 1500); scene.add(this.dome, this.sun, this.sun.target, this.fill); this.setTime(600); this.studioLight = this.pmrem.fromScene(this.studio, 0.02).texture;
   }
+  /** Another size of the shadow map, or none at all. */
+  setShadows(on: boolean, size: number) { this.sun.castShadow = on; const s = this.sun.shadow; if (s.mapSize.x === size) return; s.mapSize.set(size, size); s.map?.dispose(); s.map = null; }
   /** In a room the shadow-casting light hangs under the ceiling. */
   indoors = false;
   setTime(minute: number, weather?: Weather) {

@@ -6,6 +6,18 @@ import { money, type Api, type CharacterDetail, type Home, type Wallet } from '.
 import { BuildMode } from './build';
 import { CityMode } from './city';
 import { Clothes } from './creator';
+import { Actions, Lens, TalkButton } from './mobile/actions';
+import { Dock, TopBar } from './mobile/bars';
+import { Arrange } from './mobile/arrange';
+import { Drawer } from './mobile/drawer';
+import { Icon } from './mobile/icons';
+import { PhotoMode } from './mobile/photo';
+import { PickedCard } from './mobile/picked';
+import { useFavourites } from './favourites';
+import { dressControls } from './mobile/handling';
+import { useLandscape, useMobile } from './mobile/layout';
+import { Stick } from './mobile/stick';
+import { useNotices } from './notices';
 import { FestivalNews } from './events';
 import { FeatNews, LevelBadge } from './growth';
 import { EMOTES } from './labels';
@@ -36,30 +48,43 @@ export function Hud({ game, api, me, items, arrived, onItems, onLeave }: { /** T
   useEffect(() => { if (!reward) return; const t = setTimeout(() => setReward(null), 6000); return () => clearTimeout(t); }, [reward]);
   // The guide shows the way, and takes only its own sign down again.
   const shown = useRef(''), way = quest?.target; useEffect(() => { if (way) { shown.current = way.label; guide({ label: way.label, position: way }); } else if (shown.current) { setTarget(t => { if (t?.label === shown.current) { game.guide(null); return null; } return t; }); shown.current = ''; } }, [way?.x, way?.z, quest?.step, quest?.mission]);
+  // Whoever walked to a place of their own choice needs no sign to it any more.
+  const aim = useRef(target); aim.current = target; useEffect(() => game.on('going', g => { const t = aim.current; if (!g && t && t.label !== shown.current && !parcelOut.current && Math.hypot(t.position.x - game.player.x, t.position.z - game.player.z) < 2.5) guide(null); }), []);
+  const mobile = useMobile(), side = useLandscape(), notices = useNotices(game), [shell, setShell] = useState<'phone' | 'panel'>('phone'), [bank, setBank] = useState<number | null>(null), cover = (bottom: number, right: number) => game.coverWalk(bottom, right); useEffect(() => dressControls(game.controls), []);
+  useEffect(() => { if (mobile) api.bank(id).then(b => setBank(b.balance), () => {}); }, [mobile, wallet?.balance]);
+  const favourites = useFavourites(api, id), [photo, setPhoto] = useState(false), [bare, setBare] = useState(false), [arranging, setArranging] = useState(false), snap = () => { setApp(null); setWardrobe(false); setParcel(null); setPerson(null); game.pickUp(null); setPhoto(true); };
+  useEffect(() => { const turn = () => dressControls(game.controls); addEventListener('resize', turn); return () => removeEventListener('resize', turn); }, []);
+  const openPanel = (a: AppName) => { setWardrobe(false); setParcel(null); setPerson(null); if (!app) setShell(a === 'home' ? 'phone' : 'panel'); setApp(a); };
   const [seated, setSeated] = useState(false); useEffect(() => { api.garage(id).then(g => { game.parked = g.car?.position ?? null; }, () => {}); return game.on('car', c => setSeated(!!c)); }, []);
-  return <div class={building || planning ? 'hud building' : seated ? 'hud driving' : 'hud'}>
+  const card = parcel && <ParcelCard favourites={favourites} onPlan={() => openCity(parcel)} key={parcel} home={parcel === home?.parcelId} api={api} id={parcel} me={me} balance={wallet?.balance ?? 0} onGuide={p => guide({ label: p.placeName ?? p.address.split(',')[0], position: p.position })} onChange={refresh} onClose={() => setParcel(null)} />, clothes = wardrobe && <Wardrobe game={game} api={api} id={id} items={items} onSave={async i => { await api.wear(id, 'Mặc hằng ngày', i); onItems(i); await game.wear(api, id, { gender: me.character.displayGender, appearance: me.appearance, items: i }); }} />;
+  const deeds = person && !(person.chat && app === 'messages') && <PersonCard key={person.key} game={game} api={api} id={id} contacts={contacts} person={person} onChat={() => meet({ ...person, chat: true })} onClose={() => setPerson(null)} />, free = !seated && !building && !planning, drawn = !!(app || parcel || wardrobe || deeds);
+  // Everything stays in place behind the camera and the empty screen, so nothing is forgotten meanwhile.
+  const posing = photo && free, hidden = bare && mobile && free && !posing;
+  return <div class={`hud${mobile ? ' mobile' : ''}${mobile && drawn ? ' covered' : ''}${building || planning ? ' building' : seated ? ' driving' : ''}${posing ? ' posing' : hidden ? ' bare' : ''}`}>
+    {posing && <PhotoMode game={game} onClose={() => setPhoto(false)} />}{hidden && <button class="round unhide" aria-label="Hiện lại giao diện" onClick={() => setBare(false)}><Icon name="eye" /></button>}
     {building && <BuildMode quest={quest} game={game} api={api} id={id} balance={wallet?.balance ?? 0} onHome={setHome} onMoney={() => void refresh()} onClose={() => setBuilding(false)} />}
     {planning && <CityMode game={game} api={api} id={id} balance={wallet?.balance ?? 0} start={planning.start} onMoney={() => void refresh()} onGuide={l => { setPlanning(null); guide({ label: l.name ?? `${l.number} ${l.street}`, position: { x: (l.bounds.x0 + l.bounds.x1) / 2, z: game.map.roads.find(r => r.name === l.street)!.z0 > l.bounds.z0 ? l.bounds.z1 : l.bounds.z0 } }); }} onClose={() => setPlanning(null)} />}
     {inside && !building && <div class="fix"><button onClick={openBuild}>Sửa nhà <kbd>B</kbd></button>{guests && <button onClick={() => void api.sendGuestsHome(id).then(() => setGuests(false))}>Tiễn khách</button>}</div>}
-    <header class="who"><LevelBadge game={game} onOpen={() => phone('feats')} /><b>{me.character.name}</b><span><time>{clock}</time><Sky game={game} />{place || 'NOVA CITY'}</span><Energy game={game} /><NeedsBar game={game} onOpen={() => phone('bag')} /></header>
+    {mobile ? <><TopBar game={game} name={me.character.name} clock={clock} place={place} online={online} state={state} wallet={wallet} bank={bank} fresh={notices.fresh} app={app} onApp={openPanel} />{free && <><Stick game={game} off={String(side)} /><Actions game={game} /><Lens game={game} onPhoto={snap} onHide={() => setBare(true)} /><Dock app={app} waiting={contacts.waiting} onApp={openPanel} onBuild={openBuild} onCity={() => openCity()} /><TalkButton game={game} waiting={contacts.waiting} onApp={openPanel} onCover={cover} /><PickedCard game={game} favourites={favourites} onParcel={setParcel} /></>}</> : <header class="who"><LevelBadge game={game} onOpen={() => phone('feats')} /><b>{me.character.name}</b><span><time>{clock}</time><Sky game={game} />{place || 'NOVA CITY'}</span><Energy game={game} /><NeedsBar game={game} onOpen={() => phone('bag')} /></header>}
     <Conversation game={game} />
     <Activity game={game} api={api} id={id} onShop={() => setApp('shop')} />
     <TaskCard game={game} /><FeatNews wait={!!reward} game={game} onOpen={() => setApp('feats')} />
-    <div class="top"><button class="cash" title="Tiền mặt" onClick={() => setApp(app === 'bank' ? null : 'bank')} aria-expanded={app === 'bank'}>{wallet ? money(wallet.balance) : '…'}</button><button onClick={() => phone('home')} aria-expanded={!!app}>Điện thoại {contacts.waiting > 0 && <b class="badge">{contacts.waiting}</b>}<kbd>P</kbd></button><button onClick={() => setApp(app === 'map' ? null : 'map')} aria-expanded={app === 'map'}>Bản đồ <kbd>M</kbd></button><button class="plan" onClick={() => openCity()}>Quy hoạch <kbd>N</kbd></button><button onClick={() => setWardrobe(!wardrobe)} aria-expanded={wardrobe}>Tủ đồ <kbd>O</kbd></button></div>
-    <Minimap game={game} target={target} online={online} homes={homes} onClear={() => guide(null)} />
+    {!mobile && <div class="top"><button class="cash" title="Tiền mặt" onClick={() => setApp(app === 'bank' ? null : 'bank')} aria-expanded={app === 'bank'}>{wallet ? money(wallet.balance) : '…'}</button><button onClick={() => phone('home')} aria-expanded={!!app}>Điện thoại {contacts.waiting > 0 && <b class="badge">{contacts.waiting}</b>}<kbd>P</kbd></button><button onClick={() => setApp(app === 'map' ? null : 'map')} aria-expanded={app === 'map'}>Bản đồ <kbd>M</kbd></button><button class="plan" onClick={() => openCity()}>Quy hoạch <kbd>N</kbd></button><button onClick={() => setWardrobe(!wardrobe)} aria-expanded={wardrobe}>Tủ đồ <kbd>O</kbd></button></div>}
+    <Minimap onOpen={mobile ? () => openPanel('map') : undefined} game={game} target={target} online={online} homes={homes} onClear={() => guide(null)} />
     {state !== 'online' && <div class="banner" role="status">{state === 'replaced' ? <>Nhân vật vừa vào từ một cửa sổ khác. <button onClick={() => location.reload()}>Vào lại tại đây</button></> : 'Đang kết nối thành phố…'}</div>}
     <FestivalNews game={game} guided={target?.label} onGuide={guide} />
     <News reading={app === 'messages' && person?.chat ? person.key : undefined} game={game} onOpen={meet} onGuide={guide} />
-    {person && !(person.chat && app === 'messages') && <PersonCard key={person.key} game={game} api={api} id={id} contacts={contacts} person={person} onChat={() => meet({ ...person, chat: true })} onClose={() => setPerson(null)} />}
-    {app && <Phone contacts={contacts} person={person} onPerson={setPerson} game={game} api={api} me={me} app={app} clock={clock} wallet={wallet} quest={quest} home={home} target={target} onApp={setApp} onClose={() => setApp(null)} onGuide={guide} onParcel={setParcel} onChange={refresh} onBuild={openBuild} onCity={() => openCity()} onWardrobe={() => { setApp(null); setWardrobe(true); }} onLeave={onLeave} />}
-    {wardrobe && <Wardrobe game={game} api={api} id={id} items={items} onSave={async i => { await api.wear(id, 'Mặc hằng ngày', i); onItems(i); await game.wear(api, id, { gender: me.character.displayGender, appearance: me.appearance, items: i }); }} />}
-    {parcel && <ParcelCard onPlan={() => openCity(parcel)} key={parcel} home={parcel === home?.parcelId} api={api} id={parcel} me={me} balance={wallet?.balance ?? 0} onGuide={p => guide({ label: p.placeName ?? p.address.split(',')[0], position: p.position })} onChange={refresh} onClose={() => setParcel(null)} />}
-    <Chat game={game} /><Dashboard game={game} />
-    <div class="emotes" aria-label="Cử chỉ">{EMOTES.map(([k, n], i) => <button key={k} onClick={() => game.playEmote(k)}><kbd>{i + 1}</kbd>{n}</button>)}</div>
+    {deeds && (mobile ? <Drawer title={person!.name} kind="holds" onClose={() => setPerson(null)} onCover={cover}>{deeds}</Drawer> : deeds)}
+    {app && <Phone favourites={favourites} onArrange={mobile ? () => { setApp(null); setArranging(true); } : undefined} notices={notices} touch={mobile ? shell : undefined} onCover={cover} contacts={contacts} person={person} onPerson={setPerson} game={game} api={api} me={me} app={app} clock={clock} wallet={wallet} quest={quest} home={home} target={target} onApp={setApp} onClose={() => setApp(null)} onGuide={guide} onParcel={setParcel} onChange={refresh} onBuild={openBuild} onCity={() => openCity()} onWardrobe={() => { setApp(null); setWardrobe(true); }} onLeave={onLeave} />}
+    {clothes && (mobile ? <Drawer title="Tủ đồ" kind="holds" onClose={() => setWardrobe(false)} onCover={cover}>{clothes}</Drawer> : clothes)}
+    {card && (mobile ? <Drawer title="Lô đất" kind="holds" onClose={() => setParcel(null)} onCover={cover}>{card}</Drawer> : card)}
+    {!mobile && <Chat game={game} />}<Dashboard game={game} />
+    {!mobile && <div class="emotes" aria-label="Cử chỉ">{EMOTES.map(([k, n], i) => <button key={k} onClick={() => game.playEmote(k)}><kbd>{i + 1}</kbd>{n}</button>)}</div>}
+    {arranging && free && <Arrange game={game} onClose={() => setArranging(false)} />}
     {welcome && home && <section class="arrival" aria-label="Chào mừng"><h2>Đây là nhà của bạn, {me.character.name.split(' ').pop()}</h2><p>Bạn vừa nhận một mảnh đất nhỏ và một căn nhà đơn sơ. Trong ví có {wallet ? money(wallet.balance) : '…'}, đủ cho vài ngày đầu. Phần còn lại là do bạn làm nên.</p><HomeCard home={home} /><button class="primary" onClick={() => setWelcome(false)}>Bắt đầu</button></section>}
-    {quest && !(welcome && home) && <QuestCard game={game} quest={quest} />}
+    {quest && !(welcome && home) && <QuestCard key={String(mobile)} brief={mobile} game={game} quest={quest} />}
     {reward && <p class="reward" role="status"><b>+{money(reward.amount)}</b> Quà của khu phố: {reward.title}</p>}
-    {help && !welcome && quest?.status === 'skipped' && <div class="help"><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> đi lại, giữ <kbd>Shift</kbd> để chạy nhanh, <kbd>C</kbd> đổi sang đi bộ.</p><p>Kéo chuột để nhìn quanh. Lăn chuột từ gương mặt lên tới toàn thành phố.</p><p><kbd>V</kbd> nhìn bằng mắt nhân vật, <kbd>K</kbd> xem như phim, <kbd>G</kbd> bay trên thành phố.</p><p>Bấm vào một tòa nhà để xem địa chỉ và mua bán. Đứng trước cửa nhấn <kbd>E</kbd> để vào trong; nhiều nơi đang tuyển người làm. Nhấn <kbd>P</kbd> để mở điện thoại. Gặp cư dân thì nhấn <kbd>T</kbd> để hỏi chuyện.</p><button class="primary" onClick={() => { localStorage.setItem('realm.help', '1'); setHelp(false); }}>Đã hiểu</button></div>}
+    {help && !mobile && !welcome && quest?.status === 'skipped' && <div class="help"><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> đi lại, giữ <kbd>Shift</kbd> để chạy nhanh, <kbd>C</kbd> đổi sang đi bộ.</p><p>Kéo chuột để nhìn quanh. Lăn chuột từ gương mặt lên tới toàn thành phố.</p><p><kbd>V</kbd> nhìn bằng mắt nhân vật, <kbd>K</kbd> xem như phim, <kbd>G</kbd> bay trên thành phố.</p><p>Bấm vào một tòa nhà để xem địa chỉ và mua bán. Đứng trước cửa nhấn <kbd>E</kbd> để vào trong; nhiều nơi đang tuyển người làm. Nhấn <kbd>P</kbd> để mở điện thoại. Gặp cư dân thì nhấn <kbd>T</kbd> để hỏi chuyện.</p><button class="primary" onClick={() => { localStorage.setItem('realm.help', '1'); setHelp(false); }}>Đã hiểu</button></div>}
   </div>;
 }
 

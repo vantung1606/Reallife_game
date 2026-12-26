@@ -1,18 +1,21 @@
-// Usage: node Tools/tests/cost.mjs <screenshot-prefix>  - milliseconds per frame, measured by drawing the same picture repeatedly and waiting for the GPU.
-import { play } from './player.mjs';
-const { p, shot, run } = await play(process.argv[2] ?? 'cost-');
-const measure = (name, before = '') => p.evaluate(([name, before]) => {
-  const g = window.realm, r = g.renderer, gl = r.getContext(), px = new Uint8Array(4); r.setAnimationLoop(null); const undo = before ? new Function('g', before)(g) : null;
-  const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), draw = () => { r.render(g.world, g.view.camera); }; r.setPixelRatio(1); r.setSize(innerWidth, innerHeight, false); for (let i = 0; i < 4; i++) draw(); sync();
-  const times = []; for (let k = 0; k < 5; k++) { const t = performance.now(); for (let i = 0; i < 6; i++) draw(); sync(); times.push((performance.now() - t) / 6); } times.sort((a, b) => a - b); const i = r.info.render; undo?.(); g.view.camera.updateProjectionMatrix(); r.setAnimationLoop(t => g.frame(t / 1000));
-  return `${name.padEnd(34)} ${times[2].toFixed(1)} ms  ${i.calls} calls  ${(i.triangles / 1000).toFixed(0)}k triangles`;
-}, [name, before]);
-const HIDE = 'const o = g.self.object; o.visible = false; return () => { o.visible = true; };', OTHERS = 'const o = g.actors.object; o.visible = false; return () => { o.visible = true; };', SHADOW = 'g.renderer.shadowMap.enabled = false; return () => { g.renderer.shadowMap.enabled = true; };';
-await run(async () => {
-await p.waitForTimeout(5000);
-console.log(await p.evaluate(() => JSON.stringify(window.realm.diagnostics)).then(s => s.slice(0, 200)));
-for (const [zoom, label] of [[4.2, 'behind the player'], [1.1, 'face close-up']]) {
-  await p.evaluate(d => window.realm.zoomTo(d), zoom); await p.waitForTimeout(1500); await shot(zoom < 2 ? 'face' : 'body');
-  console.log(await measure(label)); console.log(await measure('  without the own character', HIDE)); console.log(await measure('  without other people', OTHERS)); console.log(await measure('  without shadows', SHADOW));
-}
+// What each part of the picture costs: draws the same picture repeatedly with one part missing and waits for the GPU.
+// Usage: node Tools/tests/cost.mjs <screenshot-prefix> [chrome|msedge] [desktop|phone] [centre|crowd|home]
+import { place, play } from './player.mjs';
+const [prefix = 'cost-', channel, screen, where = 'home'] = process.argv.slice(2), { p, shot, leave, enter, run } = await play(prefix, channel, screen);
+const measure = (name, off = '') => p.evaluate(([name, off]) => {
+  const g = window.realm, r = g.renderer, gl = r.getContext(), px = new Uint8Array(4); r.setAnimationLoop(null); const undo = off ? new Function('g', off)(g) : null;
+  const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), draw = () => r.render(g.world, g.view.camera); r.setPixelRatio(window.costRatio ?? 1); r.setSize(innerWidth, innerHeight, false); for (let i = 0; i < 4; i++) draw(); sync();
+  const times = []; for (let k = 0; k < 7; k++) { const t = performance.now(); for (let i = 0; i < 6; i++) draw(); sync(); times.push((performance.now() - t) / 6); } times.sort((a, b) => a - b); const i = r.info.render; undo?.(); r.setAnimationLoop(t => g.frame(t / 1000));
+  return `${name.padEnd(24)} ${times[3].toFixed(1).padStart(6)} ms  ${String(i.calls).padStart(4)} calls  ${(i.triangles / 1000).toFixed(0).padStart(5)}k triangles`;
+}, [name, off]);
+const hide = path => `const o = g.${path}; const list = o instanceof Map ? [...o.values()].map(n => n.mesh) : Array.isArray(o) ? o : [o]; for (const m of list) m.visible = false; return () => { for (const m of list) m.visible = true; };`;
+const PARTS = [['', ''], ['own character', hide('self.object')], ['other people', hide('actors.object')], ['vehicles', hide('traffic.object')], ['far buildings', hide('city.far')], ['near buildings', hide('city.near')], ['trees and furniture', hide('city.props.object')], ['grass', hide('city.grass.object')], ['sky', hide('sky.dome')],
+  ['shadows', 'g.renderer.shadowMap.enabled = false; g.sky.sun.castShadow = false; return () => { g.renderer.shadowMap.enabled = true; g.sky.sun.castShadow = true; };'], ['shadow drawing only', 'const s = g.renderer.shadowMap; s.autoUpdate = false; return () => { s.autoUpdate = true; };'], ['half the pixels', 'g.renderer.getPixelRatio(); window.costRatio = Math.SQRT1_2; return () => { window.costRatio = 1; };'], ['a quarter of the pixels', 'window.costRatio = 0.5; return () => { window.costRatio = 1; };']];
+// NOAA=1 draws without anti-aliasing, to see what it costs.
+if (process.env.NOAA) await p.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, a) { return get.call(this, k, k === 'webgl2' ? { ...a, antialias: false } : a); }; });
+await run(async name => {
+  if (where !== 'home') { const at = await p.evaluate(w => { const g = window.realm; if (w === 'crowd' && g.festival?.now?.place) { const f = g.festival.now.place; return [f.x + 4, f.z + Math.cos(f.yaw) * 9, Math.cos(f.yaw) > 0 ? 0 : Math.PI]; } const l = g.map.lots.find(l => l.kind === 'mall'), f = l.building.footprint; return [(f.x0 + f.x1) / 2 + 8, l.building.facing > 0 ? l.bounds.z1 + 2 : l.bounds.z0 - 2, Math.PI / 2]; }, where); await leave(); place(name, at[0], at[1]); await enter(); await p.evaluate(([w, yaw]) => { const g = window.realm; g.hour = w === 'crowd' ? 20.5 : 13; Object.assign(g.view, { yaw, pitch: 0.12, distance: 5 }); }, [where, at[2]]); }
+  await p.waitForTimeout(8000); await shot('view');
+  const least = await p.evaluate(() => { const g = window.realm, out = {}; g.world.traverseVisible(o => { if (!o.isMesh) return; let top = o; while (top.parent && top.parent !== g.world && top.parent !== g.city.object) top = top.parent; const n = (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); const k = `${top.type}${[...(top.parent?.children ?? [])].indexOf(top)}${o.isBatchedMesh ? ' far' : ''}`; const e = out[k] ??= { meshes: 0, tri: 0, cast: 0 }; e.meshes++; e.tri += Math.round(n / 1000); e.cast += o.castShadow ? Math.round(n / 1000) : 0; }); return JSON.stringify(out); });
+  console.log(least); for (const [n, off] of PARTS) { console.log(await measure(n ? (n.includes('pixels') ? n : 'without ' + n) : 'everything', off)); }
 });

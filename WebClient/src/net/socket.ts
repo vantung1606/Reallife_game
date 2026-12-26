@@ -25,31 +25,46 @@ export type ServerMessage =
   | ({ t: 'festival' } & FestivalState) | { t: 'litter'; id: number; left: number; name: string } | { t: 'cleaned'; people: number }
   | { t: 'weather'; kind: WeatherKind } | { t: 'shops'; list: ShopState[] } | { t: 'business' } | { t: 'lots'; now: number; lots: LotState[] } | { t: 'city' }
   | ({ t: 'quest' } & Quest) | { t: 'step'; amount: number } | { t: 'reward'; amount: number; title: string } | ({ t: 'level' } & LevelInfo) | ({ t: 'feat' } & Achieved) | { t: 'title'; id: number; title: string | null }
-  | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number }
+  | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number } | { t: 'jump'; id: number }
   | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; /** The same visit goes on: the owner changed the house. */ again?: boolean; lights?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }
   | { t: 'home'; home: HomeState } | { t: 'light'; on: boolean } | { t: 'open'; panel: string } | { t: 'seat'; x: number; z: number; yaw: number; rise: [number, number] }
   | ({ t: 'shift' } & Shift) | { t: 'paid'; gross: number; tax: number; level: number; done: number; total: number; good: number; extra: number } | ({ t: 'task' } & Task) | { t: 'answer'; done: boolean; right: number[] } | { t: 'needs'; v: number[] } | { t: 'bag' } | { t: 'energy'; value: number } | { t: 'money' } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[]; v: VehicleState[]; o: OwnedState[]; /** The car the player sits in: x, z, yaw, speed, steer. */ c: [number, number, number, number, number] | null }
   | { t: 'car'; id: number; x: number; z: number; yaw: number; seat?: 'driver' | 'passenger'; model?: number; top?: number; pull?: number; speed?: number; steer?: number } | { t: 'lock'; locked: boolean }
   | { t: 'actor'; id: number; name: string; npc: boolean; /** The character of a player. */ key?: string; /** Earned by an achievement. */ title?: string | null; /** On stage: nobody to talk to. */ busy?: boolean; look: CharacterLook } | ({ t: 'social' } & SocialNews) | { t: 'gone'; id: number } | { t: 'chat'; id: number; name: string; text: string } | { t: 'notice'; text: string } | { t: 'bye'; reason: string };
 
+/** Notices a connection that is open in name only: the city speaks ten times a second, so a long silence means the line is dead. */
+export class Silence {
+  private last = 0; private seen = 0;
+  constructor(private readonly limit: number) {}
+  heard(now: number) { this.last = this.seen = now; }
+  /** Asked every two seconds. After a page has slept, the silence is counted anew. */
+  check(now: number) { if (now - this.seen > 5000) this.last = now; this.seen = now; return now - this.last > this.limit; }
+}
+
 /** Realtime connection. Reconnects by itself with growing pauses, using a fresh one-time ticket each time. */
 export class WorldSocket {
   private socket: WebSocket | null = null;
   private stopped = false;
-  private attempt = 0;
-  constructor(private readonly ticket: () => Promise<string>, private readonly onMessage: (m: ServerMessage) => void, private readonly onState: (s: 'online' | 'connecting' | 'replaced' | 'closed') => void) { void this.open(); }
+  private attempt = 0; private waiting = 0; private readonly silence = new Silence(8000); private readonly watch: number;
+  /** The network is back: no reason to wait out the pause. */
+  private readonly back = () => { if (this.waiting) { clearTimeout(this.waiting); this.waiting = 0; this.attempt = 0; void this.open(); } };
+  constructor(private readonly ticket: () => Promise<string>, private readonly onMessage: (m: ServerMessage) => void, private readonly onState: (s: 'online' | 'connecting' | 'replaced' | 'closed') => void) {
+    addEventListener('online', this.back); this.watch = window.setInterval(() => { const s = this.socket; if (s && s.readyState <= WebSocket.OPEN && this.silence.check(performance.now())) this.abandon(s); }, 2000); void this.open();
+  }
+  private abandon(s: WebSocket) { this.socket = null; s.onclose = s.onmessage = null; s.close(); this.retry(); }
+  private quit() { this.stopped = true; clearTimeout(this.waiting); clearInterval(this.watch); removeEventListener('online', this.back); }
   private async open() {
     if (this.stopped) return;
     this.onState('connecting');
     try {
       const ticket = await this.ticket(); if (this.stopped) return;
       const s = this.socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?ticket=${encodeURIComponent(ticket)}`);
-      s.onmessage = e => { const m = JSON.parse(e.data as string) as ServerMessage; if (m.t === 'hello') { this.attempt = 0; this.onState('online'); } if (m.t === 'bye') { this.stopped = true; this.onState('replaced'); } this.onMessage(m); };
+      this.silence.heard(performance.now()); s.onmessage = e => { this.silence.heard(performance.now()); const m = JSON.parse(e.data as string) as ServerMessage; if (m.t === 'hello') { this.attempt = 0; this.onState('online'); } if (m.t === 'bye') { this.quit(); this.onState('replaced'); } this.onMessage(m); };
       s.onclose = () => { if (this.socket === s) { this.socket = null; this.retry(); } };
     } catch { this.retry(); }
   }
-  private retry() { if (this.stopped) return; this.onState('connecting'); setTimeout(() => void this.open(), Math.min(15000, 600 * 2 ** this.attempt++) * (0.7 + Math.random() * 0.6)); }
+  private retry() { if (this.stopped) return; this.onState('connecting'); this.waiting = window.setTimeout(() => { this.waiting = 0; void this.open(); }, Math.min(15000, 600 * 2 ** this.attempt++) * (0.7 + Math.random() * 0.6)); }
   send(m: object) { if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(m)); }
   /** Resolves once the server has closed the connection, after it saved the position. */
-  close(): Promise<void> { this.stopped = true; const s = this.socket; this.socket = null; this.onState('closed'); if (!s || s.readyState > 1) return Promise.resolve(); return new Promise(done => { s.onclose = () => done(); s.close(); setTimeout(done, 2000); }); }
+  close(): Promise<void> { this.quit(); const s = this.socket; this.socket = null; this.onState('closed'); if (!s || s.readyState > 1) return Promise.resolve(); return new Promise(done => { s.onclose = () => done(); s.close(); setTimeout(done, 2000); }); }
 }

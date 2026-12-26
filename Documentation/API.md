@@ -68,4 +68,6 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `GET /world/map` | Công khai. Phường, đường, lô đất, chân đế công trình, điểm xuất phát |
 | `GET /characters/{id}/parcels` | Đất của nhân vật; của người khác trả về danh sách rỗng |
 | `owner.mine` trong thông tin thửa đất | `true` khi thuộc nhân vật của người đang hỏi. `owner.name` là `null` khi chủ không công khai tên |
+| `GET /characters/{id}/favourites` | Mã các lô người chơi đã đánh dấu sao, tối đa 20 |
+| `PUT`, `DELETE /characters/{id}/favourites/{parcelId}` | Đánh dấu, bỏ dấu. Gọi lặp lại không sao. Quá 20 nơi thì bị từ chối |
 | `/ws?ticket=` | WebSocket, vé từ `POST /realtime/tickets`. Giao thức: Architecture.md |

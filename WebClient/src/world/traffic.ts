@@ -74,6 +74,8 @@ export class TrafficView {
   carAt(x: number, z: number, reach: number) { let best: Vehicle | null = null; for (const v of this.live) if (v.owned) { const s = v.samples.at(-1)!, k = VEHICLES[v.kind], sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), dx = x - s.x, dz = z - s.z; if (Math.abs(dx * sin + dz * cos) < k.length / 2 + reach && Math.abs(dz * sin - dx * cos) < k.width / 2 + reach && (!best || v.owned.flags & 2)) best = v; } return best && { id: best.id, mine: !!(best.owned!.flags & 2), locked: !!(best.owned!.flags & 1), full: !!best.owned!.passenger, x: best.x, z: best.z }; }
   /** What the player's own car looks like from here, if it is near. */
   mine() { for (const v of this.live) if (v.owned && v.owned.flags & 2) return { id: v.id, x: v.x, z: v.z, locked: !!(v.owned.flags & 1) }; return null; }
+  /** Every car of a player that is in sight. */
+  owned() { return [...this.live].filter(v => v.owned).map(v => ({ id: v.id, x: v.x, z: v.z, kind: v.kind, mine: !!(v.owned!.flags & 2), locked: !!(v.owned!.flags & 1) })); }
   shown(id: number) { const v = this.garage.get(id); return v && { x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, kind: v.kind }; }
   /** Where the server last had them, for collision. */
   *solid(self = -1) { for (const v of this.live) { if (v.id === self) continue; const s = v.samples.at(-1); if (s) yield { kind: v.kind, x: s.x, z: s.z, yaw: s.yaw }; } }
@@ -89,6 +91,8 @@ export class TrafficView {
     const limit = (n: number, m: number) => Math.min(m, Math.max(-m, n)), size = v.kind > 1 ? 0.7 : 1; v.dive += (limit((v.speed - before) / step * -0.007, 0.03) * size - v.dive) * soft(5); v.lean += (limit(turned / step * v.speed * 0.006, 0.035) * size - v.lean) * soft(5);
     if (this.own?.id === v.id) v.steer = -this.own.steer; else v.steer += (limit(Math.abs(moved) > 0.004 ? Math.atan(turned / moved * VEHICLES[v.kind].length * 0.6) : v.steer, 0.6) - v.steer) * soft(8); v.brake += ((v.lamps & 4 ? 1 : 0) - v.brake) * soft(18); v.x = x; v.z = z; v.yaw = yaw;
   }
+  /** Factor for the distances at which cars lose detail. */
+  reach = 1;
   update(now: number, dt: number, eye: Vector3) {
     const at = now - DELAY, m = new Matrix4(), w = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1), p = new Vector3(), size = new Vector3(), spot = new Vector3(), tilt = new Euler(0, 0, 0, 'YXZ'), spin = new Euler(0, 0, 0, 'YXZ'), night = nightLight.night.value, far = VEHICLES.map(() => 0); const cabs: (Cab & { away: number })[] = []; let beam = 0, patch = 0, plate = 0;
     for (const k of this.models) for (const l of k.levels) l.count = 0; this.riders.clear();
@@ -97,11 +101,11 @@ export class TrafficView {
       this.drive(v, at, dt); const away = Math.hypot(v.x - eye.x, v.z - eye.z, eye.y), long = VEHICLES[v.kind]; q.setFromAxisAngle(up, v.yaw); p.set(v.x, 0, v.z);
       if (patch < MOST) { w.compose(p, q, size.set(long.width, 1, long.length)); this.contact.setMatrixAt(patch++, w); }
       if (night > 0.05 && beam < MOST && (!v.owned || v.owned.driver)) { spot.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)).multiplyScalar(long.length / 2 - 0.4); w.compose(p, q, one).setPosition(v.x + spot.x, 0, v.z + spot.z); this.beams.setMatrixAt(beam++, w); }
-      if (away > STREET) { if (far[v.kind] < MOST) { this.far[v.kind].setMatrixAt(far[v.kind], m.compose(p, q, one)); this.far[v.kind].setColorAt(far[v.kind]++, v.color); } continue; }
-      const model = this.models[v.model], level = model.levels[away < CLOSE ? 0 : 1]; if (level.count >= MOST) continue; const n = level.count++, blink = (now * 1.45 + v.id * 0.37) % 1 < 0.5 ? 1 : 0, set = level.meshes;
+      if (away > STREET * this.reach) { if (far[v.kind] < MOST) { this.far[v.kind].setMatrixAt(far[v.kind], m.compose(p, q, one)); this.far[v.kind].setColorAt(far[v.kind]++, v.color); } continue; }
+      const model = this.models[v.model], level = model.levels[away < CLOSE * this.reach ? 0 : 1]; if (level.count >= MOST) continue; const n = level.count++, blink = (now * 1.45 + v.id * 0.37) % 1 < 0.5 ? 1 : 0, set = level.meshes;
       m.compose(p, q.setFromEuler(tilt.set(v.dive, v.yaw, v.lean)), one); set.paint.setMatrixAt(n, m); set.paint.setColorAt(n, v.color); set.trim.setMatrixAt(n, m); set.glass.setMatrixAt(n, m); level.lamps.setXYZW(n, v.brake, v.lamps & 1 ? blink : 0, v.lamps & 2 ? blink : 0, 0);
       if (v.owned) { const { driver, lean } = model.parts, matrix = m.clone(); if (v.owned.driver) this.riders.set(v.owned.driver, { matrix, seat: driver, lean }); if (v.owned.passenger) this.riders.set(v.owned.passenger, { matrix, seat: [-driver[0], driver[1], driver[2]], lean }); }
-      else if (away < CABIN && this.drivers) cabs.push({ id: v.id, matrix: m.clone(), seat: model.parts.driver, lean: model.parts.lean, away });
+      else if (away < CABIN * this.reach && this.drivers) cabs.push({ id: v.id, matrix: m.clone(), seat: model.parts.driver, lean: model.parts.lean, away });
       if (away < CLOSE) for (const [i, side] of (['front', 'back'] as const).entries()) { if (plate >= MOST * 2) break; const o = model.parts.plates[side]; w.compose(spot.set(...o), q.setFromAxisAngle(up, i * Math.PI), one).premultiply(m); this.plates.setMatrixAt(plate, w); this.plateNumber.setX(plate++, v.id % PLATES); }
       // The wheels stay on the ground while the body moves on its springs.
       m.compose(p, q.setFromAxisAngle(up, v.yaw), one); model.parts.wheels.forEach((o, i) => { const left = o.x < 0, turn = o.z > 0 ? v.steer : 0; q.setFromEuler(spin.set(0, turn + (left ? Math.PI : 0), 0)).multiply(TURN.setFromAxisAngle(AXLE, (left ? -1 : 1) * v.rolled / o.radius)); w.compose(spot.set(o.x, o.radius, o.z), q, size.set(o.radius, o.radius, o.radius)).premultiply(m); set.wheel.setMatrixAt(n * 4 + i, w); });

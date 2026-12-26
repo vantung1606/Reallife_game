@@ -19,6 +19,11 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Bạn bè, tin nhắn riêng, chặn, báo cáo | có; tìm người theo tên đầy đủ, chỉ bạn bè nhắn được cho nhau, người bị chặn không được báo, quản lý xem và đóng báo cáo qua API | có; thông báo tới ngay, huy hiệu tin chưa đọc. Chưa có màn hình cho quản lý xem báo cáo, chưa có nhóm chat |
 | Mời bạn tới nhà | có; cửa mở cho khách trong 30 phút, chủ nhà tiễn khách lúc nào cũng được | có; chỉ đường tới nhà người mời |
 | Tìm địa chỉ, chỉ đường, mua, bán, lịch sử, ví | có | có |
+| Bản đồ: tìm theo loại nơi (ăn uống, mua sắm, ngân hàng, bệnh viện, trường, công viên, cơ quan), đánh dấu sao, tự đi tới | có; nơi yêu thích lưu ở server, tối đa 20 | có; tự đi chưa chờ đèn giao thông |
+| Giao diện điện thoại | không cần | có; xem Mobile.md. Chưa thử trên điện thoại thật |
+| Hình ảnh: bốn mức, bảy thanh trượt, bóng ở góc khuất, tự giảm độ nét, giữ đều 30 hình/giây | không cần | có; xem Graphics.md |
+| Chụp ảnh với sáu bộ lọc màu, ẩn giao diện | không cần | có |
+| Mất mạng, mạng yếu, tệp tải hỏng | có | có; tự thử lại và báo người chơi, xem Mobile.md |
 | Cư dân | 1.000 người có tên, gương mặt, nhà riêng, phần lớn có việc làm và lịch theo giờ: đi làm, ăn trưa, đi chợ, ra công viên, đứng sân, về ngủ. Quầy của 23 nơi công cộng có người trực ba ca | có; đi trên vỉa hè, chờ đèn, tránh nhau, ngồi ghế trong quán, ngồi ghế đá, đứng nói chuyện theo cặp. Hỏi được 5 chủ đề, kể đúng nhà, chỗ làm và giờ ca của mình. Mỗi người chơi thấy nhiều nhất 60 người gần nhất. Câu chuyện vẫn theo chủ đề có sẵn; đường xa vẫn đi bộ, chưa đi xe buýt |
 | Xe cộ trong thành phố: 230 xe con, xe tải, xe buýt; đèn giao thông, dừng trạm, nhường người đi bộ và xe người chơi, bấm còi | có | có; xe có nội thất, người lái, đèn phanh và xi nhan. Chưa lên được xe buýt, chưa có xe máy |
 | Xe của người chơi: 4 mẫu, 7 màu, mua, bán lại 60%, gọi xe tới, đưa về nhà, khóa, lái, cho bạn ngồi ghế bên | có; mỗi người một xe, tiền qua sổ cái, server tính chuyển động nên client không tự đặt được tốc độ hay vị trí | có; bàn phím hoặc vô lăng và bàn đạp cảm ứng, 4 góc máy, còi, đồng hồ tốc độ. Cửa xe chưa mở ra khi lên xuống, chưa có xăng, bảo dưỡng, hư hỏng |
@@ -30,7 +35,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Âm thanh tổng hợp: bước chân, gió, tiếng phố, chim, dế, nút bấm | không cần | có; nhạc mới có ở đêm nhạc công viên, chưa nghe thấy bước chân người khác |
 | Thời tiết: quang, nhiều mây, gió lớn, sương mù, mưa, mưa dông | có; tính từ thời gian nên mọi người thấy như nhau, đổi sớm nhất sau 5 phút thật. Mưa làm cư dân rời công viên và sân về nhà, đi nhanh hơn; xe thành phố chạy chậm lại 18–32%; phanh xe người chơi kém đi 25–38% | có; mây, ánh sáng, bóng đổ, tầm nhìn, chớp và sấm, mưa rơi, mặt đường ướt có vũng nước và gợn sóng, đường khô dần, cây cỏ nghiêng theo gió, đèn đường bật khi trời tối vì dông, người đi bộ che ô. Mưa vẫn rơi xuyên qua mái hiên |
 | Quy hoạch: 11 loại khu, bản đồ màu theo khu, chủ đất, giá, chất lượng sống, hạ tầng, việc làm | có; mỗi loại khu quy định loại công trình, số tầng, mật độ, giá đất | có; nút "Quy hoạch" (phím N) hoặc ứng dụng Thành phố trong điện thoại |
-| Xây trên đất của mình: 10 loại công trình, đặt, kéo, xoay, chọn kích thước và số tầng | có; kiểm tra ranh giới, mặt đường, mật độ, đường đủ rộng, hạ tầng còn chỗ; tiền qua sổ cái; mất 4–75 phút thật | có; xem trước đúng mẫu nhà sẽ mọc lên, thấy công trường qua ba giai đoạn (hố móng, khung và cần cẩu tháp, hoàn thiện), xong thì nhà thật thay chỗ. Chưa có công nhân đi lại ở công trường, chưa có hoàn tác |
+| Xây trên đất của mình: 10 loại công trình, đặt, kéo, xoay, chọn kích thước và số tầng | có; kiểm tra ranh giới, mặt đường, mật độ, đường đủ rộng, hạ tầng còn chỗ; tiền qua sổ cái; mất 4–75 phút thật | có; xem trước đúng mẫu nhà sẽ mọc lên, thấy công trường qua ba giai đoạn (hố móng, khung và cần cẩu tháp, hoàn thiện), xong thì nhà thật thay chỗ. Hoàn tác, làm lại, bản vẽ dở được giữ trên máy. Chưa có công nhân đi lại ở công trường |
 | Cho thuê công trình | có; tiền thuê theo giá trị, chất lượng khu và số người ở, giữ tối đa 10 ngày trong game | có; thu tiền ở bảng lô đất |
 | Đề xuất và bỏ phiếu: đổi loại khu, xây công viên, trường, bệnh viện, nâng cấp 6 mạng hạ tầng | có; 20 cư dân được hỏi ý kiến theo nhu cầu thật của phường, người chơi mỗi tài khoản một phiếu, chi từ ngân sách thành phố; bốn bậc quyền | có |
 | Thành phố tự phát triển | có; mỗi ngày tính lại dân số, việc làm, thuế, giá đất; chỉ xây thêm nhà khi nhà gần kín, thêm chỗ làm khi thiếu việc, và không vượt sức hạ tầng. Không có người chơi thì đứng yên | có; bảng Thành phố với biểu đồ 30 ngày và tin tức |
@@ -47,8 +52,8 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Bài | Kết quả |
 |---|---|
 | Unit test server | 110/110 |
-| Integration test, PostgreSQL chạy trực tiếp trên Windows | 101/101 |
-| Test client (hình khối nhà, nội thất, xe và cây, chỗ có cỏ, đèn giao thông, va chạm, dự đoán khi đi và khi lái, ánh sáng trong ngày, luật đất, công trường, đường mới) | 62/62 |
+| Integration test, PostgreSQL chạy trực tiếp trên Windows | 103/103 |
+| Test client (hình khối nhà, nội thất, xe và cây, chỗ có cỏ, đèn giao thông, va chạm, dự đoán khi đi và khi lái, ánh sáng trong ngày, luật đất, công trường, đường mới, tìm đường, tự đi, điều khiển cảm ứng, tải lại tệp, nhịp hình, khôi phục) | 92/92 |
 | Hai người đăng ký, gặp nhau, nói chuyện, tìm địa chỉ, đổi áo, tải lại trang | 10/10 trên Chrome |
 | Những phút đầu của người mới: nhà, đồ đạc, đèn, ngủ, điện thoại, ngân hàng | 16/16 trên Chrome |
 | Bốn kiểu nhìn, tùy chỉnh máy quay, tải lại cài đặt | 12/12 trên Chrome |
@@ -56,43 +61,44 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Sửa nhà: mua, kéo, xoay đồ, hoàn tác, dựng tường, đổi màu, trả tiền, gọi thợ lên cấp 2 | 14/14 trên Chrome máy tính, 14/14 ở khung điện thoại 390×844 |
 | Biệt thự ba tầng: lên xuống cầu thang, xếp đồ trên lầu | 10/10 trên Chrome |
 | Client và server tính cùng một kết quả cho 276 bản vẽ nhà và cho các phương án xây trên đất | giống nhau (unit test hai bên) |
-| Quy hoạch: xem lớp bản đồ, mua đất, đặt công trình, trả tiền, xem công trường, nhà mọc lên, đề xuất, bỏ phiếu | Chrome: máy tính 22/22, điện thoại 22/22 |
+| Quy hoạch: xem lớp bản đồ, mua đất, đặt công trình, trả tiền, xem công trường, nhà mọc lên, đề xuất, bỏ phiếu | Chrome: máy tính 24/24, điện thoại 24/24 |
 | Vào tạp hóa, làm hai việc, nhận lương, sang quán mua suất ăn | 11/11 trên Chrome, 11/11 ở khung điện thoại |
-| Hai người chơi: gặp nhau, kết bạn, nhắn tin, mời vào nhà, tiễn khách, chặn | Chrome: máy tính 11/11, điện thoại 11/11 |
+| Hai người chơi: gặp nhau, kết bạn, nhắn tin, mời vào nhà, tiễn khách, chặn | Chrome: máy tính 11/11; điện thoại **chưa chạy lại** từ khi đổi giao diện điện thoại |
 | Mưa: ô, mặt đường, ghế công viên trống; sáu kiểu thời tiết; lái xe dưới mưa | Chrome: máy tính 5/5 và 12/12, điện thoại 5/5 |
 | Đêm nhạc, nhặt rác, phiên chợ | Chrome: máy tính 8/8, 7/7, 5/5; điện thoại 8/8, 7/7 (phiên chợ chưa thử ở khung điện thoại) |
-| Đạt thành tựu, lên cấp, đeo danh hiệu, người khác nhìn thấy, mũ thưởng | Chrome: máy tính 10/10, điện thoại 10/10 |
-| Mở quán, nhập hàng, đặt giá, thuê người, có khách, vào mua, đóng cửa | Chrome: máy tính 10/10, điện thoại 10/10 |
+| Đạt thành tựu, lên cấp, đeo danh hiệu, người khác nhìn thấy, mũ thưởng | Chrome: máy tính 10/10; điện thoại 9/10, đã sửa bài thử, **chưa chạy lại** |
+| Mở quán, nhập hàng, đặt giá, thuê người, có khách, vào mua, đóng cửa | Chrome: máy tính 10/10; điện thoại dừng giữa chừng (5/6), đã sửa bài thử, **chưa chạy lại** |
 | Mua đồ, uống nước, giao một món hàng tận cửa, tắm, nấu ăn ở nhà | Chrome: máy tính 11/11, điện thoại 11/11 |
-| Xem giao thông, đề xuất đường mới, bỏ phiếu, công trường, đi bộ trên đường mới | Chrome: máy tính 8/8, điện thoại 8/8 |
-| Xe chạy và dừng trước người chơi, hỏi chuyện cư dân, chỉ đường | 9/9 trên Chrome |
+| Xem giao thông, đề xuất đường mới, bỏ phiếu, công trường, đi bộ trên đường mới | Chrome: máy tính 8/8; điện thoại **chưa chạy lại** |
+| Xe chạy và dừng trước người chơi, hỏi chuyện cư dân, chỉ đường | lần gần nhất 8/9 trên Chrome (không có xe nào tới gần để thử việc dừng xe), **chưa chạy lại** |
+| Camera: các góc nhìn, bay trên thành phố | 11/12 trên Chrome; mục "bay trên thành phố" còn trượt, chưa rõ nguyên nhân |
 | Mua xe, lái ra khỏi sân, chạy trên phố, xuống xe, khóa, gọi xe, đưa về nhà, bán | 12/12 trên Chrome máy tính, 16/16 ở khung điện thoại 390×844 (giữ ga bằng một ngón, xoay vô lăng bằng ngón kia) |
 | Các bài trên với Edge sau khi có khu mới và phần xây nhà | **chưa chạy lại** |
 | Mô phỏng 20 phút với 230 xe | không va chạm, không vượt đèn đỏ, không kẹt cứng (nằm trong unit test) |
 | Mô phỏng 90 phút với 230 xe và 120 người đi bộ khắp thành phố, có và không có người đứng cản giữa ngã tư | không va chạm, không kẹt dần (nằm trong unit test). Nếu nhiều người cùng đứng chặn một ngã tư, quanh đó vẫn ùn tạm thời |
 | Một ngày của 300 cư dân, tua nhanh | quầy luôn có người, không ai đi xuyên tường hay hàng rào, không ai nhảy chỗ, không hai người một ghế; đông nhất 17 giờ (khoảng 200 người ngoài đường), vắng nhất 1 giờ sáng (khoảng 50) |
 | Cư dân trong game thật: bên hồ, công viên nhỏ, góc phố trung tâm, hàng rào và cổng | 9/9 trên Chrome |
-| Khung điện thoại 390×844, giả lập trên máy tính, | 11/11 |
+| Mạng: tệp hỏng, đường truyền im lặng, trễ 250 ms, trang ngủ 12 giây, mất chip đồ họa, máy chủ vắng | Chrome: máy tính 15/15, điện thoại 15/15 |
+| Chơi bằng cảm ứng: chọn, tự đi, sao, chụp ảnh, xếp nút, âm lượng, 30 hình/giây, tìm nơi trên bản đồ | 23/23 trên Chrome giả lập điện thoại |
+| Giao diện điện thoại: 320×568 tới 1024×768, dọc và ngang, cần điều khiển, vuốt, ngăn kéo, bàn phím, đổi tab | 39/40 trên Chrome giả lập điện thoại; mục trượt do bài thử tính cả hàng nút cuộn ngang của Bản đồ, đã sửa bài thử, **chưa chạy lại** |
+| Hai mươi vòng vào nhà, điện thoại, quy hoạch, ra vào thành phố | bộ nhớ đứng ở 21–23 MB, không tăng dần (`memory.mjs`, Chrome máy tính) |
 | Firefox, Safari, điện thoại thật | **chưa thử** |
 | Khôi phục backup bản native | **chưa thử** |
 | Độ phủ code | **chưa đo** |
 
 ### Tốc độ hình
 
-Máy i5-1035G1, 8 GB RAM, Intel UHD, cửa sổ 1280×720, mức "Vừa", trình duyệt chạy ẩn. Khi người dùng nhìn thấy cửa sổ, số có thể khác.
+Máy i5-1035G1, 8 GB RAM, Intel UHD, cửa sổ 1280×720, mức Vừa, Chrome chạy ẩn. Bảng đủ các mức và cách đo ở Graphics.md.
 
-| Góc nhìn | Khung hình/giây | Lệnh vẽ | Tam giác |
+| Cảnh | Hình/giây | 1% chậm nhất | Độ phân giải tự chọn |
 |---|---|---|---|
-| Gương mặt, khu người mới | 42–52 (độ phân giải 68%) | 66 | 0,59 triệu |
-| Phố nhìn từ trên, khu người mới | 41–45 (68%) | 55 | 0,57 triệu |
-| Toàn thành phố | 34–48 (60–68%; mức thấp nhất đo khi máy đang bận việc khác) | 42 | 0,86 triệu |
-| Đường phố ban đêm, vừa vào game | 38 | | |
-| Đường phố có xe chạy | 36 (100%), 27–30 khi nhìn dọc phố dài (77–88%) | 96–135 | 0,43–0,57 triệu |
-| Sau tay lái, khu người mới | 37 (77–85%) | 63–67 | |
-| Đêm nhạc, 18 người quanh sân khấu | 26–27 (53–60%), chậm hơn mức mong muốn | 321 | |
-| Trong bệnh viện | 48–59 qua ba lần đo (97%) | 49–98 | |
+| Trước nhà | 45 | 29 | 80% |
+| Trung tâm ban ngày | 44 | 20 | 80% |
+| Phố ban đêm | 45 | 27 | 80% |
+| Đám đông xem nhạc | 31 | 20 | 70% |
+| Nhìn từ trên cao | 44 | 29 | 80% |
 
-Game tự giảm độ phân giải khi dưới 28 hình/giây và tăng lại khi dư sức; tỷ lệ trong ngoặc là mức lúc đo.
+Chưa đạt 60 hình/giây trên máy này ở mức Vừa. Chưa đo trên máy có card rời hay điện thoại thật.
 
 Từ lúc mở trang đến màn hình tạo nhân vật: 4–7 giây trên máy chủ cục bộ, gồm cả thời gian kịch bản điền form. Lần đầu tải khoảng 15 MB.
 

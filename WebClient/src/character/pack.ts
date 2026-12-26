@@ -1,4 +1,5 @@
 import { AnimationClip, QuaternionKeyframeTrack, VectorKeyframeTrack } from 'three';
+import { load } from '../net/files';
 
 type View = [offset: number, length: number, type: string];
 interface MeshInfo { source: View; uv: View; lods: View[]; joints: View; weights: View }
@@ -29,7 +30,7 @@ export class CharacterPack {
   }
 
   static async load(base = '/assets/characters/'): Promise<CharacterPack> {
-    const get = async (file: string) => { const r = await fetch(base + file); if (!r.ok) throw new Error(`Cannot load ${file} (${r.status})`); return r; };
+    const get = (file: string) => load(base + file);
     const [info, bytes] = await Promise.all([get('pack.json').then(r => r.json()), get('pack.bin').then(r => r.arrayBuffer())]);
     return new CharacterPack(info, bytes);
   }

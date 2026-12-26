@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Events, Game } from '../game/game';
 import { money, type Api, type Work } from '../net/api';
 import type { Shift } from '../net/socket';
+import { Icon } from './mobile/icons';
 import type { Room } from '../world/interior';
 
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -15,7 +16,7 @@ export function Activity({ game, api, id, onShop }: { game: Game; api: Api; id: 
   const job = room?.job ? work?.jobs.find(j => j.code === room.job) : undefined, courier = room && ['cafe', 'mall', 'post'].includes(room.style) ? work?.jobs.find(j => j.code === 'courier') : undefined, sells = room && ['cafe', 'mall'].includes(room.style), full = work && work.shiftsToday >= work.maxShifts;
   return <>
     {act.sleep && act.seconds > 0 && <div class="sleep" />}
-    {act.seconds > 0 ? <div class="doing" role="status"><span>{act.sleep ? 'Đang ngủ…' : act.label}</span><i key={act.key} style={{ animationDuration: `${act.seconds}s` }} /></div> : prompt && <button class="prompt" onClick={() => game.use()}><kbd>E</kbd>{prompt}</button>}
+    {act.seconds > 0 ? <div class="doing" role="status"><span>{act.sleep ? 'Đang ngủ…' : act.label}</span><i key={act.key} style={{ animationDuration: `${act.seconds}s` }} /></div> : prompt && <button class="prompt" onClick={() => game.use()}><kbd>E</kbd><Icon name={/^Vào|Ra ngoài/.test(prompt) ? 'door' : /Ngồi|Ngủ/.test(prompt) ? 'chair' : 'hand'} />{prompt}</button>}
     {shift ? <aside key="shift" class="job"><h3>{shift.title}</h3><p>Việc {shift.done + 1} trên {shift.total}: <b>{shift.label}</b>. {shift.target ? 'Đi theo cột sáng, tới trước cửa rồi' : 'Tới chỗ có vòng vàng rồi'} {touch ? 'chạm nút vàng' : 'nhấn E'}.</p>{shift.seconds && <Clock key={shift.done} seconds={shift.seconds} />}<ol class="steps" aria-hidden="true">{Array.from({ length: shift.total }, (_, k) => <li key={k} class={k < shift.done ? 'done' : ''} />)}</ol><button onClick={() => game.work('stop')}>{shift.done ? 'Nghỉ sớm, nhận tiền phần đã làm' : 'Thôi, không làm nữa'}</button></aside>
       : paid ? <aside key="paid" class="job" aria-live="polite"><h3>{paid.gross ? `+${money(paid.gross - paid.tax)}` : 'Ca làm kết thúc'}</h3><p>{paid.gross ? `Xong ${paid.done} trên ${paid.total} việc. Lương ${money(paid.gross)}, thuế ${money(paid.tax)}.${paid.good ? ` ${paid.good} việc làm tốt.` : ''}${paid.extra ? ` ${paid.extra > 0 ? 'Thưởng' : 'Bị trừ'} ${Math.abs(paid.extra)}%.` : ''} Bậc nghề ${paid.level}.` : 'Bạn chưa làm xong việc nào nên không có lương.'}</p></aside>
       : job && work && <aside key="offer" class="job"><h3>Tuyển {job.title.toLowerCase()}</h3><p>{job.about}</p><p>{money(job.wage)} một ca, gồm {job.tasks} việc, trừ thuế {work.taxBps / 100}%. Tốn {job.energyCost} thể lực.</p><button class="primary" disabled={!!full || job.minLevel > work.level} onClick={() => game.work('start')}>{full ? 'Hôm nay đã làm đủ ca' : job.minLevel > work.level ? `Cần bậc nghề ${job.minLevel}` : 'Vào ca'}</button>{(courier || sells) && <div class="row">{sells && <button onClick={onShop}>Mua đồ</button>}{courier && !full && <button title={courier.about} onClick={() => game.work('courier')}>Nhận giao hàng</button>}</div>}<small>Bậc nghề {work.level}. Hôm nay {work.shiftsToday}/{work.maxShifts} ca.</small></aside>}

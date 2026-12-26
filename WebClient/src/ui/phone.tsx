@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { CAMERA_RANGE, DEFAULT_CAMERA } from '../game/camera-settings';
-import { savedQuality, type Game, type Person, type QualityName } from '../game/game';
+import type { Game, Person } from '../game/game';
+import { Handling } from './mobile/handling';
+import { Drawer } from './mobile/drawer';
+import { Notices, type useNotices } from './notices';
+import { Picture } from './picture';
 import { money, type Api, type CharacterDetail, type Home, type Parcel, type Wallet, type Work } from '../net/api';
 import { Bank } from './bank';
 import { Business } from './business';
@@ -10,12 +14,13 @@ import { Festivals } from './events';
 import { Feats } from './growth';
 import { SETTINGS, WORKPLACES } from './labels';
 import { CityMap, type Target } from './map';
+import { Places, type Favourites } from './favourites';
 import { Owned } from './property';
 import { Quests } from './quest';
 import { Friends, Letters, Messages, type useContacts } from './social';
 import type { Quest } from '../net/socket';
 
-export type AppName = 'events' | 'feats' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'notices' | 'events' | 'feats' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are on the phone. */
 const APPS: { id: AppName; name: string; color: string; icon: string }[] = [
   { id: 'quests', name: 'Nhiệm vụ', color: '#8a3b5c', icon: 'M7 4h10v16H7zM10 9h4M10 12.500h4M10 16h2.500' },
@@ -25,17 +30,15 @@ const APPS: { id: AppName; name: string; color: string; icon: string }[] = [
   { id: 'bag', name: 'Túi đồ', color: '#a4572c', icon: 'M5 9h14l-1 11H6zM9 9V7a3 3 0 0 1 6 0v2' }, { id: 'shop', name: 'Mua sắm', color: '#2d7d74', icon: 'M4 5h2l2 10h9l2-7H7M9.500 19h.01M16 19h.01' },
   { id: 'map', name: 'Bản đồ', color: '#2f6f8f', icon: 'M9 5 4 7v12l5-2 6 2 5-2V5l-5 2zM9 5v12M15 7v12' }, { id: 'property', name: 'Nhà đất', color: '#c27c1c', icon: 'M4 11 12 4l8 7M6 10v9h12v-9M10 19v-5h4v5' },
   { id: 'city', name: 'Thành phố', color: '#3d6b35', icon: 'M4 20V9l5-3v14M9 20V4l6 3v13M15 20v-9l5 2v7M3 20h18' }, { id: 'cars', name: 'Xe', color: '#1f5c66', icon: 'M4 16v-4l2-5h12l2 5v4zM4 12h16M6.500 16v2.500M17.500 16v2.500M7.500 14h.01M16.500 14h.01' },
-  { id: 'events', name: 'Sự kiện', color: '#7a3f8f', icon: 'M9 18V6l10-2v11M9 18a2.500 2.500 0 1 1-2.500-2.500A2.500 2.500 0 0 1 9 18M19 15a2.500 2.500 0 1 1-2.500-2.500A2.500 2.500 0 0 1 19 15' }, { id: 'feats', name: 'Thành tựu', color: '#a8741a', icon: 'M8 3l2.500 6M16 3l-2.500 6M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12M9.500 15l1.800 1.800 3.200-3.600' }, { id: 'profile', name: 'Hồ sơ', color: '#5b4a78', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20c.6-4 3.6-6 7.5-6s6.900 2 7.500 6' }, { id: 'settings', name: 'Cài đặt', color: '#4b5b60', icon: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3M15 5v4M9 10v4M15 15v4' }
+  { id: 'notices', name: 'Thông báo', color: '#8a5a1f', icon: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4' }, { id: 'events', name: 'Sự kiện', color: '#7a3f8f', icon: 'M9 18V6l10-2v11M9 18a2.500 2.500 0 1 1-2.500-2.500A2.500 2.500 0 0 1 9 18M19 15a2.500 2.500 0 1 1-2.500-2.500A2.500 2.500 0 0 1 19 15' }, { id: 'feats', name: 'Thành tựu', color: '#a8741a', icon: 'M8 3l2.500 6M16 3l-2.500 6M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12M9.500 15l1.800 1.800 3.200-3.600' }, { id: 'profile', name: 'Hồ sơ', color: '#5b4a78', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20c.6-4 3.6-6 7.5-6s6.900 2 7.500 6' }, { id: 'settings', name: 'Cài đặt', color: '#4b5b60', icon: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3M15 5v4M9 10v4M15 15v4' }
 ];
-interface Props { contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** Opens the drawing board of the own house. */ onBuild: () => void; onLeave: () => void }
+interface Props { favourites: Favourites; /** Moves the buttons of the touch screen. */ onArrange?: () => void; /** On a touch screen: the phone itself, or one of its pages as a panel of its own. */ touch?: 'phone' | 'panel'; onCover?: (bottom: number, right: number) => void; notices: ReturnType<typeof useNotices>; contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** Opens the drawing board of the own house. */ onBuild: () => void; onLeave: () => void }
 
 export function Phone(p: Props) {
   const { app, onApp } = p, here = APPS.find(a => a.id === app), chat = app === 'messages' && p.person?.chat ? p.person : null, social = { game: p.game, api: p.api, id: p.me.character.id, contacts: p.contacts };
-  return <section class="phone" aria-label="Điện thoại"><div class="screen">
-    <div class="status"><time>{p.clock}</time><span>NOVA Mobile</span></div>
-    {here ? <header><button class="back" aria-label={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onClick={() => (chat ? p.onPerson(null) : onApp('home'))}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button><h2>{chat ? chat.name : here.name}</h2></header> : null}
-    <div class={here ? 'page' : 'launcher'} key={app}>
-      {app === 'home' && APPS.map(a => <button key={a.id} class="app" onClick={() => (a.id === 'city' ? p.onCity() : onApp(a.id))}><svg viewBox="0 0 24 24" style={{ background: a.color }}><path d={a.icon} /></svg>{a.name}{(n => n > 0 && <b class="badge">{n}</b>)(p.contacts.list.reduce((n, c) => n + (a.id === 'messages' ? c.unread : a.id === 'friends' && c.state === 'incoming' ? 1 : 0), 0))}</button>)}
+  const first = useRef(app), back = chat ? () => p.onPerson(null) : p.touch === 'panel' ? (app === first.current ? undefined : () => onApp(first.current)) : here ? () => onApp('home') : undefined;
+  const page = <div class={here ? 'page' : 'launcher'} key={app}>
+      {app === 'home' && APPS.map(a => <button key={a.id} class="app" onClick={() => (a.id === 'city' ? p.onCity() : onApp(a.id))}><svg viewBox="0 0 24 24" style={{ background: a.color }}><path d={a.icon} /></svg>{a.name}{(n => n > 0 && <b class="badge">{n}</b>)(p.contacts.list.reduce((n, c) => n + (a.id === 'messages' ? c.unread : a.id === 'friends' && c.state === 'incoming' ? 1 : 0), a.id === 'notices' ? p.notices.fresh : 0))}</button>)}
       {app === 'quests' && <Quests game={p.game} quest={p.quest} onClose={p.onClose} />}
       {app === 'bank' && <Bank onCash={() => p.game.saw('ledger')} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} />}
       {app === 'friends' && <Friends {...social} onOpen={q => { p.onPerson(q); p.onClose(); }} />}
@@ -47,11 +50,17 @@ export function Phone(p: Props) {
       {app === 'map' && <MapApp {...p} />}
       {app === 'property' && <Property {...p} />}
       {app === 'cars' && <Cars game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
+      {app === 'notices' && <Notices notices={p.notices} onOpen={onApp} />}
       {app === 'events' && <Festivals game={p.game} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'feats' && <Feats game={p.game} api={p.api} id={p.me.character.id} />}
       {app === 'profile' && <Profile {...p} />}
-      {app === 'settings' && <Settings game={p.game} onLeave={p.onLeave} />}
-    </div>
+      {app === 'settings' && <Settings touch={!!p.touch} onArrange={p.onArrange} game={p.game} onLeave={p.onLeave} />}
+    </div>;
+  if (p.touch) return <Drawer key={p.touch} kind={p.touch === 'phone' ? 'phone handset' : 'phone'} tall={app === 'map'} title={chat ? chat.name : here?.name ?? 'Điện thoại'} status={p.touch === 'phone' ? <><time>{p.clock}</time><span>NOVA Mobile</span></> : undefined} onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : p.touch === 'phone' ? 'Về màn hình chính' : undefined} onBack={back} onCover={p.onCover}>{page}</Drawer>;
+  return <section class="phone" aria-label="Điện thoại"><div class="screen">
+    <div class="status"><time>{p.clock}</time><span>NOVA Mobile</span></div>
+    {here ? <header><button class="back" aria-label={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onClick={() => (chat ? p.onPerson(null) : onApp('home'))}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button><h2>{chat ? chat.name : here.name}</h2></header> : null}
+    {page}
     <button class="bar" aria-label="Cất điện thoại" onClick={p.onClose} />
   </div></section>;
 }
@@ -62,8 +71,8 @@ function Jobs({ api, me, game, onGuide, onClose }: Props) {
   const go = (code: string, title: string) => { const { x, z } = game.player, near = game.map.lots.filter(l => l.building && WORKPLACES[code]?.(l)).map(l => { const f = l.building!.footprint, at = { x: (f.x0 + f.x1) / 2, z: l.building!.facing > 0 ? f.z1 + 1.5 : f.z0 - 1.5 }; return { at, d: Math.hypot(at.x - x, at.z - z) }; }).sort((a, b) => a.d - b.d)[0]; if (near) { onGuide({ label: title, position: near.at }); onClose(); } };
   return <><p>Bậc nghề {work.level}{work.nextLevelXp !== null && `, ${work.xp}/${work.nextLevelXp} điểm để lên bậc`}. Hôm nay đã làm {work.shiftsToday}/{work.maxShifts} ca.</p><ul class="rows">{work.jobs.map(j => <li key={j.code}><span>{j.title}<small>{j.about}</small><small>{money(j.wage)} một ca, {j.tasks} việc, tốn {j.energyCost} thể lực</small>{j.minLevel > work.level && <small class="error">Cần bậc nghề {j.minLevel}</small>}</span><button onClick={() => go(j.code, j.title)}>Chỉ đường</button></li>)}</ul><small>Tới nơi, vào trong rồi bấm “Vào ca”. Làm đúng ngay lần đầu được thưởng tới {work.care}% lương.</small></>;
 }
-function MapApp({ game, api, target, onParcel, onGuide }: Props) {
-  return <><Search api={api} onPick={p => { onParcel(p.parcelId); onGuide({ label: p.placeName ?? p.address.split(',')[0], position: p.position }); }} /><CityMap game={game} target={target} onPick={onParcel} />{target && <button onClick={() => onGuide(null)}>Bỏ chỉ đường tới {target.label}</button>}</>;
+function MapApp({ game, api, target, favourites, onParcel, onGuide, onClose }: Props) {
+  return <><Search api={api} onPick={p => { onParcel(p.parcelId); onGuide({ label: p.placeName ?? p.address.split(',')[0], position: p.position }); }} /><CityMap game={game} target={target} onPick={onParcel} />{target && <button onClick={() => onGuide(null)}>Bỏ chỉ đường tới {target.label}</button>}<Places game={game} favourites={favourites} onGuide={onGuide} onClose={onClose} /></>;
 }
 export function HomeCard({ home }: { home: Home }) {
   return <dl><dt>Địa chỉ</dt><dd>{home.address}</dd><dt>Khu</dt><dd>{SETTINGS[home.setting] ?? home.setting}</dd><dt>Địa hình</dt><dd>{home.terrain}</dd><dt>Diện tích đất</dt><dd>{home.areaM2.toLocaleString('vi-VN')} m²</dd><dt>Giá trị đất</dt><dd>{money(home.referencePrice)}</dd></dl>;
@@ -90,7 +99,7 @@ function CameraPanel({ game }: { game: Game }) {
     {FLAGS.map(([k, name]) => <label class="check" key={k}><input type="checkbox" checked={s[k]} onChange={e => change({ ...s, [k]: e.currentTarget.checked })} />{name}</label>)}<button onClick={() => change(DEFAULT_CAMERA)}>Đặt lại máy quay</button></fieldset>;
 }
 
-function Settings({ game, onLeave }: { game: Game; onLeave: () => void }) {
-  const [quality, setQuality] = useState(savedQuality()), [volume, setVolume] = useState(game.sound.volume), [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t); }, []);
-  return <><div class="choice" role="radiogroup" aria-label="Chất lượng hình">{([['low', 'Nhẹ máy'], ['medium', 'Vừa'], ['high', 'Đẹp nhất']] as [QualityName, string][]).map(([k, n]) => <button role="radio" aria-checked={quality === k} onClick={() => { setQuality(k); localStorage.setItem('realm.quality', k); }}>{n}</button>)}</div>{quality !== savedQuality() || <p class="note">Chất lượng hình đổi sau khi tải lại trang. <button onClick={() => location.reload()}>Tải lại</button></p>}<label>Âm lượng<input type="range" min={0} max={1} step={0.05} value={volume} onInput={e => { const v = Number(e.currentTarget.value); setVolume(v); game.sound.volume = v; }} /></label><CameraPanel game={game} /><p>{game.fps} khung hình/giây</p><button onClick={onLeave}>Về màn hình chọn nhân vật</button></>;
+function Settings({ touch, game, onArrange, onLeave }: { onArrange?: () => void; touch: boolean; game: Game; onLeave: () => void }) {
+  const [mix, setMix] = useState(game.sound.mix), [volume, setVolume] = useState(game.sound.volume), [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t); }, []);
+  return <>{touch && <Handling game={game} onArrange={onArrange} />}<Picture game={game} /><fieldset class="camera"><legend>Âm thanh</legend><label class="slider"><span>Âm lượng</span><output>{Math.round(volume * 100)}%</output><input type="range" min={0} max={1} step={0.05} value={volume} onInput={e => { const v = Number(e.currentTarget.value); setVolume(v); game.sound.volume = v; }} /></label>{([['music', 'Nhạc'], ['ambience', 'Tiếng thành phố, thời tiết'], ['effects', 'Bước chân, nút bấm']] as const).map(([k, name]) => <label class="slider" key={k}><span>{name}</span><output>{Math.round(mix[k] * 100)}%</output><input type="range" min={0} max={1} step={0.05} value={mix[k]} onInput={e => { const next = { ...mix, [k]: Number(e.currentTarget.value) }; setMix(next); game.sound.mix = next; }} /></label>)}</fieldset><CameraPanel game={game} /><button onClick={onLeave}>Về màn hình chọn nhân vật</button></>;
 }

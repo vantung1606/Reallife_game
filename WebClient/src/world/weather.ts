@@ -45,6 +45,8 @@ export class Rain {
       fragmentShader: 'uniform vec3 tint; varying float seen; void main() { if (seen < 0.01) discard; gl_FragColor = vec4(tint, seen * 0.55);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
     this.object.frustumCulled = false; this.object.visible = false; this.object.renderOrder = 5;
   }
+  /** How many of the drops are drawn. */
+  set drops(n: number) { this.object.geometry.setDrawRange(0, Math.min(n, this.object.geometry.attributes.end.count / 2) * 2); }
   update(eye: Camera, weather: Weather, night: number, sheltered: boolean) {
     const u = this.uniforms; this.object.visible = weather.air.rain > 0.03 && !sheltered && eye.position.y < 40; if (!this.object.visible) return;
     u.time.value = wetness.rainTime.value; u.eye.value.copy(eye.position); u.slant.value = weather.air.wind; u.amount.value = weather.air.rain; const v = 0.62 - 0.42 * night; u.tint.value.setRGB(v, v * 1.05, v * 1.12);

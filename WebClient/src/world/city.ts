@@ -1,4 +1,4 @@
-import { BatchedMesh, BufferGeometry, CanvasTexture, Color, Group, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { BatchedMesh, BufferGeometry, CanvasTexture, Color, Group, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, type PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
 import { buildLot } from './buildings';
 import { Builder } from './builder';
 import { cityMaterial, SURFACE } from './material';
@@ -13,12 +13,13 @@ import { SignalLights } from './traffic';
 import { avenue, buildJib, craneOf, laneArea, PAVED, planting, stageOf } from './sites';
 import { placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
 
-export interface Quality { detail: number; release: number; props: number; shadow: number; shadowRadius: number; pixelRatio: number; /** Drops of rain around the eye. */ rain: number }
-export const QUALITY: Record<'low' | 'medium' | 'high', Quality> = {
-  low: { detail: 55, release: 75, props: 0.7, shadow: 1024, shadowRadius: 30, pixelRatio: 0.75, rain: 900 },
-  medium: { detail: 85, release: 110, props: 1, shadow: 2048, shadowRadius: 45, pixelRatio: 1, rain: 1800 },
-  high: { detail: 150, release: 190, props: 1.6, shadow: 4096, shadowRadius: 80, pixelRatio: 1.5, rain: 3000 }
-};
+/** What the drawing code needs to know; made from the player's choices in game/graphics.ts. */
+export interface Quality {
+  /** Metres within which buildings are built in detail, and beyond which that detail is freed. */ detail: number; release: number;
+  /** Factor for the distances of trees and street furniture. */ props: number; grass: number; /** Drops of rain around the eye. */ rain: number;
+  shadows: boolean; shadow: number; shadowRadius: number; pixelRatio: number; /** Factors for the distances of people and cars. */ people: number; cars: number;
+  /** Texture sizes for the player's own skin and for others, and sharpness at a slant. */ skin: number; crowdSkin: number; anisotropy: number;
+}
 interface Near { mesh: Mesh; sign?: Mesh; shops?: Mesh }
 
 /** The visible city. Every building always exists in a light form; full detail is built only near the player and freed later. */
@@ -37,7 +38,7 @@ export class City {
   hide(code: string) { const show = (c: string, on: boolean) => { const n = this.near.get(c); if (n) n.mesh.visible = on; else if (this.farIds.has(c)) this.far.setVisibleAt(this.farIds.get(c)!, on); const j = this.jibs.get(c); if (j) j.visible = on; }; show(this.hidden, true); this.hidden = code; show(code, false); }
   get surface() { return this.material; }
 
-  private constructor(readonly map: WorldMap, private readonly quality: Quality) {
+  private constructor(readonly map: WorldMap, private quality: Quality) {
     // The server describes the house every plot could have; it stands only once the plot has an owner.
     map.lots.forEach((l, i) => { if (l.starter && l.building) { this.plans.set(i, l.building); l.building = null; } }); this.plan = new StreetPlan(map); this.built = map.lots.filter(standing); }
 
@@ -54,7 +55,7 @@ export class City {
     city.far = new BatchedMesh(shapes.length + spare, vertices, indices, city.material); city.far.receiveShadow = true; city.far.sortObjects = false;
     shapes.forEach((g, i) => city.place(city.built[i], g));
     city.object.add(city.far); progress(0.85); await pause();
-    city.props = new Props(map, city.plan, city.material, quality.props); city.grass = new Grass(city.plan.lawns, quality.props); city.object.add(city.props.object, city.grass.object); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object); progress(1);
+    city.props = new Props(map, city.plan, city.material, quality.props); city.grass = new Grass(city.plan.lawns, quality.grass); city.object.add(city.props.object, city.grass.object); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object); progress(1);
     return city;
   }
   private place(l: Lot, shape: BufferGeometry) {
@@ -111,16 +112,19 @@ export class City {
   height(x: number, z: number) { return this.plan.height(x, z); }
   get stats() { return { detailed: this.near.size, waiting: this.queue.length }; }
 
-  /** Call every frame; builds at most one building per call so walking stays smooth. */
-  update(focus: Vector3, time: number, wide: boolean) {
+  /** Other distances from now on. */
+  setQuality(q: Quality) { this.quality = q; this.props.density = q.props; this.grass.density = q.grass; this.last.set(1e9, 0, 0); }
+
+  /** Call every frame; builds at most one building per call so walking stays smooth. eye: leaves out what is behind it. */
+  update(focus: Vector3, time: number, wide: boolean, eye?: PerspectiveCamera) {
     this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); lightSigns(nightLight.night.value); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
     if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0)) {
-      this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide);
+      const fresh = this.last.x > 1e8; this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide, fresh);
       const away = (l: Lot) => { const f = standing(l)!.footprint; return Math.hypot(Math.max(f.x0 - focus.x, 0, focus.x - f.x1), Math.max(f.z0 - focus.z, 0, focus.z - f.z1)); };
       for (const [code, n] of this.near) { const l = this.built.find(b => b.code === code)!; if (away(l) > this.quality.release) this.drop(code, n); }
       this.queue = this.tints ? [] : this.built.filter(l => !this.near.has(l.code) && away(l) < this.quality.detail).sort((a, b) => away(a) - away(b));
     }
-    const next = this.queue.shift(); if (next) this.raise(next);
+    this.props.aim(wide ? undefined : eye); const next = this.queue.shift(); if (next) this.raise(next);
   }
   /** Finishes all nearby detail at once, for loading screens. */
   settle(focus: Vector3) { this.update(focus, 0, false); while (this.queue.length) this.raise(this.queue.shift()!); }

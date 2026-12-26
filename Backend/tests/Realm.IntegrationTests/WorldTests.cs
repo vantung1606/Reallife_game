@@ -110,6 +110,17 @@ public sealed partial class WorldTests(RealmFixture realm)
     }
 
     [Fact]
+    public async Task A_jump_is_seen_by_others_but_not_more_often_than_people_can_jump()
+    {
+        using var a = await EnterAsync(); using var b = await EnterAsync();
+        var idA = (await UntilAsync(a, Is("hello"))).GetProperty("id").GetInt32(); await UntilAsync(b, m => Is("actor")(m) && m.GetProperty("id").GetInt32() == idA);
+        // The second jump comes while the first is still in the air; the chat after it marks the end.
+        await SendAsync(a, new { t = "j" }); await Task.Delay(150); await SendAsync(a, new { t = "j" }); await Task.Delay(150); await SendAsync(a, new { t = "c", text = "hop" });
+        var seen = 0; await UntilAsync(b, m => { if (Is("jump")(m) && m.GetProperty("id").GetInt32() == idA) seen++; return Is("chat")(m); }); Assert.Equal(1, seen);
+        await Task.Delay(700); await SendAsync(a, new { t = "j" }); await UntilAsync(b, Is("jump"));
+    }
+
+    [Fact]
     public async Task Chat_spam_is_limited_and_malformed_messages_end_only_that_connection()
     {
         using var a = await EnterAsync(); using var b = await EnterAsync();

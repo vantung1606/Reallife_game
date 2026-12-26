@@ -66,10 +66,51 @@ Chi phí ở sáu góc nhìn cố định, 1280 × 720, tỷ lệ 1,0, đo một
 
 Tức là chậm hơn khoảng 2–5 ms mỗi khung. Khi chơi, game tự hạ độ phân giải để bù.
 
+## Chọn chất lượng hình
+
+Điện thoại trong game, mục Cài đặt, phần Hình ảnh. Mã ở `WebClient/src/game/graphics.ts` và `ui/picture.tsx`.
+
+| Mức | Độ phân giải | Bóng đổ | Ảnh bề mặt | Tầm nhìn chi tiết | Người, xe | Cỏ, mưa | Bóng góc khuất |
+|---|---|---|---|---|---|---|---|
+| Nhẹ máy | 0,75 | 512, gần | nhỏ | 65% | 60% | 50% | không |
+| Vừa | 1 | 1024 | vừa | 100% | 100% | 100% | không |
+| Đẹp | 1,5 | 2048 | nét | 150% | 140% | 140% | không |
+| Cao nhất | 2 | 4096 | nét | 200% | 180% | 180% | có |
+
+- Lần đầu mở game, mức được chọn theo tên chip đồ họa, số nhân và bộ nhớ. Người chơi thấy mức được gợi ý và tự chỉnh từng thanh.
+- Độ phân giải không bao giờ vượt quá màn hình thật. "Tự giảm độ nét khi giật" hạ độ phân giải khi dưới 28 hình/giây trong 3 giây và chỉ nâng lại khi dư sức. Mức vừa gây chậm sẽ không được thử lại trong 3 phút, nên hình không đổi liên tục. Mức Rất cao tắt tính năng này.
+- Khử răng cưa và cỡ ảnh bề mặt chỉ đổi sau khi tải lại trang; bảng cài đặt có ghi rõ.
+- "Người" là khoảng cách vẽ và số người đủ chi tiết ở máy của người chơi. Số cư dân sống trong thành phố do server quyết định, giống nhau với mọi người.
+
+## Đã tối ưu gì ở giai đoạn 8
+
+Đo bằng `Tools/tests/bench.mjs`, mức Vừa, 1280×720, Intel UHD, Chrome chạy ẩn. "1% chậm nhất" là tốc độ của những khung hình tệ nhất.
+
+| Cảnh | Trước: hình/giây (1% chậm nhất) | Sau | Lần khựng trên 60 ms, trước và sau |
+|---|---|---|---|
+| Trước nhà | 38 (13,6) | 45 (29) | 2, 0 |
+| Trung tâm | 44 (19,9) | 44 (19,9), nét hơn (80% thay vì 70%) | 1, 1 |
+| Ban đêm | 41 (8,1) | 45 (27) | 7, 0 |
+| Đám đông xem nhạc | 34 (12) | 31 (19,9), nét hơn (70% thay vì 50%) | 6, 0 |
+| Nhìn từ trên cao | 51 (29) | 44 (29) | 0, 0 |
+
+| Mức | Trước nhà | Trung tâm | Đêm | Đám đông | Từ trên cao |
+|---|---|---|---|---|---|
+| Nhẹ máy | 52 | 58 | 50 | 35 | 50 |
+| Đẹp | 33 | 43 | 41 | 24 | 33 |
+| Cao nhất | 15 | 22 | 21 | 16 | 19 |
+
+Mức Đẹp và Cao nhất không dành cho máy này. Bộ nhớ JavaScript 122–180 MB, CPU 3–12 ms mỗi khung: giới hạn là chip đồ họa.
+
+- Khựng khi có người mới xuất hiện là do trình duyệt biên dịch chương trình vẽ. Nay việc đó làm hết trong lúc tải (`game/warmup.ts`).
+- Cây ngoài tầm nhìn không còn được vẽ, cây và xe chỉ gửi phần thay đổi lên chip đồ họa.
+- Người ở vừa tầm dùng hình đơn giản hơn để đổ bóng. Tam giác ở trung tâm giảm từ 655.000 xuống 468.000, trong đám đông từ 1.431.000 xuống khoảng 900.000.
+- Nhà phố nhìn từ xa từng có cửa sổ ở vách bên rồi mất khi lại gần; nay giống nhau ở mọi khoảng cách.
+
 ## Còn thiếu
 
 - Tóc là dải lưới, chưa bay theo gió hay chuyển động. Tóc xoăn ngắn nhìn sát vẫn thấy ô lưới.
 - Quần áo chưa có nếp nhăn thay đổi theo tư thế. Chỉ có 22 món.
 - Kệ hàng trong tủ kính là hình vẽ, không phải đồ vật thật. Phần lớn cửa hàng trên phố lớn chỉ để ngắm. Bụi cây và chậu cây vẫn là lá phẳng cỡ to. Tòa công sở còn đơn điệu.
 - Xe: chưa có hành khách, cửa chưa mở được, mẫu xe do dự án tự dựng nên chưa sắc nét như mẫu quét từ xe thật.
-- Kiểu hiển thị Ultra, đổ bóng nhiều tầng và khử răng cưa theo thời gian chưa có.
+- Đổ bóng nhiều tầng, khử răng cưa theo thời gian và hiệu ứng hậu kỳ ngoài bóng góc khuất chưa có.

@@ -33,7 +33,7 @@ Server gửi kiểu nhà cho mọi lô trống, nhưng nhà chỉ được dựn
 ## Quy hoạch (`src/city`, `src/ui/city.tsx`)
 
 - `rules.ts` phải cho cùng kết quả với `LandRules.cs`: cả hai đọc chung `tests/land.json`. **Đổi luật thì đổi cả hai.**
-- `planner.ts` giữ phương án đang vẽ, mẫu xem trước và lớp màu trên bản đồ. Mẫu xem trước đi qua đúng `buildLot` mà thành phố dùng, nên thứ nhìn thấy là thứ sẽ mọc lên.
+- `planner.ts` giữ phương án đang vẽ, mẫu xem trước và lớp màu trên bản đồ. Mẫu xem trước đi qua đúng `buildLot` mà thành phố dùng, nên thứ nhìn thấy là thứ sẽ mọc lên. Mỗi thay đổi là một bước hoàn tác được (`drafts.ts`); một lần kéo thanh trượt hay kéo nhà chỉ tính một bước. Bản vẽ dở nằm trong trình duyệt, khóa `realm.townplan.<mã lô>`, và chỉ mất khi bấm "Thôi" hoặc đã khởi công.
 - `world/sites.ts` dựng công trường theo tiến độ. `city.ts` thay từng lô mà không dựng lại cả khu.
 
 ## Điện thoại (`src/ui/phone.tsx`)
@@ -88,6 +88,10 @@ Tùy chỉnh nằm ở Điện thoại → Cài đặt, lưu trong trình duyệ
 
 Client dự đoán bước đi bằng cùng quy tắc va chạm với server (`collision.ts` ↔ `WorldMap.Resolve`), rồi sửa theo vị trí server trả về. **Sửa một bên phải sửa cả hai.** Người khác được vẽ trễ 0,18 giây giữa hai vị trí đã biết.
 
+- `route.ts` tìm đường đi bộ, chia nhỏ theo khung hình để không khựng; `autopilot.ts` đi theo đường đó và tìm lại khi bị chắn.
+- `pick.ts` cho biết ngón tay chạm vào ai hoặc vật gì.
+- `net/files.ts` tải tệp có thử lại; `net/socket.ts` nhận ra đường truyền chết mà không đóng. Cách xử lý mất mạng: Mobile.md.
+
 ## Hiệu năng
 
-Ba mức chất lượng trong Cài đặt. Độ phân giải tự giảm khi dưới 28 khung hình/giây và tự tăng lại khi còn dư. Số đo: Status.md.
+Bốn mức chất lượng và từng mục riêng trong Cài đặt (`graphics.ts`), cùng lựa chọn giữ đều 30 hình/giây (`pace.ts`). Độ phân giải tự giảm khi dưới 28 khung hình/giây và tự tăng lại khi còn dư. Số đo và cách đo: Graphics.md.

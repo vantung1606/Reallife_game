@@ -58,8 +58,9 @@ function shophouses(s: Site) {
       const back = new Frame(x1, -z, -1, 0); wall(b, back, unit, 0, 1, { ...style, balcony: 0, shutters: undefined }, detail, GROUND_STOREY); wall(b, back, unit, GROUND_STOREY, floors, { ...style, balcony: 0.2, shutters: undefined }, detail);
       b.block(front, 0, unit, GROUND_STOREY - 0.06, GROUND_STOREY + 0.12, 0, 0.28, SURFACE.plaster, WHITE); b.block(front, 0, unit, top - 0.25, top, 0, 0.3, SURFACE.plaster, WHITE);
       for (const k of [0, unit - 0.22]) b.block(front, k, k + 0.22, GROUND_STOREY, top, 0, 0.07, SURFACE.plaster, WHITE, 'flr');
-      b.panel(new Frame(x1, depth, 0, -1), 0, depth + z, 0, top, 0, surface, mix(body, DARK, 0.08)); b.panel(new Frame(x0, -z, 0, 1), 0, depth + z, 0, top, 0, surface, mix(body, DARK, 0.08));
-    } else { b.panel(front, 0, unit, 0, GROUND_STOREY, 0, SURFACE.farStrip, mix(accent, body, 0.4)); farWall(s, plan, GROUND_STOREY, top, SURFACE.farPunched, body); }
+    } else { b.panel(front, 0, unit, 0, GROUND_STOREY, 0, SURFACE.farStrip, mix(accent, body, 0.4)); for (const f of [front, new Frame(x1, -z, -1, 0)]) b.panel(f, 0, unit, GROUND_STOREY, top, 0, SURFACE.farPunched, body); }
+    // The side walls carry no windows, near or far.
+    b.panel(new Frame(x1, depth, 0, -1), 0, depth + z, 0, top, 0, surface, mix(body, DARK, 0.08)); b.panel(new Frame(x0, -z, 0, 1), 0, depth + z, 0, top, 0, surface, mix(body, DARK, 0.08));
     flatRoof(b, plan, top, surface, body);
     if (random() < 0.5) { const h = 2.5; b.box(x0 + 0.5, x1 - 0.5, top, top + h, -z + 0.6, -z + 4, surface, body); hipRoof(b, x0 + 0.1, x1 - 0.1, -z + 0.2, -z + 4.6, top + h, 1.1, pick(ROOF, random)); }
     else roofPlant(b, x0 + 0.4, -z + 0.4, x1 - 0.4, depth - 0.4, top, random);

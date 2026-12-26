@@ -3,6 +3,7 @@ import type { CityView, LotRow, Stretch } from '../net/api';
 import { buildLot } from '../world/buildings';
 import { KERB } from '../world/streets';
 import { standing, type BuildingInfo, type Lot, type Rect, type WorldMap } from '../world/types';
+import { back, forth, fresh, keep, kept, note, type Trail } from './drafts';
 import { BACK, BUILDING_TYPES, costOf, FRONT, jobsOf, minutesOf, peopleOf, problemOf, SIDE, typeOf, type BuildingType, type Plot, type Problem, type ZoneRule } from './rules';
 
 export type Layer = 'none' | 'zone' | 'owner' | 'price' | 'quality' | 'service' | 'work' | 'traffic';
@@ -62,20 +63,33 @@ export class PlanSession {
   }
 
   // --- the chosen plot and its new building
-  choose(l: Lot | null) { this.cancel(false); this.lane(null); this.lot = l; if (l) this.tools.look(l, standing(l)?.footprint ?? l.bounds, false); this.draw(); this.onChange(); }
+  choose(l: Lot | null) { this.leave(); this.lane(null); this.lot = l; if (l) this.tools.look(l, standing(l)?.footprint ?? l.bounds, false); this.draw(); this.onChange(); }
   /** What the zone allows here. */
   options(isPublic: boolean) { return this.lot ? BUILDING_TYPES.filter(t => !!t.public === isPublic && t.zones.includes(this.lot!.zone)) : []; }
-  start(code: string) { const l = this.lot, t = typeOf(code); if (!l || !t) return; this.plan = suggest(this.plot(l), this.zone(l.zone), t); this.tools.hide(l.code); this.tools.look(l, this.plan.at, true); this.draw(); this.onChange(); }
-  cancel(tell = true) { if (this.plan) { this.plan = null; this.tools.hide(''); } this.hold = null; this.draw(); if (tell) this.onChange(); }
+  start(code: string) { const l = this.lot, t = typeOf(code); if (l && t) this.open(l, suggest(this.plot(l), this.zone(l.zone), t)); }
+  /** The plan somebody left unfinished on the chosen plot, if its kind of building is still allowed there. */
+  get unfinished(): Plan | null { const l = this.lot, k = l && kept(l.parcelId), type = k && typeOf(k.type); return l && k && type && type.zones.includes(l.zone) ? { type, floors: k.floors, at: k.at } : null; }
+  resume() { const l = this.lot, p = this.unfinished; if (l && p) this.open(l, { ...p, at: this.within(p.at) }); }
+  private open(l: Lot, plan: Plan) { this.plan = plan; this.trail = fresh(); this.save(); this.tools.hide(l.code); this.tools.look(l, this.plan.at, true); this.draw(); this.onChange(); }
+  /** Throws the plan away. */
+  cancel() { if (this.lot && this.plan) keep(this.lot.parcelId, null); this.leave(); this.onChange(); }
+  /** Puts the plan aside; it stays on this device. */
+  private leave() { if (this.plan) { this.plan = null; this.tools.hide(''); } this.hold = null; this.draw(); }
+  private trail: Trail<Plan> = fresh();
+  private save() { const p = this.plan; if (this.lot && p) keep(this.lot.parcelId, { type: p.type.code, floors: p.floors, at: p.at }); }
+  get canUndo() { return !this.hold && !!this.plan && this.trail.past.length > 0; }
+  get canRedo() { return !this.hold && !!this.plan && this.trail.future.length > 0; }
+  undo() { this.travel(back); } redo() { this.travel(forth); }
+  private travel(way: typeof back) { const next = this.plan && !this.hold && way(this.trail, this.plan); if (!next) return; this.trail = next.trail; this.plan = next.plan; this.save(); this.draw(); this.onChange(); }
   get problem(): Problem | null { return this.plan && this.lot ? problemOf(this.plot(this.lot), this.zone(this.lot.zone), this.plan.type, this.plan.at, this.plan.floors) : null; }
   get figures() { const p = this.plan; return p ? { cost: costOf(p.type, p.at, p.floors), minutes: minutesOf(p.at, p.floors), people: peopleOf(p.type, p.at, p.floors), jobs: jobsOf(p.type, p.at, p.floors) } : null; }
   get dragging() { return !!this.hold; }
-  setFloors(floors: number) { if (this.plan) this.change({ ...this.plan, floors }); }
+  setFloors(floors: number) { if (this.plan) this.change({ ...this.plan, floors }, 'floors'); }
   /** Width along the street and depth. The front stays where it is, so a smaller building does not slip away from the street. */
-  setSize(width: number, depth: number) { const p = this.plan; if (!p) return; const cx = (p.at.x0 + p.at.x1) / 2, up = this.plot(this.lot!).facing > 0; this.change({ ...p, at: this.within({ x0: cx - width / 2, x1: cx + width / 2, z0: up ? p.at.z1 - depth : p.at.z0, z1: up ? p.at.z1 : p.at.z0 + depth }) }); }
+  setSize(width: number, depth: number, kind = 'size') { const p = this.plan; if (!p) return; const cx = (p.at.x0 + p.at.x1) / 2, up = this.plot(this.lot!).facing > 0; this.change({ ...p, at: this.within({ x0: cx - width / 2, x1: cx + width / 2, z0: up ? p.at.z1 - depth : p.at.z0, z1: up ? p.at.z1 : p.at.z0 + depth }) }, kind); }
   /** A quarter turn: the long side goes where the short one was. The entrance always looks at the street. */
-  turn() { const p = this.plan; if (p) this.setSize(p.at.z1 - p.at.z0, p.at.x1 - p.at.x0); }
-  private change(next: Plan) { this.plan = next; this.draw(); this.onChange(); }
+  turn() { const p = this.plan; if (p) this.setSize(p.at.z1 - p.at.z0, p.at.x1 - p.at.x0, ''); }
+  private change(next: Plan, kind: string) { if (this.plan) this.trail = note(this.trail, this.plan, kind, performance.now()); this.plan = next; this.save(); this.draw(); this.onChange(); }
   /** Keeps a building inside the lines that every plot must leave free. */
   private within(f: Rect): Rect {
     const { bounds: b, facing } = this.plot(this.lot!), w = f.x1 - f.x0, d = f.z1 - f.z0, z0 = b.z0 + (facing > 0 ? BACK : FRONT), z1 = b.z1 - (facing > 0 ? FRONT : BACK), snap = (v: number) => Math.round(v / STEP) * STEP;
@@ -84,9 +98,11 @@ export class PlanSession {
 
   // --- fingers and mouse
   private spot(x: number, y: number): Vector3 | null { this.ray.setFromCamera(new Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), this.tools.camera); return this.ray.ray.intersectPlane(this.ground, new Vector3()); }
-  grab(x: number, y: number, finger: boolean) { const p = this.plan, at = p && this.spot(x, y), more = finger ? 2 : 0.5; if (!p || !at) return false; const hit = this.ghost && this.ray.intersectObject(this.ghost, false).length > 0; if (!hit && (at.x < p.at.x0 - more || at.x > p.at.x1 + more || at.z < p.at.z0 - more || at.z > p.at.z1 + more)) return false; this.hold = { dx: at.x - p.at.x0, dz: at.z - p.at.z0 }; this.onChange(); return true; }
-  dragTo(x: number, y: number) { const p = this.plan, at = this.spot(x, y); if (!this.hold || !p || !at) return; const x0 = at.x - this.hold.dx, z0 = at.z - this.hold.dz; this.change({ ...p, at: this.within({ x0, z0, x1: x0 + p.at.x1 - p.at.x0, z1: z0 + p.at.z1 - p.at.z0 }) }); }
-  drop() { this.hold = null; this.draw(); this.onChange(); }
+  grab(x: number, y: number, finger: boolean) { const p = this.plan, at = p && this.spot(x, y), more = finger ? 2 : 0.5; if (!p || !at) return false; const hit = this.ghost && this.ray.intersectObject(this.ghost, false).length > 0; if (!hit && (at.x < p.at.x0 - more || at.x > p.at.x1 + more || at.z < p.at.z0 - more || at.z > p.at.z1 + more)) return false; this.hold = { dx: at.x - p.at.x0, dz: at.z - p.at.z0 }; this.from = p; this.onChange(); return true; }
+  dragTo(x: number, y: number) { const p = this.plan, at = this.spot(x, y); if (!this.hold || !p || !at) return; const x0 = at.x - this.hold.dx, z0 = at.z - this.hold.dz; this.plan = { ...p, at: this.within({ x0, z0, x1: x0 + p.at.x1 - p.at.x0, z1: z0 + p.at.z1 - p.at.z0 }) }; this.draw(); this.onChange(); }
+  /** The plan as it was when the finger took hold: a whole pull is one step. */
+  private from: Plan | null = null;
+  drop() { const p = this.plan, was = this.from; this.hold = this.from = null; if (p && was && (p.at.x0 !== was.at.x0 || p.at.z0 !== was.at.z0)) { this.trail = note(this.trail, was, '', 0); this.save(); } this.draw(); this.onChange(); }
   tap(x: number, y: number) { if (this.plan) return; const l = this.tools.pick(x, y); if (l) this.choose(l); }
 
   /** The building as it will stand, the lines it must keep to, and a plate that is red while a rule is broken. */

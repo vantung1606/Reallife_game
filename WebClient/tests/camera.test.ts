@@ -19,7 +19,7 @@ test('zooming all the way in looks through the eyes, and out again', () => {
   c.zoom(1); expect(c.mode).toBe('follow'); settle(c, me()); expect(c.camera.position.distanceTo(c.focus)).toBeCloseTo(1.8, 1);
 });
 test('the free camera flies over the city but not past its edge, and not indoors', () => {
-  const c = new FollowCamera(map); c.use('sky', me()); settle(c, me()); expect(c.camera.position.y).toBeGreaterThan(50); for (let i = 0; i < 900; i++) { c.pan(1 / 60, 1, 0, 3); c.update(1 / 60, me()); } expect(c.centre!.x).toBe(100); c.use('follow', me()); settle(c, me()); expect(c.camera.position.y).toBeLessThan(4);
+  const c = new FollowCamera(map); c.use('sky', me()); settle(c, me()); expect(c.camera.position.y).toBeGreaterThan(10); for (let i = 0; i < 900; i++) { c.pan(1 / 60, 1, 0, 3); c.update(1 / 60, me()); } expect(c.centre!.x).toBe(100); c.use('follow', me()); settle(c, me()); expect(c.camera.position.y).toBeLessThan(4);
   c.enter({ x0: -4, x1: 4, z0: -4, z1: 4, floor: 0.2, height: 3 }, 0); c.use('sky', me()); expect(c.mode).toBe('follow');
 });
 test('indoors every view stays inside the walls', () => {

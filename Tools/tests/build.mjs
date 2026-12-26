@@ -2,7 +2,7 @@
 // Usage: node Tools/tests/build.mjs <screenshot-prefix> [chrome|msedge] [desktop|phone]
 import { play } from './player.mjs';
 const [prefix, channel, screen] = process.argv.slice(2), phone = screen === 'phone', { p, check, shot, walk, run } = await play(prefix, channel, screen);
-const cash = async () => Number((await p.locator('.cash').textContent()).replace(/[^\d,]/g, '').replace(',', '.')), tab = name => p.getByRole('tab', { name }).click(), settle = ms => p.waitForTimeout(ms);
+const cash = async () => Number((await p.locator('.cash').evaluate(e => e.getAttribute('aria-label') ?? e.textContent)).replace(/[^\d,]/g, '').replace(',', '.')), tab = name => p.getByRole('tab', { name }).click(), settle = ms => p.waitForTimeout(ms);
 const state = () => p.evaluate(() => { const s = window.realm.building; return { items: s.plan.items.length, walls: s.plan.walls.length, doors: s.plan.doors.length, total: s.costs.total, problem: s.problem?.text ?? null, stored: s.draft.stored.length, piece: s.piece && { kind: s.piece.kind, x: s.piece.x, z: s.piece.z, turn: s.piece.turn } }; });
 /** Where a spot of the drawing is on the screen. */
 const onScreen = (x, z) => p.evaluate(([x, z]) => { const g = window.realm, s = g.stage.site, V = g.view.camera.position.constructor, v = new V(s.x + x * s.front, 0.25, s.z + z * s.front).project(g.view.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, [x, z]);
