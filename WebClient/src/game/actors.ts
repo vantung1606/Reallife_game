@@ -48,6 +48,8 @@ export class Actors {
   receive(states: ActorState[], now: number) { for (const [id, x, z, yaw, motion] of states) { const a = this.all.get(id); if (!a) continue; a.samples.push({ at: now, x, z, yaw, motion }); if (a.samples.length > 12) a.samples.shift(); } }
   /** Who stands under a point of the screen, and how far from the camera. */
   at(camera: PerspectiveCamera, x: number, y: number) { let best: Actor | null = null, far = 70; for (const a of this.all.values()) { if (!a.ready || !a.body.object.visible) continue; const o = a.body.object.position, d = touches(camera, x, y, { x: o.x, y: o.y, z: o.z }, a.body.height, 0.28); if (d !== null && d < far) { far = d; best = a; } } return best && { id: best.id, name: best.name, key: best.key, talks: best.npc && !best.busy, x: best.x, z: best.z, far }; }
+  /** Everybody in view who is doing this. */
+  doing(motion: string) { const out: { body: Character; yaw: number }[] = []; for (const a of this.all.values()) if (a.ready && a.body.object.visible && a.samples.at(-1)?.motion === motion) out.push({ body: a.body, yaw: a.yaw }); return out; }
   /** The body of somebody in view, for what they carry. */
   holder(id: number) { const a = this.all.get(id); return a?.ready ? { body: a.body, yaw: a.yaw } : null; }
   where(id: number) { const a = this.all.get(id); return a?.ready ? { x: a.x, z: a.z } : null; }

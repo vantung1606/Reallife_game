@@ -17,7 +17,7 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, Guests guests, Shops shops, Festivals festivals, Angling angling, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, Guests guests, Shops shops, Festivals festivals, Angling angling, Gardens gardens, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     /// <summary>The space of a building is its lot's number plus one; each floor above adds this much.</summary>
@@ -38,6 +38,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     {
         while (c.Results.TryDequeue(out var result)) result();
         while (c.Commands.TryDequeue(out var command)) if (!c.Busy) Handle(c, command);
+        while (c.Seeds.TryDequeue(out var seed)) if (!c.Busy && c.Activity is null && c.Car is null && c.Rise is null && c.Actor.Line is null) gardens.Sow(c, seed, Working(c));
         if (c.Activity is not { } a) return;
         if (a.Seconds > dt) { c.Activity = a with { Seconds = a.Seconds - dt }; return; }
         c.Activity = null; c.Emote = null; a.Finish();
@@ -71,7 +72,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     {
         var a = c.Actor; if (c.Activity is not null || a.Line is not null) return;
         if (c.Car is not null) { garage.Leave(c); return; }
-        if (c.Room is not { } room) { if (Deliver(c) || garage.TryEnter(c) || Tidy(c)) return; if (map.Lots.Any(l => l.Building is { } b && InteriorPlan.AtFront(b, a.X, a.Z))) Enter(c); else if (map.TaxiStands.Any(s => Taxi.Distance(s.X, s.Z, a.X, a.Z) <= Taxi.AtStand)) c.Send(new { t = "open", panel = "taxi" }); else if (angling.ByWater(a)) c.Send(new { t = "open", panel = "fishing" }); return; }
+        if (c.Room is not { } room) { if (Deliver(c) || garage.TryEnter(c) || Tidy(c) || gardens.Use(c, Working(c))) return; if (map.Lots.Any(l => l.Building is { } b && InteriorPlan.AtFront(b, a.X, a.Z))) Enter(c); else if (map.TaxiStands.Any(s => Taxi.Distance(s.X, s.Z, a.X, a.Z) <= Taxi.AtStand)) c.Send(new { t = "open", panel = "taxi" }); else if (angling.ByWater(a)) c.Send(new { t = "open", panel = "fishing" }); return; }
         if (room.StationAt(a.X, a.Z) is { } s)
         {
             if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { shift.Open ??= WorkTasks.For(shift.Job.Code, Random.Shared, streets); c.Send(new { t = "task", shift.Open.Text, shift.Open.Hint, shift.Open.Options, shift.Open.Ordered, picks = shift.Open.Answer.Length, place = s.Label }); return; }
@@ -100,6 +101,8 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     /// <summary>Asks the simulation to tell the whole city.</summary>
     public event Action<object>? Everybody;
 
+    /// <summary>Work in a garden takes time like everything else, turned towards the bed.</summary>
+    private static Gardens.Begin Working(Client c) => (seconds, motion, label, yaw, done) => Begin(c, new(-1, "garden", c.Actor.X, c.Actor.Z, yaw, label), seconds, motion, done);
     private void SwitchLight(Client c)
     {
         var space = c.Actor.Space; var on = darkened.TryGetValue(space, out var dark) && dark; darkened[space] = !on; RoomMessage?.Invoke(space, new { t = "light", on });
@@ -239,7 +242,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     }
     internal static void Feel(Client c, Needs next) { c.Needs = next; TellNeeds(c); }
     internal static void TellNeeds(Client c) => c.Send(new { t = "needs", v = c.Needs.Values.Select(v => Math.Round(v, 1)) });
-    private static void SetEnergy(Client c, double energy) { c.Energy = energy; c.Send(new { t = "energy", value = Math.Round(energy, 1) }); }
+    internal static void SetEnergy(Client c, double energy) { c.Energy = energy; c.Send(new { t = "energy", value = Math.Round(energy, 1) }); }
 
     private void Run(Client c, Func<Task<Action>> work) => c.Run(logger, work);
 }

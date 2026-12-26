@@ -15,6 +15,7 @@ using Realm.Api.Common;
 using Realm.Api.Events;
 using Realm.Api.Diamonds;
 using Realm.Api.Fishing;
+using Realm.Api.Gardening;
 using Realm.Api.Goods;
 using Realm.Api.Growth;
 using Realm.Api.Homes;
@@ -51,7 +52,7 @@ if (TopUpAccount.From(builder.Configuration) is { } topUpAccount) builder.Servic
 builder.Services.AddSingleton<JourneyService>().AddSingleton<TopUps>().AddSingleton<GemService>();
 builder.Services.AddSingleton<RateLimiter>();
 if (settings.MailDirectory is { Length: > 0 }) builder.Services.AddSingleton<IEmailSender, FileEmailSender>(); else builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
-builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<SavedLooks>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<HomeWorks>().AddHostedService(services => services.GetRequiredService<HomeWorks>()).AddSingleton<BankService>().AddSingleton<GoodsService>().AddSingleton<Guests>().AddSingleton<SocialService>().AddSingleton<TutorialService>().AddSingleton<FishingService>().AddSingleton<Angling>().AddSingleton<Activities>().AddSingleton<Garage>().AddSingleton<VehicleService>().AddSingleton<TravelService>().AddSingleton<Conversations>();
+builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<SavedLooks>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<HomeWorks>().AddHostedService(services => services.GetRequiredService<HomeWorks>()).AddSingleton<BankService>().AddSingleton<GoodsService>().AddSingleton<GardenService>().AddSingleton<Gardens>().AddSingleton<Guests>().AddSingleton<SocialService>().AddSingleton<TutorialService>().AddSingleton<FishingService>().AddSingleton<Angling>().AddSingleton<Activities>().AddSingleton<Garage>().AddSingleton<VehicleService>().AddSingleton<TravelService>().AddSingleton<Conversations>();
 builder.Services.AddExceptionHandler<ErrorHandler>().AddProblemDetails();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -114,7 +115,7 @@ var api = app.MapGroup("/api/v1");
 api.MapAuth();
 api.MapCharacters();
 api.MapWorld();
-api.MapJobs(); api.MapGoods(); api.MapShops(); api.MapSocial(); api.MapGrowth(); api.MapJourney(); api.MapGems(); api.MapFavourites(); api.MapEmergency(); api.MapFishing();
+api.MapJobs(); api.MapGoods(); api.MapGardens(); api.MapShops(); api.MapSocial(); api.MapGrowth(); api.MapJourney(); api.MapGems(); api.MapFavourites(); api.MapEmergency(); api.MapFishing();
 api.MapHomes();
 api.MapBank();
 api.MapVehicles(); api.MapTravel();

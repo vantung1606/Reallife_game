@@ -26,8 +26,9 @@ import { QuickTravel, Taxi } from './travel';
 import { Friends, Letters, Messages, type useContacts } from './social';
 import type { Quest } from '../net/socket';
 import { FishingPage, type FishingTab } from './fishing/page';
+import { GardenPage } from './garden';
 
-export type AppName = 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are in the menu, sorted by what a player wants to do. */
 const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; color: string; icon: string }[]][] = [
   ['Đi lại', [
@@ -53,6 +54,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; colo
   ]],
   ['Vui chơi', [
     { id: 'fun', name: 'Đi chơi', color: '#d9772e', icon: 'M12 21s-6.500-5.500-6.500-11a6.500 6.500 0 0 1 13 0C18.500 15.500 12 21 12 21M12 7.200l1 2 2.200.300-1.600 1.500.400 2.200-2-1-2 1 .400-2.200-1.600-1.500 2.200-.300z' },
+    { id: 'garden', name: 'Vườn nhà', color: '#5c8f2f', icon: 'M12 20v-8M12 12c0-4 2.500-6.500 7-7 .3 4.500-2.500 7-7 7M12 15c-.3-3.300-2.500-5.300-6.500-5.500C5.500 13 8 15 12 15M4 20h16' },
     { id: 'fishing', name: 'Câu cá', color: '#2b8fa3', icon: 'M4 20 15 4M15 4c3.500.5 5 3 5 6.500M20 10.500v3M20 13.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8.300 13.800l2 1.400' }
   ]],
   ['Mọi người', [
@@ -84,6 +86,7 @@ export function Phone(p: Props) {
       {app === 'bag' && <Bag game={p.game} api={p.api} id={p.me.character.id} onShop={() => onApp('shop')} />}
       {app === 'shop' && <Shop game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'business' && <Business game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
+      {app === 'garden' && <GardenPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'fishing' && <FishingPage game={p.game} api={p.api} id={p.me.character.id} name={p.me.character.name} start={p.fishing} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'lift' && <Lift game={p.game} onClose={p.onClose} />}
       {app === 'fun' && <Taxi fun game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={null} onClose={p.onClose} onChange={p.onChange} />}
@@ -100,7 +103,7 @@ export function Phone(p: Props) {
       {app === 'profile' && <Profile {...p} />}
       {app === 'settings' && <Settings api={p.api} id={p.me.character.id} onClose={p.onClose} onTaxi={() => onApp('taxi')} touch={!!p.touch} onArrange={p.onArrange} game={p.game} onLeave={p.onLeave} />}
     </div>;
-  if (p.touch) return <Drawer key={p.touch} kind={p.touch === 'phone' ? 'phone handset' : 'phone'} tall={app === 'map' || app === 'fishing'} title={chat ? chat.name : here?.name ?? 'Menu'} status={p.touch === 'phone' ? <><time>{p.clock}</time><span>NOVA Mobile</span></> : undefined} onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : p.touch === 'phone' ? 'Về màn hình chính' : undefined} onBack={back} onCover={p.onCover}>{page}</Drawer>;
+  if (p.touch) return <Drawer key={p.touch} kind={p.touch === 'phone' ? 'phone handset' : 'phone'} tall={app === 'map' || app === 'fishing' || app === 'garden'} title={chat ? chat.name : here?.name ?? 'Menu'} status={p.touch === 'phone' ? <><time>{p.clock}</time><span>NOVA Mobile</span></> : undefined} onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : p.touch === 'phone' ? 'Về màn hình chính' : undefined} onBack={back} onCover={p.onCover}>{page}</Drawer>;
   return <section class="phone" aria-label="Menu"><div class="screen">
     <div class="status"><time>{p.clock}</time><span>NOVA Mobile</span></div>
     {here ? <header><button class="back" aria-label={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onClick={() => (chat ? p.onPerson(null) : onApp('home'))}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button><h2>{chat ? chat.name : here.name}</h2></header> : null}

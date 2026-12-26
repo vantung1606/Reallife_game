@@ -72,7 +72,7 @@ public sealed class WorldMap
     {
         for (var z = -lake.Rz; z < lake.Rz; z += 4) { var half = lake.Rx * Math.Sqrt(Math.Max(0, 1 - Math.Pow((z + 2) / lake.Rz, 2))); yield return new(lake.X - half, lake.Z + z, lake.X + half, lake.Z + z + 4); }
     }
-    /// <summary>The fence round the whole plot of a cottage: along the street with openings for the gate and the drive, then both sides and the back. The same rule as fences in cottage.ts, which draws it.</summary>
+    /// <summary>The fence round the whole plot of a cottage: along the street with openings for the gate and the drive, then both sides and the back; last the row of vegetable beds, which nobody walks over. The same rule as fences in yard.ts, which draws it.</summary>
     public static IEnumerable<Rect> Fence(Lot lot)
     {
         if (lot.Building is not { Style: "cottage" } house) yield break; var (b, f) = (lot.Bounds, house.Footprint); double gate = (f.X0 + f.X1) / 2, drive = DriveX(lot), z = house.Facing > 0 ? b.Z1 - 0.51 : b.Z0 + 0.35;
@@ -82,6 +82,19 @@ public sealed class WorldMap
         }
         double back = house.Facing > 0 ? b.Z0 + 0.19 : b.Z1 - 0.35, near = house.Facing > 0 ? back : b.Z0 + 0.35, far = house.Facing > 0 ? b.Z1 - 0.35 : back + 0.16;
         yield return new(b.X0 + 0.19, near, b.X0 + 0.35, far); yield return new(b.X1 - 0.35, near, b.X1 - 0.19, far); yield return new(b.X0 + 0.19, back, b.X1 - 0.19, back + 0.16);
+        var beds = Beds(lot)!.Value; yield return new(beds.Middle - BedRow, beds.Z - BedDeep, beds.Middle + BedRow, beds.Z + BedDeep);
+    }
+    /// <summary>Metres between the middles of two vegetable beds, half the length of the row and half its depth.</summary>
+    public const double BedStep = 2.4, BedRow = 6.95, BedDeep = 0.65;
+    /// <summary>The middle of the row of vegetable beds along the back fence of a cottage. The same rule as bedsOf in yard.ts.</summary>
+    public static (double Middle, double Z)? Beds(Lot lot)
+    {
+        if (lot.Building is not { Style: "cottage" } house) return null; var (b, f) = (lot.Bounds, house.Footprint); return (Math.Clamp((f.X0 + f.X1) / 2, b.X0 + BedRow + 0.85, b.X1 - BedRow - 0.85), house.Facing > 0 ? b.Z0 + 1.25 : b.Z1 - 1.25);
+    }
+    /// <summary>The bed somebody at this place stands in front of, counted along the x axis.</summary>
+    public static int? BedAt(Lot lot, double x, double z)
+    {
+        if (Beds(lot) is not { } row) return null; var ahead = (z - row.Z) * (lot.Building!.Facing > 0 ? 1 : -1); return ahead is > 0.5 and < 2.1 && Math.Abs(x - row.Middle) <= BedRow + 0.3 ? Math.Clamp((int)Math.Floor((x - row.Middle) / BedStep + 3), 0, 5) : null;
     }
     private const double DriveHalf = 1.55;
     /// <summary>The middle of the free strip beside a cottage, where its car stands.</summary>

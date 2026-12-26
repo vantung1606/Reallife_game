@@ -1,5 +1,7 @@
+import { BED_STEP, BEDS, bedRow, bedsOf } from './beds';
 import { Builder, FLAT, Frame, type V3 } from './builder';
 import { PORCH } from './cottage';
+import { bedFrame, CROPS, plants, scarecrow, wateringCan, wetSoil, type Pen } from './crops';
 import { FRAME, shrub, WHITE, type Random } from './facade';
 import { SURFACE } from './material';
 import { blossoms, COCOA, hatRoof, HONEY } from './story';
@@ -17,10 +19,10 @@ function streetSide(lot: Lot): Rect[] {
   const f = lot.building!.footprint, b = lot.bounds, gate = (f.x0 + f.x1) / 2, drive = driveway(lot), z0 = lot.building!.facing > 0 ? b.z1 - EDGE - THICK : b.z0 + EDGE;
   return [[b.x0 + EDGE, gate - GATE], [gate + GATE, b.x1 - EDGE]].flatMap(([a, c]) => drive > a && drive < c ? [[a, drive - OPEN], [drive + OPEN, c]] : [[a, c]]).filter(([a, c]) => c - a > 0.12).map(([x0, x1]) => ({ x0, x1, z0, z1: z0 + THICK }));
 }
-/** The fence round the whole plot of a cottage: the street, both sides and the back. The same rule as WorldMap.Fence on the server. */
+/** The fence round the whole plot of a cottage: the street, both sides and the back; last the row of vegetable beds. The same rule as WorldMap.Fence on the server. */
 export function fences(lot: Lot): Rect[] {
   const b = lot.bounds, up = lot.building!.facing > 0, out = EDGE - THICK, back = up ? b.z0 + out : b.z1 - EDGE, z0 = up ? back : b.z0 + EDGE, z1 = up ? b.z1 - EDGE : back + THICK;
-  return [...streetSide(lot), { x0: b.x0 + out, x1: b.x0 + EDGE, z0, z1 }, { x0: b.x1 - EDGE, x1: b.x1 - out, z0, z1 }, { x0: b.x0 + out, x1: b.x1 - out, z0: back, z1: back + THICK }];
+  return [...streetSide(lot), { x0: b.x0 + out, x1: b.x0 + EDGE, z0, z1 }, { x0: b.x1 - EDGE, x1: b.x1 - out, z0, z1 }, { x0: b.x0 + out, x1: b.x1 - out, z0: back, z1: back + THICK }, bedRow(lot)];
 }
 
 type Look = 'pickets' | 'rails' | 'hedge';
@@ -93,6 +95,13 @@ export function yardOf(lot: Lot) {
   const i = lot.building!, f = i.footprint, b = lot.bounds, up = i.facing > 0, cx = (f.x0 + f.x1) / 2, half = (f.z1 - f.z0) / 2;
   return { left: (up ? b.x0 - cx : cx - b.x1) + EDGE, right: (up ? b.x1 - cx : cx - b.x0) - EDGE, front: half + (up ? b.z1 - f.z1 : f.z0 - b.z0) - EDGE, back: -half - (up ? f.z0 - b.z0 : b.z1 - f.z1) + EDGE, half };
 }
+const SHIRTS = [0x6fa8d8, 0xe87f6b, 0x8fbf6a, 0xe8b24a].map(rgb);
+/** The vegetable beds along the back fence. What grows at the houses of players is drawn by Gardens; neighbours always have something in theirs. */
+function kitchenGarden(b: Builder, lot: Lot, random: Random) {
+  const f = lot.building!.footprint, up = lot.building!.facing > 0, cx = (f.x0 + f.x1) / 2, row = bedsOf(lot), middle = up ? row.middle - cx : cx - row.middle, z = yardOf(lot).back + 0.9, own = !!lot.starter, pen: Pen = { b, random, s: 1, fine: own };
+  for (let k = 0; k < BEDS; k++) { const x = middle + (k - 2.5) * BED_STEP; bedFrame(pen, x, z); if (own || random() < 0.2) continue; if (random() < 0.6) wetSoil(pen, x, z); plants(pen, CROPS[Math.floor(random() * CROPS.length)], 1 + Math.floor(random() * 3), x, z); }
+  if (own || random() < 0.4) scarecrow(pen, middle, z, SHIRTS[Math.floor(random() * SHIRTS.length)]); wateringCan(b, middle + (random() < 0.5 ? -1 : 1) * BED_STEP * 2, 0.02, z + 0.3);
+}
 /** Fence, gate, path and front garden of a cottage. */
 export function cottageYard(b: Builder, lot: Lot, tiles: Rgb, random: Random) {
   const i = lot.building!, f = i.footprint, cx = (f.x0 + f.x1) / 2, up = i.facing > 0, { left, right, front: street, back, half: z } = yardOf(lot), x = (f.x1 - f.x0) / 2, by = random() < 0.5, look: Look = i.fence === 3 ? 'hedge' : (i.fence ? i.fence === 1 : by) ? 'pickets' : 'rails', paint = look === 'rails' ? FRAME : WHITE, line = street - THICK / 2;
@@ -103,7 +112,7 @@ export function cottageYard(b: Builder, lot: Lot, tiles: Rgb, random: Random) {
   for (const [a, c] of runs) piece(b, new Frame(a, line, 1, 0), c - a, look, paint, random, true);
   const t = THICK / 2, long = street - back; piece(b, new Frame(left - t, back, 0, 1), long, look, paint, random, false); piece(b, new Frame(right + t, street, 0, -1), long, look, paint, random, false); piece(b, new Frame(right, back - t, -1, 0), right - left, look, paint, random, false);
   for (const u of [left - t, right + t]) for (const v of [line, back - t]) post(b, u, v, 1.02, 0.12);
-  gate(b, lot, line, tiles, look === 'rails' ? mix(HONEY, COCOA, 0.2) : paint);
+  gate(b, lot, line, tiles, look === 'rails' ? mix(HONEY, COCOA, 0.2) : paint); kitchenGarden(b, lot, random);
   for (let p = z + PORCH + 0.6; p < street - 0.4; p += 0.62) { const w = 0.5 - random() * 0.08, o = (random() - 0.5) * 0.1; b.face(Array.from({ length: 12 }, (_, k) => { const q = -k / 12 * 6.283; return [o + Math.cos(q) * w, 0.068, p + Math.sin(q) * 0.25] as const; }), SURFACE.plain, mix(STONE, PAVING, random() * 0.6)); }
   for (const [a, c] of [[left + 0.4, -1.45], [1.45, right - 0.4]]) for (let u = a; u < c; u += 0.62) if (Math.abs(u - at) > open + 0.4) shrub(b, u, street - 0.68 + random() * 0.12, 0.03, 0.3 + random() * 0.1, random, random() < 0.6 ? 6 : 0);
   // Flower bed along the veranda and a round water jar at the corner.

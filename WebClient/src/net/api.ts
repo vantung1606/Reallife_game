@@ -13,6 +13,10 @@ export interface Gear { code: string; name: string; about: string; kind: 'rod' |
 export interface BookPage { code: string; name: string | null; about: string | null; waters: string[]; rarity: number; fromHour: number; toHour: number; seasons: string[]; baits: string[] | null; minCm: number; maxCm: number; caught: number; bestMm: number | null; bestG: number | null; firstAt: string | null; lastAt: string | null }
 /** sold: what the stalls paid today; market: what they pay in a day at most. Both in cents. */
 export interface Fishing { xp: number; level: number; from: number; next: number | null; season: string; room: number; sold: number; market: number; gear: Gear[]; basket: { id: string; code: string; water: string; mm: number; g: number; price: number; caughtAt: string }[]; book: BookPage[] }
+/** Something that can be grown. seconds: time in moist soil until it is ripe; moist: seconds one watering lasts; quantity: how many are in the bag. */
+export interface CropRow { code: string; name: string; about: string; seedPrice: number; seconds: number; moist: number; least: number; most: number; xp: number; minLevel: number; price: number; quantity: number; picked: number }
+/** sold: what the van paid today; market: what it pays in a day at most. Both in cents. */
+export interface GardenInfo { xp: number; level: number; from: number; next: number | null; sold: number; market: number; crops: CropRow[] }
 export interface FishRank { place: number; name: string; value: number; species: string | null; mine: boolean }
 /** What taxis cost, in cents, and where they wait. */
 export interface Travel { stands: { name: string; x: number; z: number }[]; start: number; perHundred: number; pickUp: number; atStand: number; shortest: number; homeRest: number }
@@ -128,6 +132,8 @@ export class Api {
   sellCar(id: string, key: string) { return this.order(id, 'sell', {}, key); }
   fetchCar(id: string, to: 'here' | 'home', key: string) { return this.order(id, 'fetch', { to }, key); }
   async travel() { return (await this.call<Travel>('GET', '/travel')).data; }
+  async garden(id: string) { return (await this.call<GardenInfo>('GET', `/characters/${id}/garden`)).data; }
+  async sellProduce(id: string, code: string, quantity: number, key: string) { return (await this.call<{ paid: number }>('POST', `/characters/${id}/garden/sales`, { code, quantity }, { 'Idempotency-Key': key })).data.paid; }
   async fishing(id: string) { return (await this.call<Fishing>('GET', `/characters/${id}/fishing`)).data; }
   async fishRanks(id: string, by: string) { return (await this.call<FishRank[]>('GET', `/characters/${id}/fishing/ranks?by=${by}`)).data; }
   async buyGear(id: string, code: string, key: string) { await this.call('POST', `/characters/${id}/fishing/gear`, { code }, { 'Idempotency-Key': key }); }

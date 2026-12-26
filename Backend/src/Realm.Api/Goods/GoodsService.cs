@@ -69,11 +69,19 @@ public sealed class GoodsService(NpgsqlDataSource source)
         if (await db.ExecuteAsync("UPDATE character_goods SET quantity = quantity - 1 WHERE character_id = @characterId AND good_code = @code AND quantity > 0", new { characterId, code }) == 0) throw AppException.Conflict("none_left", $"Bạn hết {good.Name.ToLowerInvariant()} rồi.");
         double? energy = good.Energy == 0 ? null : (double)await JobService.ChangeStatAsync(db, characterId, "energy", good.Energy); await tx.CommitAsync(); return (good, energy);
     }
-    /// <summary>A meal from one bag of groceries; good cooks make a better one.</summary>
+    /// <summary>Pieces of vegetables from the garden that make a meal like one bag of groceries.</summary>
+    private const int Greens = 3;
+    /// <summary>Takes the vegetables for one meal out of the bag, most of what there is most of. False when there are too few.</summary>
+    private static async Task<bool> FromGardenAsync(NpgsqlConnection db, Guid characterId)
+    {
+        var have = (await db.QueryAsync<(string Code, int Quantity)>("SELECT c.good_code, c.quantity::int FROM character_goods c JOIN goods g ON g.code = c.good_code WHERE c.character_id = @characterId AND g.raw AND c.quantity > 0 ORDER BY c.quantity DESC, g.sort_order FOR UPDATE OF c", new { characterId })).ToArray(); if (have.Sum(h => h.Quantity) < Greens) return false;
+        var left = Greens; foreach (var (code, quantity) in have) { var taken = Math.Min(left, quantity); if (taken == 0) break; left -= taken; await db.ExecuteAsync("UPDATE character_goods SET quantity = quantity - @taken WHERE character_id = @characterId AND good_code = @code", new { characterId, code, taken }); } return true;
+    }
+    /// <summary>A meal from one bag of groceries, or from the own garden; good cooks make a better one.</summary>
     public async Task<(double Skill, double Energy)> CookAsync(Guid characterId)
     {
         await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync();
-        if (await db.ExecuteAsync("UPDATE character_goods SET quantity = quantity - 1 WHERE character_id = @characterId AND good_code = @Groceries AND quantity > 0", new { characterId, Groceries }) == 0) throw AppException.Conflict("none_left", "Cần một túi thực phẩm. Siêu thị và tạp hóa có bán.");
+        if (await db.ExecuteAsync("UPDATE character_goods SET quantity = quantity - 1 WHERE character_id = @characterId AND good_code = @Groceries AND quantity > 0", new { characterId, Groceries }) == 0 && !await FromGardenAsync(db, characterId)) throw AppException.Conflict("none_left", $"Cần một túi thực phẩm, hoặc {Greens} phần rau củ trong vườn.");
         var skill = (double)await JobService.ChangeStatAsync(db, characterId, "cooking", 0.4m); var energy = (double)await JobService.ChangeStatAsync(db, characterId, "energy", 15); await tx.CommitAsync(); return (skill, energy);
     }
 }

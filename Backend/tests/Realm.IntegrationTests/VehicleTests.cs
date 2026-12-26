@@ -37,7 +37,7 @@ public sealed partial class WorldTests
         {
             var fence = WorldMap.Fence(lot).ToArray(); if (fence.Length > 0) fenced++; var (b, f, out_) = (lot.Bounds, lot.Building!.Footprint, lot.Building.Facing); double street = out_ > 0 ? b.Z1 + 0.4 : b.Z0 - 0.4;
             (double X, double Z) Enter(double x) { var z = street; for (var k = 0; k < 60; k++) (x, z) = map.Resolve(x, z - out_ * 0.05); return (x, z); }
-            foreach (var r in fence.SkipLast(3).Where(r => r.Width > 0.8)) Assert.True((Enter((r.X0 + r.X1) / 2).Z - (out_ > 0 ? r.Z1 : r.Z0)) * out_ > 0.3, lot.Code);
+            foreach (var r in fence.SkipLast(4).Where(r => r.Width > 0.8)) Assert.True((Enter((r.X0 + r.X1) / 2).Z - (out_ > 0 ? r.Z1 : r.Z0)) * out_ > 0.3, lot.Code);
             // Nobody gets in from the neighbours or from behind, and there is a way round both sides of the house to the garden.
             double middle = (b.Z0 + b.Z1) / 2; foreach (var (x, z, dx, dz) in new[] { (b.X0 - 0.6, middle, 0.05, 0.0), (b.X1 + 0.6, middle, -0.05, 0), ((b.X0 + b.X1) / 2, out_ > 0 ? b.Z0 - 0.6 : b.Z1 + 0.6, 0, out_ * 0.05) }) { var (px, pz) = (x, z); for (var k = 0; k < 40; k++) (px, pz) = map.Resolve(px + dx, pz + dz); Assert.False(px > b.X0 + 0.2 && px < b.X1 - 0.2 && pz > b.Z0 + 0.2 && pz < b.Z1 - 0.2, lot.Code); }
             foreach (var x in new[] { (b.X0 + 0.35 + f.X0) / 2, (b.X1 - 0.35 + f.X1) / 2 }) { var (px, pz) = (x, out_ > 0 ? f.Z1 + 1 : f.Z0 - 1); for (var k = 0; k < 400 && (out_ > 0 ? pz > f.Z0 - 0.8 : pz < f.Z1 + 0.8); k++) (px, pz) = map.Resolve(px, pz - out_ * 0.05); Assert.True(out_ > 0 ? pz < f.Z0 - 0.7 : pz > f.Z1 + 0.7, lot.Code); }
