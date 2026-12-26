@@ -10,6 +10,10 @@ export interface Travel { stands: { name: string; x: number; z: number }[]; star
 export interface Feat { code: string; group: string; name: string; about: string; goal: number; value: number; xp: number; title: string | null; gifts: string[]; earnedAt: string | null }
 export interface GemOrder { code: string; gems: number; price: number; paidAt: string | null; bank: string; account: string; holder: string; /** What the picture code says. */ qr: string }
 export interface Diamonds { balance: number; rate: number; most: number; weekEnds: string; quests: { code: string; name: string; about: string; goal: number; value: number; gems: number; claimed: boolean }[]; history: { amount: number; kind: string; createdAt: string }[]; /** Nothing while topping up is closed. */ topUp: { packs: { code: string; gems: number; price: number }[]; orders: GemOrder[] } | null }
+/** A page of the phone, or a place, that helps with a goal. */
+export type Go = 'work' | 'talk' | 'food' | 'bank' | 'home' | 'guide' | 'cars' | 'events' | 'business' | 'city';
+/** What to do today, and the ten chapters of a life in the city. The amounts are cents. */
+export interface JourneyView { dayEnds: string; at: number; reward: number; tasks: { code: string; name: string; about: string; goal: number; go: Go; value: number; claimed: boolean }[]; bonus: { gems: number; ready: boolean; claimed: boolean }; path: { code: string; name: string; story: string; opens: string; reward: number; done: boolean; ready: boolean; goals: { text: string; need: number; go: Go; value: number }[] }[] }
 export interface OutfitForSale { code: string; name: string; price: number; gems: number }
 export interface Growth { level: number; xp: number; from: number; next: number | null; title: string | null; feats: Feat[] }
 export interface Work { level: number; xp: number; nextLevelXp: number | null; shiftsToday: number; maxShifts: number; mealPrice: number; taxBps: number; jobs: { code: string; title: string; wage: number; tasks: number; taskSeconds: number; energyCost: number; minLevel: number; about: string }[]; care: number }
@@ -32,7 +36,7 @@ export interface WardView { name: string; district: string; population: number; 
 export interface ProposalView { id: string; kind: 'rezone' | 'public' | 'service' | 'lane'; title: string; reason: string; cost: number; ward: number; parcelId: string | null; proposer: string | null; office: boolean; status: string; outcome: string; closesIn: number; residentsYes: number; yes: number; no: number; vote: boolean | null }
 export interface CityView {
   day: number; population: number; treasury: number; quality: number; employment: number; housing: number; jobs: number; asked: number; fee: number; levelCost: number; wards: WardView[]; zones: { code: string; name: string; about: string; maxFloors: number; coverage: number; valuePct: number; open: boolean }[];
-  me: { rank: 'resident' | 'investor' | 'developer' | 'manager'; plots: number; built: number; invested: number; needBuilt: number; needInvested: number }; proposals: ProposalView[]; days: { day: number; population: number; housing: number; jobs: number; quality: number; treasury: number }[]; news: { id: number; body: string; parcelId: string | null; createdAt: string }[];
+  me: { rank: 'resident' | 'investor' | 'developer' | 'architect' | 'manager'; /** The chief architect has signed a plan today. */ signed: boolean; plots: number; built: number; invested: number; needBuilt: number; needInvested: number }; proposals: ProposalView[]; days: { day: number; population: number; housing: number; jobs: number; quality: number; treasury: number }[]; news: { id: number; body: string; parcelId: string | null; createdAt: string }[];
 }
 export interface Estate { land: number; building: number; people: number; jobs: number; daily: number; due: number; keeps: number; isProtected: boolean; /** A business that runs here. */ shop: string | null; reason: string | null; /** The lane that could be opened here, or why there is none. */ lane: { x: number; z0: number; z1: number; cost: number; from: string; to: string } | null; noLane: string | null }
 /** A road between two junctions as the simulation measured it: ends, vehicles on it, metres per second. */
@@ -126,9 +130,14 @@ export class Api {
   async collectRent(id: string, parcel: string, key: string) { return (await this.call<{ amount: number }>('POST', `/characters/${id}/estate/${parcel}/rent`, {}, { 'Idempotency-Key': key })).data.amount; }
   async propose(characterId: string, p: { kind: ProposalView['kind']; parcelId?: string; zone?: string; building?: BuildOrder; ward?: number; service?: string; reason: string }, key: string) { await this.call('POST', '/city/proposals', { characterId, ...p }, { 'Idempotency-Key': key }); }
   async vote(proposal: string, inFavour: boolean) { await this.call('POST', `/city/proposals/${proposal}/vote`, { inFavour }); }
+  async sign(characterId: string, proposal: string) { await this.call('POST', `/city/proposals/${proposal}/sign`, { characterId }); }
   async veto(proposal: string) { await this.call('POST', `/city/proposals/${proposal}/veto`, {}); }
   async bag(id: string) { return (await this.call<Good[]>('GET', `/characters/${id}/bag`)).data; }
   async buyGoods(id: string, items: { code: string; quantity: number }[], expectedTotal: number, key: string) { await this.call('POST', `/characters/${id}/bag`, { items, expectedTotal }, { 'Idempotency-Key': key }); }
+  async journey(id: string) { return (await this.call<JourneyView>('GET', `/characters/${id}/journey`)).data; }
+  async claimDaily(id: string, code: string) { return (await this.call<{ amount: number }>('POST', `/characters/${id}/journey/daily/${code}`, {})).data.amount; }
+  async claimDailyBonus(id: string) { return (await this.call<{ gems: number }>('POST', `/characters/${id}/journey/daily`, {})).data.gems; }
+  async finishChapter(id: string, code: string) { return (await this.call<{ amount: number }>('POST', `/characters/${id}/journey/path/${code}`, {})).data.amount; }
   async growth(id: string) { return (await this.call<Growth>('GET', `/characters/${id}/growth`)).data; }
   async diamonds(id: string) { return (await this.call<Diamonds>('GET', `/characters/${id}/gems`)).data; }
   async claimWeekly(id: string, code: string) { return (await this.call<{ gems: number }>('POST', `/characters/${id}/gems/weekly/${code}`, {})).data.gems; }

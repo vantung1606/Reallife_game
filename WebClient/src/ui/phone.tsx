@@ -18,7 +18,7 @@ import { SETTINGS, WORKPLACES } from './labels';
 import { CityMap, type Target } from './map';
 import { Places, type Favourites } from './favourites';
 import { Owned } from './property';
-import { Quests } from './quest';
+import { JourneyPage, rewards, type JourneyState, type JourneyTab } from './journey';
 import { QuickTravel, Taxi } from './travel';
 import { Friends, Letters, Messages, type useContacts } from './social';
 import type { Quest } from '../net/socket';
@@ -59,7 +59,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; colo
   ]]
 ];
 const APPS = GROUPS.flatMap(g => g[1]);
-interface Props { favourites: Favourites; /** Moves the buttons of the touch screen. */ onArrange?: () => void; /** On a touch screen: the phone itself, or one of its pages as a panel of its own. */ touch?: 'phone' | 'panel'; onCover?: (bottom: number, right: number) => void; notices: ReturnType<typeof useNotices>; contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** Opens the drawing board of the own house. */ onBuild: () => void; onLeave: () => void }
+interface Props { journey: JourneyState; /** Where the page of the tasks begins. */ chapter: JourneyTab; favourites: Favourites; /** Moves the buttons of the touch screen. */ onArrange?: () => void; /** On a touch screen: the phone itself, or one of its pages as a panel of its own. */ touch?: 'phone' | 'panel'; onCover?: (bottom: number, right: number) => void; notices: ReturnType<typeof useNotices>; contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** Opens the drawing board of the own house. */ onBuild: () => void; onLeave: () => void }
 
 export function Phone(p: Props) {
   const { app, onApp } = p, here = APPS.find(a => a.id === app), chat = app === 'messages' && p.person?.chat ? p.person : null, social = { game: p.game, api: p.api, id: p.me.character.id, contacts: p.contacts };
@@ -67,8 +67,8 @@ export function Phone(p: Props) {
   const [trouble, setTrouble] = useState(''), open = (a: (typeof APPS)[number]['id']) => { if (a === 'city') p.onCity(); else if (a === 'clothes') p.onWardrobe(); else if (a === 'go-home') p.api.goHome(p.me.character.id).then(p.onClose, e => setTrouble((e as Error).message)); else onApp(a); };
   const page = <div class={here ? 'page' : 'launcher'} key={app}>
       {trouble && app === 'home' && <p class="error" role="alert">{trouble}</p>}
-      {app === 'home' && GROUPS.map(([title, apps]) => <section key={title} class="group"><h3>{title}</h3><div class="apps">{apps.map(a => <button key={a.id} class="app" onClick={() => open(a.id)}><svg viewBox="0 0 24 24" style={{ background: a.color }}><path d={a.icon} /></svg>{a.name}{(n => n > 0 && <b class="badge">{n}</b>)(p.contacts.list.reduce((n, c) => n + (a.id === 'messages' ? c.unread : a.id === 'friends' && c.state === 'incoming' ? 1 : 0), a.id === 'notices' ? p.notices.fresh : 0))}</button>)}</div></section>)}
-      {app === 'quests' && <Quests game={p.game} quest={p.quest} onClose={p.onClose} />}
+      {app === 'home' && GROUPS.map(([title, apps]) => <section key={title} class="group"><h3>{title}</h3><div class="apps">{apps.map(a => <button key={a.id} class="app" onClick={() => open(a.id)}><svg viewBox="0 0 24 24" style={{ background: a.color }}><path d={a.icon} /></svg>{a.name}{(n => n > 0 && <b class="badge">{n}</b>)(p.contacts.list.reduce((n, c) => n + (a.id === 'messages' ? c.unread : a.id === 'friends' && c.state === 'incoming' ? 1 : 0), a.id === 'notices' ? p.notices.fresh : a.id === 'quests' ? rewards(p.journey.view) : 0))}</button>)}</div></section>)}
+      {app === 'quests' && <JourneyPage journey={p.journey} tab={p.chapter} game={p.game} api={p.api} id={p.me.character.id} quest={p.quest} onChange={p.onChange} onGems={() => onApp('gems')} onClose={p.onClose} onGo={g => (g === 'home' ? p.onBuild() : g === 'city' ? p.onCity() : g === 'food' ? onApp('shop') : g !== 'talk' && g !== 'guide' && onApp(g))} />}
       {app === 'bank' && <Bank onCash={() => p.game.saw('ledger')} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} />}
       {app === 'friends' && <Friends {...social} onOpen={q => { p.onPerson(q); p.onClose(); }} />}
       {app === 'messages' && (chat ? <Letters {...social} key={chat.key} person={chat} /> : <Messages contacts={p.contacts} onOpen={p.onPerson} />)}

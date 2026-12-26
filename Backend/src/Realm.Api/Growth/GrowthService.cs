@@ -85,12 +85,17 @@ public sealed class GrowthService(NpgsqlDataSource source, WorldServer world, IL
               (SELECT count(*) FROM npc_acquaintances WHERE character_id = @id) AS neighbours,
               (SELECT count(*) FROM proposal_votes v JOIN characters c ON c.user_id = v.user_id WHERE c.id = @id AND v.cast_at >= c.created_at) AS votes,
               (SELECT count(*) FROM city_proposals WHERE character_id = @id) AS proposals,
+              (SELECT count(*) FROM city_proposals WHERE character_id = @id AND status = 'accepted') AS passed,
+              (SELECT coalesce(sum(price), 0) FROM developments WHERE character_id = @id) AS invested,
+              (SELECT count(*) FROM path_steps WHERE character_id = @id) AS chapters,
               (SELECT count(*) FROM event_visits WHERE character_id = @id) AS events
             FROM pay, things, land, money
             """, new { id, Courier });
         var career = Convert.ToDecimal(row["career_xp"]); var figures = row.Where(p => p.Key != "career_xp").ToDictionary(p => p.Key, p => Convert.ToInt64(p.Value));
         figures["career"] = ShiftPay.Level(career); return new(figures, earned, (int)figures["missions"], career);
     }
+
+    internal static async Task<Dictionary<string, long>> FiguresAsync(NpgsqlConnection db, Guid id) => (await LookAsync(db, id)).Figures;
 
     public async Task<object> GetAsync(Guid userId, Guid id)
     {

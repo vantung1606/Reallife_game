@@ -17,7 +17,7 @@ const TABS: { id: Tab; name: string; icon: string }[] = [
 ];
 const LAYERS: [Layer, string][] = [['none', 'Thực tế'], ['zone', 'Phân khu'], ['owner', 'Chủ đất'], ['price', 'Giá đất'], ['quality', 'Chất lượng sống'], ['service', 'Hạ tầng'], ['traffic', 'Giao thông'], ['work', 'Công trình']];
 export const SERVICES: Record<string, string> = { power: 'Điện', water: 'Nước sạch', drainage: 'Thoát nước', waste: 'Thu gom rác', internet: 'Internet', lighting: 'Chiếu sáng', park: 'Cây xanh', school: 'Trường học', hospital: 'Bệnh viện' };
-const NETWORKS = ['power', 'water', 'drainage', 'waste', 'internet', 'lighting'], RANKS: Record<CityView['me']['rank'], string> = { resident: 'Cư dân', investor: 'Nhà đầu tư', developer: 'Nhà phát triển đô thị', manager: 'Quản lý thành phố' };
+const NETWORKS = ['power', 'water', 'drainage', 'waste', 'internet', 'lighting'], RANKS: Record<CityView['me']['rank'], string> = { resident: 'Cư dân', investor: 'Nhà đầu tư', developer: 'Nhà phát triển đô thị', architect: 'Kiến trúc sư trưởng', manager: 'Quản lý thành phố' };
 const STATUS: Record<string, string> = { accepted: 'Đã thông qua', rejected: 'Không được thông qua', vetoed: 'Đã bị bác', failed: 'Không thực hiện được' };
 const percent = (v: number) => `${Math.round(v * 100)}%`, count = (v: number) => v.toLocaleString('vi-VN'), cityMoney = (cents: number) => `${Math.round(cents / 100).toLocaleString('vi-VN')} RC`;
 const left = (seconds: number) => (seconds >= 60 ? `${Math.ceil(seconds / 60)} phút` : `${Math.max(0, Math.ceil(seconds))} giây`);
@@ -63,7 +63,7 @@ const Bar = ({ part, label, children }: { part: number; label: string; children?
 
 function LotInfo({ s, city, api, id, busy, balance, act, onGuide, l }: Common & { l: Lot }) {
   const [estate, setEstate] = useState<Estate | null>(null), [view, setView] = useState<'' | 'buy' | 'sell' | 'zone' | 'lane'>(''), [past, setPast] = useState<Awaited<ReturnType<Api['history']>> | null>(null), [zone, setZone] = useState(''), [reason, setReason] = useState(''), key = useRef(crypto.randomUUID()), [, tick] = useReducer((n: number) => n + 1, 0);
-  const row = s.row(l), site = l.site, now = l.building ?? l.grounds, kind = city.zones.find(z => z.code === l.zone), b = l.bounds, mine = row?.[0] === 2, free = row?.[0] === 0, road = s.plot(l).street, rank = city.me.rank, power = rank === 'developer' || rank === 'manager';
+  const row = s.row(l), site = l.site, now = l.building ?? l.grounds, kind = city.zones.find(z => z.code === l.zone), b = l.bounds, mine = row?.[0] === 2, free = row?.[0] === 0, road = s.plot(l).street, rank = city.me.rank, power = rank === 'developer' || rank === 'architect' || rank === 'manager';
   const load = () => api.estate(id, l.parcelId).then(setEstate, () => {}); useEffect(() => { void load(); }, [city.day, !!site, row?.[0]]); useEffect(() => { if (!site) return; const t = setInterval(() => tick(0), 1000); return () => clearInterval(t); }, [!!site]);
   const order = async (work: () => Promise<unknown>, done: string) => { if (await act(work, done)) { setView(''); key.current = crypto.randomUUID(); } await load(); }, title = placeName(l) ?? `${l.number} ${l.street}`, price = row?.[2] ?? null, wall = now && now.footprint, home = !!l.setting && mine, may = !estate?.isProtected && !site;
   return <><h3>{title}<small>{l.code}</small></h3>
@@ -107,18 +107,20 @@ function Wards({ s, city, api, id, busy, balance, act }: Common) {
     <p class="why">{may ? `Mỗi đề xuất tốn ${money(city.fee)} lệ phí. Nếu được thông qua, ngân sách trả ${cityMoney(city.levelCost)} cho một cấp mạng lưới.` : 'Có đất riêng trong thành phố thì bạn mới được đề xuất nâng cấp.'} Cây xanh, trường học và bệnh viện tăng khi có thêm công trình.</p></>;
 }
 
-function Votes({ s, city, api, busy, act }: Common) {
+function Votes({ s, city, api, id, busy, act }: Common) {
+  const chief = city.me.rank === 'architect', signs = chief && !city.me.signed;
   const loaded = useRef(0), [, tick] = useReducer((n: number) => n + 1, 0); useEffect(() => { loaded.current = performance.now(); const t = setInterval(() => tick(0), 1000); return () => clearInterval(t); }, [city]); const gone = loaded.current ? (performance.now() - loaded.current) / 1000 : 0;
   const open = city.proposals.filter(p => p.status === 'open'), done = city.proposals.filter(p => p.status !== 'open'), see = (p: ProposalView) => { const l = s.map.lots.find(q => q.parcelId === p.parcelId); if (l) s.choose(l); };
   const card = (p: ProposalView) => <li key={p.id}><b>{p.title}</b><small>{city.wards[p.ward]?.name}. {p.office ? 'Văn phòng thành phố' : p.proposer ?? 'Một người dân'} đề xuất{p.cost > 0 && `, tốn ${cityMoney(p.cost)} ngân sách`}.</small>{p.reason && <p class="why">{p.reason}</p>}
     <p>{p.status === 'open' ? `${p.yes + p.no ? `Người chơi: ${p.yes} thuận, ${p.no} chống. ` : ''}Còn ${left(p.closesIn - gone)}.` : p.outcome || `${STATUS[p.status] ?? p.status}.`}</p>
     {p.status === 'open' && (p.vote === null ? <div class="row"><button class="primary" disabled={busy} onClick={() => act(() => api.vote(p.id, true), 'Bạn đã bỏ phiếu thuận.')}>Đồng ý</button><button disabled={busy} onClick={() => act(() => api.vote(p.id, false), 'Bạn đã bỏ phiếu chống.')}>Phản đối</button></div> : <p class="note">Bạn đã {p.vote ? 'đồng ý' : 'phản đối'}.</p>)}
+    {p.status === 'open' && signs && <button class="primary" disabled={busy} onClick={() => act(() => api.sign(id, p.id), `Bạn đã ký duyệt: ${p.title}.`)}>Ký duyệt ngay</button>}
     {(p.parcelId || (p.status === 'open' && city.me.rank === 'manager')) && <div class="row">{p.parcelId && <button onClick={() => see(p)}>Xem trên bản đồ</button>}{p.status === 'open' && city.me.rank === 'manager' && <button disabled={busy} onClick={() => act(() => api.veto(p.id), 'Đã bác đề xuất.')}>Bác</button>}</div>}</li>;
-  return <><p>Hết giờ, phiếu của người chơi được cộng với ý kiến của {city.asked} cư dân trong phường. Bên nào nhiều hơn thì thắng.</p><h3>Đang bỏ phiếu</h3>{open.length ? <ul class="votes">{open.map(card)}</ul> : <p>Lúc này không có đề xuất nào.</p>}{done.length > 0 && <><h3>Đã quyết định</h3><ul class="votes">{done.slice(0, 12).map(card)}</ul></>}</>;
+  return <><p>Hết giờ, phiếu của người chơi được cộng với ý kiến của {city.asked} cư dân trong phường. Bên nào nhiều hơn thì thắng.</p>{chief && <p class="note">{signs ? 'Là kiến trúc sư trưởng, hôm nay bạn được ký duyệt một đề xuất mà không cần chờ phiếu.' : 'Hôm nay bạn đã ký duyệt một đề xuất. Mai lại được ký tiếp.'}</p>}<h3>Đang bỏ phiếu</h3>{open.length ? <ul class="votes">{open.map(card)}</ul> : <p>Lúc này không có đề xuất nào.</p>}{done.length > 0 && <><h3>Đã quyết định</h3><ul class="votes">{done.slice(0, 12).map(card)}</ul></>}</>;
 }
 
 function Standing({ city }: { city: CityView }) {
-  const m = city.me; return <div class="works"><p><b>{RANKS[m.rank]}</b></p><p>{m.rank === 'resident' ? 'Mua một lô đất để thành nhà đầu tư. Lúc đó bạn được xây trên đất mình và gửi đề xuất.' : m.rank === 'investor' ? `Xây xong ${m.needBuilt} công trình và đầu tư ${cityMoney(m.needInvested)} để thành nhà phát triển đô thị. Bạn đã có ${m.built} công trình, ${cityMoney(m.invested)}.` : m.rank === 'developer' ? 'Bạn được đề xuất công viên, trường học, bệnh viện trên đất thành phố.' : 'Bạn bác được đề xuất và không mất lệ phí. Mọi việc vẫn được ghi lại.'}</p></div>;
+  const m = city.me; return <div class="works"><p><b>{RANKS[m.rank]}</b></p><p>{m.rank === 'resident' ? 'Mua một lô đất để thành nhà đầu tư. Lúc đó bạn được xây trên đất mình và gửi đề xuất.' : m.rank === 'investor' ? `Xây xong ${m.needBuilt} công trình và đầu tư ${cityMoney(m.needInvested)} để thành nhà phát triển đô thị. Bạn đã có ${m.built} công trình, ${cityMoney(m.invested)}.` : m.rank === 'developer' ? 'Bạn được đề xuất công viên, trường học, bệnh viện trên đất thành phố. Đi hết lộ trình 10 chương để thành kiến trúc sư trưởng và được ký duyệt quy hoạch.' : m.rank === 'architect' ? 'Bạn quy hoạch thành phố: đề xuất trên mọi lô đất công, và mỗi ngày ký duyệt ngay một đề xuất, không cần chờ bỏ phiếu.' : 'Bạn bác được đề xuất và không mất lệ phí. Mọi việc vẫn được ghi lại.'}</p></div>;
 }
 /** The busiest roads, from the same measurements as the map layer. */
 function Roads({ s }: { s: PlanSession }) {

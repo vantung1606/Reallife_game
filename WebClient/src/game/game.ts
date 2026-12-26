@@ -319,7 +319,7 @@ export class Game {
   private turned = 0;
   work(action: 'start' | 'stop' | 'courier') { this.socket?.send({ t: 'w', a: action }); }
   chat(text: string) { this.socket?.send({ t: 'c', text }); }
-  playEmote(name: string) { this.emote = name; const once = !this.pack.loops.get(name); this.emoteUntil = once ? performance.now() / 1000 + (this.self?.duration(name) ?? 2) : Infinity; this.socket?.send({ t: 'e', name }); }
+  playEmote(name: string) { this.emote = name; const once = !this.pack.loops.get(name); this.emoteUntil = once ? performance.now() / 1000 + (this.self?.duration(this.self.own(name, this.look?.gender ?? '')) ?? 2) : Infinity; this.socket?.send({ t: 'e', name }); }
   private stopEmote() { if (!this.emote) return; this.emote = ''; this.socket?.send({ t: 'e', name: '' }); }
   /** A light column over an address the player is looking for. */
   guide(target: { x: number; z: number } | null) {

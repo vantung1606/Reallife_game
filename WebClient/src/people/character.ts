@@ -60,6 +60,10 @@ export class Character {
   }
   get playing() { return this.current; }
   get level() { return this.lod; }
+  /** Women have movements of their own where they were recorded. */
+  own(name: string, gender: string) { return gender !== 'male' && this.people.loops.has(`${name}F`) ? `${name}F` : name; }
+  /** Metres per second at which the feet of a movement stand still on the ground, or 0. */
+  natural(name: string) { return this.people.speed(name) * this.height / 1.72; }
   /** Matches foot speed to ground speed. */
   setRate(rate: number) { const a = this.actions.get(this.current); if (a) a.timeScale = rate; }
   duration(name: string) { return this.people.duration(name); }
@@ -84,7 +88,7 @@ export class Character {
   /** What a body does without being asked: breathing, blinking, glancing, turning the head towards someone. */
   private live(dt: number) {
     const f = this.face; if (!f) return; const asleep = this.current === 'sleep', effort = /sprint|jog/.test(this.current) ? 2.2 : 1, still = Math.min(1, dt * 4); this.breath += dt * effort * (asleep ? 1.1 : 1.6);
-    f.mood = asleep ? 'asleep' : this.feeling === 'calm' && this.current === 'sprint' ? 'focused' : this.feeling; f.talking = /talk|phone|sitTalk/i.test(this.current); f.update(dt); this.wear();
+    f.mood = asleep ? 'asleep' : this.feeling === 'calm' && /^sprint/.test(this.current) ? 'focused' : this.feeling; f.talking = /talk|phone|sitTalk/i.test(this.current); f.update(dt); this.wear();
     const w = this.look ?? { yaw: 0, pitch: 0 }, reach = Math.abs(w.yaw) > 1.9 ? 0 : 1; this.turn.yaw += (Math.max(-1.05, Math.min(1.05, w.yaw)) * reach - this.turn.yaw) * still; this.turn.pitch += (Math.max(-0.45, Math.min(0.45, w.pitch)) * reach - this.turn.pitch) * still;
     const air = Math.sin(this.breath) * 0.012 * effort, { yaw, pitch } = this.turn; this.lean('spine02', -air, yaw * 0.08); this.lean('neck01', air * 0.6 + pitch * 0.3, yaw * 0.32); this.lean('head', pitch * 0.45 + Math.sin(this.breath * 0.31) * 0.012, yaw * 0.42 + Math.sin(this.breath * 0.23) * 0.02, Math.sin(this.breath * 0.17) * 0.012);
     for (const s of ['L', 'R']) this.lean(`eye_${s}`, f.gaze.y + pitch * 0.2, f.gaze.x + yaw * 0.15);

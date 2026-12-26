@@ -12,8 +12,8 @@ const DRY = new Set(['walk', 'idle', 'idle2', 'talk']);   // what people do with
 const FULL = 5, SHADOWS = 12, GONE = 110;
 const DELAY = 0.18;   // others are drawn slightly in the past, between two known positions
 export const animate = (c: Character, gender: string, motion: string, speed: number) => {
-  const clip = motion === 'ride' ? 'sit' : motion === 'walk' && gender !== 'male' ? 'walkF' : motion; c.play(clip);
-  const natural: Record<string, number> = { walk: 1.35, walkF: 1.35, jog: 3.1, sprint: 5.6 }; c.setRate(natural[clip] ? Math.min(1.35, Math.max(0.75, speed / natural[clip])) : 1);
+  const clip = c.own(motion === 'ride' ? 'sit' : motion, gender), natural = c.natural(clip); c.play(clip);
+  c.setRate(natural ? Math.min(1.45, Math.max(0.7, speed / natural)) : 1);
 };
 /** Seconds a jump lasts, and how high the feet are after so many seconds. */
 export const HOP = 0.62;

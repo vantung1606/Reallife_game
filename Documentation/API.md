@@ -50,9 +50,14 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | POST | `/characters/{id}/estate/{parcel}/build` | loại, chân đế, số tầng, `expectedPrice`; cần `Idempotency-Key`. Server tự kiểm tra luật và tính giá |
 | POST | `/characters/{id}/estate/{parcel}/rent` | thu tiền thuê, cần `Idempotency-Key` |
 | GET | `/characters/{id}/growth` | cấp, điểm, danh hiệu đang đeo, từng thành tựu với tiến độ |
+| GET | `/characters/{id}/journey` | ba việc hôm nay (đổi lúc 0 giờ Việt Nam), thưởng cả ngày, lộ trình 10 chương với tiến độ |
+| POST | `/characters/{id}/journey/daily/{code}` | nhận RC của một việc trong ngày; mỗi tài khoản một lần mỗi ngày |
+| POST | `/characters/{id}/journey/daily` | nhận kim cương khi xong cả ba việc |
+| POST | `/characters/{id}/journey/path/{code}` | khép chương đang đi và nhận thưởng; phải theo thứ tự |
 | POST | `/characters/{id}/title` | `{code}`, `null` để bỏ; chỉ đeo được danh hiệu đã đạt |
 | GET | `/city/traffic` | số xe và tốc độ trung bình của từng đoạn phố |
 | POST | `/city/proposals` | `kind`: `rezone`, `public`, `service` hoặc `lane`; lệ phí 50 RC, cần `Idempotency-Key` |
+| POST | `/city/proposals/{id}/sign` | kiến trúc sư trưởng ký duyệt ngay một đề xuất, mỗi ngày một lần; vẫn phải đúng luật xây dựng và đủ ngân sách |
 | POST | `/city/proposals/{id}/vote`, `/veto` | `{inFavour}`, mỗi tài khoản một phiếu; bác bỏ cần vai trò `moderator` hoặc `admin` |
 | GET | `/parcels/{id}`, `/parcels/{id}/history` | |
 | POST, DELETE | `/parcels/{id}/listings`, `/listings/{id}` | đăng bán, hủy đăng |

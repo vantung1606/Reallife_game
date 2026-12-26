@@ -1,5 +1,6 @@
 ﻿asset,source,license,format,triangles,texture,shader,size_mb,lod,status
 "42 người: khuôn mặt, thân, quần áo",Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox),MIT (giấy phép ở WebClient/public/credits.html),people/*.bin + webp,xem people.json,1024px mỗi phần,personMaterial (MeshStandardMaterial),30,3,final; đã ghép đầu và thân, đổi màu áo
+"Đứng, đi, chạy, ngồi, nói chuyện, gọi điện, vẫy tay, nhảy, vỗ tay",Microsoft Rocketbox Avatar Library (ghi chuyển động người thật),MIT,people/motion.bin,-,-,-,trong 30,-,final; chuyển sang bộ xương của game
 20 động tác,Mesh2Motion (github.com/Mesh2Motion/mesh2motion-app),CC0,people/motion.bin,-,-,-,trong 30,-,final
 14 bề mặt PBR,"ambientCG: Asphalt025C, PavingStones070, PavingStones128, Grass004, Bricks076C, Plaster001, Concrete034, RoofingTiles013A, Tiles074, WoodSiding008, Bark012, Ground037, Marble006, PaintedPlaster017",CC0,webp,-,"512px, màu + pháp tuyến + độ nhám",cityMaterial,1.8,mipmap,final
 "Công trình, đường, đèn, ghế, trạm xe buýt, cây",Tự viết: WebClient/src/world,của dự án,mã TypeScript,tối đa 130000 mỗi nhà khi ở gần,dùng 14 bề mặt trên; lá cây và biển hiệu tự vẽ,cityMaterial,0,2,final

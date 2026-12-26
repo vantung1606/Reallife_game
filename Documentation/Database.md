@@ -48,3 +48,4 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 - Migration và seed có checksum, mỗi file chỉ chạy một lần. Muốn đổi dữ liệu thì thêm file mới.
 - `businesses` là cửa hàng của người chơi; mỗi lô một cửa hàng đang mở và tên không trùng trong số đang mở (unique index một phần). Tiền nằm trong tài khoản sổ cái loại `business`. `business_goods` giữ giá và tồn kho, `business_days` cộng dồn từng ngày trong game.
 - `character_achievements` có một dòng cho mỗi thành tựu đã đạt; `characters.title_code` chỉ trỏ tới thành tựu của chính nhân vật đó (khóa ngoại kép). `event_visits` có một dòng cho mỗi sự kiện đã tham gia trong một ngày.
+- `path_steps` có một dòng cho mỗi chương đã xong, gắn với giao dịch trả thưởng. Thưởng việc trong ngày không có bảng riêng: khóa giao dịch `daily:<ngày>:<việc>` của tài khoản bảo đảm chỉ trả một lần. `plan_signatures` ghi đề xuất mà kiến trúc sư trưởng đã ký, mỗi người một dòng mỗi ngày.

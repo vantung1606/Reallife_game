@@ -15,6 +15,7 @@ Người trong game lấy từ Microsoft Rocketbox Avatar Library (MIT): ngườ
 - Đầu của người này ghép được với thân của người khác cùng giới (`join.ts` khép cổ). Vì vậy 39 khuôn mặt và 42 bộ đồ cho ra nhiều người khác nhau.
 - `look.ts`: người chơi chọn mặt (`face.person`), bộ đồ (`fit_*`), chiều cao, cân nặng, màu da. Nhân vật tạo trước đây được suy ra một khuôn mặt và bộ đồ cố định từ thông số cũ.
 - `Tools/art/people/catalog.mjs` khai báo ai có mặt nào, bộ đồ nào, áo nào đổi được màu; `wardrobe-sql.mjs` in ra dòng SQL cho `clothing_items`. `tests/people.test.ts` kiểm tra hai bên khớp nhau.
+- Dáng đứng, đi, chạy, ngồi, nói chuyện, gọi điện, vẫy tay, nhảy là chuyển động ghi từ người thật (Rocketbox, MIT). `Tools/art/people/mocap.mjs` chuyển sang bộ xương của game, `moves.mjs` chọn bản ghi cho từng động tác. Nữ có bản riêng (đuôi `F`). Mỗi động tác đi và chạy ghi sẵn tốc độ thật, nên bước chân khớp với quãng đường.
 - Mỗi người chỉ được tải khi có mặt trong cảnh. Trang `people.html` (chỉ khi phát triển) vẽ từng người để xem.
 - 46 động tác của Mesh2Motion (CC0) nằm trong `people/motion.bin`.
 - Tên tác giả và giấy phép: `/credits.html`, có liên kết trong phần Cài đặt.

@@ -20,6 +20,7 @@ export function QuestCard({ game, quest, brief = false }: { /** On a small scree
   const line = [quest.praise, quest.say].filter(Boolean).join(' '), count = quest.count ?? 1, here = quest.missions.find(m => m.id === quest.mission), prize = here && !here.done ? here.reward : 0;
   return <aside class={small ? 'quest small' : 'quest'} aria-label="Nhiệm vụ hướng dẫn">
     <button class="fold" aria-label={small ? 'Mở rộng nhiệm vụ' : 'Thu gọn nhiệm vụ'} aria-expanded={!small} onClick={() => setSmall(!small)}><svg viewBox="0 0 24 24"><path d={small ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'} /></svg></button>
+    {small && <p class="chapter">{quest.title}</p>}
     <h3><Icon name={SIGNS[(quest.mission ?? 1) - 1] ?? 'map'} />{quest.title}</h3>
     <ol class="steps" aria-label={`Bước ${quest.step + 1} trên ${quest.steps}`}>{Array.from({ length: quest.steps ?? 0 }, (_, k) => <li key={k} class={k < quest.step ? 'done' : k === quest.step ? 'now' : ''} />)}</ol>
     {!small && line && <div class="says" key={quest.mission}><i aria-hidden="true">{quest.guide[0]}</i><p><b>{quest.guide}, {quest.role}</b>{line}</p></div>}

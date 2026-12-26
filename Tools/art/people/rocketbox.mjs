@@ -12,6 +12,9 @@ const SIDES = [['L', 'L'], ['R', 'R']], IDENTITY = [0, 0, 0, 1];
 export const BONES = new Map([['Bip01_Pelvis', 'root'], ['Bip01_Spine', 'spine04'], ['Bip01_Spine1', 'spine03'], ['Bip01_Spine2', 'spine02'], ['Bip01_Neck', 'neck01'], ['Bip01_Head', 'head'], ['Bip01_LEye', 'eye.L'], ['Bip01_REye', 'eye.R'],
   ...SIDES.flatMap(([a, b]) => [['Clavicle', 'clavicle'], ['UpperArm', 'upperarm01'], ['Forearm', 'lowerarm01'], ['Hand', 'wrist'], ['Thigh', 'upperleg01'], ['Calf', 'lowerleg01'], ['Foot', 'foot'], ['Toe0', 'toe1-1'], ...[0, 1, 2, 3, 4].flatMap(f => ['', '1', '2'].map((j, i) => [`Finger${f}${j}`, `finger${f + 1}-${i + 1}`]))].map(([x, y]) => [`Bip01_${a}_${x}`, `${y}.${b}`]))]);
 
+/** A recording: the bones, and how they move. */
+export function load(file) { const bytes = readFileSync(file), scene = new FBXLoader().parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), ''); return { THREE, scene, clip: scene.animations[0] }; }
+
 /** Every corner of every triangle, with its part, place, texture position, bones and facial movements. Centimetres become metres. */
 export function read(file) {
   const bytes = readFileSync(file), scene = new FBXLoader().parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), ''); scene.updateMatrixWorld(true);
@@ -21,7 +24,7 @@ export function read(file) {
   for (let i = 0; i < n; i++) { v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(place).multiplyScalar(0.01).toArray(position, i * 3); v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(turn).normalize().toArray(normal, i * 3); }
   const straight = new THREE.Matrix3().setFromMatrix4(place), morphs = {}; for (const [name, k] of Object.entries(mesh.morphTargetDictionary ?? {})) { const from = g.morphAttributes.position[k], to = new Float32Array(n * 3); for (let i = 0; i < n; i++) v.fromBufferAttribute(from, i).applyMatrix3(straight).multiplyScalar(0.01).toArray(to, i * 3); morphs[name.replace(/^.*\./, '')] = to; }
   // The bones where they stood when the skin was attached to them.
-  const bones = mesh.skeleton.bones.map((b, i) => ({ name: b.name, parent: b.parent?.isBone ? b.parent.name : null, at: new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[i].clone().invert()).multiplyScalar(0.01).toArray() }));
+  const bones = mesh.skeleton.bones.map((b, i) => ({ name: b.name, parent: b.parent?.isBone ? b.parent.name : null, at: new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[i].clone().invert()).multiplyScalar(0.01).toArray(), turn: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(mesh.skeleton.boneInverses[i].clone().invert())).toArray() }));
   return { materials: [mesh.material].flat().map(m => m.name), count: n, slot, position, normal, uv: Float32Array.from(g.attributes.uv.array), joints: Uint16Array.from(g.attributes.skinIndex.array), weights: Float32Array.from(g.attributes.skinWeight.array), morphs, bones };
 }
 
@@ -55,5 +58,5 @@ export function stand(avatar, wide, male) {
     add(position, i, p.map((v, k) => v + here[k]), w); add(normal, i, rotate(q, three(avatar.normal, i)), w); for (const k in morphs) { const d = three(avatar.morphs[k], i); if (d[0] || d[1] || d[2]) add(morphs[k], i, rotate(q, d), w); }
   }
   for (let i = 0; i < n; i++) { const l = Math.hypot(...three(normal, i)) || 1; for (let k = 0; k < 3; k++) normal[i * 3 + k] /= l; }
-  return { ...avatar, position, normal, morphs, places: Object.fromEntries([...at].filter(([name]) => BONES.has(name)).map(([name, p]) => [BONES.get(name), p])), above: name => { for (let b = name; b; b = old.get(b)?.parent) if (BONES.has(b)) return BONES.get(b); return 'root'; }, names };
+  return { ...avatar, position, normal, morphs, turns: turn, places: Object.fromEntries([...at].filter(([name]) => BONES.has(name)).map(([name, p]) => [BONES.get(name), p])), above: name => { for (let b = name; b; b = old.get(b)?.parent) if (BONES.has(b)) return BONES.get(b); return 'root'; }, names };
 }

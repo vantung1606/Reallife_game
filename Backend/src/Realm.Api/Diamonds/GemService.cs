@@ -90,8 +90,8 @@ public sealed class GemService(NpgsqlDataSource source, TopUps topUps, TimeProvi
             """, new { id })).Where(o => Feats.Fits(o.Code, gender))];
     }
 
-    /// <summary>What the character has done since the beginning of the week.</summary>
-    private static async Task<Dictionary<string, long>> FiguresAsync(NpgsqlConnection db, Guid id, DateTimeOffset from)
+    /// <summary>What the character has done since a moment, the beginning of the week or of the day.</summary>
+    internal static async Task<Dictionary<string, long>> FiguresAsync(NpgsqlConnection db, Guid id, DateTimeOffset from)
     {
         var row = (IDictionary<string, object?>)await db.QuerySingleAsync("""
             WITH pay AS (SELECT count(*) AS shifts, count(DISTINCT e.job_title) AS trades, count(*) FILTER (WHERE j.code = 'courier') AS deliveries, coalesce(sum(s.gross - s.tax), 0) AS wages,
@@ -103,7 +103,9 @@ public sealed class GemService(NpgsqlDataSource source, TopUps topUps, TimeProvi
               (SELECT count(*) FROM character_furniture f JOIN characters c ON c.id = f.character_id WHERE f.character_id = @id AND f.acquired_at >= @from AND f.acquired_at > c.created_at
                  AND NOT EXISTS (SELECT 1 FROM character_achievements a WHERE a.gift_id = f.id)) AS pieces,
               (SELECT coalesce(sum(e.amount), 0) FROM bank_accounts b JOIN ledger_entries e ON e.account_id = b.ledger_account_id JOIN ledger_transactions t ON t.id = e.transaction_id
-                 WHERE b.character_id = @id AND t.kind = 'deposit' AND e.amount > 0 AND t.created_at >= @from) AS saved
+                 WHERE b.character_id = @id AND t.kind = 'deposit' AND e.amount > 0 AND t.created_at >= @from) AS saved,
+              (SELECT count(*) FROM ledger_transactions t JOIN ledger_entries e ON e.transaction_id = t.id JOIN wallets w ON w.ledger_account_id = e.account_id
+                 WHERE w.character_id = @id AND t.kind = 'purchase' AND t.idempotency_key LIKE 'meal:%' AND t.created_at >= @from) AS meals
             FROM pay
             """, new { id, from = from.UtcDateTime });
         return row.ToDictionary(p => p.Key, p => Convert.ToInt64(p.Value));

@@ -19,9 +19,12 @@ public static class CityEndpoints
     }
     private sealed record EstateRow { public long Reference { get; init; } public string FoundedAs { get; init; } = ""; public Guid? Owner { get; init; } public bool Mine { get; init; } public bool Starter { get; init; } public DateTime Since { get; init; } public string? Reason { get; init; } public string? Shop { get; init; } public bool OwnShop { get; init; } }
 
+    /// <summary>The day as people in Viet Nam count it.</summary>
+    private static string Today(TimeProvider time) => Realm.Domain.Journey.Day(time.GetUtcNow()).Key;
+
     public static void MapCity(this RouteGroupBuilder api)
     {
-        api.MapGet("/city", async (Guid character, CityState city, CityOffice office, WorldMap map, NpgsqlDataSource source, HttpContext h) =>
+        api.MapGet("/city", async (Guid character, TimeProvider time, CityState city, CityOffice office, WorldMap map, NpgsqlDataSource source, HttpContext h) =>
         {
             await office.Ready; await using var db = await source.OpenConnectionAsync(); var user = h.User.UserId(); await CharacterService.EnsureOwnedAsync(db, user, character); var reports = city.Reports(); var standing = await Proposals.StandingAsync(db, user, character);
             var list = await db.QueryAsync<ProposalRow>("""
@@ -34,7 +37,7 @@ public static class CityEndpoints
                 city.Day, city.Population, treasury = await CityLedger.TreasuryAsync(db), quality = Math.Round(CityState.Quality(reports), 3), employment = Math.Round(city.Employment(reports), 3), housing = (int)reports.Sum(r => r.Stock.Housing), jobs = (int)reports.Sum(r => r.Stock.Jobs), asked = WardModel.Asked, fee = Proposals.Fee, levelCost = WardModel.LevelCost,
                 wards = reports.Select((r, w) => new { map.Wards[w].Name, map.Wards[w].District, r.Population, housing = (int)r.Stock.Housing, jobs = (int)r.Stock.Jobs, quality = Math.Round(r.Quality, 3), occupancy = Math.Round(r.Occupancy, 3), value = Math.Round(r.Value, 3), coverage = r.Coverage.ToDictionary(c => c.Key, c => Math.Round(c.Value, 3)), levels = city.Levels(w), capacity = WardModel.UsersPerLevel, users = (int)WardModel.Users(r.Population, r.Stock.Jobs) }),
                 zones = await db.QueryAsync("SELECT code, name, about, max_floors::int AS \"maxFloors\", max_coverage_pct::int AS coverage, value_pct::int AS \"valuePct\", is_tradable AS open FROM zoning_rules ORDER BY sort_order, code"),
-                types = BuildingType.All, me = new { standing.Rank, standing.Plots, standing.Built, standing.Invested, needBuilt = 2, needInvested = Proposals.DeveloperInvests },
+                types = BuildingType.All, me = new { signed = standing.Rank == "architect" && await Proposals.SignedAsync(db, character, Today(time)), standing.Rank, standing.Plots, standing.Built, standing.Invested, needBuilt = 2, needInvested = Proposals.DeveloperInvests },
                 proposals = list.Select(p => new { p.Id, p.Kind, p.Title, p.Reason, p.Cost, ward = city.WardOf(p.WardId), p.ParcelId, proposer = p.Mine ? "Bạn" : p.Proposer, p.Office, p.Status, p.Outcome, closesIn = Math.Max(0, (int)(p.ClosesAt - DateTime.UtcNow).TotalSeconds), p.ResidentsYes, p.Yes, p.No, p.Vote }),
                 days = (await db.QueryAsync("SELECT day, population, housing, jobs, quality::float8 AS quality, treasury FROM city_days ORDER BY day DESC LIMIT 30")).Reverse(), news = await db.QueryAsync("SELECT id, body, parcel_id AS \"parcelId\", created_at AS \"createdAt\" FROM city_news ORDER BY id DESC LIMIT 20")
             });
@@ -60,6 +63,7 @@ public static class CityEndpoints
         });
         api.MapPost("/city/proposals", async (ProposalRequest r, Proposals p, CityOffice office, HttpContext h) => { await office.Ready; return Reply.Created(new { id = await p.OpenAsync(h.User.UserId(), r, h.Request.Headers["Idempotency-Key"].ToString(), h.Ip()) }); });
         api.MapPost("/city/proposals/{id:guid}/vote", async (Guid id, VoteRequest r, Proposals p, HttpContext h) => { await p.VoteAsync(h.User.UserId(), id, r.InFavour); return Reply.Ok(null); });
+        api.MapPost("/city/proposals/{id:guid}/sign", async (Guid id, SignRequest r, TimeProvider time, Proposals p, CityOffice office, HttpContext h) => { await office.Ready; await p.SignAsync(h.User.UserId(), r.CharacterId, id, Today(time), h.Ip()); return Reply.Ok(null); });
         api.MapPost("/city/proposals/{id:guid}/veto", async (Guid id, Proposals p, HttpContext h) => { await p.VetoAsync(h.User.UserId(), id, h.Ip()); return Reply.Ok(null); });
     }
 

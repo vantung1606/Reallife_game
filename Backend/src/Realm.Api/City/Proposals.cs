@@ -11,25 +11,27 @@ namespace Realm.Api.City;
 /// <summary>What somebody wants to change: a zone, a public building, or a network of a ward.</summary>
 public sealed record ProposalRequest(Guid CharacterId, string? Kind, Guid? ParcelId, string? Zone, BuildRequest? Building, int? Ward, string? Service, string? Reason);
 public sealed record VoteRequest(bool InFavour);
+public sealed record SignRequest(Guid CharacterId);
 /// <summary>How much of the city a player may shape. Rights grow with what somebody has really built.</summary>
-public sealed record Standing(string Rank, int Plots, int Built, long Invested) { public bool IsManager => Rank == "manager"; }
+public sealed record Standing(string Rank, int Plots, int Built, long Invested) { public bool IsManager => Rank == "manager"; /// <summary>May propose for public land too.</summary>
+    public bool IsFree => Rank is "developer" or "architect" or "manager"; }
 
 /// <summary>Proposals and votes. Nobody changes the city for everybody alone: residents are asked, players vote, and only then something happens.</summary>
 public sealed class Proposals(NpgsqlDataSource source, WorldMap map, CityState city, Developments developments, IConfiguration settings, ILogger<Proposals> logger)
 {
     public const long Fee = 5000, DeveloperInvests = 500_000;
-    private const int MaxOpen = 2;
+    private const int MaxOpen = 2, ArchitectMaxOpen = 4;
     private sealed record Plan(string? Zone, string? From, BuildRequest? Building, string? Service);
     private sealed record Row { public Guid Id { get; init; } public string Kind { get; init; } = ""; public Guid WardId { get; init; } public Guid? ParcelId { get; init; } public string Plan { get; init; } = "{}"; public string Title { get; init; } = ""; public long Cost { get; init; } public int ResidentsYes { get; init; } public int Yes { get; init; } public int No { get; init; } }
 
     public static async Task<Standing> StandingAsync(NpgsqlConnection db, Guid userId, Guid characterId)
     {
-        var (plots, built, invested, manager) = await db.QuerySingleAsync<(int, int, long, bool)>("""
+        var (plots, built, invested, manager, architect) = await db.QuerySingleAsync<(int, int, long, bool, bool)>("""
             SELECT (SELECT count(*) FROM parcel_ownership o WHERE o.character_id = @characterId AND o.released_at IS NULL AND NOT EXISTS (SELECT 1 FROM starter_grants g WHERE g.parcel_id = o.parcel_id))::int,
               (SELECT count(*) FROM developments WHERE character_id = @characterId AND finished_at IS NOT NULL)::int, (SELECT coalesce(sum(price), 0) FROM developments WHERE character_id = @characterId)::bigint,
-              EXISTS (SELECT 1 FROM user_roles WHERE user_id = @userId AND role_code IN ('moderator', 'admin'))
-            """, new { userId, characterId });
-        return new(manager ? "manager" : built >= 2 && invested >= DeveloperInvests ? "developer" : plots > 0 ? "investor" : "resident", plots, built, invested);
+              EXISTS (SELECT 1 FROM user_roles WHERE user_id = @userId AND role_code IN ('moderator', 'admin')), EXISTS (SELECT 1 FROM path_steps WHERE character_id = @characterId AND code = @Architect)
+            """, new { userId, characterId, Journey.Architect });
+        return new(manager ? "manager" : architect ? "architect" : built >= 2 && invested >= DeveloperInvests ? "developer" : plots > 0 ? "investor" : "resident", plots, built, invested);
     }
 
     public async Task<Guid> OpenAsync(Guid userId, ProposalRequest r, string key, string? ip)
@@ -38,9 +40,9 @@ public sealed class Proposals(NpgsqlDataSource source, WorldMap map, CityState c
         await using var db = await source.OpenConnectionAsync(); await Characters.CharacterService.EnsureOwnedAsync(db, userId, r.CharacterId); await using var tx = await db.BeginTransactionAsync();
         await db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @CharacterId FOR UPDATE", new { r.CharacterId });
         if (await db.ExecuteScalarAsync<Guid?>("SELECT p.id FROM city_proposals p JOIN ledger_transactions l ON l.idempotency_key = @key AND l.idempotency_scope = @scope WHERE p.character_id = @CharacterId ORDER BY p.opened_at DESC LIMIT 1", new { key, scope = $"user:{userId}", r.CharacterId }) is { } before) return before;
-        var standing = await StandingAsync(db, userId, r.CharacterId); var free = standing.Rank is "developer" or "manager";
+        var standing = await StandingAsync(db, userId, r.CharacterId); var free = standing.IsFree; var most = standing.Rank == "architect" ? ArchitectMaxOpen : MaxOpen;
         if (standing.Rank == "resident") throw new AppException(403, "rank", "Cần có đất riêng trong thành phố mới được đề xuất. Ai cũng được bỏ phiếu.");
-        if (await db.ExecuteScalarAsync<int>("SELECT count(*)::int FROM city_proposals WHERE character_id = @CharacterId AND status = 'open'", new { r.CharacterId }) >= MaxOpen) throw AppException.Conflict("too_many", $"Mỗi người chỉ có tối đa {MaxOpen} đề xuất đang chờ.");
+        if (await db.ExecuteScalarAsync<int>("SELECT count(*)::int FROM city_proposals WHERE character_id = @CharacterId AND status = 'open'", new { r.CharacterId }) >= most) throw AppException.Conflict("too_many", $"Bạn chỉ có tối đa {most} đề xuất đang chờ.");
         if (r.Kind != "service" && r.ParcelId is not null && !free && !await OwnsAsync(db, r.CharacterId, r.ParcelId.Value)) throw new AppException(403, "rank", "Chủ đầu tư chỉ đề xuất được cho đất của mình. Nhà phát triển đô thị mới được đề xuất cho đất công.");
         var id = await WriteAsync(db, r.CharacterId, r.Kind ?? "", r.ParcelId, r.Zone, r.Building, r.Ward, r.Service, reason);
         await JobService.TransferAsync(db, userId, r.CharacterId, -Fee, "tax", key, "Lệ phí hồ sơ quy hoạch"); await Audit.WriteAsync(db, userId, "city.propose", "proposal", id.ToString(), ip, new { r.Kind }); await tx.CommitAsync(); return id;
@@ -118,19 +120,32 @@ public sealed class Proposals(NpgsqlDataSource source, WorldMap map, CityState c
         if (await db.ExecuteAsync("UPDATE city_proposals SET status = 'vetoed', outcome = 'Quản lý thành phố đã bác.', decided_at = now() WHERE id = @id AND status = 'open'", new { id }) == 0) throw AppException.Conflict("vote_closed", "Đề xuất này đã kết thúc."); await Audit.WriteAsync(db, userId, "city.veto", "proposal", id.ToString(), ip);
     }
 
+    /// <summary>The chief architect signs a proposal: it is carried out now, whatever the votes say. One a day, and only what the rules and the budget of the city allow.</summary>
+    public async Task SignAsync(Guid userId, Guid characterId, Guid id, string day, string? ip)
+    {
+        await using var db = await source.OpenConnectionAsync(); await Characters.CharacterService.EnsureOwnedAsync(db, userId, characterId);
+        if ((await StandingAsync(db, userId, characterId)).Rank != "architect") throw new AppException(403, "rank", "Chỉ kiến trúc sư trưởng mới được ký duyệt.");
+        if (await SignedAsync(db, characterId, day)) throw AppException.Conflict("signed_today", "Hôm nay bạn đã ký duyệt một đề xuất rồi.");
+        if (await db.ExecuteScalarAsync<bool?>("SELECT status = 'open' FROM city_proposals WHERE id = @id", new { id }) is not { } open) throw AppException.NotFound("Proposal"); if (!open) throw AppException.Conflict("vote_closed", "Đề xuất này đã kết thúc.");
+        await DecideAsync(db, id, new(characterId, day)); await Audit.WriteAsync(db, userId, "city.sign", "proposal", id.ToString(), ip);
+    }
+    public static Task<bool> SignedAsync(NpgsqlConnection db, Guid characterId, string day) => db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM plan_signatures WHERE character_id = @characterId AND day = @day::date)", new { characterId, day });
+    private sealed record Signature(Guid CharacterId, string Day);
+
     /// <summary>Counts the votes that are due and carries out what was accepted. True when something was decided.</summary>
     public async Task<bool> DecideDueAsync()
     {
         await using var db = await source.OpenConnectionAsync(); var due = (await db.QueryAsync<Guid>("SELECT id FROM city_proposals WHERE status = 'open' AND closes_at <= now() ORDER BY closes_at LIMIT 10")).ToArray(); foreach (var id in due) await DecideAsync(db, id); return due.Length > 0;
     }
-    private async Task DecideAsync(NpgsqlConnection db, Guid id)
+    private async Task DecideAsync(NpgsqlConnection db, Guid id, Signature? signed = null)
     {
         Row? p; Plan plan; LanePlan? laid = null; var (status, outcome) = ("accepted", "Đã được thông qua.");
         await using (var tx = await db.BeginTransactionAsync())
         {
-            p = await db.QuerySingleOrDefaultAsync<Row>("SELECT id, kind, ward_id, parcel_id, plan::text, title, cost, residents_yes::int, (SELECT count(*) FROM proposal_votes v WHERE v.proposal_id = p.id AND in_favour)::int AS yes, (SELECT count(*) FROM proposal_votes v WHERE v.proposal_id = p.id AND NOT in_favour)::int AS no FROM city_proposals p WHERE id = @id AND status = 'open' FOR UPDATE", new { id }); if (p is null) return;
+            p = await db.QuerySingleOrDefaultAsync<Row>("SELECT id, kind, ward_id, parcel_id, plan::text, title, cost, residents_yes::int, (SELECT count(*) FROM proposal_votes v WHERE v.proposal_id = p.id AND in_favour)::int AS yes, (SELECT count(*) FROM proposal_votes v WHERE v.proposal_id = p.id AND NOT in_favour)::int AS no FROM city_proposals p WHERE id = @id AND status = 'open' FOR UPDATE", new { id });
+            if (p is null) { if (signed is null) return; throw AppException.Conflict("vote_closed", "Đề xuất này đã kết thúc."); } if (signed is not null) outcome = "Kiến trúc sư trưởng đã ký duyệt.";
             plan = JsonSerializer.Deserialize<Plan>(p.Plan, JsonSerializerOptions.Web)!; await db.ExecuteAsync("SAVEPOINT work");
-            if (p.ResidentsYes + p.Yes <= WardModel.Asked - p.ResidentsYes + p.No) (status, outcome) = ("rejected", "Không đủ phiếu thuận.");
+            if (signed is null && p.ResidentsYes + p.Yes <= WardModel.Asked - p.ResidentsYes + p.No) (status, outcome) = ("rejected", "Không đủ phiếu thuận.");
             else
                 try
                 {
@@ -146,9 +161,12 @@ public sealed class Proposals(NpgsqlDataSource source, WorldMap map, CityState c
                         if (!await CityLedger.MoveAsync(db, -p.Cost, "construction", $"proposal:{id}", p.Title)) throw AppException.Conflict("budget", "Ngân sách thành phố không đủ.");
                     }
                 }
-                catch (AppException e) { await db.ExecuteAsync("ROLLBACK TO SAVEPOINT work"); (status, outcome) = ("failed", e.Message); }
+                catch (AppException e) when (signed is null) { await db.ExecuteAsync("ROLLBACK TO SAVEPOINT work"); (status, outcome) = ("failed", e.Message); }
+            if (signed is not null)
+                try { await db.ExecuteAsync("INSERT INTO plan_signatures(proposal_id, character_id, day) VALUES (@id, @CharacterId, @Day::date)", new { id, signed.CharacterId, signed.Day }); }
+                catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation) { throw AppException.Conflict("signed_today", "Hôm nay bạn đã ký duyệt một đề xuất rồi."); }
             await db.ExecuteAsync("UPDATE city_proposals SET status = @status, outcome = @outcome, decided_at = now() WHERE id = @id", new { id, status, outcome });
-            await db.ExecuteAsync("INSERT INTO city_news(body, parcel_id) VALUES (@body, @ParcelId)", new { body = $"{p.Title}: {(status == "accepted" ? "được thông qua" : status == "rejected" ? "bị bác" : "không thực hiện được")} với {p.ResidentsYes + p.Yes} phiếu thuận, {WardModel.Asked - p.ResidentsYes + p.No} phiếu chống.", p.ParcelId });
+            await db.ExecuteAsync("INSERT INTO city_news(body, parcel_id) VALUES (@body, @ParcelId)", new { body = signed is not null ? $"{p.Title}: kiến trúc sư trưởng đã ký duyệt." : $"{p.Title}: {(status == "accepted" ? "được thông qua" : status == "rejected" ? "bị bác" : "không thực hiện được")} với {p.ResidentsYes + p.Yes} phiếu thuận, {WardModel.Asked - p.ResidentsYes + p.No} phiếu chống.", p.ParcelId });
             if (status == "accepted" && p.Kind == "service") await city.RaiseServiceAsync(db, city.WardOf(p.WardId), plan.Service!);
             await tx.CommitAsync();
         }

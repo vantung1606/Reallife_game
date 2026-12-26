@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, money, type Api, type Diamonds, type GemOrder } from '../net/api';
 
-const WHY: Record<string, string> = { weekly: 'Nhiệm vụ tuần', top_up: 'Nạp tiền', exchange: 'Đổi lấy RC', outfit: 'Mua trang phục' }, TABS = [['quests', 'Nhiệm vụ tuần'], ['spend', 'Đổi và mua'], ['buy', 'Nạp']] as const;
+const WHY: Record<string, string> = { weekly: 'Nhiệm vụ tuần', daily: 'Nhiệm vụ ngày', top_up: 'Nạp tiền', exchange: 'Đổi lấy RC', outfit: 'Mua trang phục' }, TABS = [['quests', 'Nhiệm vụ tuần'], ['spend', 'Đổi và mua'], ['buy', 'Nạp']] as const;
 /** These are counted in cents. */
 const inMoney = new Set(['wages', 'saving']), count = (n: number) => n.toLocaleString('vi-VN'), dong = (n: number) => `${count(n)} đ`;
 export const Gem = () => <svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l4 6-9 11L3 10z" /><path class="cut" d="M3 10h18M9 10l3 11 3-11-3-6z" /></svg>;

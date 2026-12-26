@@ -38,6 +38,7 @@ public static class Feats
         new("proposal", "city", "Người đề xướng", "Gửi một đề xuất cho thành phố", "proposals", 1, 60),
         new("event", "city", "Đi hội", "Tham gia một sự kiện của thành phố", "events", 1, 30),
         new("events_5", "city", "Có mặt mọi cuộc vui", "Tham gia năm sự kiện", "events", 5, 100, "Người mê hội", ["fit_m10", "fit_f16"]),
+        new("architect", "city", "Kiến trúc sư trưởng", "Đi hết lộ trình 10 chương", "chapters", 10, 400, "Kiến trúc sư trưởng"),
     ];
 
     /// <summary>Whether an outfit is cut for somebody; everything that is no outfit fits everybody.</summary>

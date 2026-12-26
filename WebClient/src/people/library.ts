@@ -7,7 +7,7 @@ import { BASE } from './pictures';
 type View = [offset: number, length: number, type: 'i16' | 'u16' | 'i8' | 'u8' | 'f32'];
 interface MeshInfo { file: string; vertices: number; position: View; normal: View; uv: View; joints: View; weights: View; shine: View; lods: View[] }
 interface PersonInfo extends Model { ring: [number, number, number][]; bones: ([number, number, number] | null)[]; skin: [number, number, number]; /** Skin at the lower end of the neck, by which other bodies are toned. */ neck: [number, number, number]; head: MeshInfo & { /** 1.5 when strands of hair lie beside the face. */ aspect: number; moves: Record<string, [View, View]> }; body: MeshInfo & { skin: [number, number, number] | null; dye: number | null } }
-interface Manifest { bones: { name: string; parent: number }[]; expressions: string[]; people: PersonInfo[]; clips: { name: string; loop: boolean; duration: number; frames: number; rotations: View; hips: View }[] }
+interface Manifest { bones: { name: string; parent: number }[]; expressions: string[]; people: PersonInfo[]; clips: { name: string; loop: boolean; duration: number; frames: number; speed?: number; rotations: View; hips: View }[] }
 
 const TYPES = { i16: Int16Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, f32: Float32Array } as const;
 const view = (bytes: ArrayBuffer, [at, n, type]: View) => new TYPES[type](bytes, at, n);
@@ -58,5 +58,6 @@ export class People {
     const p = new Float32Array(t.hips.length); for (let i = 0; i < p.length; i++) p[i] = hip[i % 3] + t.hips[i] * hip[1];
     return new AnimationClip(name, t.duration, [...t.rotations, new VectorKeyframeTrack('root.position', t.times as unknown as number[], p as unknown as number[])]);
   }
+  speed(name: string) { return this.info.clips.find(c => c.name === name)?.speed ?? 0; }
   duration(name: string) { return this.info.clips.find(c => c.name === name)?.duration ?? 0; }
 }
