@@ -79,8 +79,8 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Đêm nhạc, nhặt rác, phiên chợ | Chrome: máy tính 8/8, 7/7, 5/5; điện thoại 8/8, 7/7 (phiên chợ chưa thử ở khung điện thoại) |
 | Đạt thành tựu, lên cấp, đeo danh hiệu, người khác nhìn thấy, mũ thưởng | Chrome: máy tính 10/10; điện thoại 9/10, đã sửa bài thử, **chưa chạy lại** |
 | Mở quán, nhập hàng, đặt giá, thuê người, có khách, vào mua, đóng cửa | Chrome: máy tính 10/10; điện thoại dừng giữa chừng (5/6), đã sửa bài thử, **chưa chạy lại** |
-| Sự cố trên phố: thấy, gọi đúng số, cứu hộ tới, được cảm ơn; trang Khẩn cấp; báo giả bị nhắc | Chrome, điện thoại: 7/7 với cháy, giật túi, ngất xỉu. Cãi nhau chỉ mới thử ở máy chủ. Máy tính **chưa chạy** |
-| Trò chuyện với công an trực ban, mở trang Khẩn cấp từ câu trả lời | Chrome, điện thoại: 5/5. Máy tính **chưa chạy** |
+| Sự cố trên phố: thấy, gọi đúng số, cứu hộ tới, được cảm ơn; trang Khẩn cấp; báo giả bị nhắc | Chrome: điện thoại 7/7 với cháy, giật túi, ngất xỉu; máy tính 7/7 với cãi nhau |
+| Trò chuyện với công an trực ban, mở trang Khẩn cấp từ câu trả lời | Chrome: điện thoại 5/5, máy tính 5/5 |
 | Mua đồ, uống nước, giao một món hàng tận cửa, tắm, nấu ăn ở nhà | Chrome: máy tính 11/11, điện thoại 11/11 |
 | Xem giao thông, đề xuất đường mới, bỏ phiếu, công trường, đi bộ trên đường mới | Chrome: máy tính 8/8; điện thoại **chưa chạy lại** |
 | Xe chạy và dừng trước người chơi, hỏi chuyện cư dân, chỉ đường | lần gần nhất 8/9 trên Chrome (không có xe nào tới gần để thử việc dừng xe), **chưa chạy lại** |
