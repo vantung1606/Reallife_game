@@ -111,3 +111,5 @@
 .mobile .alarm small { color: #f1cfa9; }
 /* In a talk only the talk counts: news and the offer of a job come back afterwards. */
 .hud.mobile:has(.talk) :is(.news:not(.alarm), .job) { visibility: hidden; }
+/* News of the city: one small line, clear of the map on the right. */
+.hud.mobile .news.brief { flex-wrap: nowrap; gap: 0; width: auto; max-width: calc(100vw - 116px); padding: 0; border-radius: 999px; background: rgb(13 46 56 / .82); font-size: 11.5px; line-height: 1.25; } .mobile .news.brief button:is(.go, .shut):nth-of-type(n) { flex: 0 1 auto; min-height: 28px; padding: 0 9px; background: none; color: var(--paper); } .mobile .news.brief button.go:nth-of-type(n) { padding-right: 0; } .mobile .news.brief button.shut:nth-of-type(n) { flex: none; } .mobile .brief button::after { inset: -8px 0; } .mobile .brief .ic { width: 13px; height: 13px; color: var(--sun); }
