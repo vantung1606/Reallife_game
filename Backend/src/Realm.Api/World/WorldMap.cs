@@ -17,15 +17,20 @@ public sealed record Site(string Type, Building Plan, long Start, long End);
 public sealed record Road(string Name, double X0, double Z0, double X1, double Z1, double Width);
 /// <summary>Water in the shape of an ellipse with half axes Rx and Rz.</summary>
 public sealed record Lake(string Name, double X, double Z, double Rx, double Rz);
-public sealed record Ward(string Name, string District, Rect Bounds);
+/// <summary>Look: city, village, fields, new (building land) or works (industry). It decides how the ground between the houses is laid out.</summary>
+public sealed record Ward(string Name, string District, Rect Bounds, string Look = "city");
 /// <summary>Where taxis wait: the middle of the bay, beside the avenue along the ward.</summary>
 public sealed record TaxiStand(string Name, double X, double Z);
 
 /// <summary>The city as built. The server derives it from the cadastre, uses it for collision, and sends it to clients to draw.</summary>
 public sealed class WorldMap
 {
-    public const double MinX = -36, MinZ = -400, MaxX = 2396, MaxZ = 996, SpawnX = 60, SpawnZ = 103;
+    public const double MinX = -36, MinZ = -400, MaxX = 2396, MaxZ = 1580, SpawnX = 60, SpawnZ = 103;
     private const double Cell = 32;
+    /// <summary>Half of a bridge deck: beside the avenue, and beside a street. Wide enough for the pavements people walk on.</summary>
+    public const double AvenueDeck = 12.5, StreetDeck = 12;
+    private const double RiverZ = 1040, RiverHalf = 28, StreamX = 880, StreamHalf = 4, Bank = 0.5;
+    private static readonly string[] BridgeNames = ["Cầu Tây Nova", "Cầu Bến Thuyền", "Cầu Rồng Nova", "Cầu Cảng Khô", "Cầu Đông Nova"];
     public IReadOnlyList<Ward> Wards { get; }
     public IReadOnlyList<Road> Roads { get; }
     public IReadOnlyList<Lot> Lots => lots;
@@ -38,7 +43,7 @@ public sealed class WorldMap
     private readonly bool[] standing;
     private readonly Dictionary<Guid, int> indexes;
 
-    private sealed record WardRow { public Guid Id { get; init; } public string Name { get; init; } = ""; public string District { get; init; } = ""; public double X0 { get; init; } public double Z0 { get; init; } public double X1 { get; init; } public double Z1 { get; init; } }
+    private sealed record WardRow { public Guid Id { get; init; } public string Name { get; init; } = ""; public string District { get; init; } = ""; public string Look { get; init; } = "city"; public double X0 { get; init; } public double Z0 { get; init; } public double X1 { get; init; } public double Z1 { get; init; } }
     private sealed record StreetRow { public string Name { get; init; } = ""; public double X0 { get; init; } public double Z { get; init; } public double X1 { get; init; } public double Width { get; init; } }
     private sealed record LotRow
     {
@@ -52,7 +57,8 @@ public sealed class WorldMap
         standing = lots.Select(l => l.Building is not null && !l.Starter).ToArray(); indexes = lots.Select((l, i) => (l.ParcelId, i)).ToDictionary(p => p.ParcelId, p => p.i);
         for (var i = 0; i < lots.Count; i++) if (lots[i].Building is { } b) { Block(b.Footprint, i); foreach (var f in Fence(lots[i])) Block(f, i); }
         foreach (var lake in Lakes) foreach (var r in Shore(lake)) Block(r, -1);
-        TaxiStands = [.. Bays()]; Walls = [.. TaxiStands.SelectMany(Waiting)]; foreach (var r in Walls) Block(r, -1);
+        TaxiStands = [.. Bays()]; (Waters, Bridges) = Flow(); Stacks = [.. lots.Where(l => l.Kind == "yard").SelectMany(l => Yards.Fill(new(l.Bounds.X0, l.Bounds.Z0, l.Bounds.X1, l.Bounds.Z1), BuildingPlan.Seed(l.Code)))];
+        Walls = [.. TaxiStands.SelectMany(Waiting), .. Wet(), .. Stacks.Select(s => new Rect(s.Ground.X0, s.Ground.Z0, s.Ground.X1, s.Ground.Z1))]; foreach (var r in Walls) Block(r, -1);
     }
     private void Block(Rect r, int lot)
     {
@@ -96,6 +102,18 @@ public sealed class WorldMap
         Passage[] found = [.. from a in halves from b in halves let f = a.Grounds!.Footprint let g = b.Grounds!.Footprint where f.X0 == g.X0 && f.Z1 == g.Z0 select new Passage((f.X0 + f.X1) / 2, Row(a), Row(b))]; if (of is null) passages = found; return found;
     }
     public IReadOnlyList<TaxiStand> TaxiStands { get; }
+    /// <summary>The river first, then the stream that runs into it.</summary>
+    public IReadOnlyList<Waterway> Waters { get; }
+    public IReadOnlyList<Bridge> Bridges { get; }
+    public IReadOnlyList<Stack> Stacks { get; }
+    /// <summary>The river south of the old city and the stream through the rice fields, with a bridge wherever a road crosses.</summary>
+    private (Waterway[], Bridge[]) Flow()
+    {
+        double[] avenues = [.. Roads.Where(r => r.X0 == r.X1).Select(r => r.X0).Order()]; var streets = Roads.Where(r => r.Z0 == r.Z1 && r.Z0 > RiverZ && r.X0 < StreamX && r.X1 > StreamX).OrderBy(r => r.Z0).ToArray();
+        var river = Waterway.Between("Sông Nova", true, MinX - 4, MaxX + 4, RiverZ, RiverHalf, 10, avenues, 24); var stream = Waterway.Between("Suối Trong", false, RiverZ, MaxZ + 4, StreamX, StreamHalf, 13, [RiverZ + 30, .. streets.Select(r => r.Z0)], 18);
+        return ([river, stream], [.. avenues.Select((x, i) => new Bridge(i < BridgeNames.Length ? BridgeNames[i] : $"Cầu số {i + 1}", new(x - AvenueDeck, RiverZ - RiverHalf, x + AvenueDeck, RiverZ + RiverHalf), false, i == 2)), .. streets.Select(r => new Bridge($"Cầu {r.Name}", new(StreamX - StreamHalf, r.Z0 - StreetDeck, StreamX + StreamHalf, r.Z0 + StreetDeck), true, false))]);
+    }
+    private IEnumerable<Rect> Wet() => Waters.SelectMany((w, i) => w.Strips(i == 0 ? MinX - 4 : RiverZ + RiverHalf, (i == 0 ? MaxX : MaxZ) + 4, Bridges.Where(b => b.EastWest != w.EastWest).Select(b => w.EastWest ? (b.Deck.X0, b.Deck.X1) : (b.Deck.Z0, b.Deck.Z1)), Bank)).Select(p => new Rect(p.X0, p.Z0, p.X1, p.Z1));
     /// <summary>Things that stand in the way and are no building: the client blocks the same.</summary>
     public IReadOnlyList<Rect> Walls { get; }
     /// <summary>One stand for each ward, on the wide pavement of the avenue at its western side, as far from the crossings as the ward allows.</summary>
@@ -125,7 +143,7 @@ public sealed class WorldMap
     public static async Task<WorldMap> LoadAsync(NpgsqlDataSource source)
     {
         await using var db = await source.OpenConnectionAsync();
-        var wards = (await db.QueryAsync<WardRow>("SELECT w.id, w.name, d.name AS district, (w.bounds[1])[0] AS x0, (w.bounds[1])[1] AS z0, (w.bounds[0])[0] AS x1, (w.bounds[0])[1] AS z1 FROM wards w JOIN districts d ON d.id = w.district_id ORDER BY w.code")).ToList();
+        var wards = (await db.QueryAsync<WardRow>("SELECT w.id, w.name, d.name AS district, w.look, (w.bounds[1])[0] AS x0, (w.bounds[1])[1] AS z0, (w.bounds[0])[0] AS x1, (w.bounds[0])[1] AS z1 FROM wards w JOIN districts d ON d.id = w.district_id ORDER BY w.code")).ToList();
         var streets = await db.QueryAsync<StreetRow>("SELECT name, (centerline[0])[0] AS x0, (centerline[0])[1] AS z, (centerline[1])[0] AS x1, width_m::float8 AS width FROM streets ORDER BY code");
         var rows = await db.QueryAsync<LotRow>("""
             SELECT p.id, p.parcel_code, l.kind, l.place_name, l.house_number, s.name AS street, p.zoning_code, p.founded_as, sp.setting, coalesce(sp.is_resident, false) AS is_resident, s.ward_id, (s.centerline[0])[1] AS street_z,
@@ -141,7 +159,7 @@ public sealed class WorldMap
             var bounds = new Rect(r.X0, r.Z0, r.X1, r.Z1);
             return new Lot(r.Id, r.ParcelCode, r.Kind, r.PlaceName, r.HouseNumber, r.Street, r.ZoningCode, bounds, order[r.WardId], BuildingPlan.For(r.ParcelCode, r.Kind, r.FoundedAs, bounds, r.StreetZ < r.Z0), r.Setting, r.Setting is not null && !r.IsResident);
         }).ToList();
-        var map = new WorldMap(wards.Select(w => new Ward(w.Name, w.District, new(w.X0, w.Z0, w.X1, w.Z1))).ToList(), roads, lots); await City.Developments.ApplyAsync(db, map); return map;
+        var map = new WorldMap(wards.Select(w => new Ward(w.Name, w.District, new(w.X0, w.Z0, w.X1, w.Z1), w.Look)).ToList(), roads, lots); await City.Developments.ApplyAsync(db, map); return map;
     }
 
     /// <summary>Where the path from the street reaches a park: in the middle, or through the gap between the houses in front of it. The same rule as parkGate in streets.ts.</summary>
@@ -183,7 +201,7 @@ public static class BuildingPlan
         int Pick(int min, int max, int salt) => min + (int)((uint)(seed * 31 + salt * 7919) % (uint)(max - min + 1));
         var (style, floors, width, depth, setback) = kind switch
         {
-            "park" or "parking" => ("", 0, 0d, 0d, 0d),
+            "park" or "parking" or "farm" or "plot" or "yard" => ("", 0, 0d, 0d, 0d),
             "city_hall" or "court" => ("civic", 4, 0.82, 0.6, 9),
             "hospital" => ("hospital", 7, 0.84, 0.6, 9),
             "police" or "fire_station" or "land_registry" or "post_office" or "bus_station" => ("civic", 3, 0.8, 0.55, 8),

@@ -36,6 +36,7 @@ DATABASE_URL=${{Postgres.DATABASE_URL}}
 
 - Chỉ chạy **một** bản (`numReplicas: 1`): thành phố nằm trong bộ nhớ của server.
 - Chưa có `Realm__SmtpHost` thì thư đặt lại mật khẩu không được gửi.
+- Tab **Data** của Postgres trên Railway có thể hiện trống dù dữ liệu vẫn đủ: mọi bảng của game nằm trong schema `realm`, còn tab đó chỉ hiện schema mặc định `public`. Xem bằng DBeaver hoặc pgAdmin: Postgres → Settings → Networking → Public Access, lấy `DATABASE_PUBLIC_URL` trong Variables, mở Schemas → `realm`. Xem xong nên tắt Public Access. Không tạo bảng bằng tay trong tab Data.
 - Dữ liệu trên Railway tách hẳn dữ liệu ở máy phát triển. Bật sao lưu của Railway cho Postgres.
 
 ## Nạp kim cương bằng chuyển khoản

@@ -145,6 +145,11 @@ function industrial(s: Site) {
     b.face([[a, h, z], [c, h, z], [m, h + rise, z]], SURFACE.metal, color); b.face([[c, h, -z], [a, h, -z], [m, h + rise, -z]], SURFACE.metal, color); b.lathe(m, 0, [[0.5, h + rise - 0.2], [0.5, h + rise + 0.5], [0.8, h + rise + 0.7], [0.2, h + rise + 1.1]], 14, SURFACE.metal, rgb(0xcdd2d4));
     const f = new Frame(a, z, 1, 0), g = Math.min(2.4, span * 0.28); b.block(f, span / 2 - g - 0.2, span / 2 + g + 0.2, 0, 4.7, 0, 0.12, SURFACE.plain, accent); for (let k = 0; k < (s.near ? 22 : 1); k++) { const u = s.near ? 0.2 : 4.4; b.block(f, span / 2 - g, span / 2 + g, k * u, k * u + u - (s.near ? 0.03 : 0), 0.12, s.near ? 0.16 : 0.13, SURFACE.metal, rgb(0xd0d4d6), 'ft'); }
     if (s.near) for (const k of [0.12, 0.88]) { b.panel(f, span * k - 1, span * k + 1, h - 2.4, h - 1.3, 0.03, SURFACE.glass, pane(random)); b.block(f, span * k - 1.06, span * k + 1.06, h - 2.46, h - 2.4, 0, 0.08, SURFACE.plain, WHITE); } }
+  // What tells a works from a shed: a chimney, silos and pipes behind the halls of the larger ones.
+  if (w < 34) return; const back = -z - 2.6, kind = Math.floor(random() * 3), pipe = rgb(0xc8cdcf);
+  if (kind !== 1) { const cx = x * (random() < 0.5 ? -0.55 : 0.55), tall = 19 + random() * 7; b.lathe(cx, back, [[1.5, 0], [1.35, 2], [1.05, tall], [1.15, tall + 0.1], [1.15, tall + 0.5], [0.8, tall + 0.5]], 18, SURFACE.concrete, rgb(0xd9d3c8)); for (let k = 0; k < 3; k++) { const y = tall - 1 - k * 3, r = 1.07 + (tall - y) * 0.012; b.lathe(cx, back, [[r, y - 1.4], [r - 0.01, y]], 18, SURFACE.plain, rgb(0xb8392c)); } }
+  if (kind !== 0) for (let k = 0; k < 3; k++) { const cx = (k - 1) * 4.6 + x * 0.1, top = h + 1.5; b.lathe(cx, back, [[1.9, 0], [1.9, top], [1.2, top + 1.1], [0.35, top + 1.6], [0.35, top + 2]], 18, SURFACE.metal, pipe); for (let y = 1.6; y < top; y += 1.6) b.lathe(cx, back, [[1.94, y], [1.94, y + 0.1]], 18, SURFACE.metal, rgb(0x9ba3a6)); }
+  for (const y of [h - 1.8, h - 2.4]) b.tube([[-x * 0.85, y, -z - 0.5], [x * 0.85, y, -z - 0.5]], [0.16, 0.16], 8, SURFACE.metal, accent);
 }
 
 /** Fences, hedges and planting between the pavement and the building. z runs toward the street. */

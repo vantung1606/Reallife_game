@@ -1,7 +1,10 @@
 import { Builder } from './builder';
 import { SURFACE } from './material';
-import { rounded, slab, STONE, type Point } from './facade';
-import { MAIN_WIDTH, randomFrom, rgb, type Lake, type Lot, type Rect, type WorldMap } from './types';
+import { slab, STONE, type Point } from './facade';
+import { cropOf, field, paddy } from './fields';
+import { banks, bridge, containers, gantry, railing } from './river';
+import { band, cut, middle, outline } from './water';
+import { MAIN_WIDTH, randomFrom, rgb, type Lake, type Lot, type Rect, type Ward, type WorldMap } from './types';
 
 export const KERB = 0.15;
 const PAINT = rgb(0xe8e6de), YELLOW = rgb(0xdcae3c);
@@ -21,7 +24,7 @@ export class Lawns {
 
 /** Streets are the gaps between raised blocks; both are derived from the server's road list. */
 export class StreetPlan {
-  readonly blocks: Rect[] = []; readonly lawns = new Lawns();
+  readonly blocks: Rect[] = []; readonly lawns = new Lawns(); /** Where green and ripe rice stands. */ readonly rice = { green: new Lawns(), ripe: new Lawns() };
   readonly northSouth: { x: number; half: number }[];
   constructor(readonly map: WorldMap) {
     this.northSouth = map.roads.filter(r => r.x0 === r.x1).map(r => ({ x: r.x0, half: r.width / 2 })).sort((a, b) => a.x - b.x);
@@ -32,6 +35,10 @@ export class StreetPlan {
       this.blocks.push({ x0, x1, z0: z, z1: map.limits.z1 });
     }
   }
+  /** The ward a block belongs to, which decides how its ground looks. The strip between the old city and the river belongs to the city. */
+  wardOf(k: Rect): Ward | undefined { const x = (k.x0 + k.x1) / 2, z = Math.max(k.z0, Math.min(k.z1, (k.z0 + k.z1) / 2)), over = this.map.wards.filter(w => x > w.bounds.x0 && x < w.bounds.x1); return over.find(w => z > w.bounds.z0 && z < w.bounds.z1) ?? over.sort((a, b) => Math.abs((a.bounds.z0 + a.bounds.z1) / 2 - z) - Math.abs((b.bounds.z0 + b.bounds.z1) / 2 - z))[0]; }
+  /** Whether a place lies among houses with gardens and fields rather than pavements. */
+  rural(x: number, z: number) { return this.map.wards.some(w => (w.look === 'village' || w.look === 'fields') && x > w.bounds.x0 - 11 && x < w.bounds.x1 + 11 && z > w.bounds.z0 - 20 && z < w.bounds.z1 + 20); }
   /** Height of the ground a foot stands on. */
   height(x: number, z: number) { return this.blocks.some(b => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) ? KERB : 0; }
 
@@ -40,32 +47,54 @@ export class StreetPlan {
     const { map } = this, { z0: north, z1: south } = map.limits, out: Builder[] = [];
     for (let c = 0; c + 1 < this.northSouth.length; c++) {
       const b = new Builder(), left = this.northSouth[c], right = this.northSouth[c + 1], x0 = left.x + left.half, x1 = right.x - right.half, last = c + 2 === this.northSouth.length, middle = (x0 + x1) / 2;
-      const road = (r: Rect) => { for (let x = r.x0; x < r.x1; x += 80) for (let z = r.z0; z < r.z1; z += 80) flat(b, { x0: x, x1: Math.min(r.x1, x + 80), z0: z, z1: Math.min(r.z1, z + 80) }, 0, SURFACE.asphalt, rgb(0xd8d8d8)); };
+      const road = (r: Rect, village = false) => { for (let x = r.x0; x < r.x1; x += 80) for (let z = r.z0; z < r.z1; z += 80) flat(b, { x0: x, x1: Math.min(r.x1, x + 80), z0: z, z1: Math.min(r.z1, z + 80) }, 0, village ? SURFACE.concrete : SURFACE.asphalt, village ? rgb(0xd6cfbf) : rgb(0xd8d8d8)); };
       road({ x0: left.x - left.half, x1: x0, z0: north, z1: south }); if (last) road({ x0: x1, x1: right.x + right.half, z0: north, z1: south });
       const across = map.roads.filter(r => r.z0 === r.z1 && r.x0 < middle && r.x1 > middle);
       for (const r of across) {
-        const h = r.width / 2; road({ x0, x1, z0: r.z0 - h, z1: r.z0 + h });
-        if (r.width < MAIN_WIDTH) continue;   // lanes have no markings
+        const h = r.width / 2, country = this.rural((x0 + x1) / 2, r.z0); road({ x0, x1, z0: r.z0 - h, z1: r.z0 + h }, country);
+        if (r.width < MAIN_WIDTH || country) continue;   // lanes and village roads have no markings
         const lanes = r.width > 20 ? [-h / 2, h / 2] : []; for (const k of lanes) dashes(b, x0 + 14, x1 - 14, r.z0 + k, true); for (const k of [-0.12, 0.12]) line(b, x0 + 9, x1 - 9, r.z0 + k - 0.05, r.z0 + k + 0.05, YELLOW);
         for (const s of [-1, 1]) { const edge = r.z0 + s * h; line(b, x0 + 4, x1 - 4, Math.min(edge, edge - s * 0.42), Math.max(edge, edge - s * 0.42), rgb(0x8f8e8a), SURFACE.concrete, 0.012); for (let x = x0 + 18; x < x1 - 10; x += 32) grate(b, x, edge - s * 0.22); } for (let x = x0 + 27, k = 0; x < x1 - 12; x += 46, k++) cover(b, x, r.z0 + (k % 2 ? 1 : -1) * h * 0.42);
         for (const [e, s] of [[x0, 1], [x1, -1]]) { for (let z = r.z0 - h + 0.7; z < r.z0 + h - 0.6; z += 1.1) line(b, Math.min(e + s * 2, e + s * 5.5), Math.max(e + s * 2, e + s * 5.5), z, z + 0.55, PAINT); line(b, Math.min(e + s * 7, e + s * 7.4), Math.max(e + s * 7, e + s * 7.4), s > 0 ? r.z0 - h + 0.3 : r.z0 + 0.4, s > 0 ? r.z0 - 0.4 : r.z0 + h - 0.3, PAINT); }
       }
       for (const n of last ? [left, right] : [left]) { let z = north + 6; for (const r of [...new Set(across.filter(a => a.width >= MAIN_WIDTH).map(a => a.z0))].sort((a, q) => a - q)) { dashes(b, z, r - 22, n.x, false); for (const s of [-1, 1]) for (let x = n.x - n.half + 0.7; x < n.x + n.half - 0.6; x += 1.1) line(b, x, x + 0.55, r + s * 14.5 - 1.7, r + s * 14.5 + 1.7, PAINT); z = r + 22; } dashes(b, z, south - 6, n.x, false); }
       const half = (edge: number) => across.reduce((best, r) => Math.abs(Math.abs(r.z0 - edge) - r.width / 2) < 0.01 ? r.width / 2 : best, 8);
-      for (const k of this.blocks.filter(q => q.x0 === x0)) {
-        const plan = rounded(k.x0, k.z0, k.x1, k.z1, 4, 6), inner = rounded(k.x0 + 0.3, k.z0 + 0.3, k.x1 - 0.3, k.z1 - 0.3, 3.7, 6);
-        for (let i = 0; i < plan.length; i++) { const j = (i + 1) % plan.length, a = plan[i], q = plan[j], ai = inner[i], qi = inner[j], at = (p: Point, y: number) => [p[0], y, p[1]] as const; b.face([at(a, 0), at(q, 0), at(q, KERB), at(a, KERB)], SURFACE.concrete, STONE); b.face([at(a, KERB), at(q, KERB), at(qi, KERB), at(ai, KERB)], SURFACE.concrete, STONE); }
-        slab(b, inner, KERB, SURFACE.sidewalk, rgb(0xf0f0f0));
-        const paved = (h: number) => (h * 2 < MAIN_WIDTH ? 7 : 16) - h, top = k.z0 <= north ? 4 : paved(half(k.z0)), low = k.z1 >= south ? 4 : paved(half(k.z1)); const green = { x0: k.x0 + 11.5, x1: k.x1 - 11.5, z0: k.z0 + top, z1: k.z1 - low }; flat(b, green, KERB + 0.025, SURFACE.grass, rgb(0xeef5e2)); this.lawns.grow(green, KERB + 0.025);
-      }
+      for (const k of this.blocks.filter(q => q.x0 === x0)) this.block(b, k, half);
+      this.crossings(b, x0, x1, last);
       const wards = map.wards.map((w, i) => ({ ...w, i })).filter(w => w.bounds.x0 >= x0 && w.bounds.x1 <= x1);
       for (const w of wards) {
         const lots = map.lots.filter(l => l.ward === w.i);
-        for (const l of lots) { const surface = l.kind === 'park' ? SURFACE.grass : l.kind === 'parking' ? SURFACE.asphalt : l.zone === 'I1' ? SURFACE.concrete : ['house', 'cottage'].includes(l.building?.style ?? 'house') ? SURFACE.grass : SURFACE.plaza; flat(b, l.bounds, KERB + 0.05, surface, surface === SURFACE.grass ? rgb(0xe6f0d8) : rgb(0xf4f4f4)); if (surface === SURFACE.grass) this.lawns.grow(l.bounds, KERB + 0.05); else this.lawns.cover(l.bounds); if (l.building) this.lawns.cover(l.building.footprint); if (l.kind === 'park') { const way = parkGate(map, l), path = { x0: way.x - 0.95, x1: way.x + 0.95, z0: way.z0, z1: way.z1 + 1 }; flat(b, path, KERB + 0.07, SURFACE.sidewalk, rgb(0xf5efe4)); this.lawns.cover(path); const lake = map.lakes.find(w => w.x > l.bounds.x0 && w.x < l.bounds.x1 && w.z > l.bounds.z0 && w.z < l.bounds.z1); if (lake) { water(b, lake); this.lawns.pond(lake); } else { paths(b, l.bounds); const r = l.bounds, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, R = Math.min(r.x1 - r.x0, r.z1 - r.z0) * 0.2; this.lawns.cover({ ...r, z0: cz - 1.35, z1: cz + 1.35 }); this.lawns.cover({ ...r, x0: cx - 1.35, x1: cx + 1.35 }); this.lawns.pond({ name: '', x: cx, z: cz, rx: R - 5, rz: R - 5 }); } } if (l.starter) stakes(b, l.bounds); if (l.building?.style === 'house') this.lawns.cover(drive(b, l.bounds, l.building.footprint, l.building.facing)); }
+        for (const l of lots) { if (l.kind === 'farm') { field(b, l, KERB); this.lawns.cover(l.bounds); const crop = cropOf(l); if (crop === 'green' || crop === 'ripe') this.rice[crop].grow(paddy(l.bounds), KERB); continue; } const surface = l.kind === 'park' || (l.kind === 'plot' && l.zone !== 'I1') ? SURFACE.grass : l.kind === 'yard' ? SURFACE.concrete : l.kind === 'parking' ? SURFACE.asphalt : l.zone === 'I1' ? SURFACE.concrete : ['house', 'cottage'].includes(l.building?.style ?? 'house') ? SURFACE.grass : SURFACE.plaza; flat(b, l.bounds, KERB + 0.05, surface, surface === SURFACE.grass ? rgb(0xe6f0d8) : surface === SURFACE.concrete ? rgb(0xb4b1a8) : rgb(0xf4f4f4)); if (surface === SURFACE.grass) this.lawns.grow(l.bounds, KERB + 0.05); else this.lawns.cover(l.bounds); if (l.building) this.lawns.cover(l.building.footprint); if (l.kind === 'park') { const way = parkGate(map, l), path = { x0: way.x - 0.95, x1: way.x + 0.95, z0: way.z0, z1: way.z1 + 1 }; flat(b, path, KERB + 0.07, SURFACE.sidewalk, rgb(0xf5efe4)); this.lawns.cover(path); const lake = map.lakes.find(w => w.x > l.bounds.x0 && w.x < l.bounds.x1 && w.z > l.bounds.z0 && w.z < l.bounds.z1); if (lake) { water(b, lake); this.lawns.pond(lake); } else { paths(b, l.bounds); const r = l.bounds, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, R = Math.min(r.x1 - r.x0, r.z1 - r.z0) * 0.2; this.lawns.cover({ ...r, z0: cz - 1.35, z1: cz + 1.35 }); this.lawns.cover({ ...r, x0: cx - 1.35, x1: cx + 1.35 }); this.lawns.pond({ name: '', x: cx, z: cz, rx: R - 5, rz: R - 5 }); } } if (l.starter) stakes(b, l.bounds); if (l.building?.style === 'house') this.lawns.cover(drive(b, l.bounds, l.building.footprint, l.building.facing)); }
       }
       out.push(b);
     }
     return out;
+  }
+  /** One raised block: kerb and pavement along the streets, a quay or an earth bank at the water, grass inside. */
+  private block(b: Builder, k: Rect, half: (edge: number) => number) {
+    const { z0: north, z1: south } = this.map.limits, { whole, strips } = cut(k, this.map);
+    const paved = (h: number) => (h * 2 < MAIN_WIDTH ? 7 : 16) - h;
+    for (const { r, wet } of whole) {
+      const look = this.wardOf(r)?.look, country = look === 'village' || look === 'fields', walk = country ? SURFACE.ground : SURFACE.sidewalk, tone = country ? rgb(0xd9c7a6) : rgb(0xf0f0f0), wide = country ? 4.4 : 11.5;
+      const plan = outline(r, wet, 4, 6), inner = outline(r, wet, 4, 6, 0.3);
+      for (let i = 0; i < plan.length; i++) {
+        const j = (i + 1) % plan.length, a = plan[i], q = plan[j], ai = inner[i], qi = inner[j], at = (p: Point, y: number) => [p[0], y, p[1]] as const, flush = (n: 0 | 1, v: number) => Math.abs(a[n] - v) < 1e-6 && Math.abs(q[n] - v) < 1e-6;
+        if (wet.s && flush(1, r.z1) || wet.n && flush(1, r.z0) || wet.e && flush(0, r.x1) || wet.w && flush(0, r.x0)) continue; b.face([at(a, 0), at(q, 0), at(q, KERB), at(a, KERB)], SURFACE.concrete, STONE); b.face([at(a, KERB), at(q, KERB), at(qi, KERB), at(ai, KERB)], SURFACE.concrete, STONE);
+      }
+      slab(b, inner, KERB, walk, tone);
+      const quay = wet.s ? 7 : 0, top = wet.n ? 0 : r.z0 <= north ? 4 : country ? 4.4 : paved(half(r.z0)), low = wet.s ? quay : r.z1 >= south ? 4 : country ? 4.4 : paved(half(r.z1)), green = { x0: r.x0 + (wet.w ? 0 : wide), x1: r.x1 - (wet.e ? 0 : wide), z0: r.z0 + top, z1: r.z1 - low };
+      flat(b, green, KERB + 0.025, SURFACE.grass, rgb(0xeef5e2)); this.lawns.grow(green, KERB + 0.025);
+    }
+    for (const { quad, north: city } of strips) b.face(quad.map(p => [p[0], KERB, p[1]] as const), city ? SURFACE.sidewalk : SURFACE.grass, city ? rgb(0xf5efe4) : rgb(0xe6f0d8));
+  }
+  /** Banks, bridges and railings of the running water in one column of the city. */
+  private crossings(b: Builder, x0: number, x1: number, last: boolean) {
+    const [river, stream] = this.map.waters ?? [], { bridges = [], limits } = this.map; if (!river) return;
+    const mouth: [number, number][] = stream ? [[middle(stream, band(river)[1]) - stream.half, middle(stream, band(river)[1]) + stream.half]] : []; banks(b, river, x0, x1, -1, KERB, mouth);
+    const at: number[] = []; for (let x = x0 + 4.7; x < x1 - 4; x += 10) at.push(x); at.push(x1 - 4.7); for (let k = 1; k < at.length; k++) railing(b, [at[k - 1], middle(river, at[k - 1]) - river.half - 0.35], [at[k], middle(river, at[k]) - river.half - 0.35], KERB, rgb(0x8f989c));
+    if (stream && band(stream)[0] > x0 && band(stream)[1] < x1) banks(b, stream, band(river)[1] - 20, limits.z1, 0, KERB);
+    for (const g of bridges) { const m = (g.deck.x0 + g.deck.x1) / 2; if (g.eastWest ? m > x0 && m < x1 : Math.abs(m - (x0 - 8)) < 0.1 || (last && Math.abs(m - (x1 + 8)) < 0.1)) bridge(b, g, g.eastWest ? 7 : 8); }
+    for (const l of this.map.lots) if (l.kind === 'yard' && l.bounds.x0 >= x0 && l.bounds.x1 <= x1) { containers(b, (this.map.stacks ?? []).filter(s => s.ground.x0 >= l.bounds.x0 && s.ground.x1 <= l.bounds.x1 && s.ground.z0 >= l.bounds.z0 && s.ground.z1 <= l.bounds.z1), KERB + 0.05); gantry(b, l.bounds, KERB + 0.05); }
   }
 }
 /** Where the path from the street reaches a park: in the middle, or through the gap between the houses in front of it. The same rule as WorldMap.ParkGate on the server. */

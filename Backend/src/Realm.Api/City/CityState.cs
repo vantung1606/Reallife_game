@@ -10,6 +10,8 @@ public sealed class CityState(NpgsqlDataSource source, WorldMap map, IConfigurat
 {
     /// <summary>Seconds of real time in one city day.</summary>
     public double DaySeconds => settings.GetValue<double?>("Realm:CityDaySeconds") ?? 1440 / CityClock.Rate;
+    /// <summary>Networks laid in advance where the city means to build.</summary>
+    private const int LaidAhead = 10;
     private const double Slack = 1.12, LaneReach = 120, LaneWorth = 1.06;
     private Guid[] ids = []; private int[] population = []; private Dictionary<string, int>[] levels = [];
     private Dictionary<string, int> value = [];
@@ -30,7 +32,7 @@ public sealed class CityState(NpgsqlDataSource source, WorldMap map, IConfigurat
             var stock = Stock(w); var start = (int)(stock.Housing * 0.84); population[w] = await db.ExecuteScalarAsync<int>("INSERT INTO ward_states(ward_id, population) VALUES (@id, @start) ON CONFLICT (ward_id) DO NOTHING; SELECT population FROM ward_states WHERE ward_id = @id", new { id = ids[w], start });
             for (var k = 0; k < WardModel.Services.Length; k++)
             {
-                var needed = (int)Math.Ceiling(WardModel.Users(start, stock.Jobs) * Slack / WardModel.UsersPerLevel); var level = Math.Clamp((w * 5 + k * 3) % 11 == 0 ? needed - 1 : needed, 1, WardModel.MaxLevel);
+                var needed = (int)Math.Ceiling(WardModel.Users(start, stock.Jobs) * Slack / WardModel.UsersPerLevel); var level = Math.Clamp((w * 5 + k * 3) % 11 == 0 ? needed - 1 : needed, map.Wards[w].Look is "new" or "works" ? LaidAhead : 1, WardModel.MaxLevel);
                 levels[w][WardModel.Services[k]] = await db.ExecuteScalarAsync<int>("INSERT INTO ward_services(ward_id, service, level) VALUES (@id, @service, @level) ON CONFLICT (ward_id, service) DO NOTHING; SELECT level::int FROM ward_services WHERE ward_id = @id AND service = @service", new { id = ids[w], service = WardModel.Services[k], level });
             }
         }

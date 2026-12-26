@@ -14,6 +14,8 @@ export interface Place { x: number; z: number; label: string }
 export interface Talk { id: number; name: string; text: string; goto: Place | null; topics: { id: string; label: string }[] }
 /** A player's car. riders are actor numbers or 0; flags: 1 locked, 2 the receiver's own. */
 export type OwnedState = [id: number, model: number, color: number, x: number, z: number, yaw: number, lamps: number, driver: number, passenger: number, flags: number];
+/** Work began or ended somewhere in the city; x and z lie in front of the plot. */
+export interface CityNews { text: string; label: string; x: number; z: number }
 /** A plot with a business of a player. */
 export type ShopState = [lot: number, name: string, style: 'cafe' | 'shop'];
 /** Experience of the whole life in the city; from and next are where this level begins and ends. */
@@ -23,7 +25,7 @@ export type ActorState = [id: number, x: number, z: number, yaw: number, motion:
 export type ServerMessage =
   | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; needs: number[]; tired: number; vehicles: [number, number][]; homes: HomeState[]; shops: ShopState[]; weather: WeatherKind; festival: FestivalState; now: number; lots: LotState[] }
   | ({ t: 'festival' } & FestivalState) | { t: 'litter'; id: number; left: number; name: string } | { t: 'cleaned'; people: number }
-  | { t: 'weather'; kind: WeatherKind } | { t: 'shops'; list: ShopState[] } | { t: 'business' } | { t: 'lots'; now: number; lots: LotState[] } | { t: 'city' }
+  | { t: 'weather'; kind: WeatherKind } | { t: 'shops'; list: ShopState[] } | { t: 'business' } | { t: 'lots'; now: number; lots: LotState[] } | { t: 'city'; news?: CityNews }
   | ({ t: 'quest' } & Quest) | { t: 'step'; amount: number } | { t: 'reward'; amount: number; title: string } | ({ t: 'level' } & LevelInfo) | ({ t: 'feat' } & Achieved) | { t: 'title'; id: number; title: string | null }
   | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number } | { t: 'jump'; id: number }
   | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; /** The same visit goes on: the owner changed the house. */ again?: boolean; lights?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }

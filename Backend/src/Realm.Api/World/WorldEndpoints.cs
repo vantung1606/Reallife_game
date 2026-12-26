@@ -43,7 +43,7 @@ public static class WorldEndpoints
         }).AllowAnonymous();
         static byte[] Pack(WorldMap map)
         {
-            var data = new Envelope(true, new { map.Wards, map.Roads, lots = map.Founded, map.Lakes, map.TaxiStands, map.Walls, limits = new { x0 = WorldMap.MinX, z0 = WorldMap.MinZ, x1 = WorldMap.MaxX, z1 = WorldMap.MaxZ }, spawn = new { x = WorldMap.SpawnX, z = WorldMap.SpawnZ } }, null);
+            var data = new Envelope(true, new { map.Wards, map.Roads, lots = map.Founded, map.Lakes, map.TaxiStands, map.Walls, map.Waters, map.Bridges, map.Stacks, limits = new { x0 = WorldMap.MinX, z0 = WorldMap.MinZ, x1 = WorldMap.MaxX, z1 = WorldMap.MaxZ }, spawn = new { x = WorldMap.SpawnX, z = WorldMap.SpawnZ } }, null);
             using var bytes = new MemoryStream(); using (var gzip = new GZipStream(bytes, CompressionLevel.SmallestSize, true)) JsonSerializer.Serialize(gzip, data, JsonSerializerOptions.Web); return bytes.ToArray();
         }
         api.MapGet("/addresses/search", async (string? q, string? owner, int? page, int? limit, NpgsqlDataSource source, HttpContext http) =>

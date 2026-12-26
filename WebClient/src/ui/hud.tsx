@@ -20,7 +20,7 @@ import { dressControls } from './mobile/handling';
 import { useLandscape, useMobile } from './mobile/layout';
 import { Stick } from './mobile/stick';
 import { useNotices } from './notices';
-import { FestivalNews } from './events';
+import { BuildingNews, FestivalNews } from './events';
 import { FeatNews, LevelBadge } from './growth';
 import { EMOTES } from './labels';
 import { Minimap, type Target } from './map';
@@ -74,7 +74,7 @@ export function Hud({ game, api, me, items, arrived, onItems, onLeave }: { /** T
     {!mobile && <div class="top"><button class="cash" title="Tiền mặt" onClick={() => setApp(app === 'bank' ? null : 'bank')} aria-expanded={app === 'bank'}>{wallet ? money(wallet.balance) : '…'}</button><button onClick={() => phone('home')} aria-expanded={!!app}>Menu {contacts.waiting > 0 && <b class="badge">{contacts.waiting}</b>}<kbd>P</kbd></button><button onClick={() => setApp(app === 'map' ? null : 'map')} aria-expanded={app === 'map'}>Bản đồ <kbd>M</kbd></button><button class="plan" onClick={() => openCity()}>Quy hoạch <kbd>N</kbd></button><button onClick={() => setWardrobe(!wardrobe)} aria-expanded={wardrobe}>Tủ đồ <kbd>O</kbd></button></div>}
     <Minimap onOpen={mobile ? () => openPanel('map') : undefined} game={game} target={target} online={online} homes={homes} onClear={() => guide(null)} />
     {state !== 'online' && <div class="banner" role="status">{state === 'replaced' ? <>Nhân vật vừa vào từ một cửa sổ khác. <button onClick={() => location.reload()}>Vào lại tại đây</button></> : 'Đang kết nối thành phố…'}</div>}
-    <FestivalNews game={game} guided={target?.label} onGuide={guide} />
+    <FestivalNews game={game} guided={target?.label} onGuide={guide} />{!app && <BuildingNews game={game} onGuide={guide} />}
     <News reading={app === 'messages' && person?.chat ? person.key : undefined} game={game} onOpen={meet} onGuide={guide} />
     {deeds && (mobile ? <Drawer title={person!.name} kind="holds" onClose={() => setPerson(null)} onCover={cover}>{deeds}</Drawer> : deeds)}
     {app && <Phone favourites={favourites} onArrange={mobile ? () => { setApp(null); setArranging(true); } : undefined} notices={notices} touch={mobile ? shell : undefined} onCover={cover} contacts={contacts} person={person} onPerson={setPerson} game={game} api={api} me={me} app={app} clock={clock} wallet={wallet} quest={quest} home={home} target={target} onApp={setApp} onClose={() => setApp(null)} onGuide={guide} onParcel={setParcel} onChange={refresh} onBuild={openBuild} onCity={() => openCity()} onWardrobe={() => { setApp(null); setWardrobe(true); }} onLeave={onLeave} />}

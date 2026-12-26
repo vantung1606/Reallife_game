@@ -45,7 +45,7 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
 
     public Plot PlotOf(Lot lot) { var b = lot.Bounds; var (facing, width) = map.Street(lot); return new(new(b.X0, b.Z0, b.X1, b.Z1), facing, width); }
     /// <summary>Plots with a public place, a player's first home or a lake view for everybody are not building land.</summary>
-    public static bool Protected(Lot lot) => lot.Name is not null || lot.Kind is "park" or "parking" or "home" or "lane" || lot.Starter;
+    public static bool Protected(Lot lot) => lot.Name is not null || lot.Kind is "park" or "parking" or "home" or "lane" or "farm" or "yard" || lot.Starter;
 
     public static string Explain(string problem, ZoneRule zone) => problem switch
     {
@@ -92,6 +92,13 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
         await ChangeAsync(parcelId, lot => With(lot, map, row)); open[row.Id] = row;
     }
 
+    /// <summary>Writes to the news of the city and tells everybody who is there now, with the way to the place.</summary>
+    public async Task TellAsync(NpgsqlConnection db, Lot lot, string body)
+    {
+        await db.ExecuteAsync("INSERT INTO city_news(body, parcel_id) VALUES (@body, @ParcelId)", new { body, lot.ParcelId }); var b = lot.Bounds; var (facing, _) = map.Street(lot);
+        world.Tell(new { t = "city", news = new { text = body, label = $"{lot.Number} {lot.Street}", x = Math.Round((b.X0 + b.X1) / 2, 1), z = facing > 0 ? b.Z1 + 3 : b.Z0 - 3 } });
+    }
+
     /// <summary>Finishes what is due. A building that could not be finished now is tried again at the next call.</summary>
     public async Task FinishDueAsync()
     {
@@ -101,7 +108,7 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
                 await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync();
                 await db.ExecuteAsync("UPDATE developments SET replaced_at = now() WHERE parcel_id = @ParcelId AND finished_at IS NOT NULL AND replaced_at IS NULL", due);
                 await db.ExecuteAsync("UPDATE developments SET finished_at = now() WHERE id = @Id AND finished_at IS NULL", due); await tx.CommitAsync();
-                await ChangeAsync(due.ParcelId, lot => With(lot, map, due with { FinishedAt = DateTime.UtcNow })); open.TryRemove(due.Id, out _); logger.LogInformation("Building {Type} on {Parcel} is finished", due.TypeCode, due.ParcelId);
+                await ChangeAsync(due.ParcelId, lot => With(lot, map, due with { FinishedAt = DateTime.UtcNow })); open.TryRemove(due.Id, out _); var done = map.Lots[map.IndexOf(due.ParcelId)]; if (due.TypeCode != BuildingType.Lane.Code) await TellAsync(db, done, $"Khánh thành {BuildingType.Of(due.TypeCode)!.Name.ToLowerInvariant()}{(due.Floors > 0 ? $" {due.Floors} tầng" : "")} tại {done.Number} {done.Street}."); logger.LogInformation("Building {Type} on {Parcel} is finished", due.TypeCode, due.ParcelId);
             }
             catch (Exception e) when (e is not OperationCanceledException) { logger.LogError(e, "Building on {Parcel} could not be finished", due.ParcelId); }
     }

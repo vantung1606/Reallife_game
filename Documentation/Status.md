@@ -8,7 +8,9 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 |---|---|---|
 | Tài khoản, phiên, khôi phục mật khẩu | có | có; chưa có đổi mật khẩu trong game |
 | Tạo nhân vật: 42 người mẫu quét từ người thật (Microsoft Rocketbox), 39 gương mặt, 29 bộ trang phục ban đầu, chỉnh chiều cao, vóc dáng, màu da và màu tóc | có | có; người chơi tạo nhân vật trước bản này giữ tên, tiền và nhà, được gán gương mặt gần nhất. Sửa ngoại hình sau khi tạo chưa có giao diện |
-| Thành phố: 1.024 lô đất; khu Bắc Nova dành cho người mới có 691 lô nhỏ, trong đó 460 lô trống để cấp | có | có; vào được một phòng ở tầng trệt của mỗi công trình. Tầng trên chỉ có ở nhà của người chơi |
+| Thành phố: 1.214 lô đất; khu Bắc Nova dành cho người mới có 691 lô nhỏ, trong đó 460 lô trống để cấp | có | có; vào được một phòng ở tầng trệt của mỗi công trình. Tầng trên chỉ có ở nhà của người chơi |
+| Sông Nova, Suối Trong, 7 cây cầu (có Cầu Rồng) | có; nước chặn người và xe, chỉ qua được trên cầu | có; bờ kè phía thành phố, bờ đất phía nam, mặt nước gợn theo gió. Chưa có thuyền, chưa bơi hay câu cá được |
+| Khu Nam Sông: làng 57 nhà, chợ, quán nước, trường; 50 thửa ruộng; khu đô thị mới còn đất trống; khu công nghiệp có nhà máy, cảng và bãi container | có; cư dân ở và làm việc tại đây, trạm taxi ở cả bốn phường | có; lúa xanh, lúa chín, ruộng nước. Ruộng chỉ để ngắm, chưa trồng hay gặt được. Nhà trong làng dùng chung kiểu với khu người mới |
 | Cấp đất và nhà khởi đầu: một lô ngẫu nhiên trong 5 kiểu khu, nhà 4 phòng, 14 món đồ, 2.000 RC, tài khoản ngân hàng | có; mỗi tài khoản một lần, không bán được | có; vào nhà, ngồi, ngủ, bật tắt đèn, mở tủ quần áo |
 | Xây và sửa nhà mình: 5 cấp nhà (thêm gian sau, tầng hai, mái bằng, biệt thự ba tầng), tường, cửa đi, 21 loại đồ, màu sơn, mái, cửa, hàng rào, sàn | có; tính giá, kiểm tra lối đi, va chạm và quyền sở hữu, trả tiền qua sổ cái; nâng cấp mất 8–36 phút thật | có; bản vẽ kéo thả bằng chuột hoặc ngón tay, hoàn tác, xem trước, xem từ trên và ngang, bản nháp được giữ lại; thợ dựng giàn giáo ngoài nhà. Chưa sửa được cửa sổ và cây trong vườn; chưa thấy công nhân đứng làm |
 | Ngân hàng: gửi, rút, chuyển khoản, lịch sử, thu chi 7 ngày | có | có |
@@ -41,7 +43,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Xây trên đất của mình: 10 loại công trình, đặt, kéo, xoay, chọn kích thước và số tầng | có; kiểm tra ranh giới, mặt đường, mật độ, đường đủ rộng, hạ tầng còn chỗ; tiền qua sổ cái; mất 4–75 phút thật | có; xem trước đúng mẫu nhà sẽ mọc lên, thấy công trường qua ba giai đoạn (hố móng, khung và cần cẩu tháp, hoàn thiện), xong thì nhà thật thay chỗ. Hoàn tác, làm lại, bản vẽ dở được giữ trên máy. Chưa có công nhân đi lại ở công trường |
 | Cho thuê công trình | có; tiền thuê theo giá trị, chất lượng khu và số người ở, giữ tối đa 10 ngày trong game | có; thu tiền ở bảng lô đất |
 | Đề xuất và bỏ phiếu: đổi loại khu, xây công viên, trường, bệnh viện, nâng cấp 6 mạng hạ tầng | có; 20 cư dân được hỏi ý kiến theo nhu cầu thật của phường, người chơi mỗi tài khoản một phiếu, chi từ ngân sách thành phố; bốn bậc quyền | có |
-| Thành phố tự phát triển | có; mỗi ngày tính lại dân số, việc làm, thuế, giá đất; chỉ xây thêm nhà khi nhà gần kín, thêm chỗ làm khi thiếu việc, và không vượt sức hạ tầng. Không có người chơi thì đứng yên | có; bảng Thành phố với biểu đồ 30 ngày và tin tức |
+| Thành phố tự phát triển | có; khi có người chơi, thành phố luôn giữ 4 công trường của mình trên đất trống (mỗi 20 giây xét một lần, mỗi công trình 4–75 phút thật), hết đất trống thì thay nhà cũ nhỏ. Mỗi ngày tính lại dân số, việc làm, thuế, giá đất. Lô hẹp dưới 26 m để dành cho người chơi. Không có người chơi thì không khởi công thêm | có; tin khởi công và khánh thành hiện trên màn hình kèm nút chỉ đường, nút "Công trường" trên bản đồ, bảng Thành phố với biểu đồ 30 ngày và tin tức |
 | Mở đường mới nối hai phố, qua hai lô đất công tựa lưng nhau | có; đề xuất và bỏ phiếu, tháo nhà cũ, người đi bộ dùng đường mới ngay | có; xem trước, công trường, mặt đường, cọc và ghế đá. Đường chỉ cho người đi bộ. Chưa vẽ đường tự do, chưa xóa, mở rộng, đổi một chiều |
 | Bảng giao thông | có; đo tốc độ thật của từng đoạn phố | có; tô màu đoạn kẹt và liệt kê năm đoạn chậm nhất |
 | Kinh doanh: mở quán hoặc cửa hàng ở nhà phố của mình hay mặt bằng thuê của thành phố, tối đa 2 nơi mỗi người | có; giấy phép 150 RC, nhập hàng bằng 55% giá thường, tự đặt giá, tối đa 4 nhân viên. Mỗi giờ trong game cư dân ghé mua theo dân số, chất lượng khu, giờ, số đối thủ, số món và giá. Thiếu tiền lương thì nhân viên nghỉ, thiếu tiền thuê thì mất chỗ. Mọi khoản qua sổ cái | có; kho, giá, sổ sách 7 ngày, biển tên trước cửa. Người chơi khác vào mua trực tiếp theo giá của chủ. Cư dân mua hàng được tính bằng số, chưa thấy họ xếp hàng mua; người đứng quầy là cư dân có sẵn. Ca làm trong quán vẫn do thành phố trả lương, chưa tuyển người chơi khác |
@@ -54,9 +56,9 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 
 | Bài | Kết quả |
 |---|---|
-| Unit test server | 110/110 |
-| Integration test, PostgreSQL chạy trực tiếp trên Windows | 103/103 |
-| Test client (hình khối nhà, nội thất, xe và cây, chỗ có cỏ, đèn giao thông, va chạm, dự đoán khi đi và khi lái, ánh sáng trong ngày, luật đất, công trường, đường mới, tìm đường, tự đi, điều khiển cảm ứng, tải lại tệp, nhịp hình, khôi phục) | 92/92 |
+| Unit test server | 118/118 |
+| Integration test, PostgreSQL chạy trực tiếp trên Windows | 113 bài: lần chạy đủ đạt 112, bài nhà riêng đạt sau khi sửa cách chọn nhà. Bài nhặt rác **chập chờn** (đạt 1 trong 2 lần chạy gần nhất), chưa rõ nguyên nhân |
+| Test client (hình khối nhà, nội thất, xe và cây, chỗ có cỏ, đèn giao thông, va chạm, dự đoán khi đi và khi lái, ánh sáng trong ngày, luật đất, công trường, đường mới, tìm đường, tự đi, điều khiển cảm ứng, tải lại tệp, nhịp hình, khôi phục) | 110/110 |
 | Hai người đăng ký, gặp nhau, nói chuyện, tìm địa chỉ, đổi áo, tải lại trang | 10/10 trên Chrome |
 | Những phút đầu của người mới: nhà, đồ đạc, đèn, ngủ, điện thoại, ngân hàng | 16/16 trên Chrome |
 | Bốn kiểu nhìn, tùy chỉnh máy quay, tải lại cài đặt | 12/12 trên Chrome |

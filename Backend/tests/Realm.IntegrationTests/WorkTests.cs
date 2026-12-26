@@ -197,7 +197,7 @@ public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITe
     [Fact]
     public async Task A_private_home_opens_for_its_owner_only()
     {
-        var parcel = await RealmFixture.ScalarAsync<Guid>("SELECT pl.parcel_id FROM property_listings pl JOIN land_parcels p ON p.id = pl.parcel_id WHERE pl.status = 'active' AND pl.price <= 500000 AND p.zoning_code = 'R1' ORDER BY p.parcel_code DESC LIMIT 1");
+        var parcel = await RealmFixture.ScalarAsync<Guid>("SELECT pl.parcel_id FROM property_listings pl JOIN land_parcels p ON p.id = pl.parcel_id JOIN locations l ON l.id = p.location_id WHERE l.kind <> 'plot' AND pl.status = 'active' AND pl.price <= 500000 AND p.zoning_code = 'R1' ORDER BY p.parcel_code DESC LIMIT 1");
         var lot = Map.Lots.Single(l => l.ParcelId == parcel); var (owner, p, c) = await ArriveAsync(lot); using var _o = owner;
         var listing = await RealmFixture.ScalarAsync<Guid>("SELECT id FROM property_listings WHERE parcel_id = $1 AND status = 'active'", parcel); var price = await RealmFixture.ScalarAsync<long>("SELECT price FROM property_listings WHERE id = $1", listing);
         var buy = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/listings/{listing}/purchase") { Content = JsonContent.Create(new { characterId = c, expectedPrice = price }) }; buy.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString()); (await p.Http.SendAsync(buy)).EnsureSuccessStatusCode();

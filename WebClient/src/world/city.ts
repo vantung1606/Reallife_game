@@ -12,6 +12,8 @@ import { KERB, StreetPlan } from './streets';
 import { buildStands } from './taxis';
 import { SignalLights } from './traffic';
 import { avenue, buildJib, craneOf, laneArea, PAVED, planting, stageOf } from './sites';
+import { banks, water, waterMesh } from './river';
+import { cut } from './water';
 import { placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
 
 /** What the drawing code needs to know; made from the player's choices in game/graphics.ts. */
@@ -31,7 +33,7 @@ export class City {
   private readonly farIds = new Map<string, number>();
   private readonly near = new Map<string, Near>(); private readonly plans = new Map<number, BuildingInfo>();
   private readonly built: Lot[];
-  private props!: Props; private grass!: Grass; private signals!: SignalLights;
+  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights;
   private material!: Material;
   private readonly last = new Vector3(1e9, 0, 0);
   private queue: Lot[] = []; private hidden = ''; private readonly jibs = new Map<string, Mesh>(); private readonly stages = new Map<string, string>(); private ahead = 0; private checked = 0; private tints: ((l: Lot) => Color | null) | null = null;
@@ -47,7 +49,9 @@ export class City {
     const city = new City(map, quality), pause = () => new Promise(r => setTimeout(r)); city.material = await cityMaterial(anisotropy); progress(0.2);
     for (const b of city.plan.build()) { const m = new Mesh(b.build(), city.material); m.receiveShadow = true; city.object.add(m); await pause(); }
     // Land beyond the built area.
-    const land = new Builder(), S = 5000; land.face([[-S, -0.06, S], [S, -0.06, S], [S, -0.06, -S], [-S, -0.06, -S]], SURFACE.grass, rgb(0xc4d0b0)); city.object.add(new Mesh(land.build(), city.material));
+    const land = new Builder(), S = 5000, around = cut({ x0: -S, x1: S, z0: -S, z1: S }, map), earth = (p: readonly (readonly [number, number])[]) => land.face(p.map(([x, z]) => [x, -0.06, z] as const), SURFACE.grass, rgb(0xc4d0b0));
+    for (const { r } of around.whole) earth([[r.x0, r.z1], [r.x1, r.z1], [r.x1, r.z0], [r.x0, r.z0]]); for (const { quad } of around.strips) earth(quad); const [river, stream] = map.waters ?? [], l = map.limits;
+    if (river) { banks(land, river, -S, l.x0 + 8, 0, -0.06); banks(land, river, l.x1 - 8, S, 0, -0.06); } if (stream) banks(land, stream, l.z1, S, 0, -0.06); city.object.add(new Mesh(land.build(), city.material), ...waterMesh(map));
     progress(0.35);
     const shapes: BufferGeometry[] = []; let vertices = 0, indices = 0;
     // Room for the houses newcomers will get while the game is open.
@@ -56,7 +60,7 @@ export class City {
     city.far = new BatchedMesh(shapes.length + spare, vertices, indices, city.material); city.far.receiveShadow = true; city.far.sortObjects = false;
     shapes.forEach((g, i) => city.place(city.built[i], g));
     city.object.add(city.far); progress(0.85); await pause();
-    city.props = new Props(map, city.plan, city.material, quality.props, quality.trees); city.grass = new Grass(city.plan.lawns, quality.grass); city.object.add(city.props.object, city.grass.object); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object, buildStands(map.taxiStands, city.material)); progress(1);
+    city.props = new Props(map, city.plan, city.material, quality.props, quality.trees); city.grass = new Grass(city.plan.lawns, quality.grass); city.rice = (['green', 'ripe'] as const).map(k => new Grass(city.plan.rice[k], quality.grass, RICE[k])); for (const r of city.rice) city.object.add(r.object); city.object.add(city.props.object, city.grass.object); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object, buildStands(map.taxiStands, city.material)); progress(1);
     return city;
   }
   private place(l: Lot, shape: BufferGeometry) {
@@ -114,11 +118,11 @@ export class City {
   get stats() { return { detailed: this.near.size, waiting: this.queue.length }; }
 
   /** Other distances from now on. */
-  setQuality(q: Quality) { this.quality = q; this.props.density = q.props; this.props.wood = q.trees; this.grass.density = q.grass; this.last.set(1e9, 0, 0); }
+  setQuality(q: Quality) { this.quality = q; this.props.density = q.props; this.props.wood = q.trees; this.grass.density = q.grass; for (const r of this.rice) r.density = q.grass; this.last.set(1e9, 0, 0); }
 
   /** Call every frame; builds at most one building per call so walking stays smooth. eye: leaves out what is behind it. */
   update(focus: Vector3, time: number, wide: boolean, eye?: PerspectiveCamera) {
-    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); lightSigns(nightLight.night.value); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
+    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); for (const r of this.rice) r.update(focus, breeze.sway, !wide); water.tick(time); lightSigns(nightLight.night.value); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
     if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0)) {
       const fresh = this.last.x > 1e8; this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide, fresh);
       const away = (l: Lot) => { const f = standing(l)!.footprint; return Math.hypot(Math.max(f.x0 - focus.x, 0, focus.x - f.x1), Math.max(f.z0 - focus.z, 0, focus.z - f.z1)); };
@@ -141,6 +145,8 @@ export class City {
 }
 
 const PLAIN = new Color(1, 1, 1);
+/** Rice as tall as a knee or a hip, in close rows. */
+const RICE = { green: { cell: 0.31, reach: 13, wide: 3.1, tall: 6.4, color: '#7fa23f' }, ripe: { cell: 0.31, reach: 13, wide: 3.2, tall: 7.2, color: '#c9a545' } };
 const front = (l: Lot) => { const f = l.building!.footprint; return (f.z1 - f.z0) / 2; };
 /** Name over the entrance of public places, taken from the address register. */
 function sign(l: Lot): Mesh {

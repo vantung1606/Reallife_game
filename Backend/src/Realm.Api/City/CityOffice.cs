@@ -8,9 +8,13 @@ using Realm.Domain;
 namespace Realm.Api.City;
 
 /// <summary>The city's own work: buildings are finished, votes are counted, days pass, and the city grows where people need it.</summary>
-public sealed class CityOffice(NpgsqlDataSource source, WorldMap map, CityState city, Developments developments, Proposals proposals, WorldServer world, ILogger<CityOffice> logger) : BackgroundService
+public sealed class CityOffice(NpgsqlDataSource source, WorldMap map, CityState city, Developments developments, Proposals proposals, WorldServer world, IConfiguration settings, ILogger<CityOffice> logger) : BackgroundService
 {
     private const double Full = 0.92, Missing = 0.35; private const int MaxSites = 4, Pace = 2, SmallWard = 250;
+    /// <summary>Building sites the city keeps going while people play, and seconds between two decisions about them.</summary>
+    private const int Busy = 4, Rest = 20;
+    /// <summary>Narrower plots are left to players, who start with little. No site of the city grows higher than this, so that work comes to an end while people watch.</summary>
+    private const double ForPlayers = 26; private const int Tallest = 14;
     private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     /// <summary>Completes when the numbers of the city are loaded.</summary>
     public Task Ready => ready.Task;
@@ -18,13 +22,13 @@ public sealed class CityOffice(NpgsqlDataSource source, WorldMap map, CityState 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         try { await city.LoadAsync(); await developments.ResumeAsync(); ready.SetResult(); } catch (Exception e) { ready.TrySetException(e); throw; }
-        var length = city.DaySeconds; double spent = 0; using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        var length = city.DaySeconds; double spent = 0, rested = 0; var busy = settings.GetValue<int?>("Realm:CitySites") ?? Busy; using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
         while (await timer.WaitForNextTickAsync(stop))
             try
             {
                 await developments.FinishDueAsync(); if (await proposals.DecideDueAsync()) world.Tell(new { t = "city" });
                 // The city waits for its people: nothing grows while nobody plays.
-                if (world.Online > 0) spent++; if (spent < length) continue; spent = 0; await PassDayAsync();
+                if (world.Online > 0) { spent++; if (++rested >= Rest) { rested = 0; await BuildOnAsync(busy); } } if (spent < length) continue; spent = 0; await PassDayAsync();
             }
             catch (Exception e) when (e is not OperationCanceledException) { logger.LogError(e, "The city office could not finish its round"); }
     }
@@ -86,11 +90,38 @@ public sealed class CityOffice(NpgsqlDataSource source, WorldMap map, CityState 
         foreach (var lot in map.Lots.Where(l => l.Ward == ward && own.Contains(l.ParcelId) && !Developments.Protected(l) && l.Site is null && l.Grounds is null).OrderBy(l => Floor(l.Building)).Take(6))
         {
             var zone = await Developments.ZoneAsync(db, lot.ParcelId); if (Best(developments.PlotOf(lot), zone, type) is not { } best || LandRules.Floor(best.Ground, best.Floors) < Floor(lot.Building) * 1.25 || city.Shortage(lot, type, best.Ground, best.Floors) is not null) continue;
-            await using var tx = await db.BeginTransactionAsync(); long price;
-            try { price = await developments.StartAsync(db, lot.ParcelId, null, type, best.Ground, best.Floors, reason, city.Shortage); } catch (AppException e) { logger.LogInformation("Nothing is built on {Code}: {Why}", lot.Code, e.Message); continue; }
-            if (!await CityLedger.MoveAsync(db, -price, "construction", $"city-growth:{city.Day}", $"Xây {type.Name.ToLowerInvariant()} tại {lot.Number} {lot.Street}")) return false;
-            await db.ExecuteAsync("INSERT INTO city_news(body, parcel_id) VALUES (@body, @ParcelId)", new { body = $"Khởi công {type.Name.ToLowerInvariant()} {best.Floors} tầng tại {lot.Number} {lot.Street}. {reason}", lot.ParcelId }); await tx.CommitAsync(); await developments.OpenAsync(lot.ParcelId); return true;
+            if (await OpenSiteAsync(db, lot, type, best.Ground, best.Floors, reason, $"city-growth:{city.Day}") is { } done) return done;
         }
+        return false;
+    }
+    /// <summary>Pays for a building of the city and puts the fence up. Null when the rules do not allow it here, false when the money is short.</summary>
+    private async Task<bool?> OpenSiteAsync(NpgsqlConnection db, Lot lot, BuildingType type, Ground ground, int floors, string reason, string key)
+    {
+        await using var tx = await db.BeginTransactionAsync(); long price;
+        try { price = await developments.StartAsync(db, lot.ParcelId, null, type, ground, floors, reason, city.Shortage); } catch (AppException e) { logger.LogInformation("Nothing is built on {Code}: {Why}", lot.Code, e.Message); return null; }
+        if (!await CityLedger.MoveAsync(db, -price, "construction", key, $"Xây {type.Name.ToLowerInvariant()} tại {lot.Number} {lot.Street}")) return false;
+        await developments.TellAsync(db, lot, $"Khởi công {type.Name.ToLowerInvariant()} {floors} tầng tại {lot.Number} {lot.Street}. {reason}"); await tx.CommitAsync(); await developments.OpenAsync(lot.ParcelId); return true;
+    }
+
+    /// <summary>What may rise on empty building land of a zone.</summary>
+    private static readonly Dictionary<string, string[]> Suits = new() { ["R1"] = ["house"], ["RM"] = ["townhouses", "apartments"], ["R2"] = ["apartments"], ["C1"] = ["office", "townhouses", "mall"], ["O1"] = ["office"], ["S1"] = ["market", "townhouses"], ["E1"] = ["mall", "townhouses"], ["I1"] = ["factory"] };
+    /// <summary>The city grows by itself while people play: whenever fewer sites than wanted are going, work starts on another empty plot; when none is left, a small old building makes way for a larger one. True when work began.</summary>
+    public async Task<bool> BuildOnAsync(int wanted)
+    {
+        await using var db = await source.OpenConnectionAsync(); if (wanted <= 0 || await db.ExecuteScalarAsync<int>("SELECT count(*)::int FROM developments WHERE finished_at IS NULL AND character_id IS NULL") >= wanted) return false;
+        var own = (await db.QueryAsync<Guid>("SELECT parcel_id FROM parcel_ownership WHERE owner_type = 'government' AND released_at IS NULL")).ToHashSet();
+        foreach (var lot in map.Lots.Where(l => l.Kind == "plot" && l.Site is null && l.Building is null && l.Bounds.Width >= ForPlayers && own.Contains(l.ParcelId)).OrderBy(_ => Random.Shared.Next()).Take(6))
+        {
+            if (!Suits.TryGetValue(lot.Zone, out var types)) continue; var type = BuildingType.Of(types[Random.Shared.Next(types.Length)])!;
+            if (Best(developments.PlotOf(lot), await Developments.ZoneAsync(db, lot.ParcelId), type) is not { } best) continue; var top = Math.Min(best.Floors, Tallest); var floors = top <= type.MinFloors ? best.Floors : Random.Shared.Next(type.MinFloors, top + 1);
+            if (await OpenSiteAsync(db, lot, type, best.Ground, floors, $"{map.Wards[lot.Ward].Name} đang lớn lên.", $"city-site:{lot.Code}:{Guid.NewGuid():N}") is { } done) return done;
+        }
+        foreach (var ward in Enumerable.Range(0, map.Wards.Count).Where(w => map.Wards[w].Look is "city" or "new").OrderBy(_ => Random.Shared.Next()).Take(3)) foreach (var code in new[] { "apartments", "office", "townhouses" })
+            foreach (var lot in map.Lots.Where(l => l.Ward == ward && own.Contains(l.ParcelId) && l.Building is not null && l.Site is null && !Developments.Protected(l)).OrderBy(l => Floor(l.Building)).Take(4))
+            {
+                var type = BuildingType.Of(code)!; var zone = await Developments.ZoneAsync(db, lot.ParcelId); if (Best(developments.PlotOf(lot), zone with { MaxFloors = Math.Min(zone.MaxFloors, Tallest) }, type) is not { } best || LandRules.Floor(best.Ground, best.Floors) < Floor(lot.Building) * 1.25) continue;
+                if (await OpenSiteAsync(db, lot, type, best.Ground, best.Floors, "Nhà cũ nhường chỗ cho công trình lớn hơn.", $"city-site:{lot.Code}:{Guid.NewGuid():N}") is { } done) return done;
+            }
         return false;
     }
     private static double Floor(Building? b) => b is null ? 0 : b.Footprint.Width * b.Footprint.Depth * b.Floors;

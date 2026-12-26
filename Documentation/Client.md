@@ -26,6 +26,13 @@ Người trong game lấy từ Microsoft Rocketbox Avatar Library (MIT): ngườ
 - Mỗi nhà có bản nhẹ luôn hiển thị (một `BatchedMesh` cho cả thành phố, cửa sổ tính trong shader) và bản đầy đủ chỉ dựng quanh người chơi, mỗi khung hình tối đa một nhà, đi xa thì giải phóng.
 - Một vật liệu dùng chung với mảng texture: một tòa nhà là một lệnh vẽ. Cây, đèn, ghế dùng instancing.
 
+## Sông, cầu và đồng ruộng
+
+- Server tính đường đi của sông và suối (`Waterway.Between`), cầu và chồng container, gửi cùng bản đồ (`waters`, `bridges`, `stacks`). Những dải chặn người ở mép nước nằm trong `walls`, nên hai bên va chạm giống nhau mà không cần luật riêng.
+- `water.ts` khoét nước ra khỏi mặt đất (`cut`); `middle` phải khớp `Waterway.Middle`. `river.ts` vẽ mặt nước, bờ kè, bờ đất, cầu, rồng, container và cẩu.
+- `fields.ts` vẽ ruộng; mỗi thửa giữ một loại lúa theo mã lô. Lúa quanh người chơi là thêm hai bản của `Grass`, theo mức "Cỏ" trong cài đặt đồ họa.
+- `Ward.look` (`city`, `village`, `fields`, `new`, `works`) quyết định vỉa hè lát đá hay đường đất, có dừa hay cây phố.
+
 ## Nhà của người mới (`cottage.ts`)
 
 Server gửi kiểu nhà cho mọi lô trống, nhưng nhà chỉ được dựng khi lô có chủ: danh sách nhà nằm trong tin `hello`, nhà mới lên thì có tin `home` (`City.showHome`, `Collision.add`). Phòng có vách ngăn: `partitions` và `doorways` được dựng riêng để ẩn khi chắn giữa camera và người chơi.

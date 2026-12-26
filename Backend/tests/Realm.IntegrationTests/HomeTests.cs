@@ -40,7 +40,7 @@ public sealed partial class WorkTests
         var homes = await Task.WhenAll(players.Zip(characters, HomeAsync)); Assert.Equal(24, homes.Select(h => h.GetProperty("parcelId").GetGuid()).Distinct().Count());
         // Chance decides the neighbourhood, but nobody starts much richer than anybody else.
         Assert.True(homes.Select(h => h.GetProperty("setting").GetString()).Distinct().Count() >= 3);
-        var values = await RealmFixture.ScalarAsync<double>("SELECT (max(p.reference_price)::float8 / min(p.reference_price)) FROM starter_plots s JOIN land_parcels p ON p.id = s.parcel_id"); Assert.InRange(values, 1, 1.6);
+        var values = await RealmFixture.ScalarAsync<double>("SELECT (max(p.reference_price)::float8 / min(p.reference_price)) FROM starter_plots s JOIN land_parcels p ON p.id = s.parcel_id WHERE NOT s.is_resident"); Assert.InRange(values, 1, 1.6);
     }
 
     [Fact]

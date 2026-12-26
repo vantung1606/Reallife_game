@@ -4,17 +4,20 @@ import type { Game } from '../game/game';
 import type { Going } from '../game/autopilot';
 import { SIGHTS, sightOf, type Sight } from './sights';
 import { laneArea } from '../world/sites';
-import type { Rect } from '../world/types';
+import { cropOf } from '../world/fields';
+import type { Rect, Waterway } from '../world/types';
 
 /** A place the player is being shown the way to. */
 export interface Target { label: string; position: { x: number; z: number } }
 const COLORS: Record<string, string> = { tower: '#7f9fae', shophouse: '#d3a86f', house: '#c98566', cottage: '#c4764f', apartment: '#a99a86', industrial: '#8c979d', civic: '#e3d6b8', hospital: '#7fc0c2', school: '#e2c566', mall: '#b9707c' };
 
+const FIELD = { green: '#8fb552', ripe: '#d8bb58', young: '#a9c98a', bare: '#a3967c' };
 /** The whole city as a picture, S pixels to the metre, with a margin around it. */
 function drawCity(game: Game, S: number) {
   const { x0, z0, x1, z1 } = game.map.limits, M = 60, base = document.createElement('canvas'), g = base.getContext('2d')!, px = (x: number) => (x - x0 + M) * S, pz = (z: number) => (z - z0 + M) * S; base.width = (x1 - x0 + M * 2) * S; base.height = (z1 - z0 + M * 2) * S; g.fillStyle = '#93a878'; g.fillRect(0, 0, base.width, base.height);
   const box = (r: Rect, c: string) => { g.fillStyle = c; g.fillRect(px(r.x0), pz(r.z0), (r.x1 - r.x0) * S, (r.z1 - r.z0) * S); };
-  for (const l of game.map.lots) box(l.bounds, l.kind === 'park' ? '#6f9a57' : l.starter && !l.building ? '#b3bb8c' : l.setting ? '#b9c49a' : '#cfccc0'); for (const l of game.map.lakes) { g.fillStyle = '#5f93a0'; g.beginPath(); g.ellipse(px(l.x), pz(l.z), l.rx * S, l.rz * S, 0, 0, 7); g.fill(); }
+  const flow = (w: Waterway, width: number, c: string) => { g.strokeStyle = c; g.lineWidth = width * S; g.lineJoin = 'round'; g.beginPath(); const [a, z] = [w.line[0], w.line[w.line.length - 1]], ends: [number, number][] = [...(w.eastWest ? [[a[0] - 100, a[1]] as [number, number]] : []), ...w.line, [z[0] + 100, z[1]]]; ends.forEach(([u, v], i) => (i ? g.lineTo : g.moveTo).call(g, w.eastWest ? px(u) : px(v), w.eastWest ? pz(v) : pz(u))); g.stroke(); }; for (const w of game.map.waters ?? []) { flow(w, w.half * 2 + 5, '#7f966a'); flow(w, w.half * 2, '#5f93a0'); }
+  for (const l of game.map.lots) box(l.bounds, l.kind === 'park' ? '#6f9a57' : l.kind === 'farm' ? FIELD[cropOf(l)] : l.kind === 'plot' ? '#d9c9a0' : l.kind === 'yard' ? '#aab0b2' : l.starter && !l.building ? '#b3bb8c' : l.setting ? '#b9c49a' : '#cfccc0'); for (const l of game.map.lakes) { g.fillStyle = '#5f93a0'; g.beginPath(); g.ellipse(px(l.x), pz(l.z), l.rx * S, l.rz * S, 0, 0, 7); g.fill(); }
   g.strokeStyle = '#f7f4ea'; for (const r of game.map.roads) { g.lineWidth = r.width * S; g.beginPath(); g.moveTo(px(r.x0), pz(r.z0)); g.lineTo(px(r.x1), pz(r.z1)); g.stroke(); } for (const l of game.map.lots) if (l.grounds?.style === 'lane') box(laneArea(l, l.grounds), '#f7f4ea'); for (const l of game.map.lots) if (l.building) box(l.building.footprint, COLORS[l.building.style] ?? '#999');
   return { base, px, pz };
 }

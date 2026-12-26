@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { CityNews } from '../net/socket';
 import type { Game } from '../game/game';
 import type { FestivalInfo } from '../world/festival';
 import type { Target } from './map';
@@ -24,4 +25,14 @@ export function FestivalNews({ game, guided, onGuide }: { game: Game; /** The la
   useEffect(() => { if (e && (guided === e.title || e.place && Math.hypot(game.player.x - e.place.gx, game.player.z - e.place.gz) < 45)) setTold(e.kind); }, [e, guided]);
   if (!e || told === e.kind) return null;
   return <p class="news" role="status"><span>{e.title} vừa bắt đầu{e.place && ` ở ${e.place.address.replace('Công viên', 'công viên')}`}.</span>{e.place && <button onClick={() => { onGuide(way(e)); setTold(e.kind); }}>Chỉ đường</button>}<button aria-label="Đóng tin" onClick={() => setTold(e.kind)}>Để sau</button></p>;
+}
+
+/** Seconds a line about building work stays, and the quiet time after it. Everything can be read again under the bell. */
+const SHOWN = 9, QUIET = 75;
+/** A line when the city starts or finishes a building. */
+export function BuildingNews({ game, onGuide }: { game: Game; onGuide: (t: Target) => void }) {
+  const [news, setNews] = useState<CityNews | null>(null), last = useRef(-1e9);
+  useEffect(() => game.on('city', n => { const now = performance.now() / 1000; if (!n || now - last.current < SHOWN + QUIET) return; last.current = now; setNews(n); }), []); useEffect(() => { if (!news) return; const t = setTimeout(() => setNews(null), SHOWN * 1000); return () => clearTimeout(t); }, [news]);
+  if (!news) return null;
+  return <p class="news works" role="status"><span>{news.text}</span><button onClick={() => { onGuide({ label: news.label, position: { x: news.x, z: news.z } }); setNews(null); }}>Chỉ đường</button><button aria-label="Đóng tin" onClick={() => setNews(null)}>Để sau</button></p>;
 }

@@ -35,7 +35,7 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 ## Giới hạn hiện tại
 
 - Lô đất là hình chữ nhật (`box`). Lô hình đa giác cần migration sang PostGIS hoặc `polygon`.
-- 1.024 lô trong seed là địa chính ban đầu; mô hình 3D của thành phố phải dựng theo tọa độ này.
+- 1.214 lô trong seed là địa chính ban đầu (1.024 lô bắc sông, 190 lô ở khu Nam Sông từ seed 0017); mô hình 3D của thành phố phải dựng theo tọa độ này.
 - `starter_plots` là các lô để cấp cho người mới, `starter_grants` ghi mỗi tài khoản nhận một lần và không sửa được. `homes` là cấp và màu của căn nhà, `character_furniture` là từng món đồ người chơi sở hữu.
 - `home_layouts` chỉ có dòng cho tầng mà chủ nhà đã sửa tường; tầng khác dùng phòng mẫu theo cấp. `home_works` là lần nâng cấp: tiền trả lúc bắt đầu, `homes.level` chỉ đổi khi xong. Giá và thời gian nằm trong `home_levels`.
 - `developments` là từng lần xây trên một lô; công trình đang đứng là dòng mới nhất chưa có `replaced_at`. `land_parcels.founded_as` giữ loại khu ban đầu để tính giá sau khi đổi quy hoạch.
