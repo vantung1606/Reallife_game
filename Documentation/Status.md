@@ -28,7 +28,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Ăn và nghỉ hồi thể lực | có; chỉ ngủ được ở nhà mình | có |
 | Ngày đêm: một ngày dài 48 phút thật, đèn đường, cửa sổ sáng đèn, trăng sao | có | có |
 | Âm thanh tổng hợp: bước chân, gió, tiếng phố, chim, dế, nút bấm | không cần | có; chưa có nhạc, chưa nghe thấy bước chân người khác |
-| Thời tiết | chưa | chưa |
+| Thời tiết: quang, nhiều mây, gió lớn, sương mù, mưa, mưa dông | có; tính từ thời gian nên mọi người thấy như nhau, đổi sớm nhất sau 5 phút thật. Mưa làm cư dân rời công viên và sân về nhà, đi nhanh hơn; xe thành phố chạy chậm lại 18–32%; phanh xe người chơi kém đi 25–38% | có; mây, ánh sáng, bóng đổ, tầm nhìn, chớp và sấm, mưa rơi, mặt đường ướt có vũng nước và gợn sóng, đường khô dần, cây cỏ nghiêng theo gió, đèn đường bật khi trời tối vì dông, người đi bộ che ô. Mưa vẫn rơi xuyên qua mái hiên |
 | Quy hoạch: 11 loại khu, bản đồ màu theo khu, chủ đất, giá, chất lượng sống, hạ tầng, việc làm | có; mỗi loại khu quy định loại công trình, số tầng, mật độ, giá đất | có; nút "Quy hoạch" (phím N) hoặc ứng dụng Thành phố trong điện thoại |
 | Xây trên đất của mình: 10 loại công trình, đặt, kéo, xoay, chọn kích thước và số tầng | có; kiểm tra ranh giới, mặt đường, mật độ, đường đủ rộng, hạ tầng còn chỗ; tiền qua sổ cái; mất 4–75 phút thật | có; xem trước đúng mẫu nhà sẽ mọc lên, thấy công trường qua ba giai đoạn (hố móng, khung và cần cẩu tháp, hoàn thiện), xong thì nhà thật thay chỗ. Chưa có công nhân đi lại ở công trường, chưa có hoàn tác |
 | Cho thuê công trình | có; tiền thuê theo giá trị, chất lượng khu và số người ở, giữ tối đa 10 ngày trong game | có; thu tiền ở bảng lô đất |
@@ -44,7 +44,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 
 | Bài | Kết quả |
 |---|---|
-| Unit test server | 99/99 |
+| Unit test server | 102/102 |
 | Integration test, PostgreSQL chạy trực tiếp trên Windows | 96/96 |
 | Test client (hình khối nhà, nội thất, xe và cây, chỗ có cỏ, đèn giao thông, va chạm, dự đoán khi đi và khi lái, ánh sáng trong ngày, luật đất, công trường, đường mới) | 62/62 |
 | Hai người đăng ký, gặp nhau, nói chuyện, tìm địa chỉ, đổi áo, tải lại trang | 10/10 trên Chrome |
@@ -57,6 +57,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Quy hoạch: xem lớp bản đồ, mua đất, đặt công trình, trả tiền, xem công trường, nhà mọc lên, đề xuất, bỏ phiếu | Chrome: máy tính 22/22, điện thoại 22/22 |
 | Vào tạp hóa, làm hai việc, nhận lương, sang quán mua suất ăn | 11/11 trên Chrome, 11/11 ở khung điện thoại |
 | Hai người chơi: gặp nhau, kết bạn, nhắn tin, mời vào nhà, tiễn khách, chặn | Chrome: máy tính 11/11, điện thoại 11/11 |
+| Mưa: ô, mặt đường, ghế công viên trống; sáu kiểu thời tiết; lái xe dưới mưa | Chrome: máy tính 5/5 và 12/12, điện thoại 5/5 |
 | Mở quán, nhập hàng, đặt giá, thuê người, có khách, vào mua, đóng cửa | Chrome: máy tính 10/10, điện thoại 10/10 |
 | Mua đồ, uống nước, giao một món hàng tận cửa, tắm, nấu ăn ở nhà | Chrome: máy tính 11/11, điện thoại 11/11 |
 | Xem giao thông, đề xuất đường mới, bỏ phiếu, công trường, đi bộ trên đường mới | Chrome: máy tính 8/8, điện thoại 8/8 |

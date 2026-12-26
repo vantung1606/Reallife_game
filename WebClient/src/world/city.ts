@@ -5,6 +5,7 @@ import { cityMaterial, SURFACE } from './material';
 import { nightLight, underLamps } from './night';
 import { Props } from './props';
 import { lightSigns, signMesh } from './signs';
+import { breeze } from './weather';
 import { Grass } from './grass';
 import { footprintAt, HOME_SHAPES } from './homes';
 import { KERB, StreetPlan } from './streets';
@@ -12,11 +13,11 @@ import { SignalLights } from './traffic';
 import { avenue, buildJib, craneOf, laneArea, PAVED, planting, stageOf } from './sites';
 import { placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
 
-export interface Quality { detail: number; release: number; props: number; shadow: number; shadowRadius: number; pixelRatio: number }
+export interface Quality { detail: number; release: number; props: number; shadow: number; shadowRadius: number; pixelRatio: number; /** Drops of rain around the eye. */ rain: number }
 export const QUALITY: Record<'low' | 'medium' | 'high', Quality> = {
-  low: { detail: 55, release: 75, props: 0.7, shadow: 1024, shadowRadius: 30, pixelRatio: 0.75 },
-  medium: { detail: 85, release: 110, props: 1, shadow: 2048, shadowRadius: 45, pixelRatio: 1 },
-  high: { detail: 150, release: 190, props: 1.6, shadow: 4096, shadowRadius: 80, pixelRatio: 1.5 }
+  low: { detail: 55, release: 75, props: 0.7, shadow: 1024, shadowRadius: 30, pixelRatio: 0.75, rain: 900 },
+  medium: { detail: 85, release: 110, props: 1, shadow: 2048, shadowRadius: 45, pixelRatio: 1, rain: 1800 },
+  high: { detail: 150, release: 190, props: 1.6, shadow: 4096, shadowRadius: 80, pixelRatio: 1.5, rain: 3000 }
 };
 interface Near { mesh: Mesh; sign?: Mesh; shops?: Mesh }
 
@@ -112,7 +113,7 @@ export class City {
 
   /** Call every frame; builds at most one building per call so walking stays smooth. */
   update(focus: Vector3, time: number, wide: boolean) {
-    this.progress(time); this.props.tick(time); this.grass.update(focus, time, !wide); lightSigns(nightLight.night.value); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
+    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); lightSigns(nightLight.night.value); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
     if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0)) {
       this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide);
       const away = (l: Lot) => { const f = standing(l)!.footprint; return Math.hypot(Math.max(f.x0 - focus.x, 0, focus.x - f.x1), Math.max(f.z0 - focus.z, 0, focus.z - f.z1)); };

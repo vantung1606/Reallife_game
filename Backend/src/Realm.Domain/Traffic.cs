@@ -29,6 +29,8 @@ public sealed class Traffic
 {
     public static readonly VehicleKind[] Kinds = [new("sedan", 4.5, 1.8, 11, 2.2), new("suv", 4.6, 1.88, 10.5, 2), new("van", 5.8, 2, 9.5, 1.6), new("bus", 10.4, 2.5, 8.5, 1.1)];
     public const int Colors = 8;
+    /// <summary>Below 1 when rain or fog makes drivers careful.</summary>
+    public double Pace { get; set; } = 1;
     private const double Comfort = 2.5, Hard = 8, Gap = 2.2, PersonGap = 3, TurnSpeed = 5, BusWait = 5, HornAfter = 3, PassAfter = 7, GiveUpAfter = 45, Aside = 1.9;
     private readonly List<Piece> lanes;
     private readonly Random random;
@@ -66,7 +68,7 @@ public sealed class Traffic
 
     private void Drive(Vehicle v, double dt, double minute, IReadOnlyList<Walker> people)
     {
-        var lane = v.Piece.From is null ? v.Piece : null; double left = v.Piece.Length - v.S, clear = double.MaxValue, wish = lane is null && !v.Piece.Straight ? TurnSpeed : v.Kind.Speed, push = v.Kind.Acceleration;
+        var lane = v.Piece.From is null ? v.Piece : null; double left = v.Piece.Length - v.S, clear = double.MaxValue, wish = lane is null && !v.Piece.Straight ? TurnSpeed : v.Kind.Speed * Pace, push = v.Kind.Acceleration;
         void Obstacle(double distance, double speed, double keep)
         {
             // Intelligent Driver Model (Treiber, 2000): brakes gently for what is ahead, harder when it gets close.

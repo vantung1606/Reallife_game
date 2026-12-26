@@ -42,6 +42,10 @@ public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic
     /// <summary>Takes back the place somebody holds, while the old rooms are still known.</summary>
     private void Vacate(Resident r) { if (r.Lot >= 0) { Release(r); if (r.Spot >= 0) taken.Remove((r.Lot, r.Spot)); } else if (r.Spot >= 0) taken.Remove((r.Errand.Lot, r.Spot)); r.Lot = -1; r.Spot = -1; }
 
+    /// <summary>Rain sends people home from parks and yards, and makes the others walk faster.</summary>
+    public bool Rains { get; set; }
+    private Errand Wish(Resident r, double minute) { var e = r.Life.At(minute); return Rains && e.What is "park" or "yard" ? e with { Lot = r.Life.Home, What = "home" } : e; }
+    private double Pace(Resident r) => r.Speed * (Rains ? 1.12 : 1);
     /// <summary>Nobody is in the city: time goes on, but nobody needs to be moved.</summary>
     public void Sleep(double dt) => asleep += dt;
     public void Tick(double dt, double minute, IEnumerable<Actor> players)
@@ -61,7 +65,7 @@ public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic
             if (walk.Done) { r.Stroll = null; if (r.Leaving) StepOut(r); else if (r.Lot < 0) Arrive(r); else Pose(r); }
             return;
         }
-        var wish = r.Life.At(minute); r.Stay -= dt;
+        var wish = Wish(r, minute); r.Stay -= dt;
         if (wish != r.Errand && !(wish.Lot == r.Errand.Lot && wish.What == r.Errand.What) && !Waits(r, minute)) { Depart(r, wish); return; }
         r.Errand = wish.Lot == r.Errand.Lot && wish.What == r.Errand.What ? wish : r.Errand;
         if (r.Stay > 0) return;
@@ -88,7 +92,7 @@ public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic
     private void Outside(Resident r, int from, List<Footstep>? first)
     {
         var start = r.Yard ? population.Door(from, 2.4) : population.Door(from); r.Yard = false; r.Lot = -1; r.Actor.Space = 0; if (from == r.Errand.Lot) { r.Lot = -1; Arrive(r); return; }
-        var way = Footways.KeepRight(population.Ways.Route(start, Goal(r)), r.Side); if (first is not null) way = [.. first, .. way]; r.Stroll = new(r.Actor.Id, way, r.Speed); (r.Actor.X, r.Actor.Z) = (way[0].X, way[0].Z);
+        var way = Footways.KeepRight(population.Ways.Route(start, Goal(r)), r.Side); if (first is not null) way = [.. first, .. way]; r.Stroll = new(r.Actor.Id, way, Pace(r)); (r.Actor.X, r.Actor.Z) = (way[0].X, way[0].Z);
     }
     private Doorstep Goal(Resident r) => population.Door(r.Errand.Lot, r.Errand.What == "yard" ? 2.4 : 0.5);
 

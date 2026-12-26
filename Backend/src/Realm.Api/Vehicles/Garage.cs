@@ -58,6 +58,8 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
     private void Put(OwnedCar car) => cars[car.Owner] = car;
 
     /// <summary>Runs something on the simulation loop, where cars may be read and changed.</summary>
+    /// <summary>The weather the cars drive in.</summary>
+    public Weather Weather { get; set; } = Weather.Clear;
     public Task<T> Ask<T>(Func<T> question)
     {
         var answer = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -100,7 +102,7 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
     private void Advance(OwnedCar car, double steer, double pedal, bool handbrake)
     {
         var b = car.Body; double x = b.X, z = b.Z, yaw = b.Yaw, was = b.Speed; var backwards = was < 0 || (was == 0 && pedal < 0);
-        b.Step(steer, pedal, handbrake, b.RoomFor(People, backwards), (px, pz, r) => { var (ax, az) = Traffic.PushOut(px, pz, r, car.Id); return map.Resolve(ax, az, r); });
+        b.Step(steer, pedal, handbrake, b.RoomFor(People, backwards), (px, pz, r) => { var (ax, az) = Traffic.PushOut(px, pz, r, car.Id); return map.Resolve(ax, az, r); }, Weather.Grip);
         // The last word: no movement that would touch somebody who stood free before.
         if (was != 0 || b.Speed != 0) foreach (var p in People) if (Math.Abs(p.X - b.X) < 5 && Math.Abs(p.Z - b.Z) < 5 && b.Covers(p.X, p.Z, 0.25)) { (b.X, b.Z, b.Yaw, b.Speed) = (x, z, yaw, 0); break; }
         car.Braking = handbrake || (pedal < 0 && was > 0) || (pedal > 0 && was < 0); if (x != b.X || z != b.Z) car.Unsaved = true;

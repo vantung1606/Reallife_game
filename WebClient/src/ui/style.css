@@ -136,3 +136,5 @@ select { font: inherit; color: inherit; width: 100%; min-height: 2.75rem; paddin
 .ware .price { display: grid; gap: .15rem; font-size: .8rem; flex: none; } .ware .price input { width: 5.4rem; min-height: 2.75rem; text-align: right; font-variant-numeric: tabular-nums; }
 .staff { border-top: 1px solid var(--line); padding: .7rem 0; }
 .danger { background: #a32b2b; color: #fff; } .danger:hover { background: #7f1f1f; }
+.sky { display: inline-flex; align-items: center; gap: .25rem; margin: 0 .35rem; } .sky svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .sky i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 801px) { .who { max-width: max(9rem, calc(50vw - 19.500rem)); } .who > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .who > span .sky svg { vertical-align: middle; } }

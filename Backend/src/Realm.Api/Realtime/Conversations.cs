@@ -50,7 +50,7 @@ public sealed class Conversations(Realm.Api.Tutorials.TutorialService tutorial, 
             RETURNING k.meetings
             """, new { c.CharacterId, r.Id });
         var hour = CityClock.Minute(DateTimeOffset.UtcNow) / 60; var time = hour switch { < 5 => "Khuya rồi mà bạn còn thức à", < 11 => "Chào buổi sáng", < 14 => "Chào buổi trưa", < 18 => "Chào buổi chiều", _ => "Chào buổi tối" }; var name = c.Actor.Name.Split(' ')[0];
-        return new(meetings switch { 1 => $"{time}! Tôi là {r.Actor.Name}. Hình như mình chưa gặp nhau bao giờ.", < 5 => $"{time}, {name}! Lại gặp bạn rồi.", _ => $"{time}, {name}! Người quen cả, đây là lần thứ {meetings} mình nói chuyện rồi đấy." });
+        var sky = Weather.At(DateTimeOffset.UtcNow) is { Rains: true } ? " Mưa thế này, bạn nhớ cầm ô nhé." : Weather.At(DateTimeOffset.UtcNow) == Weather.Fog ? " Sương dày quá, qua đường nhớ nhìn kỹ." : ""; return new(meetings switch { 1 => $"{time}! Tôi là {r.Actor.Name}. Hình như mình chưa gặp nhau bao giờ.", < 5 => $"{time}, {name}! Lại gặp bạn rồi.", _ => $"{time}, {name}! Người quen cả, đây là lần thứ {meetings} mình nói chuyện rồi đấy." } + sky);
     }
 
     private Answer Introduce(Resident r)

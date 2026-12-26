@@ -105,7 +105,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         if (clients.Count >= MaxClients && !clients.ContainsKey(client.UserId)) return false;
         // One live connection per account: a new one replaces the old.
         clients.AddOrUpdate(client.UserId, client, (_, old) => { old.Send(new { t = "bye", reason = "replaced" }); old.Outbox.Writer.TryComplete(); return client; });
-        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), needs = client.Needs.Values.Select(v => Math.Round(v, 1)), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }), homes = homes.All.Select(h => h.Message()), shops = shops.List(), now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lots = map.Lots.Select((l, i) => (l, i)).Where(p => !p.l.Starter && !ReferenceEquals(p.l, map.Founded[p.i])).Select(p => LotMessage(p.i)) });
+        client.Send(new { t = "hello", id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), needs = client.Needs.Values.Select(v => Math.Round(v, 1)), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }), homes = homes.All.Select(h => h.Message()), shops = shops.List(), weather = garage.Weather.Kind, now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lots = map.Lots.Select((l, i) => (l, i)).Where(p => !p.l.Starter && !ReferenceEquals(p.l, map.Founded[p.i])).Select(p => LotMessage(p.i)) });
         return true;
     }
 
@@ -151,7 +151,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart();
                 foreach (var c in clients.Values) { activities.Tick(c, dt); Talk(c); Move(c, dt); Feel(c, dt); }
-                garage.Tick(dt);
+                if (tick % 20 == 1) Look(Weather.At(DateTimeOffset.UtcNow)); garage.Tick(dt);
                 if (!clients.IsEmpty)
                 {
                     var minute = CityClock.Minute(DateTimeOffset.UtcNow); var onFoot = clients.Values.Where(c => c.Car is null).Select(c => c.Actor).ToArray();
@@ -185,6 +185,10 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     public string? RoomOf(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId)?.Room?.Style;
     /// <summary>The building a character is in, or null in the open city.</summary>
     public int? LotOf(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is { Actor.Space: > 0 } c ? Activities.LotOf(c.Actor.Space) : null;
+    private void Look(Weather now)
+    {
+        if (now == garage.Weather) return; garage.Weather = now; traffic.Pace = now.Pace; residents.Rains = now.Rains; Tell(new { t = "weather", kind = now.Kind });
+    }
     private const double TellNeedsEvery = 20;
     /// <summary>Time makes people hungry; the screen is told now and then.</summary>
     private static void Feel(Client c, double dt) { c.Needs = c.Needs.After(dt / 3600); if ((c.NeedsTold += dt) >= TellNeedsEvery) { c.NeedsTold = 0; Activities.TellNeeds(c); } }

@@ -1,4 +1,5 @@
 import { lampLit } from './night';
+import { wetness } from './weather';
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three';
 
 /** Surface numbers stored per vertex. 0-13 are texture layers; the rest are computed in the shader. */
@@ -23,13 +24,13 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
   const [color, normal] = await Promise.all([strip('/assets/world/surface_color.webp', true, anisotropy), strip('/assets/world/surface_normal.webp', false, anisotropy)]);
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1 });
   m.onBeforeCompile = shader => {
-    lampLit(shader);
+    lampLit(shader); Object.assign(shader.uniforms, wetness);
     shader.uniforms.surfaceColor = { value: color }; shader.uniforms.surfaceNormal = { value: normal };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float surface;\nattribute vec2 metres;\nflat varying float vSurface;\nflat varying float vSeed;\nvarying vec2 vMetres;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSurface = surface; vMetres = metres;')
       .replace('#include <batching_vertex>', '#include <batching_vertex>\n#ifdef USE_BATCHING\nvSeed = floor(batchingMatrix[3].x + batchingMatrix[3].z * 7.0);\n#else\nvSeed = floor(modelMatrix[3].x + modelMatrix[3].z * 7.0);\n#endif');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      uniform highp sampler2DArray surfaceColor, surfaceNormal;
+      uniform highp sampler2DArray surfaceColor, surfaceNormal; uniform float wet, rainfall, rainTime; float puddle = 0.0, damp = 0.0; vec2 ripple = vec2(0.0);
       flat varying float vSurface, vSeed; varying vec2 vMetres;
       const float TILE[${LAYERS}] = float[${LAYERS}](${METRES.map(v => v.toFixed(2)).join(',')});
       float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -69,6 +70,16 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
           // Less sky reaches the foot of a wall.
           if (upright > 0.5) diffuseColor.rgb *= 0.80 + 0.20 * smoothstep(0.0, 3.2, here.y);
         }
+        if (wet > 0.0 && indoors < 0.5 && layer != 3) {
+          // Rain darkens stone, stands in shallow hollows and draws rings on them.
+          vec3 here = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz; float flatness = smoothstep(0.75, 0.97, abs((vec4(normalize(vNormal), 0.0) * viewMatrix).y)); damp = wet * mix(0.35, 1.0, flatness);
+          if (flatness > 0.5 && layer != 7) puddle = smoothstep(0.70 - 0.22 * wet, 0.80 - 0.2 * wet, soft(here.xz * 0.33) * 0.65 + soft(here.zx * 1.1 + 4.0) * 0.35) * wet * step(here.y, 1.0);
+          diffuseColor.rgb *= 1.0 - (layer == 0 ? 0.42 : 0.34) * damp - 0.16 * puddle;
+          float close = 1.0 - smoothstep(6.0, 22.0, length(vViewPosition)); if (rainfall > 0.02 && close > 0.0 && flatness > 0.5) for (int k = 0; k < 2; k++) {
+            vec2 cell = here.xz * (k == 0 ? 2.1 : 3.3) + float(k) * 7.3, id = floor(cell), f = fract(cell) - 0.5; float start = hash21(id + float(k)), age = fract(rainTime * (0.9 + 0.5 * start) + start * 7.0), turn = hash21(id + floor(rainTime * (0.9 + 0.5 * start) + start * 7.0) * 0.37); if (turn > rainfall * 0.8) continue;
+            vec2 at = f - (vec2(hash21(id + turn), hash21(id + turn + 2.0)) - 0.5) * 0.5; float d = length(at), ring = 1.0 - smoothstep(0.0, 0.05, abs(d - age * 0.42)); ripple += at / max(d, 0.01) * ring * (1.0 - age) * close * (0.25 + 0.75 * puddle);
+          }
+        }
       } else if (layer == 20) { glow = vec3(6.0, 4.9, 3.4);
       } else if (layer == 21 || layer == 23 || layer == 24) { glow = vec3(0.0);
       } else if (layer >= 17 && layer <= 19) {
@@ -100,13 +111,13 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
         glow = lampTint(tone) * on * (0.4 + 0.6 * tone) * mix(vec3(0.55), room * 1.5 * exp(-p.z * 0.1), near);
         diffuseColor.rgb = mix(diffuseColor.rgb, room * (drawn ? 0.62 : 0.34 + 0.5 * step(0.4, id) + (layer == 25 ? 0.75 : vMetres.y < 4.2 ? 0.2 : 0.0)) * exp(-p.z * 0.14) + diffuseColor.rgb * 0.3, near * 0.85);
       }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = layer < 14 ? max(clamp(packed4.b, 0.25, 1.0), layer == 3 ? 1.0 : layer == 0 ? 0.82 : 0.0) : layer == 14 ? 0.6 : layer == 16 ? 0.38 : layer == 23 ? 0.24 : layer == 24 ? 0.08 : mix(0.8, 0.05, glassy);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = layer < 14 ? max(clamp(packed4.b, 0.25, 1.0), layer == 3 ? 1.0 : layer == 0 ? 0.82 : 0.0) : layer == 14 ? 0.6 : layer == 16 ? 0.38 : layer == 23 ? 0.24 : layer == 24 ? 0.08 : mix(0.8, 0.05, glassy); roughnessFactor = mix(roughnessFactor, layer == 0 ? 0.34 : 0.42, damp * 0.8); roughnessFactor = mix(roughnessFactor, 0.06, puddle);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = layer == 16 ? 0.55 : layer == 23 ? 0.18 : layer == 24 ? 0.35 : 0.45 * glassy;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow * (layer == 20 ? (indoors > 0.0 ? roomLamp * max(night, 0.55) : night) : night) + (layer == 21 ? diffuseColor.rgb * 0.9 : vec3(0.0));')
       .replace('#include <normal_fragment_maps>', `if (layer < 14) {
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), q1p = cross(q1, normal), q0p = cross(normal, q0);
         vec3 T = q1p * dx.x + q0p * dy.x, B = q1p * dx.y + q0p * dy.y; float det = max(dot(T, T), dot(B, B)), k = det == 0.0 ? 0.0 : inversesqrt(det);
-        vec2 bump = (packed4.rg * 2.0 - 1.0) * 0.85;
+        vec2 bump = (packed4.rg * 2.0 - 1.0) * 0.85 * (1.0 - 0.94 * puddle) * (1.0 - 0.3 * damp) + ripple * 0.55;
         normal = normalize(T * bump.x * k + B * bump.y * k + normal * sqrt(max(0.05, 1.0 - dot(bump, bump))));
       }`);
   };

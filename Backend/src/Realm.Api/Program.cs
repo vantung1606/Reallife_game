@@ -111,6 +111,7 @@ api.MapVehicles();
 api.MapCity();
 // Development only: room layouts for the drawing preview page.
 if (app.Environment.IsDevelopment() && app.Configuration.GetValue<double?>("Realm:Hour") is { } hour) CityClock.Shift = (hour * 60 - CityClock.Minute(DateTimeOffset.UtcNow) + 1440) % 1440;
+if (app.Environment.IsDevelopment() && app.Configuration["Realm:Weather"] is { Length: > 0 } sky) Weather.Fixed = Weather.Of(sky);
 if (app.Environment.IsDevelopment()) api.MapGet("/world/load", (WorldServer world) => { var (usual, worst) = world.Load; world.ResetLoad(); return Reply.Ok(new { residents = world.Residents.All.Count, outdoors = world.Residents.Outdoors.Count(), players = world.Online, usual = Math.Round(usual, 2), worst = Math.Round(worst, 2), memory = Environment.WorkingSet / 1048576 }); });
 if (app.Environment.IsDevelopment()) api.MapGet("/world/interiors/{code}", (string code, WorldMap map) => map.Lots.FirstOrDefault(l => l.Code == code && l.Building is not null) is { } lot ? Reply.Ok(InteriorPlan.For(lot).View()) : throw AppException.NotFound("Building")).AllowAnonymous();
 api.MapProperty();

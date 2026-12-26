@@ -2,6 +2,7 @@ import type { CharacterLook } from '../character/character';
 import type { Room } from '../world/interior';
 import type { VehicleState } from '../world/traffic';
 import type { HomeState, LotState } from '../world/types';
+import type { WeatherKind } from '../world/weather';
 /** A shift in progress; station is where the next task waits. */
 export interface Shift { title: string; done: number; total: number; station: number; label: string; wage: number; level: number; /** A parcel: where it goes and how many seconds the way should take. */ target?: { x: number; z: number }; seconds?: number }
 export interface SocialNews { kind: 'request' | 'accepted' | 'message' | 'invite' | 'changed'; from?: string; name?: string; more?: { text?: string; x?: number; z?: number; label?: string } }
@@ -16,8 +17,8 @@ export type OwnedState = [id: number, model: number, color: number, x: number, z
 export type ShopState = [lot: number, name: string, style: 'cafe' | 'shop'];
 export type ActorState = [id: number, x: number, z: number, yaw: number, motion: string];
 export type ServerMessage =
-  | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; needs: number[]; tired: number; vehicles: [number, number][]; homes: HomeState[]; shops: ShopState[]; now: number; lots: LotState[] }
-  | { t: 'shops'; list: ShopState[] } | { t: 'business' } | { t: 'lots'; now: number; lots: LotState[] } | { t: 'city' }
+  | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; needs: number[]; tired: number; vehicles: [number, number][]; homes: HomeState[]; shops: ShopState[]; weather: WeatherKind; now: number; lots: LotState[] }
+  | { t: 'weather'; kind: WeatherKind } | { t: 'shops'; list: ShopState[] } | { t: 'business' } | { t: 'lots'; now: number; lots: LotState[] } | { t: 'city' }
   | ({ t: 'quest' } & Quest) | { t: 'step'; amount: number } | { t: 'reward'; amount: number; title: string }
   | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number }
   | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; /** The same visit goes on: the owner changed the house. */ again?: boolean; lights?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }

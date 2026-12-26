@@ -24,14 +24,15 @@ public sealed class DrivenCar(CarModel model)
     /// <param name="pedal">1 full throttle; negative brakes and then reverses.</param>
     /// <param name="room">Free metres to the nearest person in the direction of travel. The car always stops before it.</param>
     /// <param name="resolve">Moves a circle out of whatever is solid.</param>
-    public void Step(double steer, double pedal, bool handbrake, double room, Func<double, double, double, (double X, double Z)> resolve)
+    /// <param name="grip">1 on a dry street, less in the rain: brakes hold less.</param>
+    public void Step(double steer, double pedal, bool handbrake, double room, Func<double, double, double, (double X, double Z)> resolve, double grip = 1)
     {
         double v = Speed, length = Model.Body.Length, radius = Model.Body.Width / 2;
         double want = Math.Clamp(steer, -1, 1) * MaxSteer / (1 + v * v / 60); Steer += Math.Clamp(want - Steer, -SteerRate * Dt, SteerRate * Dt);
         double slow = 0, push = 0;
-        if (handbrake) slow = Handbrake;
-        else if (pedal > 0) { if (v < 0) slow = Brake * pedal; else push = Model.Pull * pedal * (1 - v / Model.Top * (v / Model.Top)); }
-        else if (pedal < 0) { if (v > 0) slow = Brake * -pedal; else push = ReversePull * pedal * (1 - v / ReverseTop * (v / ReverseTop)); }
+        if (handbrake) slow = Handbrake * grip;
+        else if (pedal > 0) { if (v < 0) slow = Brake * grip * pedal; else push = Model.Pull * pedal * (1 - v / Model.Top * (v / Model.Top)); }
+        else if (pedal < 0) { if (v > 0) slow = Brake * grip * -pedal; else push = ReversePull * pedal * (1 - v / ReverseTop * (v / ReverseTop)); }
         else slow = 0.7 + 0.03 * Math.Abs(v);
         v += push * Dt; v = v > 0 ? Math.Max(0, v - slow * Dt) : Math.Min(0, v + slow * Dt);
         var limit = Math.Sqrt(2 * Brake * Math.Max(0, room)); v = Math.Clamp(v, -limit, limit);

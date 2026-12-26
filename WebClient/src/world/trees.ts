@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, type IUnifo
 import { Builder, type V3 } from './builder';
 import { SURFACE } from './material';
 import { lampLit } from './night';
+import { breeze } from './weather';
 import { randomFrom, rgb, type Rgb } from './types';
 
 /** How one kind of tree grows: a clear trunk, then a crown that fills an egg-shaped space. */
@@ -103,10 +104,10 @@ export const seeThrough = { value: 0 };
 function leafMaterial(map: CanvasTexture, time: IUniform<number>): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ map, alphaTest: 0.36, alphaToCoverage: true, side: DoubleSide, vertexColors: true, roughness: 0.62, envMapIntensity: 0.55 });
   m.onBeforeCompile = s => {
-    lampLit(s); s.uniforms.time = time; s.uniforms.seeThrough = seeThrough;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float time;')
+    lampLit(s); s.uniforms.time = time; s.uniforms.force = breeze.force; s.uniforms.seeThrough = seeThrough;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float time, force;')
       .replace('#include <color_vertex>', '#include <color_vertex>\n{ float k = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453); vColor.rgb *= mix(vec3(0.86, 0.92, 0.84), vec3(1.16, 1.06, 0.92), k); }')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float k = instanceMatrix[3].x + instanceMatrix[3].z, high = max(0.0, position.y - 2.0); transformed.xz += vec2(sin(time * 0.9 + k), cos(time * 0.7 + k)) * 0.012 * high; transformed += vec3(sin(time * 2.6 + k + position.x * 3.1), sin(time * 3.1 + position.z * 2.7), cos(time * 2.3 + position.y * 3.0)) * 0.014 * uv.y; }');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float k = instanceMatrix[3].x + instanceMatrix[3].z, high = max(0.0, position.y - 2.0); transformed.xz += vec2(sin(time * 0.9 + k), cos(time * 0.7 + k)) * (0.009 + 0.03 * force) * high; transformed.x += 0.022 * force * high; transformed += vec3(sin(time * 2.6 + k + position.x * 3.1), sin(time * 3.1 + position.z * 2.7), cos(time * 2.3 + position.y * 3.0)) * (0.012 + 0.028 * force) * uv.y; }');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float seeThrough;')
       .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n{ float near = seeThrough + 1.0 - abs(vViewPosition.z), aside = length(vViewPosition.xy) / max(0.1, abs(vViewPosition.z)); float gone = smoothstep(0.0, 2.0, near) * (1.0 - smoothstep(0.28, 0.6, aside)); if (seeThrough > 0.0 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) < gone * 1.05) discard; }')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal; float faceDirection = 1.0;')

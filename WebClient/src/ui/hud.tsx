@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Game, Line, Person } from '../game/game';
 import { clockText } from '../world/daylight';
+import { Sky } from './weather';
 import { money, type Api, type CharacterDetail, type Home, type Wallet } from '../net/api';
 import { BuildMode } from './build';
 import { CityMode } from './city';
@@ -38,7 +39,7 @@ export function Hud({ game, api, me, items, arrived, onItems, onLeave }: { /** T
     {building && <BuildMode quest={quest} game={game} api={api} id={id} balance={wallet?.balance ?? 0} onHome={setHome} onMoney={() => void refresh()} onClose={() => setBuilding(false)} />}
     {planning && <CityMode game={game} api={api} id={id} balance={wallet?.balance ?? 0} start={planning.start} onMoney={() => void refresh()} onGuide={l => { setPlanning(null); guide({ label: l.name ?? `${l.number} ${l.street}`, position: { x: (l.bounds.x0 + l.bounds.x1) / 2, z: game.map.roads.find(r => r.name === l.street)!.z0 > l.bounds.z0 ? l.bounds.z1 : l.bounds.z0 } }); }} onClose={() => setPlanning(null)} />}
     {inside && !building && <div class="fix"><button onClick={openBuild}>Sửa nhà <kbd>B</kbd></button>{guests && <button onClick={() => void api.sendGuestsHome(id).then(() => setGuests(false))}>Tiễn khách</button>}</div>}
-    <header class="who"><b>{me.character.name}</b><span><time>{clock}</time> {place || 'NOVA CITY'}</span><Energy game={game} /><NeedsBar game={game} onOpen={() => phone('bag')} /></header>
+    <header class="who"><b>{me.character.name}</b><span><time>{clock}</time><Sky game={game} />{place || 'NOVA CITY'}</span><Energy game={game} /><NeedsBar game={game} onOpen={() => phone('bag')} /></header>
     <Conversation game={game} />
     <Activity game={game} api={api} id={id} onShop={() => setApp('shop')} />
     <TaskCard game={game} />

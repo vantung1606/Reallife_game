@@ -121,7 +121,18 @@ export class Character {
   /** Matches foot speed to ground speed. */
   setRate(rate: number) { const a = this.actions.get(this.current); if (a) a.timeScale = rate; }
   duration(name: string) { return this.pack.info.clips.find(c => c.name === name)?.duration ?? 0; }
-  update(dt: number) { this.mixer?.update(dt); if (this.lod === 0) this.live(dt); }
+  /** Holds something upright in the right hand, such as an umbrella. */
+  hold = false; private grip = 0;
+  /** The hand that holds, in the world. */
+  hand(out: Vector3) { const w = this.bones.get('wrist_R'); if (!w) return false; w.getWorldPosition(out); return this.grip > 0.6; }
+  private static readonly parent = new Quaternion(); private static readonly wanted = new Quaternion(); private static readonly along = new Vector3(); private static readonly aim = new Vector3();
+  /** Turns the part of the arm that ends at a joint into a direction, given in the space of the body. */
+  private point(from: string, middle: string, to: string, x: number, y: number, z: number) {
+    const a = this.bones.get(from), m = this.bones.get(middle), b = this.bones.get(to); if (!a || !m || !b) return; const q = Character.parent.identity(); for (let p = a.parent; p && p !== this.object; p = p.parent) q.premultiply(p.quaternion);
+    Character.aim.set(x, y, z).normalize().applyQuaternion(q.invert()); Character.along.copy(m.position).add(b.position).normalize(); a.quaternion.slerp(Character.wanted.setFromUnitVectors(Character.along, Character.aim), this.grip); m.quaternion.slerp(Character.wanted.identity(), this.grip);
+  }
+  private carry(dt: number) { this.grip += ((this.hold ? 1 : 0) - this.grip) * (1 - Math.exp(-dt * 7)); if (this.grip < 0.02) return; this.point('upperarm01_R', 'upperarm02_R', 'lowerarm01_R', -0.22, -0.95, 0.2); this.point('lowerarm01_R', 'lowerarm02_R', 'wrist_R', 0.2, 0.62, 0.76); }
+  update(dt: number) { this.mixer?.update(dt); this.carry(dt); if (this.lod === 0) this.live(dt); }
   private static readonly step = new Quaternion(); private static readonly angles = new Euler();
   /** Adds a small rotation on top of the animation, which may not rewrite a bone that did not change. */
   private lean(name: string, x: number, y: number, z = 0) {

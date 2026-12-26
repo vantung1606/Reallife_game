@@ -7,7 +7,7 @@ const walls = (x: number, z: number, r: number): [number, number] => [Math.min(x
 test('client and server calculate the same drive', () => {
   // Written by DrivenCarScript in the server's tests, which checks its own result against the same file.
   const wanted: number[][] = JSON.parse(readFileSync(new URL('./drive.json', import.meta.url), 'utf8')); let c = start; const path: number[][] = [];
-  for (let i = 0; i < 1200; i++) { const phase = Math.floor(i / 60) % 6; c = step(c, SUV, { steer: round(Math.sin(i * 0.031)), pedal: [1, 1, 0.4, -1, -0.6, 0][phase], hand: phase === 5 && i % 60 > 40 }, i % 400 > 380 ? 0.5 : 1000, walls); if (i % 50 === 49) path.push([c.x, c.z, c.yaw, c.speed, c.steer]); }
+  for (let i = 0; i < 1200; i++) { const phase = Math.floor(i / 60) % 6; c = step(c, i < 600 ? SUV : { ...SUV, grip: 0.75 }, { steer: round(Math.sin(i * 0.031)), pedal: [1, 1, 0.4, -1, -0.6, 0][phase], hand: phase === 5 && i % 60 > 40 }, i % 400 > 380 ? 0.5 : 1000, walls); if (i % 50 === 49) path.push([c.x, c.z, c.yaw, c.speed, c.steer]); }
   path.forEach((p, i) => p.forEach((v, k) => expect(v).toBeCloseTo(wanted[i][k], 4)));
 });
 test('the car stops before somebody in the way', () => { let c = start; const people = [{ x: 0.5, z: 30 }]; for (let i = 0; i < 400; i++) c = step(c, SUV, { steer: 0, pedal: 1, hand: false }, roomFor(c, SUV, people, false), (x, z) => [x, z]); expect(30 - c.z - SUV.length / 2).toBeGreaterThan(0.3); expect(c.speed).toBeLessThan(0.05); });

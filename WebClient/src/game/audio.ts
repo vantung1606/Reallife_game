@@ -1,11 +1,11 @@
 /** Every sound is synthesised in the browser, so there are no audio files to download or license. */
 export const savedVolume = () => { const v = Number(localStorage.getItem('realm.volume') ?? 0.6); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.6; };
-export interface Surroundings { night: number; altitude: number; indoors: boolean }
+export interface Surroundings { night: number; altitude: number; indoors: boolean; /** 0 to 1 */ rain: number; wind: number }
 const STRIDE = [1, 0.74, 1.15, 1.55];
 
 export class Sound {
   private context: AudioContext | null = null; private master!: GainNode; private noise!: AudioBuffer; private level = savedVolume(); private walked = 0; private nextBird = 0;
-  private beds!: Record<'hum' | 'wind' | 'crickets' | 'room' | 'engine', GainNode>; private engineTone!: BiquadFilterNode; private enginePan!: StereoPannerNode;
+  private beds!: Record<'hum' | 'wind' | 'crickets' | 'room' | 'engine' | 'rain' | 'patter', GainNode>; private engineTone!: BiquadFilterNode; private enginePan!: StereoPannerNode;
   constructor() {
     // Browsers allow sound only after the first press.
     const wake = () => { removeEventListener('pointerdown', wake); removeEventListener('keydown', wake); this.start(); }; addEventListener('pointerdown', wake); addEventListener('keydown', wake);
@@ -24,13 +24,13 @@ export class Sound {
     const bed = (buffer: AudioBuffer, type: BiquadFilterType, frequency: number, q: number) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = buffer; s.loop = true; f.type = type; f.frequency.value = frequency; f.Q.value = q; g.gain.value = 0; s.connect(f).connect(g).connect(this.master); s.start(0, Math.random() * 2); return { g, f }; };
     const wind = bed(this.noise, 'bandpass', 420, 0.7), gusts = c.createOscillator(), depth = c.createGain(); gusts.frequency.value = 0.09; depth.gain.value = 170; gusts.connect(depth).connect(wind.f.frequency); gusts.start();
     const engine = bed(this.noise, 'lowpass', 200, 2.2); this.engineTone = engine.f; this.enginePan = c.createStereoPanner(); engine.g.disconnect(); engine.g.connect(this.enginePan).connect(this.master);
-    this.beds = { engine: engine.g, hum: bed(this.noise, 'lowpass', 150, 0.4).g, wind: wind.g, crickets: bed(chirps, 'highpass', 2500, 0.3).g, room: bed(this.noise, 'bandpass', 240, 1.2).g };
+    const roof = bed(this.noise, 'lowpass', 420, 0.5); this.beds = { rain: bed(this.noise, 'highpass', 1500, 0.3).g, patter: roof.g, engine: engine.g, hum: bed(this.noise, 'lowpass', 150, 0.4).g, wind: wind.g, crickets: bed(chirps, 'highpass', 2500, 0.3).g, room: bed(this.noise, 'bandpass', 240, 1.2).g };
   }
   /** Background sounds follow the time of day, the height of the view and whether the player is inside. */
   surround(now: number, s: Surroundings) {
     const c = this.context; if (!c) return; const high = Math.min(1, s.altitude / 250), out = s.indoors ? 0.12 : 1, set = (g: GainNode, v: number) => g.gain.setTargetAtTime(v, c.currentTime, 0.6);
-    set(this.beds.hum, (0.5 - 0.22 * s.night) * (1 - high * 0.7) * (s.indoors ? 0.35 : 1)); set(this.beds.wind, (0.018 + 0.16 * high) * out); set(this.beds.crickets, 0.05 * s.night * (1 - high) * out); set(this.beds.room, s.indoors ? 0.02 : 0);
-    if (now > this.nextBird) { if (this.nextBird && s.night < 0.3 && !s.indoors && high < 0.4) this.bird(); this.nextBird = now + 1.5 + Math.random() * 6; }
+    set(this.beds.hum, (0.5 - 0.22 * s.night) * (1 - high * 0.7) * (s.indoors ? 0.35 : 1)); set(this.beds.wind, (0.018 + 0.16 * high + 0.2 * s.wind ** 2) * out); set(this.beds.rain, 0.12 * s.rain * (1 - high) * (s.indoors ? 0.06 : 1)); set(this.beds.patter, 0.3 * s.rain * (1 - high * 0.8) * (s.indoors ? 0.55 : 0.7)); set(this.beds.crickets, 0.05 * s.night * (1 - high) * (1 - Math.min(1, s.rain * 2)) * out); set(this.beds.room, s.indoors ? 0.02 : 0);
+    if (now > this.nextBird) { if (this.nextBird && s.night < 0.3 && s.rain < 0.1 && s.wind < 0.7 && !s.indoors && high < 0.4) this.bird(); this.nextBird = now + 1.5 + Math.random() * 6; }
   }
   /** The vehicle passing closest: louder when near, brighter when fast. */
   engine(v: { distance: number; speed: number; pan: number; heavy: boolean } | null, muffled: boolean) { const c = this.context; if (!c) return; const near = v ? Math.max(0, 1 - v.distance / 32) ** 2 : 0, t = c.currentTime; this.beds.engine.gain.setTargetAtTime(near * (0.25 + 0.6 * Math.min(1, (v?.speed ?? 0) / 10)) * (muffled ? 0.15 : 1), t, 0.12); if (v) { this.engineTone.frequency.setTargetAtTime((v.heavy ? 90 : 130) + v.speed * 32, t, 0.15); this.enginePan.pan.setTargetAtTime(v.pan, t, 0.1); } }
@@ -38,6 +38,8 @@ export class Sound {
   /** Counts metres walked and plays a step at each stride. */
   walk(metres: number, pace: number) { if (!pace) { this.walked = 0.6; return; } this.walked += metres / STRIDE[pace]; if (this.walked >= 1) { this.walked %= 1; this.step(0.1 + pace * 0.05, 0); } }
   step(gain: number, pan: number) { this.burst(700 + Math.random() * 500, gain * 1.6, 0.07, pan); this.tone(95 + Math.random() * 25, 55, gain * 0.7, 0.06, 'sine', 0, pan); }
+  /** Rolls in some time after the flash; the further away, the duller. */
+  thunder(delay: number, muffled: boolean) { const near = Math.max(0.25, 1 - delay / 4) * (muffled ? 0.45 : 1); this.burst(260 * near + 60, 0.9 * near, 0.5, 0, delay); this.burst(130, 1.1 * near, 2.4, Math.random() - 0.5, delay + 0.12); this.burst(85, 0.9 * near, 3.6, Math.random() - 0.5, delay + 0.7); }
   click() { this.tone(900, 620, 0.05, 0.035, 'triangle'); }
   chat() { this.tone(620, 820, 0.07, 0.08, 'sine'); }
   cash() { [1250, 1870, 2490].forEach((f, i) => this.tone(f, f, 0.07, 0.32, 'sine', i * 0.055)); }

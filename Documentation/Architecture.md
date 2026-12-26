@@ -86,6 +86,12 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 - Đất đang có cửa hàng không xây lại, không mở đường qua và không bán được. Người thuê vẫn mua được chính ngôi nhà đó.
 - Thử nhanh: `Tools/dev.ps1 start -ShopSeconds 4 -Hour 9`, rồi `node Tools/tests/business.mjs anh- chrome`.
 
+## Thời tiết
+
+- `Realm.Domain/Weather.cs` suy ra thời tiết từ giờ, như đồng hồ thành phố; không lưu gì trong database. `WorldServer` báo cho mọi màn hình khi đổi (`{t:'weather'}`).
+- `world/weather.ts` chuyển dần sang trạng thái mới và giữ độ ướt của mặt đường. Độ bám của bánh xe phải giống nhau ở `Weather.cs` và `GRIP` trong `game.ts`.
+- Thử một kiểu thời tiết: `Tools/dev.ps1 start -Weather storm`.
+
 ## NPC
 
 - `npc_profiles.arrival` là thứ tự chuyển đến. Server lấy N người đầu (`Realm:Residents`, mặc định 1.000), nên ai cũng giữ tên, mặt và ký ức khi đổi N.

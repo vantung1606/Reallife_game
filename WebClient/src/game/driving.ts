@@ -5,7 +5,7 @@ export const CAR_MODELS = [{ code: 'hatch', kind: 0 }, { code: 'sedan', kind: 0 
 export const MAX_STEER = 0.6;
 const STEER_RATE = 2.2, BRAKE = 8, HANDBRAKE = 9, REVERSE_TOP = 4, REVERSE_PULL = 2.2;
 export interface CarState { x: number; z: number; yaw: number; speed: number; steer: number }
-export interface CarBuild { length: number; width: number; top: number; pull: number }
+export interface CarBuild { length: number; width: number; top: number; pull: number; /** 1 on a dry street, less in the rain. */ grip?: number }
 /** steer: -1 left to 1 right. pedal: 1 full throttle, negative brakes and then reverses. */
 export interface Pedals { steer: number; pedal: number; hand: boolean }
 type Resolve = (x: number, z: number, radius: number) => [number, number];
@@ -15,9 +15,9 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 export function step(c: CarState, b: CarBuild, p: Pedals, room: number, resolve: Resolve): CarState {
   let { x, z, yaw, speed: v, steer } = c; const radius = b.width / 2, want = clamp(p.steer, -1, 1) * MAX_STEER / (1 + v * v / 60); steer += clamp(want - steer, -STEER_RATE * STEP, STEER_RATE * STEP);
   let slow = 0, push = 0;
-  if (p.hand) slow = HANDBRAKE;
-  else if (p.pedal > 0) { if (v < 0) slow = BRAKE * p.pedal; else push = b.pull * p.pedal * (1 - v / b.top * (v / b.top)); }
-  else if (p.pedal < 0) { if (v > 0) slow = BRAKE * -p.pedal; else push = REVERSE_PULL * p.pedal * (1 - v / REVERSE_TOP * (v / REVERSE_TOP)); }
+  const grip = b.grip ?? 1; if (p.hand) slow = HANDBRAKE * grip;
+  else if (p.pedal > 0) { if (v < 0) slow = BRAKE * grip * p.pedal; else push = b.pull * p.pedal * (1 - v / b.top * (v / b.top)); }
+  else if (p.pedal < 0) { if (v > 0) slow = BRAKE * grip * -p.pedal; else push = REVERSE_PULL * p.pedal * (1 - v / REVERSE_TOP * (v / REVERSE_TOP)); }
   else slow = 0.7 + 0.03 * Math.abs(v);
   v += push * STEP; v = v > 0 ? Math.max(0, v - slow * STEP) : Math.min(0, v + slow * STEP); const limit = Math.sqrt(2 * BRAKE * Math.max(0, room)); v = clamp(v, -limit, limit);
   yaw -= v / (b.length * 0.6) * Math.tan(steer) * STEP; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); x += Math.sin(yaw) * v * STEP; z += Math.cos(yaw) * v * STEP;

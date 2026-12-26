@@ -3,8 +3,10 @@ import { Character, type CharacterLook } from '../character/character';
 import type { Mood } from '../character/face';
 import type { CharacterPack } from '../character/pack';
 import { sitInCar, type Rider } from '../world/cars/drivers';
+import { Umbrellas } from '../world/umbrellas';
 import type { ActorState, ServerMessage } from '../net/socket';
 
+const DRY = new Set(['walk', 'idle', 'idle2', 'talk']);   // what people do with an umbrella in their hand
 const DELAY = 0.18;   // others are drawn slightly in the past, between two known positions
 export const animate = (c: Character, gender: string, motion: string, speed: number) => {
   const clip = motion === 'ride' ? 'sit' : motion === 'walk' && gender !== 'male' ? 'walkF' : motion; c.play(clip);
@@ -17,7 +19,8 @@ interface Actor { id: number; name: string; npc: boolean; key?: string; look: Ch
 
 /** Everyone else in view: other players and residents, as sent by the server. */
 export class Actors {
-  readonly object = new Group(); private readonly all = new Map<number, Actor>(); private readonly waiting: Actor[] = []; private busy = false;
+  readonly object = new Group(); private readonly all = new Map<number, Actor>(); private readonly waiting: Actor[] = []; private busy = false; private readonly palm = new Vector3();
+  readonly umbrellas = new Umbrellas(); /** Rain falls on those who are outside. */ rains = false;
   constructor(private readonly pack: CharacterPack, private readonly labels: HTMLElement, private readonly height: (x: number, z: number) => number) {}
   get count() { return this.all.size; }
   add(m: Extract<ServerMessage, { t: 'actor' }>) {
@@ -43,7 +46,7 @@ export class Actors {
     this.busy = false;
   }
   update(now: number, dt: number, camera: PerspectiveCamera, player: Vector3, wide: boolean, riders: ReadonlyMap<number, Rider>) {
-    void this.prepare(player); const p = new Vector3(), at = now - DELAY;
+    this.umbrellas.begin(); void this.prepare(player); const p = new Vector3(), at = now - DELAY;
     for (const a of this.all.values()) {
       const s = a.samples; if (!a.ready || !s.length) continue;
       let i = s.length - 1; while (i > 0 && s[i].at > at) i--; const from = s[i], to = s[i + 1] ?? from, t = to === from ? 0 : Math.min(1, Math.max(0, (at - from.at) / (to.at - from.at))), x = from.x + (to.x - from.x) * t, z = from.z + (to.z - from.z) * t;
@@ -53,6 +56,7 @@ export class Actors {
       animate(a.body, a.look.gender, from.motion, speed); if (seat) sitInCar(a.body, seat); else { a.body.object.position.set(x, this.height(x, z), z); a.body.object.rotation.set(0, a.yaw, 0); } const px = player.x - x, pz = player.z - z, close = Math.hypot(px, pz); a.body.look = close < 4.5 && close > 0.4 && from.motion !== 'sit' ? { yaw: Math.atan2(Math.sin(Math.atan2(px, pz) - a.yaw), Math.cos(Math.atan2(px, pz) - a.yaw)), pitch: 0 } : null; if (a.body.mood !== a.mood) a.body.mood = a.mood; if (a.npc) a.mood = a.until ? 'happy' : a.usual; a.body.setLod(far < 9 ? 0 : far < 32 ? 1 : 2);
       // Distant people are animated less often.
       a.skipped += dt; if (far < 25 || a.skipped > (far < 60 ? 0.045 : 0.09)) { a.body.update(a.skipped); a.skipped = 0; }
+      a.body.hold = this.rains && !inCar && DRY.has(from.motion) && (!a.npc || a.id % 8 !== 3); if (a.body.hold && far < 70 && a.body.hand(this.palm)) this.umbrellas.add(this.palm, a.yaw, a.id, speed > 0.3);
       if (a.until && now > a.until) { a.until = 0; a.bubble.hidden = true; }
       p.set(x, a.body.object.position.y + a.body.height + 0.22, z).project(camera); const show = far < (a.npc ? 9 : 40) || (a.until > 0 && far < 45); a.label.hidden = !show || p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1;
       if (!a.label.hidden) a.label.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
