@@ -12,6 +12,8 @@ export interface GemOrder { code: string; gems: number; price: number; paidAt: s
 export interface Diamonds { balance: number; rate: number; most: number; weekEnds: string; quests: { code: string; name: string; about: string; goal: number; value: number; gems: number; claimed: boolean }[]; history: { amount: number; kind: string; createdAt: string }[]; /** Nothing while topping up is closed. */ topUp: { packs: { code: string; gems: number; price: number }[]; orders: GemOrder[] } | null }
 /** A page of the phone, or a place, that helps with a goal. */
 export type Go = 'work' | 'talk' | 'food' | 'bank' | 'home' | 'guide' | 'cars' | 'events' | 'business' | 'city';
+/** The numbers 113, 114 and 115: what a right call earns, what a false one costs, and what happened today. */
+export interface Emergency { thanks: number; fine: number; helped: number; wrong: number; recent: { about: string; status: 'open' | 'responding' | 'resolved'; createdAt: string; mine: boolean }[] }
 /** What to do today, and the ten chapters of a life in the city. The amounts are cents. */
 export interface JourneyView { dayEnds: string; at: number; reward: number; tasks: { code: string; name: string; about: string; goal: number; go: Go; value: number; claimed: boolean }[]; bonus: { gems: number; ready: boolean; claimed: boolean }; path: { code: string; name: string; story: string; opens: string; reward: number; done: boolean; ready: boolean; goals: { text: string; need: number; go: Go; value: number }[] }[] }
 export interface OutfitForSale { code: string; name: string; price: number; gems: number }
@@ -134,6 +136,8 @@ export class Api {
   async veto(proposal: string) { await this.call('POST', `/city/proposals/${proposal}/veto`, {}); }
   async bag(id: string) { return (await this.call<Good[]>('GET', `/characters/${id}/bag`)).data; }
   async buyGoods(id: string, items: { code: string; quantity: number }[], expectedTotal: number, key: string) { await this.call('POST', `/characters/${id}/bag`, { items, expectedTotal }, { 'Idempotency-Key': key }); }
+  async emergency(id: string) { return (await this.call<Emergency>('GET', `/characters/${id}/emergency`)).data; }
+  async callHelp(id: string, service: string) { return (await this.call<{ outcome: 'coming' | 'wait' | 'warning' | 'fined'; text: string }>('POST', `/characters/${id}/emergency`, { service })).data; }
   async journey(id: string) { return (await this.call<JourneyView>('GET', `/characters/${id}/journey`)).data; }
   async claimDaily(id: string, code: string) { return (await this.call<{ amount: number }>('POST', `/characters/${id}/journey/daily/${code}`, {})).data.amount; }
   async claimDailyBonus(id: string) { return (await this.call<{ gems: number }>('POST', `/characters/${id}/journey/daily`, {})).data.gems; }

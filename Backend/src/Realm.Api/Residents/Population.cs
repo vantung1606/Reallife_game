@@ -3,7 +3,7 @@ using Realm.Domain;
 
 namespace Realm.Api.Residents;
 
-/// <summary>From this city minute on, somebody wants to be at a place. What: home, yard, work, eat, shop or park.</summary>
+/// <summary>From this city minute on, somebody wants to be at a place. What: home, yard, work, patrol, eat, shop or park.</summary>
 public sealed record Errand(int From, int Lot, string What);
 /// <summary>Where a resident lives and works, and an ordinary day. Work is -1 for people without a job. Hours: when work starts and ends.</summary>
 public sealed record Life(int Home, int Work, (int Start, int End) Hours, IReadOnlyList<Errand> Day)
@@ -15,7 +15,8 @@ public sealed record Life(int Home, int Work, (int Start, int End) Hours, IReadO
 public sealed class Population
 {
     private const double Walking = 1.25, AtTheLight = 20;
-    private const int Shift = 480, Bedtime = 1370;
+    private const int Shift = 480, Bedtime = 1370, OfficerEvery = 23;
+    private static readonly int[] PatrolShifts = [6, 14, 22];
     /// <summary>Metres along the streets. Everybody walks, so nobody takes a job at the other end of the city.</summary>
     private const double MaxCommute = 620;
     private readonly WorldMap map;
@@ -63,9 +64,12 @@ public sealed class Population
         var crew = n < posts.Length * 3; var work = -1; if (crew) work = posts[n % posts.Length];
         var kind = Draw(n, 1); var lives = Lives(n, home ?? (crew ? Nearest(cottages.Concat(flats).Concat(houses), work, 30, Draw(n, 2)) : (kind < 0.62 ? cottages : kind < 0.8 ? houses : flats) is var list ? list[(int)(Draw(n, 2) * list.Length)] : 0), crew || home is not null);
         var trade = Draw(n, 3); if (!crew && trade < 0.72) { var (hx, hz) = Middle(lives); var close = workplaces.Where(i => { var (x, z) = Middle(i); return Math.Abs(x - hx) + Math.Abs(z - hz) < MaxCommute; }); if (close.Any()) work = Nearest(close, lives, 16, Draw(n, 4)); }
+        // Every so many residents one is with the police, and walks the beat around their own home day and night.
+        var officer = !crew && n % OfficerEvery == 7;
         // Three shifts at the counters; elsewhere mostly office hours, some evenings and nights.
         var start = crew ? new[] { 5, 13, 21 }[n / posts.Length] * 60 : trade < 0.5 ? 390 + (int)(Draw(n, 5) * 13) * 15 : trade < 0.66 ? 750 + (int)(Draw(n, 5) * 9) * 15 : 1230 + (int)(Draw(n, 5) * 5) * 15;
         var day = new List<Errand>(); void Go(double at, int lot, string what) => day.Add(new((int)((at % 1440 + 1440) % 1440), lot, what));
+        if (officer) { var on = PatrolShifts[n / OfficerEvery % PatrolShifts.Length] * 60; Go(on, lives, "patrol"); Leisure(on + Shift, on >= 1200 ? 0 : 1); return new(lives, -1, (on, on + Shift), day.OrderBy(e => e.From).ToArray()); }
         if (work >= 0)
         {
             var travel = Minutes(lives, work); Go(start - travel - 6, work, "work"); var end = start + Shift;

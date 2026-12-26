@@ -19,6 +19,7 @@ using Realm.Api.Growth;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
 using Realm.Api.Land;
+using Realm.Api.Safety;
 using Realm.Api.Realtime;
 using Realm.Api.Social;
 using Realm.Api.Travel;
@@ -40,7 +41,7 @@ if (settings.Redis is { Length: > 0 } redisAddress) builder.Services.AddSingleto
 else builder.Services.AddSingleton<IEphemeralStore, MemoryStore>();
 builder.Services.AddSingleton(services => WorldMap.LoadAsync(services.GetRequiredService<NpgsqlDataSource>()).GetAwaiter().GetResult());   // once, at startup
 builder.Services.AddSingleton(services => HomeRegistry.LoadAsync(services.GetRequiredService<NpgsqlDataSource>(), services.GetRequiredService<WorldMap>()).GetAwaiter().GetResult());
-builder.Services.AddSingleton<Festivals>();
+builder.Services.AddSingleton<Festivals>().AddSingleton<Incidents>().AddSingleton<EmergencyService>();
 builder.Services.AddSingleton<WorldServer>().AddHostedService(services => services.GetRequiredService<WorldServer>());
 builder.Services.AddSingleton<CityState>().AddSingleton<Developments>().AddSingleton<Proposals>().AddSingleton<CityOffice>().AddHostedService(services => services.GetRequiredService<CityOffice>());
 builder.Services.AddSingleton<Shops>().AddSingleton<ShopService>().AddSingleton<ShopOffice>().AddHostedService(services => services.GetRequiredService<ShopOffice>());
@@ -112,7 +113,7 @@ var api = app.MapGroup("/api/v1");
 api.MapAuth();
 api.MapCharacters();
 api.MapWorld();
-api.MapJobs(); api.MapGoods(); api.MapShops(); api.MapSocial(); api.MapGrowth(); api.MapJourney(); api.MapGems(); api.MapFavourites();
+api.MapJobs(); api.MapGoods(); api.MapShops(); api.MapSocial(); api.MapGrowth(); api.MapJourney(); api.MapGems(); api.MapFavourites(); api.MapEmergency();
 api.MapHomes();
 api.MapBank();
 api.MapVehicles(); api.MapTravel();

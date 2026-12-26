@@ -51,6 +51,8 @@ export class Sound {
   /** Rolls in some time after the flash; the further away, the duller. */
   thunder(delay: number, muffled: boolean) { const near = Math.max(0.25, 1 - delay / 4) * (muffled ? 0.45 : 1); this.burst(260 * near + 60, 0.9 * near, 0.5, 0, delay); this.burst(130, 1.1 * near, 2.4, Math.random() - 0.5, delay + 0.12); this.burst(85, 0.9 * near, 3.6, Math.random() - 0.5, delay + 0.7); }
   click() { this.tone(900, 620, 0.05, 0.035, 'triangle'); }
+  /** The siren of those who come to help, heard for a few seconds and quieter from afar. */
+  siren(service: 'police' | 'fire' | 'ambulance', distance: number, pan: number) { const gain = 0.05 * Math.max(0.15, 1 - distance / 120), [low, high, step] = service === 'police' ? [620, 1080, 0.32] : service === 'fire' ? [440, 590, 0.55] : [780, 960, 0.42]; for (let k = 0; k < 8; k++) { const fade = Math.min(1, (k + 1) / 3); this.tone(k % 2 ? high : low, service === 'police' ? (k % 2 ? low : high) : k % 2 ? high : low, gain * fade, step, 'triangle', k * step, pan); } }
   chat() { this.tone(620, 820, 0.07, 0.08, 'sine'); }
   cash() { [1250, 1870, 2490].forEach((f, i) => this.tone(f, f, 0.07, 0.32, 'sine', i * 0.055)); }
   success() { [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.08, 0.22, 'triangle', i * 0.09)); }

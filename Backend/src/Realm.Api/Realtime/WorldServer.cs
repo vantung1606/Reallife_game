@@ -10,6 +10,7 @@ using Realm.Api.Events;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
 using Realm.Api.Residents;
+using Realm.Api.Safety;
 using Realm.Api.Tutorials;
 using Realm.Api.Vehicles;
 using Realm.Api.World;
@@ -24,7 +25,8 @@ public sealed class Actor(int id, string name, Look look, bool npc)
 {
     public int Id { get; } = id;
     public string Name { get; } = name;
-    public Look Look { get; } = look;
+    /// <summary>Changed by the simulation loop only, when somebody puts on a uniform.</summary>
+    public Look Look { get; set; } = look;
     public bool Npc { get; } = npc;
     /// <summary>The character of a player; nobody for residents.</summary>
     public Guid? Key { get; init; }
@@ -87,7 +89,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Conversations conversations, TutorialService tutorial, Garage garage, Festivals festivals, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Conversations conversations, TutorialService tutorial, Garage garage, Festivals festivals, Incidents incidents, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
     public static readonly double[] Speeds = [0, 1.5, 3.4, 5.8];   // m/s: stand, walk, jog, sprint
@@ -164,6 +166,8 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         activities.Everybody += Tell; festivals.Cleaned += who => { foreach (var c in clients.Values.Where(c => who.Contains(c.CharacterId))) { Activities.Feel(c, c.Needs.Plus(mood: Festivals.Thanks)); c.Send(new { t = "notice", text = "Công viên sạch rồi. Cả khu phố cảm ơn bạn!" }); } };
         homes.Built += h => { foreach (var c in clients.Values) c.Send(new { t = "home", home = h.Message() }); };
         activities.Rebuilt += lot => { foreach (var c in clients.Values) if (c.Actor.Space > 0 && Activities.LotOf(c.Actor.Space) == lot) activities.Reenter(c); };
+        residents.Dressed += a => { foreach (var c in clients.Values) c.Known.Remove(a.Id); };   // shown again as they look now
+        incidents.Thanked += (who, what) => Tell(who, new { t = "reward", amount = Trouble.Thanks, from = "Thành phố cảm ơn bạn", title = "gọi giúp kịp lúc, thêm 1 uy tín" });
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Step));
         var clock = Stopwatch.StartNew();
         for (long tick = 1; await timer.WaitForNextTickAsync(stop); tick++)
@@ -176,13 +180,13 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
                 if (!clients.IsEmpty)
                 {
                     var minute = CityClock.Minute(DateTimeOffset.UtcNow); var onFoot = clients.Values.Where(c => c.Car is null).Select(c => c.Actor).ToArray();
-                    residents.Tick(dt, minute, onFoot);
-                    garage.People = onFoot.Where(a => a.Space == 0).Concat(residents.Outdoors).Select(OnFoot).ToArray();
+                    residents.Tick(dt, minute, onFoot); incidents.Tick(dt, minute, clients.Values.ToArray(), residents.Population, traffic, Cast);
+                    garage.People = onFoot.Where(a => a.Space == 0).Concat(residents.Outdoors).Concat(incidents.People).Select(OnFoot).ToArray();
                     traffic.Step(dt, minute, garage.People); garage.Flow.Watch(dt);
                     foreach (var v in traffic.Horns) Honk(v.X, v.Z);
                 }
                 else residents.Sleep(dt);
-                if (tick % 2 == 0) { var visible = clients.Values.Select(c => c.Actor).Concat(residents.All.Select(r => r.Actor).Where(a => a.Space != Neighbours.Away)).Concat(festivals.Performers).ToArray(); foreach (var c in clients.Values) Snapshot(c, visible); }
+                if (tick % 2 == 0) { var visible = clients.Values.Select(c => c.Actor).Concat(residents.All.Select(r => r.Actor).Where(a => a.Space != Neighbours.Away)).Concat(festivals.Performers).Concat(incidents.People).ToArray(); foreach (var c in clients.Values) Snapshot(c, visible); }
                 var spent = clock.Elapsed.TotalMilliseconds; Load = (Load.Usual * 0.98 + spent * 0.02, Math.Max(Load.Worst, spent));
                 if (tick % 600 == 0) _ = SaveAsync(clients.Values.ToArray());
             }
@@ -217,6 +221,15 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     }
     /// <summary>Somebody who appears at festivals only, dressed like one of the residents.</summary>
     private Actor Cast(string name, int n) { var look = residents.All.Where(r => r.Actor.Look.Gender == (n == 2 ? "male" : "female")).Skip(n * 7).FirstOrDefault()?.Actor.Look ?? new("female", JsonDocument.Parse("{}").RootElement, []); return new(Interlocked.Increment(ref nextId), name, look, true) { Performs = true }; }
+    /// <summary>Somebody who appears where something has happened. clothes: null for what people wear every day.</summary>
+    private Actor Cast(string name, string gender, string[]? clothes)
+    {
+        var alike = residents.All.Where(r => r.Actor.Look.Gender == gender).ToArray(); var look = new Look(gender, JsonDocument.Parse("{}").RootElement, clothes ?? []);
+        if (alike.Length > 0) { var r = alike[Random.Shared.Next(alike.Length)]; look = r.Actor.Look with { Items = clothes ?? r.Own ?? r.Actor.Look.Items }; }
+        return new(Interlocked.Increment(ref nextId), name, look, true) { Performs = true };
+    }
+    /// <summary>A player calls 113, 114 or 115. Null when the player is not in the city; both parts are null when nothing has happened there.</summary>
+    public Task<(Trouble? What, string? Refusal)?> CallHelpAsync(Guid characterId, string service) => garage.Ask<(Trouble?, string?)?>(() => clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is { } c ? incidents.Call(c, service, clients.Values, residents.Population, Cast) : null);
     private const double TellNeedsEvery = 20;
     /// <summary>Time makes people hungry; the screen is told now and then.</summary>
     private static void Feel(Client c, double dt) { c.Needs = c.Needs.After(dt / 3600); if ((c.NeedsTold += dt) >= TellNeedsEvery) { c.NeedsTold = 0; Activities.TellNeeds(c); } }
@@ -244,7 +257,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
 
     private void Talk(Client c)
     {
-        while (c.Talks.TryDequeue(out var t)) if (residents.Find(t.Id) is { } resident) conversations.Say(c, resident, t.Topic, Online);
+        while (c.Talks.TryDequeue(out var t)) if (residents.Find(t.Id) is { } resident) conversations.Say(c, resident, t.Topic, Online, c.Actor.Space == 0 ? 0 : residents.All.Count(r => r.Actor.Space == c.Actor.Space));
     }
 
     public void Move(Client c, double elapsed)

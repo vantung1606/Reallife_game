@@ -24,14 +24,17 @@ public sealed class ResidentTests(RealmFixture realm, ITestOutputHelper output)
     [Fact]
     public void Every_day_leads_to_work_and_home_again()
     {
-        var map = realm.App.Services.GetRequiredService<WorldMap>(); var people = new Population(map); var jobs = 0;
+        var map = realm.App.Services.GetRequiredService<WorldMap>(); var people = new Population(map); var jobs = 0; var officers = 0;
         for (var n = 0; n < 1000; n++)
         {
             var life = people.Plan(n, null); Assert.NotNull(map.Lots[life.Home].Building); Assert.False(map.Lots[life.Home].Starter); Assert.All(life.Day, e => Assert.InRange(e.From, 0, 1439)); Assert.Contains(life.Day, e => e.What == "home");
+            if (life.Day.Any(e => e.What == "patrol")) { officers++; foreach (var t in new[] { 5, 240, 470 }) Assert.Equal("patrol", life.At((life.Hours.Start + t) % 1440).What); }
             if (life.Work < 0) continue; jobs++; var travel = people.Minutes(life.Home, life.Work); Assert.True(travel < 520, $"{n} walks {travel:0} min");
             foreach (var t in new[] { 5, 100, 235, 400, 470 }) Assert.True(life.At((life.Hours.Start + t) % 1440).What is "work" or "eat", $"{n} {life.Hours} at +{t}: {string.Join(", ", life.Day)}");
         }
-        Assert.InRange(jobs, 600, 850);
+        Assert.InRange(jobs, 600, 850); Assert.InRange(officers, 30, 50);
+        // Day and night somebody is on the beat.
+        for (var hour = 0; hour < 24; hour++) Assert.InRange(Enumerable.Range(0, 1000).Count(n => people.Plan(n, null).At(hour * 60 + 30).What == "patrol"), 8, 20);
     }
 
     [Fact]

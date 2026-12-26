@@ -57,9 +57,9 @@ public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITe
     {
         public double X, Z; public Interior? Room; private int seq; private readonly byte[] buffer = new byte[256 * 1024];
         public Task SendAsync(object m) => socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(m), WebSocketMessageType.Text, true, CancellationToken.None);
-        public async Task<JsonElement> UntilAsync(string type, Func<JsonElement, bool>? match = null)
+        public async Task<JsonElement> UntilAsync(string type, Func<JsonElement, bool>? match = null, int seconds = 10)
         {
-            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
             while (true)
             {
                 var n = 0; ValueWebSocketReceiveResult r; do { r = await socket.ReceiveAsync(buffer.AsMemory(n), limit.Token); n += r.Count; } while (!r.EndOfMessage);

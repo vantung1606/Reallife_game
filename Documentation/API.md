@@ -54,6 +54,8 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | POST | `/characters/{id}/journey/daily/{code}` | nhận RC của một việc trong ngày; mỗi tài khoản một lần mỗi ngày |
 | POST | `/characters/{id}/journey/daily` | nhận kim cương khi xong cả ba việc |
 | POST | `/characters/{id}/journey/path/{code}` | khép chương đang đi và nhận thưởng; phải theo thứ tự |
+| GET | `/characters/{id}/emergency` | mức thưởng, mức phạt, số vụ đã giúp, các vụ trong ngày của thành phố |
+| POST | `/characters/{id}/emergency` | gọi `police` (113), `fire` (114) hoặc `ambulance` (115). Server tự xét quanh người gọi có việc hay không; trả `coming`, `wait` (đang bận, sai số, đã có người tới), `warning` hoặc `fined` |
 | POST | `/characters/{id}/title` | `{code}`, `null` để bỏ; chỉ đeo được danh hiệu đã đạt |
 | GET | `/city/traffic` | số xe và tốc độ trung bình của từng đoạn phố |
 | POST | `/city/proposals` | `kind`: `rezone`, `public`, `service` hoặc `lane`; lệ phí 50 RC, cần `Idempotency-Key` |

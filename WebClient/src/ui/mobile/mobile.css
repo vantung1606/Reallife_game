@@ -107,3 +107,7 @@
 @media (orientation: landscape) and (max-height: 500px) { :root:has(.hud.mobile) { font-size: 14px; } .mobile .job { font-size: 12.5px; padding: 8px 10px; } .mobile .job h3 { font-size: 14px; } .mobile .job button { min-height: 40px; } .drawer.side > header { min-height: 46px; } .drawer.side > header h2 { font-size: 18px; } .drawer.side .inner { height: calc(100dvh - 46px - var(--kb, 0px)); } .drawer.handset.side > header { min-height: 46px; padding: 4px 10px 2px 18px; } .handset.side > header .status { display: none; } .drawer.handset.side .inner { height: calc(100dvh - 46px - var(--kb, 0px)); } }
 .mobile .arrival { width: min(24rem, calc(100vw - 16px)); padding: 14px 16px; gap: 8px; font-size: 14px; } .mobile .arrival h2 { font-size: 18px; } .mobile .arrival p { margin: 0; line-height: 1.4; } .mobile .arrival button { min-height: 44px; }
 .drawer .levels button:not(header button) { min-height: 40px; padding: 0 8px; } .drawer .part { grid-template-columns: 1fr; } .drawer .levels button { flex: 1; } .drawer.side .part { gap: 4px; }
+/* The distance and what happens next, on the dark plate of the phone. */
+.mobile .alarm small { color: #f1cfa9; }
+/* In a talk only the talk counts: news and the offer of a job come back afterwards. */
+.hud.mobile:has(.talk) :is(.news:not(.alarm), .job) { visibility: hidden; }

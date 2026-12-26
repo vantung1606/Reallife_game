@@ -45,6 +45,7 @@ public sealed class RealmFixture : IAsyncLifetime
     {
         b.UseSetting("Realm:Festival", "none");   // prices and residents are the usual ones, whatever the time
         b.UseSetting("Realm:ListenSeconds", "3"); b.UseSetting("Realm:CitySites", "0");   // the city builds only when a test asks for it
+        b.UseSetting("Realm:IncidentSeconds", "0");   // nothing happens in the streets unless a test asks for it
         b.UseSetting("Realm:RequestsPerMinute", "100000");
         b.UseSetting("Realm:AuthRequestsPerMinute", authPerMinute.ToString());
         if (database is not null) b.UseSetting("Realm:Database", database);

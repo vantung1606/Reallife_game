@@ -13,6 +13,7 @@ import { Cars } from './cars';
 import { Bag, Shop } from './goods';
 import { Festivals } from './events';
 import { Diamonds } from './gems';
+import { EmergencyPage } from './safety';
 import { Feats } from './growth';
 import { SETTINGS, WORKPLACES } from './labels';
 import { CityMap, type Target } from './map';
@@ -23,7 +24,7 @@ import { QuickTravel, Taxi } from './travel';
 import { Friends, Letters, Messages, type useContacts } from './social';
 import type { Quest } from '../net/socket';
 
-export type AppName = 'taxi' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are in the menu, sorted by what a player wants to do. */
 const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; color: string; icon: string }[]][] = [
   ['Đi lại', [
@@ -50,6 +51,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; colo
   ['Mọi người', [
     { id: 'friends', name: 'Bạn bè', color: '#b04a6b', icon: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3.200 2.700 3.500 5.500' },
     { id: 'messages', name: 'Tin nhắn', color: '#3a7ca5', icon: 'M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5' },
+    { id: 'sos', name: 'Khẩn cấp', color: '#c9341f', icon: 'M12 3l7.500 2.500v6c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500v-6zM12 8v4.500M12 15.500h.01' },
     { id: 'events', name: 'Sự kiện', color: '#7a3f8f', icon: 'M9 18V6l10-2v11M9 18a2.500 2.500 0 1 1-2.500-2.500A2.500 2.500 0 0 1 9 18M19 15a2.500 2.500 0 1 1-2.500-2.500A2.500 2.500 0 0 1 19 15' },
     { id: 'notices', name: 'Thông báo', color: '#8a5a1f', icon: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4' }
   ]],
@@ -76,6 +78,7 @@ export function Phone(p: Props) {
       {app === 'shop' && <Shop game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'business' && <Business game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'taxi' && <Taxi game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={p.target} onClose={p.onClose} onChange={p.onChange} />}
+      {app === 'sos' && <EmergencyPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'work' && <Jobs {...p} />}
       {app === 'map' && <MapApp {...p} />}
       {app === 'property' && <Property {...p} />}

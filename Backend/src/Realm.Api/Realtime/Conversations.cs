@@ -1,5 +1,6 @@
 using Dapper;
 using Npgsql;
+using Realm.Api.City;
 using Realm.Api.Residents;
 using Realm.Api.World;
 using Realm.Domain;
@@ -7,41 +8,41 @@ using Realm.Domain;
 namespace Realm.Api.Realtime;
 
 /// <summary>Talks with residents. Every answer is built from the real state of the city: open jobs, land for sale, places, time.</summary>
-public sealed class Conversations(Realm.Api.Tutorials.TutorialService tutorial, WorldMap map, NpgsqlDataSource source, ILogger<Conversations> logger)
+public sealed partial class Conversations(Realm.Api.Tutorials.TutorialService tutorial, WorldMap map, CityState city, NpgsqlDataSource source, ILogger<Conversations> logger)
 {
     public const double Reach = 3.2;
     private const double Attention = 25;
-    private static readonly (string Id, string Label)[] Topics = [("who", "Bạn làm gì ở đây?"), ("work", "Ở đâu đang tuyển người?"), ("land", "Gần đây có đất bán không?"), ("food", "Ăn ở đâu được?"), ("city", "Thành phố có gì hay?"), ("bye", "Tạm biệt")];
-    private sealed record Answer(string Text, object? Goto = null);
+    /// <param name="Goto">A place the player can be led to.</param><param name="Open">A page that shows more: bank, shop, work, city, sos, journey and the like.</param>
+    private sealed record Answer(string Text, object? Goto = null, string? Open = null);
+    /// <summary>A question, who asks whom, and where.</summary>
+    /// <param name="Company">How many residents are in the same room.</param>
+    private sealed record Ask(Client C, Resident R, TalkRole Role, double X, double Z, int Online, int Company);
     private sealed record JobRow { public string Code { get; init; } = ""; public string Title { get; init; } = ""; public long HourlyWage { get; init; } }
     private sealed record LandRow { public Guid ParcelId { get; init; } public long Price { get; init; } }
 
     /// <summary>Runs on the simulation loop; only the database part happens elsewhere.</summary>
-    public void Say(Client c, Resident r, string topic, int online)
+    public void Say(Client c, Resident r, string topic, int online, int company)
     {
         var (a, n) = (c.Actor, r.Actor); double dx = a.X - n.X, dz = a.Z - n.Z;
         if (a.Space != n.Space || dx * dx + dz * dz > Reach * Reach || c.Talking) return;
         if (topic == "bye") { r.Listen(Math.Atan2(dx, dz), 1.5, 0); return; }
-        if (topic != "hello" && !Topics.Any(t => t.Id == topic)) return;
-        r.Listen(Math.Atan2(dx, dz), Attention, 3.5); c.Talking = true; var (x, z) = (a.X, a.Z);
+        if (topic != TalkRoles.Hello && !TalkRoles.MayAsk(topic)) return; var ask = new Ask(c, r, RoleOf(r), a.X, a.Z, online, company); var turn = ++r.Turns;
+        r.Listen(Math.Atan2(dx, dz), Attention, 3.5); c.Talking = true;
         _ = Task.Run(async () =>
         {
             try
             {
-                var answer = await AnswerAsync(c, r, topic, x, z, online); c.Talking = false;   // before the answer leaves, so a quick next question is not lost
-                Activities.Feel(c, c.Needs.Plus(mood: 3)); c.Send(new { t = "talk", id = n.Id, name = n.Name, text = answer.Text, @goto = answer.Goto, topics = Topics.Where(t => t.Id != topic).Select(t => new { id = t.Id, label = t.Label }) }); tutorial.Note(c, "talk");
+                var answer = await AnswerAsync(ask, topic); c.Talking = false;   // before the answer leaves, so a quick next question is not lost
+                Activities.Feel(c, c.Needs.Plus(mood: 3)); var ending = topic is TalkRoles.Hello or TalkRoles.More ? "" : TalkRoles.Ending(r.Number, turn);
+                c.Send(new { t = "talk", id = n.Id, name = n.Name, role = ask.Role.Name, text = ending == "" ? answer.Text : $"{answer.Text} {ending}", @goto = answer.Goto, open = answer.Open, topics = TalkRoles.Next(ask.Role, topic).Select(t => new { id = t, label = TalkRoles.Questions[t] }) }); tutorial.Note(c, "talk");
             }
             catch (Exception e) { c.Talking = false; logger.LogError(e, "Conversation failed"); c.Send(new { t = "notice", text = "Có lỗi, hãy thử lại." }); }
         });
     }
 
-    private async Task<Answer> AnswerAsync(Client c, Resident r, string topic, double x, double z, int online) => topic switch
+    private async Task<Answer> GreetAsync(Ask q)
     {
-        "hello" => await GreetAsync(c, r), "who" => Introduce(r), "work" => await WorkAsync(r, x, z), "land" => await LandAsync(x, z), "food" => Food(r, x, z), _ => City(r, online)
-    };
-
-    private async Task<Answer> GreetAsync(Client c, Resident r)
-    {
+        var (c, r) = (q.C, q.R);
         await using var db = await source.OpenConnectionAsync();
         // One meeting per ten minutes, however often the player presses the key.
         var meetings = await db.ExecuteScalarAsync<int>("""
@@ -50,13 +51,16 @@ public sealed class Conversations(Realm.Api.Tutorials.TutorialService tutorial, 
             RETURNING k.meetings
             """, new { c.CharacterId, r.Id });
         var hour = CityClock.Minute(DateTimeOffset.UtcNow) / 60; var time = hour switch { < 5 => "Khuya rồi mà bạn còn thức à", < 11 => "Chào buổi sáng", < 14 => "Chào buổi trưa", < 18 => "Chào buổi chiều", _ => "Chào buổi tối" }; var name = c.Actor.Name.Split(' ')[0];
-        var sky = Weather.At(DateTimeOffset.UtcNow) is { Rains: true } ? " Mưa thế này, bạn nhớ cầm ô nhé." : Weather.At(DateTimeOffset.UtcNow) == Weather.Fog ? " Sương dày quá, qua đường nhớ nhìn kỹ." : ""; return new(meetings switch { 1 => $"{time}! Tôi là {r.Actor.Name}. Hình như mình chưa gặp nhau bao giờ.", < 5 => $"{time}, {name}! Lại gặp bạn rồi.", _ => $"{time}, {name}! Người quen cả, đây là lần thứ {meetings} mình nói chuyện rồi đấy." } + sky);
+        var sky = Weather.At(DateTimeOffset.UtcNow) is { Rains: true } ? " Mưa thế này, bạn nhớ cầm ô nhé." : Weather.At(DateTimeOffset.UtcNow) == Weather.Fog ? " Sương dày quá, qua đường nhớ nhìn kỹ." : ""; var says = q.Role.Hello[(r.Number + meetings) % q.Role.Hello.Length];
+        return new((meetings switch { 1 => $"{time}! Tôi là {r.Actor.Name}, hình như mình chưa gặp nhau bao giờ.", < 5 => $"{time}, {name}! Lại gặp bạn rồi.", _ => $"{time}, {name}! Người quen cả, đây là lần thứ {meetings} mình nói chuyện rồi đấy." }) + " " + says + sky);
     }
 
     private Answer Introduce(Resident r)
     {
+        if (r.Patrols && r.Errand.What == "patrol") return new($"Tôi là công an khu vực, phụ trách {map.Wards[map.Lots[r.Life.Home].Ward].Name}. Ca này tôi đi tuần tới {r.Life.Hours.End / 60 % 24} giờ. Thấy gì lạ bạn cứ gọi 113, tôi hoặc đồng đội tới ngay.");
         if (r.Post is { } post) return new($"Tôi trực quầy ở {Place(post)}, {Street(post)}, ca từ {r.Life.Hours.Start / 60} giờ. Bạn cần gì cứ hỏi.");
         var home = map.Lots[r.Life.Home]; var lives = $"Tôi sống ở số {home.Number} {Street(home)}, {map.Wards[home.Ward].Name}."; var now = r.Errand.What switch { "work" => "Tôi đang đi làm đây.", "eat" => "Tôi ra quán ngồi một lát.", "shop" => "Tôi đi mua ít đồ.", "park" => "Tôi ra công viên hóng gió.", "yard" => "Xong việc rồi nên tôi ra sân đứng cho mát.", _ => "Tôi đang trên đường về nhà." };
+        if (r.Patrols) return new($"{lives} Tôi là công an khu vực, hôm nay hết ca rồi. {now}");
         return new(r.Life.Work < 0 ? $"{lives} Tôi không còn đi làm nữa. {now}" : $"{lives} Tôi làm ở {Place(map.Lots[r.Life.Work])}, ca từ {r.Life.Hours.Start / 60} giờ{(r.Life.Hours.Start % 60 == 0 ? "" : $" {r.Life.Hours.Start % 60}")}. {now}");
     }
 

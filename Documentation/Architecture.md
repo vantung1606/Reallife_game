@@ -35,7 +35,7 @@ Mã nối Nakama và cấu hình Docker vẫn được giữ.
 - Mọi hành động có giá trị (mua, bán) đi qua API, không qua WebSocket.
 - Đổi đồ hoặc ngoại hình: client kết nối lại để mọi người thấy.
 
-Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (dùng cửa hoặc chỗ đang đứng), `w` (`start`/`stop` ca làm), `t` (nói với cư dân), `v` (`lock`/`horn` của xe). Server gửi `hello`, `s` (vị trí; `o` là xe của người chơi quanh đó, `c` là trạng thái chiếc xe đang ngồi), `car` (vừa lên hoặc xuống xe), `lock`, `actor`, `gone`, `chat`, `notice`, `bye`, `room`, `act`, `shift`, `paid`, `energy`, `money`, `talk`, `horn`. Vị trí xe nằm trong `v` của `s`; loại và màu xe gửi một lần trong `hello`.
+Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (dùng cửa hoặc chỗ đang đứng), `w` (`start`/`stop` ca làm), `t` (nói với cư dân), `v` (`lock`/`horn` của xe). Server gửi `hello`, `s` (vị trí; `o` là xe của người chơi quanh đó, `c` là trạng thái chiếc xe đang ngồi), `car` (vừa lên hoặc xuống xe), `lock`, `actor`, `gone`, `chat`, `notice`, `bye`, `room`, `act`, `shift`, `paid`, `energy`, `money`, `talk`, `horn`, `incident` (một vụ trên phố: `open`, `coming`, `helping`, `over`), `say` (lời ai đó kêu lên). Vị trí xe nằm trong `v` của `s`; loại và màu xe gửi một lần trong `hello`.
 
 ## Xe của người chơi
 
@@ -113,7 +113,16 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 - `Neighbours.cs` chạy tất cả trong vòng mô phỏng. Không có người chơi thì không ai được tính; khi có người vào lại, mỗi người được đặt đúng chỗ theo giờ, kể cả đang đi giữa đường.
 - Người ở nhà hoặc ở phòng trong có `Space = -1` và không được gửi cho ai.
 
-Hội thoại nằm trong `Conversations.cs`: chủ đề cố định, câu trả lời lấy từ dữ liệu thật của thành phố và cuộc sống của chính người đó.
+Hội thoại: `TalkRoles.cs` có 22 vai (người bán hàng, điều dưỡng, công an, người đi làm, người làm ruộng…), mỗi vai có lời chào và câu hỏi riêng. `Conversations.cs` xét vai từ chỗ người đó đang đứng, `Answers.cs` trả lời từ dữ liệu thật của thành phố và của chính người hỏi. Một câu trả lời có thể kèm chỉ đường (`goto`) hoặc trang nên mở (`open`).
+
+Đồng phục nằm ở `Uniforms.cs`: vào quầy thì mặc, ra khỏi nơi làm thì thay lại đồ của mình.
+
+### Công an và sự cố trên phố
+
+- Cứ 23 cư dân có một công an khu vực (`Population.OfficerEvery`), chia ba ca. Trong ca họ đi hết cửa nhà này tới cửa nhà khác trong phường mình ở.
+- `Safety/Incidents.cs` chạy trong vòng mô phỏng. Người chơi ở ngoài phố khoảng 7 phút thì gần đó xảy ra một việc: giật túi, cãi nhau, ngất, cháy thùng rác. Đang trong nhà, lái xe, làm việc hoặc theo hướng dẫn thì không bị làm phiền.
+- Gọi đúng số trong vòng 60 m thì người tới giúp chạy bộ từ một cánh cửa gần đó, xử lý tại chỗ 9 giây rồi mọi người ra về. Bốn phút không ai gọi thì cư dân khác gọi.
+- Thử nhanh: `Tools/dev.ps1 start -IncidentSeconds 12 -Incident fire`, rồi `node Tools/tests/safety.mjs anh- chrome phone`.
 
 ## Giao thông
 

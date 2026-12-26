@@ -18,6 +18,14 @@ public sealed class Resident(int number, Guid id, Actor actor, Life life)
     internal int Lot = -1;
     /// <summary>Has arrived and settled there.</summary>
     public bool AtPlace => Lot >= 0 && Stroll is null;
+    /// <summary>How often this person has been spoken to, so that they do not repeat themselves.</summary>
+    public int Turns;
+    /// <summary>Walks the beat of their ward as a police officer.</summary>
+    public bool Patrols => Life.Day.Any(e => e.What == "patrol");
+    /// <summary>What this person owns to wear, while they are in uniform.</summary>
+    internal string[]? Own;
+    /// <summary>The next door on the beat.</summary>
+    internal int Beat = -1;
     /// <summary>The perch or park spot taken at this place, or -1.</summary>
     internal int Spot = -1;
     internal bool Leaving, Yard, Working;

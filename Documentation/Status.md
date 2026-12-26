@@ -52,6 +52,9 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Nhiệm vụ ngày: 3 việc mỗi ngày, mỗi việc 80 RC, xong cả ba thêm 3 kim cương | có; tính từ sổ sách của thành phố, trả một lần mỗi ngày | có; nút Nhiệm vụ ở thanh dưới (điện thoại) và phía trên (máy tính, phím J), số đỏ khi có thưởng chờ nhận |
 | Lộ trình 10 chương, từ người mới đến tới kiến trúc sư trưởng | có; việc đã làm từ trước vẫn được tính, nhận thưởng theo thứ tự | có; mỗi chương có chuyện kể, mục tiêu, nút đi tới đúng chỗ. Hết hướng dẫn thì mục tiêu kế tiếp hiện trên màn hình |
 | Kiến trúc sư trưởng: ký duyệt một đề xuất mỗi ngày, không chờ bỏ phiếu | có | có, trong Thành phố, thẻ Biểu quyết |
+| Trò chuyện theo từng người: 22 vai, mỗi vai có lời chào và câu hỏi riêng | có; vai lấy từ chỗ người đó đang đứng, câu trả lời lấy từ số liệu thật (ví, sức khỏe, bậc nghề, phường, ngân sách, tin thành phố…) | có; hiện nghề dưới tên, có nút mở đúng trang hoặc chỉ đường |
+| Công an khu vực đi tuần ba ca, đồng phục theo nơi làm | có; cứ 23 cư dân có một người, đi quanh phường mình ở | có |
+| Sự cố trên phố: giật túi, cãi nhau, ngất xỉu, cháy thùng rác; gọi 113, 114, 115 | có; server quyết định có việc hay không, thưởng 60 RC và 1 uy tín, báo giả bị nhắc rồi phạt 100 RC | có; biển đỏ trên chỗ xảy ra, thẻ gọi nhanh, trang Khẩn cấp trong Menu, lửa, khói và còi. Người tới giúp đi bộ, chưa có xe cảnh sát, xe cứu thương |
 | Bầu cử, pháp luật | chỉ có bảng | chưa |
 | 19 chỉ số nhân vật | thể lực, bốn nhu cầu, kinh nghiệm nghề và kỹ năng liên quan đến nghề thay đổi khi chơi; các chỉ số khác chưa | hiện thể lực, nhu cầu và bậc nghề |
 
@@ -59,8 +62,8 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 
 | Bài | Kết quả |
 |---|---|
-| Unit test server | 118/118 |
-| Integration test, PostgreSQL chạy trực tiếp trên Windows | 113 bài: lần chạy đủ đạt 112, bài nhà riêng đạt sau khi sửa cách chọn nhà. Bài nhặt rác **chập chờn** (đạt 1 trong 2 lần chạy gần nhất), chưa rõ nguyên nhân |
+| Unit test server | 124/124 |
+| Integration test, PostgreSQL chạy trực tiếp trên Windows | 121 bài: lần chạy đủ đạt 120, bài trò chuyện ở ngân hàng đạt sau khi sửa bài thử (nhìn quá sớm). Bài nhặt rác **chập chờn** (đạt 1 trong 2 lần chạy gần nhất), chưa rõ nguyên nhân |
 | Test client (hình khối nhà, nội thất, xe và cây, chỗ có cỏ, đèn giao thông, va chạm, dự đoán khi đi và khi lái, ánh sáng trong ngày, luật đất, công trường, đường mới, tìm đường, tự đi, điều khiển cảm ứng, tải lại tệp, nhịp hình, khôi phục) | 110/110 |
 | Hai người đăng ký, gặp nhau, nói chuyện, tìm địa chỉ, đổi áo, tải lại trang | 10/10 trên Chrome |
 | Những phút đầu của người mới: nhà, đồ đạc, đèn, ngủ, điện thoại, ngân hàng | 16/16 trên Chrome |
@@ -76,6 +79,8 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Đêm nhạc, nhặt rác, phiên chợ | Chrome: máy tính 8/8, 7/7, 5/5; điện thoại 8/8, 7/7 (phiên chợ chưa thử ở khung điện thoại) |
 | Đạt thành tựu, lên cấp, đeo danh hiệu, người khác nhìn thấy, mũ thưởng | Chrome: máy tính 10/10; điện thoại 9/10, đã sửa bài thử, **chưa chạy lại** |
 | Mở quán, nhập hàng, đặt giá, thuê người, có khách, vào mua, đóng cửa | Chrome: máy tính 10/10; điện thoại dừng giữa chừng (5/6), đã sửa bài thử, **chưa chạy lại** |
+| Sự cố trên phố: thấy, gọi đúng số, cứu hộ tới, được cảm ơn; trang Khẩn cấp; báo giả bị nhắc | Chrome, điện thoại: 7/7 với cháy, giật túi, ngất xỉu. Cãi nhau chỉ mới thử ở máy chủ. Máy tính **chưa chạy** |
+| Trò chuyện với công an trực ban, mở trang Khẩn cấp từ câu trả lời | Chrome, điện thoại: 5/5. Máy tính **chưa chạy** |
 | Mua đồ, uống nước, giao một món hàng tận cửa, tắm, nấu ăn ở nhà | Chrome: máy tính 11/11, điện thoại 11/11 |
 | Xem giao thông, đề xuất đường mới, bỏ phiếu, công trường, đi bộ trên đường mới | Chrome: máy tính 8/8; điện thoại **chưa chạy lại** |
 | Xe chạy và dừng trước người chơi, hỏi chuyện cư dân, chỉ đường | lần gần nhất 8/9 trên Chrome (không có xe nào tới gần để thử việc dừng xe), **chưa chạy lại** |
