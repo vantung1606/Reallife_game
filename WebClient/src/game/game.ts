@@ -347,7 +347,7 @@ export class Game {
     this.portraits?.draw(this.renderer); this.drawFace(); this.drawPhoto(); this.draw();
   }
   private frameStudio(dt: number) {
-    const m = this.model; if (m) { m.update(dt); m.object.rotation.y = this.modelTurn; const h = m.height; this.studioShown += (this.studioZoom - this.studioShown) * (1 - Math.exp(-dt * 6)); const t = this.studioShown, narrow = innerWidth < 800, d = (5 + (1.15 - 5) * t) * (narrow ? 2 : 1), side = narrow ? 0 : d * 0.13; this.studioCamera.position.set(side, h * (0.62 + 0.33 * t), d); this.studioCamera.lookAt(side, h * (0.5 + 0.435 * t) - (narrow ? d * 0.095 : 0), 0); }
+    const m = this.model; if (m) { m.update(dt); m.object.rotation.y = this.modelTurn; const h = m.height; this.studioShown += (this.studioZoom - this.studioShown) * (1 - Math.exp(-dt * 6)); const t = this.studioShown, low = innerHeight <= 500, narrow = innerWidth < 800 && !low, d = (5 + (1.15 - 5) * t) * (narrow ? 2 : 1), side = narrow ? 0 : d * 0.231 * Math.min(416, low ? innerWidth * 0.54 : 416) / innerHeight; this.studioCamera.position.set(side, h * (0.62 + 0.33 * t), d); this.studioCamera.lookAt(side, h * (0.5 + 0.435 * t) - (narrow ? d * 0.095 : 0), 0); }
     this.renderer.render(this.studio, this.studioCamera);
   }
   /** What the player wants: their own steering, or the way they are being led. */

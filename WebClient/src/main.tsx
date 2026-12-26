@@ -5,6 +5,8 @@ import '@fontsource/be-vietnam-pro/latin-400.css'; import '@fontsource/be-vietna
 import './ui/style.css';
 import './ui/mobile/mobile.css';
 import { followKeyboard } from './ui/mobile/layout';
+import { fullScreen } from './ui/mobile/screen';
+import { ScreenHelp } from './ui/mobile/screen-help';
 import { Game } from './game/game';
 import { Api, type CharacterDetail, type CharacterSummary } from './net/api';
 import { Creator } from './ui/creator';
@@ -24,7 +26,9 @@ function App() {
   const resume = async () => { try { if (await api.resume()) await list(true); else setScreen('sign'); setAway(false); } catch { setAway(true); setTimeout(() => void resume(), 4000); } };
   const play = async (id: string, first = false) => { setArrived(first); setBusy(true); setError(''); try { await loading; const [c, w] = await Promise.all([api.character(id), api.wardrobe(id)]), worn = w.outfits.find(o => o.isEquipped)?.items ?? []; await game.enter(api, id, { gender: c.character.displayGender, appearance: c.appearance, items: worn }); setItems(worn); setMe(c); setScreen('play'); playing.current = id; } catch (e) { setError((e as Error).message); } setBusy(false); };
   useEffect(() => { api.onSignedOut = () => { void game.leave(); setScreen('sign'); }; const off = [game.on('progress', setProgress), game.on('ready', () => setReady(true)), game.on('dark', () => setDark(reopen(playing.current) ? 'opening' : 'ask'))]; loading.catch(e => setBroken((e as Error).message)); void resume(); return () => off.forEach(f => f()); }, []);
+  useEffect(() => fullScreen.play(screen === 'play'), [screen]);
   return <>
+    {screen !== 'play' && screen !== 'create' && <ScreenHelp />}
     {error && <div class="banner error" role="alert">{error} <button onClick={() => setError('')}>Đóng</button></div>}
     {dark && <div class="banner" role="alert">{dark === 'opening' ? 'Thiết bị vừa ngắt phần đồ họa. Đang mở lại thành phố…' : <>Thiết bị vừa ngắt phần đồ họa. Hãy đóng bớt ứng dụng hoặc giảm mức hình ảnh. <button onClick={() => location.reload()}>Mở lại</button></>}</div>}
     {broken ? <div class="banner error" role="alert">Không tải được thành phố. {broken} <button onClick={() => location.reload()}>Tải lại</button></div> : away && <div class="banner" role="status">Không kết nối được máy chủ. Đang thử lại…</div>}
@@ -38,5 +42,5 @@ function App() {
   </>;
 }
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('stats')) Object.assign(window, { realm: game });
-followKeyboard();
+followKeyboard(); fullScreen.listen();
 render(<App />, document.getElementById('app')!);

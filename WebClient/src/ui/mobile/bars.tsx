@@ -6,6 +6,7 @@ import { levelPart, useLevel } from '../growth';
 import type { AppName } from '../phone';
 import { Sky } from '../weather';
 import { Icon, type IconName } from './icons';
+import { FillButton } from './screen-help';
 
 /** Short enough for a narrow bar: 12.3 nghìn instead of 12.345,67. */
 const short = (cents: number) => { const v = cents / 100; return v < 100000 ? money(Math.floor(v) * 100).replace(',00', '') : `${(v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: v < 1e7 ? 2 : 1 })} tr`; };
@@ -21,7 +22,7 @@ export function TopBar({ game, name, clock, place, online, state, wallet, bank, 
       <span class="me"><b>{name}</b><small><i class={state === 'online' ? 'lamp on' : 'lamp'} />{state === 'online' ? `${online} người` : 'Đang nối lại'}</small></span></button>
     <div class="purse"><button class="cash" onClick={() => onApp('bank')} aria-label={`Tiền mặt ${wallet ? money(wallet.balance) : ''}`}><Icon name="coins" />{wallet ? short(wallet.balance) : '…'}</button><button class="saved" onClick={() => onApp('bank')} aria-label={`Trong ngân hàng ${bank === null ? '' : money(bank)}`}><Icon name="bank" />{bank === null ? '…' : short(bank)}</button>
       <button class={energy < 20 || worst ? 'power low' : 'power'} onClick={() => setOpen(!open)} aria-label={`Thể lực ${Math.round(energy)}${worst ? ', có nhu cầu đang thấp' : ''}`}><Icon name="bolt" />{Math.round(energy)}</button><button class="bell" onClick={() => onApp('notices')} aria-label={fresh > 0 ? `Thông báo, ${fresh} tin mới` : 'Thông báo'}><Icon name="bell" />{fresh > 0 && <b class="badge">{Math.min(99, fresh)}</b>}</button></div>
-    <div class="hour"><Sky game={game} /><time>{clock}</time></div><button class="gear" aria-label="Cài đặt" onClick={() => onApp('settings')}><Icon name="gear" /></button></header>
+    <div class="hour"><Sky game={game} /><time>{clock}</time></div><FillButton><Icon name="full" /></FillButton><button class="gear" aria-label="Cài đặt" onClick={() => onApp('settings')}><Icon name="gear" /></button></header>
     {open && <section class="plate state" aria-label="Tình trạng của bạn"><p>{place || 'NOVA CITY'}</p><div class="meter power"><i style={{ transform: `scaleX(${energy / 100})` }} /></div><p>Thể lực {Math.round(energy)}/100{energy < 20 && '. Hãy ăn hoặc ngủ.'}</p><Feel game={game} /><dl><dt>Tiền mặt</dt><dd>{wallet ? money(wallet.balance) : '…'}</dd><dt>Ngân hàng</dt><dd>{bank === null ? '…' : money(bank)}</dd>{level && <><dt>Cấp {level.level}</dt><dd>{level.next === null ? `${level.xp} điểm` : `${level.xp}/${level.next} điểm`}</dd></>}</dl><div class="row"><button class="primary" onClick={() => onApp('bag')}>Túi đồ</button><button onClick={() => setOpen(false)}>Đóng</button></div></section>}</>;
 }
 

@@ -46,3 +46,10 @@ Giao dịch tiền có khóa chống trùng, nên gửi lại không trả hai l
 - **Chưa thử trên điện thoại thật.** Mọi kết quả là Chrome trên máy tính giả lập khung 390×844 và các cỡ khác. Chưa thử Safari trên iPhone.
 - Chưa có phiên bản chơi khi không có mạng.
 - Chưa có chat nhóm, chat thoại.
+
+## Toàn màn hình và xoay ngang
+
+- `src/ui/mobile/screen.ts`: trên máy cảm ứng, lần bấm nút đầu tiên mở toàn màn hình (Fullscreen API) nên thanh địa chỉ biến mất. Bấm vào ô nhập chữ thì không. Khi vào thành phố, máy được khóa nằm ngang (`screen.orientation.lock`); màn hình đăng nhập và tạo nhân vật xoay tự do vì cần gõ chữ.
+- Người chơi tự thoát toàn màn hình thì trang không tự mở lại; nút `Toàn màn hình` hiện cạnh nút cài đặt. Chuyển sang ứng dụng khác rồi quay lại thì lần bấm kế tiếp mở lại. Hai lựa chọn nằm trong Cài đặt, mục Màn hình, và được nhớ trong máy (`realm.screen`).
+- Trình duyệt không có Fullscreen API cho trang web (Safari trên iPhone): hiện một lần hướng dẫn thêm REALM vào màn hình chính. `manifest.webmanifest` và các thẻ của Apple giúp game mở từ biểu tượng không có thanh địa chỉ.
+- Kiểm thử: `node Tools/tests/screen.mjs <tiền tố ảnh>`. Chrome giả lập điện thoại nên lệnh xoay chỉ được ghi lại, không xoay thật; máy Android và iPhone thật chưa được thử.

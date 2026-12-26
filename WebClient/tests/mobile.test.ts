@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { applyFilter, FILTERS } from '../src/game/filters';
 import { readMix } from '../src/game/audio';
 import { DEFAULT_CONTROLS, readControls } from '../src/game/controls';
+import { DEFAULT_SCREEN, readScreen, tapFills } from '../src/game/screen-choice';
 import { frontOf } from '../src/game/pick';
 import type { Lot } from '../src/world/types';
 
@@ -14,3 +15,7 @@ test('moved buttons are kept for each way of holding the phone, and nonsense is 
   expect(readControls(null).moved).toEqual({ upright: {}, lying: {} }); const c = readControls('{"moved":{"upright":{"stick":[0.1,-0.2],"dock":[5,0],"x":[0,0]},"lying":3}}'); expect(c.moved).toEqual({ upright: { stick: [0.1, -0.2] }, lying: {} }); expect({ ...c, moved: DEFAULT_CONTROLS.moved }).toEqual(DEFAULT_CONTROLS);
 });
 test('a walk to a building ends before its door', () => { const lot = (facing: number) => ({ bounds: { x0: 0, x1: 20, z0: 0, z1: 30 }, building: { footprint: { x0: 4, x1: 16, z0: 8, z1: 20 }, facing } }) as unknown as Lot; expect(frontOf(lot(1))).toEqual({ x: 10, z: 21.6 }); expect(frontOf(lot(-1))).toEqual({ x: 10, z: 6.4 }); expect(frontOf({ ...lot(1), building: null })).toEqual({ x: 10, z: 15 }); });
+const TAP = { choice: DEFAULT_SCREEN, finger: true, able: true, full: false, left: false, typing: false };
+test('a tap on a phone brings the whole screen', () => expect(tapFills(TAP)).toBe(true));
+test.each([['a mouse', { finger: false }], ['a browser without it', { able: false }], ['being there already', { full: true }], ['a player who closed it', { left: true }], ['a field being filled in', { typing: true }], ['a player who switched it off', { choice: { full: false, lying: true } }]])('the whole screen stays away for %s', (_, change) => expect(tapFills({ ...TAP, ...change })).toBe(false));
+test('damaged screen settings are repaired', () => { for (const bad of ['{', null, '7']) expect(readScreen(bad)).toEqual(DEFAULT_SCREEN); expect(readScreen('{"full":false}')).toEqual({ full: false, lying: true }); });
