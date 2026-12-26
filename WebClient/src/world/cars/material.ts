@@ -23,14 +23,14 @@ function finish(shader: WebGLProgramParametersWithUniforms) {
 }
 /** Everything opaque that is not painted in the car's colour. */
 export function trimMaterial() { const m = new MeshStandardMaterial({ envMapIntensity: 1.1 }); m.onBeforeCompile = finish; return m; }
-/** Coloured lacquer under a clear coat, with fine metallic flakes. */
+/** Chibi glossy toy-vinyl lacquer with bright candy sheen. */
 export function paintMaterial() {
-  const m = new MeshPhysicalMaterial({ roughness: 0.42, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.1 });
+  const m = new MeshPhysicalMaterial({ roughness: 0.26, metalness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.25 });
   m.onBeforeCompile = shader => {
     lampLit(shader);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBody;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBody = position;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBody; vec3 flake(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat fine = 1.0 - smoothstep(1.5, 5.0, length(vViewPosition)); if (fine > 0.0) normal = normalize(normal + (flake(floor(vBody * 900.0)) - 0.5) * 0.16 * fine);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = min(vec3(1.0), mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 1.35) * 1.18 + vec3(0.05));');
   };
   return m;
 }

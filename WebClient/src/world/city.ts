@@ -7,6 +7,7 @@ import { Props } from './props';
 import { lightSigns, signMesh } from './signs';
 import { breeze } from './weather';
 import { Grass } from './grass';
+import { StorybookAtmosphereFX } from './storybook';
 import { footprintAt, HOME_SHAPES } from './homes';
 import { KERB, StreetPlan } from './streets';
 import { buildStands } from './taxis';
@@ -33,7 +34,7 @@ export class City {
   private readonly farIds = new Map<string, number>();
   private readonly near = new Map<string, Near>(); private readonly plans = new Map<number, BuildingInfo>();
   private readonly built: Lot[];
-  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights;
+  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights; private petals!: StorybookAtmosphereFX; private lastTime = 0;
   private material!: Material;
   private readonly last = new Vector3(1e9, 0, 0);
   private queue: Lot[] = []; private hidden = ''; private readonly jibs = new Map<string, Mesh>(); private readonly stages = new Map<string, string>(); private ahead = 0; private checked = 0; private tints: ((l: Lot) => Color | null) | null = null;
@@ -60,7 +61,7 @@ export class City {
     city.far = new BatchedMesh(shapes.length + spare, vertices, indices, city.material); city.far.receiveShadow = true; city.far.sortObjects = false;
     shapes.forEach((g, i) => city.place(city.built[i], g));
     city.object.add(city.far); progress(0.85); await pause();
-    city.props = new Props(map, city.plan, city.material, quality.props, quality.trees); city.grass = new Grass(city.plan.lawns, quality.grass); city.rice = (['green', 'ripe'] as const).map(k => new Grass(city.plan.rice[k], quality.grass, RICE[k])); for (const r of city.rice) city.object.add(r.object); city.object.add(city.props.object, city.grass.object); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object, buildStands(map.taxiStands, city.material)); progress(1);
+    city.props = new Props(map, city.plan, city.material, quality.props, quality.trees); city.grass = new Grass(city.plan.lawns, quality.grass); city.rice = (['green', 'ripe'] as const).map(k => new Grass(city.plan.rice[k], quality.grass, RICE[k])); for (const r of city.rice) city.object.add(r.object); city.petals = new StorybookAtmosphereFX(90, 28); city.object.add(city.props.object, city.grass.object, city.petals.points); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object, buildStands(map.taxiStands, city.material)); progress(1);
     return city;
   }
   private place(l: Lot, shape: BufferGeometry) {
@@ -123,6 +124,7 @@ export class City {
   /** Call every frame; builds at most one building per call so walking stays smooth. eye: leaves out what is behind it. */
   update(focus: Vector3, time: number, wide: boolean, eye?: PerspectiveCamera) {
     this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); for (const r of this.rice) r.update(focus, breeze.sway, !wide); water.tick(time); lightSigns(nightLight.night.value); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
+    if (this.petals) { const dt = this.lastTime > 0 ? Math.min(0.1, Math.max(0, time - this.lastTime)) : 0.016; this.lastTime = time; this.petals.points.position.set(focus.x, 0, focus.z); this.petals.points.visible = !wide; this.petals.update(dt, time); }
     if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0)) {
       const fresh = this.last.x > 1e8; this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide, fresh);
       const away = (l: Lot) => { const f = standing(l)!.footprint; return Math.hypot(Math.max(f.x0 - focus.x, 0, focus.x - f.x1), Math.max(f.z0 - focus.z, 0, focus.z - f.z1)); };
@@ -146,7 +148,7 @@ export class City {
 
 const PLAIN = new Color(1, 1, 1);
 /** Rice as tall as a knee or a hip, in close rows. */
-const RICE = { green: { cell: 0.31, reach: 13, wide: 3.1, tall: 6.4, color: '#7fa23f' }, ripe: { cell: 0.31, reach: 13, wide: 3.2, tall: 7.2, color: '#c9a545' } };
+const RICE = { green: { cell: 0.31, reach: 13, wide: 3.1, tall: 6.4, color: '#6eb03d' }, ripe: { cell: 0.31, reach: 13, wide: 3.2, tall: 7.2, color: '#e3b53c' } };
 const front = (l: Lot) => { const f = l.building!.footprint; return (f.z1 - f.z0) / 2; };
 /** Name over the entrance of public places, taken from the address register. */
 function sign(l: Lot): Mesh {

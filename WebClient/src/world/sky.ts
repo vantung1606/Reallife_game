@@ -35,8 +35,8 @@ export class Sky {
           }
           if (d.y < 0.0) c = mix(haze, mix(vec3(0.012, 0.014, 0.016), vec3(0.34, 0.35, 0.31), day), smoothstep(0.0, 0.25, -d.y));
           if (d.y > 0.02) {
-            vec2 p = d.xz / (d.y + 0.12) * 1.3 + time * 0.004; float m = smoothstep(mix(0.5, 0.06, cover), mix(0.78, 0.4, cover), cloud(p)), shade = smoothstep(0.45, 0.8, cloud(p + sun.xz * 0.12));
-            vec3 lightSide = mix(mix(vec3(0.05, 0.055, 0.075), vec3(1.0, 0.98, 0.95), day), warm * vec3(1.0, 0.95, 1.05), low * 0.7 * above), darkSide = mix(mix(vec3(0.02, 0.024, 0.036), vec3(0.62, 0.68, 0.76), day), vec3(0.42, 0.30, 0.36), low * 0.7 * above);
+            vec2 p = d.xz / (d.y + 0.14) * 1.15 + time * 0.005; float m = smoothstep(mix(0.46, 0.06, cover), mix(0.58, 0.36, cover), cloud(p)), shade = smoothstep(0.48, 0.78, cloud(p + sun.xz * 0.12));
+            vec3 lightSide = mix(mix(vec3(0.28, 0.28, 0.45), vec3(1.0, 0.99, 0.98), day), vec3(1.0, 0.86, 0.88), low * 0.72 * above), darkSide = mix(mix(vec3(0.16, 0.18, 0.32), vec3(0.76, 0.86, 0.98), day), vec3(0.84, 0.56, 0.68), low * 0.72 * above);
             // Under a closed cover the clouds themselves are grey and heavy.
             lightSide = mix(lightSide, vec3(dot(lightSide, vec3(0.33))) * vec3(0.60, 0.63, 0.67), cover); darkSide = mix(darkSide, vec3(dot(darkSide, vec3(0.33))) * vec3(0.46, 0.49, 0.54), cover);
             c = mix(c, mix(lightSide, darkSide, shade), m * smoothstep(0.02, 0.22, d.y) * mix(0.9, 0.97, cover));

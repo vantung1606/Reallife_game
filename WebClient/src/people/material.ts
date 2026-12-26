@@ -20,19 +20,34 @@ export function personMaterial(map: Texture, relief: Texture | null, dress: Dres
       .replace('#include <common>', '#include <common>\nuniform vec3 skinTone, shirtTint; uniform float shirtMix, shirtMean, strands; varying float vShine; float skinPart = 0.0, shirtPart = 0.0, gloss = 0.32;')
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         void RE_Direct_Person${SIGNATURE} {
-          vec3 l = directLight.direction; float n = dot(geometryNormal, l), lit = saturate(n); vec3 reach = vec3(0.30, 0.13, 0.09), soft = saturate((vec3(n) + reach) / ((1.0 + reach) * (1.0 + reach * 0.5))), glow = mix(vec3(lit), soft, skinPart);
-          reflectedLight.directDiffuse += glow * directLight.color * BRDF_Lambert(material.diffuseContribution); reflectedLight.directSpecular += lit * directLight.color * BRDF_GGX(l, geometryViewDir, geometryNormal, material) * ${head ? 'mix(mix(gloss, 0.75, skinPart), 1.0, vShine)' : 'mix(1.0, 0.75, skinPart)'};
+          vec3 l = directLight.direction; float n = dot(geometryNormal, l);
+          // Soft 3-step Chibi cel-shading ramp with warm peach shadow wrap.
+          float raw = smoothstep(-0.18, 0.72, n);
+          float cel = mix(0.28, 1.0, smoothstep(0.18, 0.26, raw) * 0.55 + smoothstep(0.62, 0.72, raw) * 0.45);
+          vec3 softTone = mix(vec3(0.95, 0.80, 0.84), vec3(1.04, 1.01, 0.98), cel);
+          vec3 glow = mix(vec3(cel), cel * softTone, skinPart);
+          reflectedLight.directDiffuse += glow * directLight.color * BRDF_Lambert(material.diffuseContribution);
+          reflectedLight.directSpecular += smoothstep(0.68, 0.92, raw) * directLight.color * BRDF_GGX(l, geometryViewDir, geometryNormal, material) * ${head ? 'mix(mix(0.35, 0.42, skinPart), 1.35, vShine)' : 'mix(0.22, 0.35, skinPart)'};
         }
         #undef RE_Direct
         #define RE_Direct RE_Direct_Person`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float kind = diffuseColor.a; skinPart = 1.0 - smoothstep(0.52, 0.64, kind); shirtPart = smoothstep(0.62, 0.70, kind) * (1.0 - smoothstep(0.82, 0.92, kind)); ${head ? 'skinPart *= step(0.4, kind);' : ''}
-        diffuseColor.rgb *= mix(vec3(1.0), skinTone, skinPart); float shade = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / shirtMean; diffuseColor.rgb = mix(diffuseColor.rgb, min(vec3(0.92), shirtTint * clamp(shade, 0.12, 1.7)), shirtPart * shirtMix); ${head ? `
-        // Dark brown eyes, whites in the shade of the lids.
-        float seen = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)), white = smoothstep(0.24, 0.46, seen); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.42, 0.24, 0.13) * seen * 1.1, diffuseColor.rgb * vec3(0.70, 0.67, 0.66), white), vShine);` : 'diffuseColor.a = 1.0;'}`)
+        diffuseColor.rgb *= mix(vec3(1.0), skinTone, skinPart); float shade = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / shirtMean;
+        // Chibi pastel lift & cheerful candy-bright shirt colours.
+        diffuseColor.rgb = mix(diffuseColor.rgb, min(vec3(0.98), (shirtTint * 1.16 + vec3(0.06)) * clamp(shade, 0.35, 1.55)), shirtPart * shirtMix);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(1.0, 0.91, 0.87), diffuseColor.rgb * 1.18, 0.82), skinPart * 0.42);
+        ${head ? `
+        // Sparkly bright Chibi eyes + subtle rosy cheek blush glow.
+        float seen = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)), white = smoothstep(0.22, 0.44, seen);
+        float glint = smoothstep(0.75, 0.92, dot(normalize(vNormal), normalize(vec3(0.25, 0.45, 0.85))));
+        vec3 chibiEye = mix(vec3(0.24, 0.15, 0.22) + vec3(0.95) * glint * 0.65, vec3(0.98, 0.97, 0.99), white);
+        diffuseColor.rgb = mix(diffuseColor.rgb, chibiEye, vShine);
+        float cheekMask = smoothstep(0.32, 0.52, vMapUv.y) * (1.0 - smoothstep(0.55, 0.72, vMapUv.y)) * skinPart;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 0.88, 0.90) + vec3(0.11, 0.03, 0.05), cheekMask * 0.32);` : 'diffuseColor.a = 1.0;'}`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>${head ? '\nif (vMapUv.x > strands) { normal *= faceDirection; nonPerturbedNormal = normal; gloss = 0.07; }' : ''}`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(mix(${head ? '0.52' : '0.88'}, 0.50, skinPart), 0.12, vShine);`)
-      .replace('#include <aomap_fragment>', `float rim = (1.0 - skinPart) * (1.0 - vShine) * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 3.0); reflectedLight.indirectDiffuse *= 1.0 + 0.45 * rim; reflectedLight.indirectSpecular *= mix(${head ? 'mix(gloss * 0.65, 0.45, skinPart)' : '0.45'}, 0.6, vShine);`);
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(mix(${head ? '0.62' : '0.78'}, 0.58, skinPart), 0.06, vShine);`)
+      .replace('#include <aomap_fragment>', `float fres = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 2.4); float rim = (1.0 - vShine) * smoothstep(0.25, 0.85, fres); reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * (1.0 + 0.65 * rim) + vec3(0.22, 0.20, 0.24) * rim * 0.35; reflectedLight.indirectSpecular *= mix(${head ? 'mix(gloss * 0.65, 0.45, skinPart)' : '0.45'}, 0.85, vShine);`);
     lampLit(s);
   };
   m.customProgramCacheKey = () => `person-${head}`; return m;

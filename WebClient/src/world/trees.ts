@@ -7,10 +7,11 @@ import { randomFrom, rgb, type Rgb } from './types';
 
 /** How one kind of tree grows: a clear trunk, then a crown that fills an egg-shaped space. */
 interface Species { seed: number; trunk: number; radius: number; crown: number; wide: number; tall: number; lumps: number; points: number; leader: number; bark: Rgb; hue: number; flower?: string }
+/** Chibi pastel storybook trees: plumper rounded cloud-puff crowns & cheerful sakura blossoms. */
 const SPECIES: Species[] = [
-  { seed: 11, trunk: 2.5, radius: 0.155, crown: 5.2, wide: 3.1, tall: 2.5, lumps: 0.34, points: 330, leader: 0.35, bark: rgb(0xc4ccd6), hue: 92 },
-  { seed: 23, trunk: 3.6, radius: 0.14, crown: 7.4, wide: 2.0, tall: 3.7, lumps: 0.3, points: 320, leader: 0.85, bark: rgb(0xb0bac6), hue: 100 },
-  { seed: 37, trunk: 2.6, radius: 0.16, crown: 4.8, wide: 3.6, tall: 1.6, lumps: 0.3, points: 320, leader: 0.1, bark: rgb(0xccd2da), hue: 84, flower: '#c4477a' }
+  { seed: 11, trunk: 2.0, radius: 0.22, crown: 4.5, wide: 3.4, tall: 2.7, lumps: 0.22, points: 280, leader: 0.2, bark: rgb(0xcfa987), hue: 122 },
+  { seed: 23, trunk: 2.8, radius: 0.2, crown: 6.2, wide: 2.5, tall: 3.6, lumps: 0.2, points: 270, leader: 0.72, bark: rgb(0xc49a79), hue: 138 },
+  { seed: 37, trunk: 2.1, radius: 0.22, crown: 4.3, wide: 3.8, tall: 2.0, lumps: 0.18, points: 280, leader: 0.1, bark: rgb(0xd4ae91), hue: 336, flower: '#ff8fb8' }
 ];
 interface Node { p: V3; parent: number; tips: number; grown: number }
 interface Twig { at: V3; dir: V3; size: number; shade: number }
@@ -89,13 +90,13 @@ function leaf(g: Ink, x: number, y: number, turn: number, l: number, w: number, 
 /** A spray of twigs with leaves on both sides, drawn once per kind of tree. */
 const spray = (s: Species) => canvas(512, g => {
   const random = randomFrom(s.seed * 97 + 5), stems: [number, number, number, number][] = [[256, 505, -Math.PI / 2, 390]]; for (let k = 0; k < 9; k++) { const t = 0.12 + k * 0.095, sideways = k % 2 ? 1 : -1; stems.push([256 + (random() - 0.5) * 8, 505 - 390 * t, -Math.PI / 2 + sideways * (0.85 + random() * 0.35), 215 * (1 - t * 0.45)]); }
-  for (const [x, y, a, l] of stems) { g.strokeStyle = '#5f5644'; g.lineWidth = l > 300 ? 5 : 2.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
-  for (const pass of [0, 1]) for (const [x, y, a, l] of stems) for (let d = 20 + pass * 8; d <= l; d += 25) for (const side of [-1, 1]) { if (random() < 0.18) continue; const len = 42 + random() * 20; leaf(g, x + Math.cos(a) * d, y + Math.sin(a) * d, a + side * (0.55 + random() * 0.6), len, len * 0.27, s.hue - 6 + (random() - 0.5) * 22, 25 + pass * 6 + random() * 10, 33 + random() * 9); }
-  if (s.flower) for (let k = 0; k < 13; k++) { const r = 95 * Math.sqrt(random()), q = random() * 6.283, x = 256 + Math.cos(q) * r * 1.7, y = 190 + Math.sin(q) * r * 1.3; g.fillStyle = s.flower; for (let i = 0; i < 5; i++) { const w = i * 1.257 + k; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(x + Math.cos(w) * 6, y + Math.sin(w) * 6, 7, 4.6, w, 0, 6.3); g.fill(); } g.globalAlpha = 1; g.fillStyle = '#f1c469'; g.beginPath(); g.arc(x, y, 2.2, 0, 6.3); g.fill(); }
+  for (const [x, y, a, l] of stems) { g.strokeStyle = '#9c6e4b'; g.lineWidth = l > 300 ? 6 : 3.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  for (const pass of [0, 1]) for (const [x, y, a, l] of stems) for (let d = 16 + pass * 7; d <= l; d += 21) for (const side of [-1, 1]) { if (random() < 0.08) continue; const len = 54 + random() * 24; leaf(g, x + Math.cos(a) * d, y + Math.sin(a) * d, a + side * (0.55 + random() * 0.5), len, len * 0.39, s.hue - 4 + (random() - 0.5) * 16, 48 + pass * 8 + random() * 10, 62 + random() * 14); }
+  if (s.flower) for (let k = 0; k < 28; k++) { const r = 135 * Math.sqrt(random()), q = random() * 6.283, x = 256 + Math.cos(q) * r * 1.4, y = 210 + Math.sin(q) * r * 1.3; g.fillStyle = k % 2 ? s.flower : '#ffc2db'; for (let i = 0; i < 5; i++) { const w = i * 1.257 + k; g.globalAlpha = 0.95; g.beginPath(); g.ellipse(x + Math.cos(w) * 8, y + Math.sin(w) * 8, 10, 6.5, w, 0, 6.3); g.fill(); } g.globalAlpha = 1; g.fillStyle = '#ffe58a'; g.beginPath(); g.arc(x, y, 3.2, 0, 6.3); g.fill(); }
 });
 const frondPicture = () => canvas(512, g => {
-  const random = randomFrom(71); for (let y = 500; y > 14; y -= 6.5) for (const side of [-1, 1]) { const t = 1 - y / 512, l = 225 * Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.86)) + 14; leaf(g, 256, y, -Math.PI / 2 + side * (1.12 - t * 0.55 + (random() - 0.5) * 0.12), l, 6.5, 78 + random() * 12, 24 + random() * 9, 32); }
-  g.strokeStyle = '#8b8a55'; g.lineWidth = 6; g.beginPath(); g.moveTo(256, 512); g.lineTo(256, 20); g.stroke();
+  const random = randomFrom(71); for (let y = 500; y > 14; y -= 6.5) for (const side of [-1, 1]) { const t = 1 - y / 512, l = 235 * Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.86)) + 16; leaf(g, 256, y, -Math.PI / 2 + side * (1.12 - t * 0.55 + (random() - 0.5) * 0.12), l, 9, 118 + random() * 10, 48 + random() * 10, 62); }
+  g.strokeStyle = '#a89f54'; g.lineWidth = 7; g.beginPath(); g.moveTo(256, 512); g.lineTo(256, 20); g.stroke();
 });
 
 /** Metres from the eye to what the player looks at. Leaves in between, in the middle of the view, dissolve. */

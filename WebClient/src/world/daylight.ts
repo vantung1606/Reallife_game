@@ -20,10 +20,10 @@ export function daylight(minute: number): Daylight {
   // Very low light would throw shadows across the whole city, so its angle stops a little above the horizon.
   const low = (v: Rgb): Rgb => unit([v[0], Math.max(0.16, v[1]), v[2]]), blend = (dark: Rgb, bright: Rgb, warm: Rgb, k: number) => mix(mix(dark, bright, day), warm, golden * k);
   return {
-    sun, light: low(up ? sun : [-sun[0], -sun[1], 0.55]), lightColor: up ? mix([1, 0.55, 0.28], [1, 0.9, 0.76], smooth(0.02, 0.4, y)) : [0.55, 0.68, 1], lightPower: up ? 3.4 * smooth(0, 0.22, y) : 0.42 * smooth(0, 0.25, -y),
-    zenith: blend([0.006, 0.011, 0.03], [0.13, 0.33, 0.68], [0.16, 0.22, 0.42], 0.6), haze: blend([0.075, 0.062, 0.072], [0.62, 0.72, 0.82], [0.72, 0.42, 0.26], 0.75),
-    skyFill: blend([0.16, 0.24, 0.46], [0.62, 0.74, 0.88], [0.7, 0.55, 0.5], 0.5), groundFill: mix([0.1, 0.1, 0.13], [0.25, 0.22, 0.14], day), fillPower: 0.42 + 0.33 * day, night,
-    // People come home in the evening and go to bed around midnight; early risers switch on before dawn.
-    lit: hour >= 12 ? 0.62 - 0.3 * smooth(21.5, 24, hour) : 0.32 - 0.2 * smooth(0, 2, hour) + 0.5 * smooth(4.5, 11.5, hour)
+    sun, light: low(up ? sun : [-sun[0], -sun[1], 0.55]), lightColor: up ? mix([1, 0.72, 0.58], [1, 0.96, 0.88], smooth(0.02, 0.4, y)) : [0.68, 0.78, 1], lightPower: up ? 3.4 * smooth(0, 0.22, y) : 0.65 * smooth(0, 0.25, -y),
+    // Natural warm Storybook 3D daylight: sunlit blue sky, golden sunset, cozy twilight night.
+    zenith: blend([0.06, 0.10, 0.24], [0.22, 0.54, 0.88], [0.34, 0.30, 0.58], 0.65), haze: blend([0.18, 0.18, 0.30], [0.72, 0.86, 0.98], [0.96, 0.64, 0.46], 0.78),
+    skyFill: blend([0.28, 0.36, 0.60], [0.74, 0.86, 0.98], [0.90, 0.70, 0.64], 0.55), groundFill: mix([0.18, 0.17, 0.24], [0.40, 0.45, 0.30], day), fillPower: 0.62 + 0.34 * day, night,
+    lit: hour >= 12 ? 0.68 - 0.26 * smooth(21.5, 24, hour) : 0.38 - 0.18 * smooth(0, 2, hour) + 0.48 * smooth(4.5, 11.5, hour)
   };
 }

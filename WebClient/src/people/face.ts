@@ -2,9 +2,9 @@ export type Expression = 'blinkL' | 'blinkR' | 'wide' | 'squint' | 'browUp' | 'b
 type Pose = Partial<Record<Expression, number>>;
 export type Mood = 'calm' | 'happy' | 'laugh' | 'sad' | 'surprised' | 'angry' | 'tired' | 'shy' | 'focused' | 'asleep';
 export const MOODS: Record<Mood, Pose> = {
-  calm: { smile: 0.1 }, happy: { smile: 0.6, squint: 0.3, browUp: 0.12 }, laugh: { smile: 0.75, open: 0.3, teeth: 0.4, squint: 0.55, browUp: 0.2 }, sad: { frown: 0.7, browSad: 0.8, blinkL: 0.18, blinkR: 0.18 },
-  surprised: { wide: 0.7, browUp: 0.8, open: 0.3 }, angry: { browDown: 0.9, squint: 0.35, press: 0.5, sneer: 0.4, frown: 0.25 }, tired: { blinkL: 0.36, blinkR: 0.36, browSad: 0.3, frown: 0.2 },
-  shy: { smile: 0.35, press: 0.3, browSad: 0.35 }, focused: { browDown: 0.4, squint: 0.3, press: 0.2 }, asleep: { blinkL: 1, blinkR: 1 }
+  calm: { smile: 0.14, browUp: 0.08 }, happy: { smile: 0.85, squint: 0.35, browUp: 0.28 }, laugh: { smile: 0.95, open: 0.42, teeth: 0.45, squint: 0.65, browUp: 0.32 }, sad: { frown: 0.8, browSad: 0.95, blinkL: 0.22, blinkR: 0.22 },
+  surprised: { wide: 0.92, browUp: 0.95, open: 0.48 }, angry: { browDown: 0.95, squint: 0.4, press: 0.6, sneer: 0.35, frown: 0.35 }, tired: { blinkL: 0.42, blinkR: 0.42, browSad: 0.4, frown: 0.28 },
+  shy: { smile: 0.55, press: 0.25, browSad: 0.45 }, focused: { browDown: 0.45, squint: 0.3, press: 0.25 }, asleep: { blinkL: 1, blinkR: 1 }
 };
 /** What one face does over time: moods, blinking, glances and speech, as strengths of its movements. */
 export class Face {
