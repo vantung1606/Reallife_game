@@ -20,8 +20,8 @@ export function sharedTexture(name: string, color = true): Texture {
 
 /** Texture-space points of body vertices inside a region, used to paint freckles and facial hair. */
 function region(pack: CharacterPack, inside: (x: number, y: number, z: number) => boolean): [number, number][] {
-  const p = pack.view<Float32Array>(pack.info.genders.male.base), out: [number, number][] = [];
-  pack.body.source.forEach((v, i) => { if (inside(p[v * 3], p[v * 3 + 1], p[v * 3 + 2])) out.push([pack.body.uv[i * 2], 1 - pack.body.uv[i * 2 + 1]]); });
+  const p = pack.view<Float32Array>(pack.info.genders.male.base), rise = pack.info.faceRise, out: [number, number][] = [];
+  pack.body.source.forEach((v, i) => { if (inside(p[v * 3], p[v * 3 + 1] - rise, p[v * 3 + 2])) out.push([pack.body.uv[i * 2], 1 - pack.body.uv[i * 2 + 1]]); });
   return out;
 }
 
@@ -43,7 +43,7 @@ export async function paintSkin(pack: CharacterPack, gender: Gender, a: Appearan
   const speckle = (points: [number, number][], count: number, spread: number, draw: (x: number, y: number) => void) => { if (points.length) for (let i = 0; i < count; i++) { const [u, v] = points[Math.floor(random() * points.length)]; draw((u + (random() - 0.5) * spread) * size, (v + (random() - 0.5) * spread) * size); } };
   // Under the hair the scalp takes the hair's colour, fading out at the hairline, so hair does not look like a cap.
   if (hair) {
-    const covered = new Set(hair.scalp), small = document.createElement('canvas'), n = small.width = small.height = 256, s = small.getContext('2d')!, { source, uv, lods } = pack.body, index = lods[0]; s.fillStyle = hair.color;
+    const covered = new Set(hair.scalp), small = document.createElement('canvas'), n = small.width = small.height = 160, s = small.getContext('2d')!, { source, uv, lods } = pack.body, index = lods[0]; s.fillStyle = hair.color;
     for (let i = 0; i < index.length; i += 3) { const t = [index[i], index[i + 1], index[i + 2]], inside = t.filter(v => covered.has(source[v])).length; if (!inside) continue; s.globalAlpha = inside / 3; s.beginPath(); for (const v of t) s.lineTo(uv[v * 2] * n, (1 - uv[v * 2 + 1]) * n); s.fill(); }
     // Enlarging a small picture softens the edge of the hairline.
     c.globalAlpha = 0.8; c.imageSmoothingQuality = 'high'; c.drawImage(small, 0, 0, size, size);

@@ -10,7 +10,12 @@ Three.js 0.188, TypeScript, Vite, Preact cho giao diện. Mã nguồn: `WebClien
 
 ## Nhân vật (`src/character`)
 
-Dữ liệu gốc CC0 của MakeHuman và Mesh2Motion, đóng gói bằng `Tools/art/build-characters.mjs`: một thân người 26.756 tam giác, 3 mức chi tiết, 54 biến dạng, 22 món đồ, 10 kiểu tóc, 20 động tác trên 61 xương. Hình dáng được tính **một lần** khi tạo nhân vật; sau đó mỗi người chỉ là một lưới có xương. Khóa thông số trùng với `appearance_parameters` trên server. `body.posture` có trong database nhưng chưa có hình, nên không hiện trong màn hình tạo nhân vật.
+Dữ liệu gốc của MakeHuman (thân, da: CC0; quần áo và tóc cộng đồng: CC0 và CC-BY) và Mesh2Motion (động tác, CC0), đóng gói bằng `Tools/art/build-characters.mjs`: một thân người 26.756 tam giác, 3 mức chi tiết, 12 kiểu mặt, 45 dáng quần áo (85 món tính theo màu), 26 kiểu tóc, 46 động tác trên 61 xương. Hình dáng được tính **một lần** khi tạo nhân vật; sau đó mỗi người chỉ là một lưới có xương.
+
+- `pack.bin` (4,8 MB) chứa thứ ai cũng cần. Mỗi dáng áo hoặc kiểu tóc nằm trong một tệp `worn/*.bin` riêng, chỉ tải khi có người mặc (`CharacterPack.need`). Các màu của một món dùng chung tệp.
+- Tủ đồ khai báo ở `Tools/art/wardrobe.mjs`; dòng SQL cho `clothing_items` in ra bằng `node Tools/art/wardrobe-sql.mjs`. `tests/wardrobe.test.ts` kiểm tra hai bên khớp nhau.
+- Khóa thông số trùng với `appearance_parameters` trên server.
+- Tên tác giả và giấy phép: `/credits.html`, sinh ra cùng gói, có liên kết trong phần Cài đặt.
 
 ## Thành phố (`src/world`)
 

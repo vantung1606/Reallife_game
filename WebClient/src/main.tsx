@@ -13,6 +13,8 @@ import { Choose, SignIn, Welcome } from './ui/start';
 
 const api = new Api(), game = new Game(document.getElementById('view') as HTMLCanvasElement, document.getElementById('labels')!), loading = game.load();
 const STARTERS = ['top_polo', 'top_shirt', 'top_hoodie', 'top_blouse', 'top_tee_f', 'top_sport_f', 'top_elegant_f', 'bottom_jeans', 'bottom_chino', 'bottom_jeans_f', 'bottom_shorts_f', 'bottom_sport_f', 'bottom_skirt', 'shoes_01', 'shoes_02', 'shoes_05'];
+/** Everybody starts with these: a few old pieces and the whole new wardrobe, as in clothing_items. */
+const starters = (all: { code: string; shape?: string }[]) => [...STARTERS, ...all.filter(c => c.shape).map(c => c.code)];
 type Screen = 'wait' | 'sign' | 'welcome' | 'choose' | 'create' | 'play';
 
 function App() {
@@ -31,7 +33,7 @@ function App() {
     {screen === 'sign' && <SignIn api={api} onDone={() => list()} />}
     {screen === 'choose' && <Choose list={people} max={3} busy={busy || !ready} onPick={c => play(c.id)} onNew={() => setScreen('create')} onLogout={() => api.logout().catch(() => {}).then(() => setScreen('sign'))} />}
     {screen === 'welcome' && <Welcome ready={ready} onStart={() => setScreen('create')} />}
-    {screen === 'create' && (ready ? <Creator game={game} api={api} starters={STARTERS} onDone={id => play(id, true)} onCancel={people.length ? () => { game.showTitle(); setScreen('choose'); } : undefined} /> : <main class="sign"><h1>REALM</h1><p class="city">Đang dựng thành phố…</p></main>)}
+    {screen === 'create' && (ready ? <Creator game={game} api={api} starters={starters(game.pack.info.clothes)} onDone={id => play(id, true)} onCancel={people.length ? () => { game.showTitle(); setScreen('choose'); } : undefined} /> : <main class="sign"><h1>REALM</h1><p class="city">Đang dựng thành phố…</p></main>)}
     {screen === 'play' && me && <Hud game={game} api={api} me={me} arrived={arrived} items={items} onItems={setItems} onLeave={async () => { playing.current = ''; await game.leave(); await list(); }} />}
   </>;
 }

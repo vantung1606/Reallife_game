@@ -19,7 +19,7 @@ test('hair strands follow the texture upwards', () => { const d = strandDirectio
 
 test('every expression moves the face and nothing below the throat', () => {
   const base = pack.view<Float32Array>(pack.info.genders.female.base);
-  for (const [name, m] of Object.entries(pack.info.expressions)) { const moved = [...pack.view<Uint16Array>(m.index)]; expect(moved.length, name).toBeGreaterThan(50); expect(Math.min(...moved.map(v => base[v * 3 + 1])), name).toBeGreaterThan(5); }
+  for (const [name, m] of Object.entries(pack.info.expressions)) { const moved = [...pack.view<Uint16Array>(m.index)]; expect(moved.length, name).toBeGreaterThan(50); expect(Math.min(...moved.map(v => base[v * 3 + 1])) - pack.info.faceRise, name).toBeGreaterThan(5); }
 });
 test('a mood changes the face, eyelids close in sleep, and calm restores it', () => {
   const position = new BufferAttribute(new Float32Array(pack.body.source.length * 3), 3), normal = new BufferAttribute(new Float32Array(pack.body.source.length * 3), 3), base = pack.view<Float32Array>(pack.info.genders.female.base);

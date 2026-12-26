@@ -15,8 +15,8 @@ export function shapeBody(pack: CharacterPack, gender: Gender, a: Appearance): {
     for (let i = 0; i < index.length; i++) { const v = index[i] * 3; positions[v] += delta[i * 3] * k; positions[v + 1] += delta[i * 3 + 1] * k; positions[v + 2] += delta[i * 3 + 2] * k; }
   };
   const height = a['body.height_cm'] ?? 168, bmi = (a['body.weight_kg'] ?? 62) / (height / 100) ** 2, muscle = a['body.muscle'] ?? 0.3;
-  add(`${g}.thin`, clamp((21.5 - bmi) / 6, 0, 1)); add(`${g}.heavy`, clamp((bmi - 21.5) / 15, 0, 1.15));
-  add(`${g}.soft`, clamp((0.3 - muscle) / 0.3, 0, 1) * 0.6); add(`${g}.strong`, clamp((muscle - 0.3) / 0.7, 0, 1) * 0.85); add(`${g}.old`, a['skin.ageing'] ?? 0);
+  add(`${g}.thin`, clamp((21.5 - bmi) / 3, 0, 1.45)); add(`${g}.heavy`, clamp((bmi - 21.5) / 6, 0, 2));
+  add(`${g}.soft`, clamp((0.3 - muscle) / 0.3, 0, 1) * 0.6); add(`${g}.strong`, clamp((muscle - 0.3) / 0.7, 0, 1) * 0.85); add(`${g}.old`, a['skin.ageing'] ?? 0); add(`type.${Math.round(a['face.type'] ?? 0)}`, 0.85);
   for (const key of new Set(Object.keys(pack.info.morphs).filter(k => /[+-]$/.test(k)).map(k => k.slice(0, -1)))) {
     const value = a[key] ?? (key.startsWith('body.') ? 1 : 0), t = key.startsWith('body.') ? (value - 1) / (value > 1 ? 0.2 : 0.15) : value;
     add(`${key}${t < 0 ? '-' : '+'}`, clamp(Math.abs(t), 0, 1.2) * (key.startsWith('face.') ? 0.8 : 1));

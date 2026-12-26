@@ -12,7 +12,7 @@ export const CLOTHES = [
   ['shoes_01', 'footwear', 'Giày da', 'shoes01'], ['shoes_02', 'footwear', 'Giày thể thao', 'shoes02'], ['shoes_03', 'footwear', 'Giày cao cổ', 'shoes03'], ['shoes_05', 'footwear', 'Giày vải', 'shoes05'],
   ['hat_fedora', 'hat', 'Mũ phớt', 'fedora01']
 ].map(([code, slot, name, from, part]) => ({ code, slot, name, from, part }));
-export const HAIR = ['short02', 'short04', 'short03', 'short01', 'bob02', 'bob01', 'long01', 'ponytail01', 'braid01', 'afro01'];
+export const HAIR = ['short02', 'short04', 'short03', 'short01', 'bob02', 'bob01', 'long01', 'ponytail01', 'braid01', 'afro01', /* shaved */ '', 'sidepart', 'undercut', 'crop', 'layer', 'buzz', 'back', 'perm', 'shoulder'];
 
 const lr = (f, w = 1) => [[f.replace('*', 'l'), w], [f.replace('*', 'r'), w]];
 export const MORPHS = {
@@ -39,6 +39,8 @@ export const MORPHS = {
   'face.mouth_corner': [[['mouth/mouth-angles-down', 1]], [['mouth/mouth-angles-up', 1]]],
   'face.cheeks': [lr('cheek/*-cheek-volume-decr'), lr('cheek/*-cheek-volume-incr')],
   'face.chin_height': [[['chin/chin-height-decr', 1]], [['chin/chin-height-incr', 1]]],
+  'face.asymmetry': [[['asym/asym-brown-1-l', 0.5], ['asym/asym-eye-3-r', 0.5], ['asym/asym-mouth-1-l', 0.5], ['asym/asym-nose-2-r', 0.45], ['asym/asym-jaw-1-l', 0.45], ['asym/asym-cheek-1-r', 0.4]], [['asym/asym-brown-2-r', 0.5], ['asym/asym-eye-5-l', 0.5], ['asym/asym-mouth-2-r', 0.5], ['asym/asym-nose-1-l', 0.45], ['asym/asym-jaw-2-r', 0.45], ['asym/asym-ear-2-l', 0.5]]],
+  'body.head_ratio': [[['head/head-scale-horiz-decr', 0.8], ['head/head-scale-vert-decr', 0.8], ['head/head-scale-depth-decr', 0.8]], [['head/head-scale-horiz-incr', 0.8], ['head/head-scale-vert-incr', 0.8], ['head/head-scale-depth-incr', 0.8]]],
   'body.neck_ratio': [[['measure/measure-neck-circ-decr', 1]], [['measure/measure-neck-circ-incr', 1]]],
   'body.hand_ratio': [lr('armslegs/*-hand-scale-decr'), lr('armslegs/*-hand-scale-incr')],
   'body.upperarm_ratio': [[['measure/measure-upperarm-circ-decr', 1]], [['measure/measure-upperarm-circ-incr', 1]]],
@@ -51,6 +53,32 @@ export const MORPHS = {
   'body.arm_ratio': [[['measure/measure-upperarm-length-decr', 1], ['measure/measure-lowerarm-length-decr', 1]], [['measure/measure-upperarm-length-incr', 1], ['measure/measure-lowerarm-length-incr', 1]]],
   'body.leg_ratio': [[['measure/measure-upperleg-height-decr', 1], ['measure/measure-lowerleg-height-decr', 1]], [['measure/measure-upperleg-height-incr', 1], ['measure/measure-lowerleg-height-incr', 1]]]
 };
+/** Whole faces to start from: skull, jaw, eyes, nose and mouth that belong together. The first is the plain one. */
+export const FACE_TYPES = [
+  [],
+  // oval, fine nose, single eyelid
+  [['head/head-oval', 0.8], ['head/head-scale-horiz-decr', 0.25], ['nose/nose-width2-decr', 0.4], ...lr('eyes/*-eye-eyefold-down', 0.7), ...lr('eyes/*-eye-height2-decr', 0.35), ['chin/chin-height-incr', 0.25]],
+  // round, full cheeks, short nose
+  [['head/head-round', 0.8], ...lr('cheek/*-cheek-volume-incr', 0.8), ['nose/nose-scale-vert-decr', 0.5], ['nose/nose-point-up', 0.4], ['chin/chin-height-decr', 0.4], ...lr('eyes/*-eye-scale-incr', 0.3)],
+  // square, strong jaw, straight brows
+  [['head/head-square', 0.8], ['chin/chin-bones-incr', 0.7], ['chin/chin-width-incr', 0.5], ['eyebrows/eyebrows-angle-down', 0.4], ['nose/nose-width1-incr', 0.3], ['mouth/mouth-scale-horiz-incr', 0.4]],
+  // long and narrow
+  [['head/head-rectangular', 0.7], ['head/head-scale-vert-incr', 0.3], ['nose/nose-scale-vert-incr', 0.6], ['nose/nose-hump-incr', 0.35], ...lr('cheek/*-cheek-volume-decr', 0.6), ['mouth/mouth-philtrum-volume-incr', 0.4]],
+  // heart: wide forehead, pointed chin
+  [['head/head-invertedtriangular', 0.7], ['forehead/forehead-temple-incr', 0.4], ['chin/chin-triangle', 0.6], ...lr('eyes/*-eye-scale-incr', 0.35), ['mouth/mouth-cupidsbow-incr', 0.6]],
+  // high cheekbones, sunken cheeks
+  [['head/head-diamond', 0.8], ...lr('cheek/*-cheek-bones-incr', 0.9), ...lr('cheek/*-cheek-inner-decr', 0.6), ...lr('eyes/*-eye-corner2-up', 0.5), ['chin/chin-prominent-incr', 0.3]],
+  // broad flat nose, full lips, southern
+  [['nose/nose-scale-horiz-incr', 0.6], ['nose/nose-flaring-incr', 0.5], ['nose/nose-greek-decr', 0.6], ['mouth/mouth-upperlip-volume-incr', 0.6], ['mouth/mouth-lowerlip-volume-incr', 0.6], ['mouth/mouth-scale-horiz-incr', 0.3], ['forehead/forehead-nubian-incr', 0.3]],
+  // heavy face, soft jaw, small eyes
+  [['head/head-fat-incr', 0.6], ['neck/neck-double-incr', 0.35], ...lr('eyes/*-eye-scale-decr', 0.5), ...lr('eyes/*-eye-bag-incr', 0.4), ['nose/nose-volume-incr', 0.5], ['mouth/mouth-laugh-lines-in', 0.4]],
+  // young: big forehead, low features
+  [['head/head-age-decr', 0.7], ['forehead/forehead-scale-vert-incr', 0.4], ['nose/nose-scale-vert-decr', 0.3], ['chin/chin-prominent-decr', 0.4], ...lr('cheek/*-cheek-trans-down', 0.4)],
+  // deep-set eyes, arched nose, thin lips
+  [...lr('eyes/*-eye-push1-in', 0.6), ['nose/nose-curve-convex', 0.5], ['nose/nose-point-down', 0.4], ['mouth/mouth-upperlip-volume-decr', 0.5], ['mouth/mouth-lowerlip-volume-decr', 0.4], ['head/head-triangular', 0.4], ...lr('eyes/*-eye-eyefold-up', 0.5)],
+  // wide-set eyes, wide mouth, receding chin
+  [...lr('eyes/*-eye-trans-out', 0.6), ...lr('eyes/*-eye-epicanthus-in', 0.6), ['mouth/mouth-scale-horiz-incr', 0.6], ['mouth/mouth-trans-forward', 0.35], ['chin/chin-prognathism-decr', 0.4], ['nose/nose-base-up', 0.4], ['head/head-trans-down', 0.1]]
+];
 /** Facial movements, applied on top of the shaped face while the game runs. */
 const both = (f, w = 1) => [[f.replace('*', 'left'), w], [f.replace('*', 'right'), w]];
 export const EXPRESSIONS = {

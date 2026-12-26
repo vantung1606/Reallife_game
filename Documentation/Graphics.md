@@ -15,9 +15,22 @@ Kiểm tra ngày 26/12/2026 trên máy phát triển (Intel UHD, i5-1035G1), Chr
 | Đứng khuỵu gối như nhân vật đối kháng | Duỗi gối trong bước chuyển động tác, bàn chân giữ nguyên chỗ |
 | Cư dân na ná nhau | Mỗi cư dân có 24 thông số mặt và dáng riêng |
 
+## Đại tu hướng tả thực (đang làm)
+
+Đích đến: thành phố Việt Nam hiện đại, lấy cảm hứng từ Đà Nẵng. Làm từng hạng mục, soi trong game, rồi mới sang hạng mục sau. Tài nguyên cũ chỉ bỏ khi thứ thay thế đã chạy được.
+
+| Thứ tự | Hạng mục | Hiện trạng trước khi sửa | Cách làm | Tình trạng |
+|---|---|---|---|---|
+| 1 | Người | Cao hơn 8 đầu như búp bê, một kiểu mặt, tóc như mũ, đồ dính thân | Tỷ lệ 7,7 đầu, 12 kiểu mặt, vóc người theo cân nặng thật, tóc từng lọn, tủ đồ xứ nóng | xong |
+| 2 | Ánh sáng, vật liệu | Người đi đêm tối đen, màu ngày hơi xám | Đèn phố chiếu lên người, chỉnh trời, mưa ướt | kế tiếp |
+| 3 | Phố và nhà | Nhà ngoại ô kiểu Mỹ, hàng rào gỗ trắng | Nhà ống, mái tôn, cổng sắt, dây điện, biển hiệu | chờ |
+| 4 | Cầu Rồng, Ngã Ba Huế | Chưa có | Dựng mới | chờ |
+| 5 | Xe | Ô tô cơ bản, chưa có xe máy | Thêm xe máy, nâng chi tiết | chờ |
+| 6 | Tối ưu | | Đo lại trên máy bàn và điện thoại | chờ |
+
 ## Hệ thống nhân vật
 
-- `Tools/art/build-characters.mjs` dựng gói nhân vật từ nguồn CC0 (MakeHuman, Mesh2Motion). `lib/detail.mjs` sinh da nổi, bản đồ độ bóng, lỗ chân lông và vải dệt.
+- `Tools/art/build-characters.mjs` dựng gói nhân vật từ MakeHuman và Mesh2Motion. `lib/hair.mjs` mọc tóc từng lọn trên da đầu; `lib/made.mjs` làm nón lá, mũ bảo hiểm, tà áo dài và nếp vải. `lib/detail.mjs` sinh da nổi, bản đồ độ bóng, lỗ chân lông và vải dệt.
 - `character/materials.ts`: da, mắt, tóc, vải, da giày. Người ở gần dùng bản đủ chi tiết, người khác dùng cùng cách tính sáng nhưng ít ảnh hơn.
 - `character/face.ts`: biểu cảm. Chỉ ghi lại các đỉnh bị cử động, nên không tốn thêm bộ nhớ cho mỗi người.
 - `character/refine.ts`: làm tròn đường viền.
@@ -35,7 +48,7 @@ Kiểm tra ngày 26/12/2026 trên máy phát triển (Intel UHD, i5-1035G1), Chr
 | Bỏ nhân vật của mình | 27 | 46 | 478.000 |
 | Bỏ bóng đổ | 20 | 43 | 402.000 |
 
-Nhân vật chi tiết tốn khoảng 1,5 đến 4 ms. Bóng đổ là phần đắt nhất đo được. Gói nhân vật nặng 14,9 MB (trước đó 13,2 MB).
+Nhân vật chi tiết tốn khoảng 1,5 đến 4 ms. Bóng đổ là phần đắt nhất đo được. Đo trước đợt đại tu. Gói nhân vật nay gồm 4,8 MB hình khối chung và 15,2 MB đồ mặc, tóc tải theo nhu cầu.
 
 ## Xe
 

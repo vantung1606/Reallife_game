@@ -14,8 +14,17 @@ const lit = (p: MeshStandardMaterialParameters) => underLamps(new MeshStandardMa
 /** Eye colours by how much light the iris reflects: near black, dark brown, brown, hazel, green, blue. */
 const IRIS = ['#24140d', '#40261a', '#653f22', '#86662f', '#65744a', '#6789a3'];
 const irisColor = (value: number) => { const at = Math.min(0.999, Math.max(0, value)) * (IRIS.length - 1), i = Math.floor(at); return new Color(IRIS[i]).lerp(new Color(IRIS[i + 1]), at - i); };
+/** Clothes with more corners than this are round enough as they are. */
+const SMOOTH = 10_000;
 const UNDERWEAR = { top: 'top_sport_f', bottom: 'bottom_shorts_f' };
 
+/** Points of the lower garment that lie above the hem of the upper one, looked at in sectors around the body. Metres. */
+function beneath(hem: Uint16Array, top: Float32Array, bottom: Float32Array): number[] {
+  const parts = 24, edge = new Float32Array(parts).fill(NaN); let x = 0, z = 0; for (const v of hem) { x += top[v * 3] / hem.length; z += top[v * 3 + 2] / hem.length; }
+  const sector = (p: Float32Array, v: number) => Math.min(parts - 1, Math.floor((Math.atan2(p[v * 3] - x, p[v * 3 + 2] - z) / Math.PI + 1) / 2 * parts));
+  for (const v of hem) { const s = sector(top, v); edge[s] = Math.min(Number.isNaN(edge[s]) ? 1e9 : edge[s], top[v * 3 + 1]); }
+  const out: number[] = []; for (let v = 0; v < bottom.length / 3; v++) { const s = sector(bottom, v), h = [edge[(s + parts - 1) % parts], edge[s], edge[(s + 1) % parts]].filter(e => !Number.isNaN(e)); if (h.length && bottom[v * 3 + 1] > Math.max(...h) + 0.012) out.push(v); } return out;
+}
 /** One animated person. The mesh is shaped once on the CPU, so many characters cost no per-frame morphing. */
 export class Character {
   /** Pixels of a painted skin: of the player, and of everyone else. */
@@ -34,7 +43,7 @@ export class Character {
   constructor(private readonly pack: CharacterPack, private readonly detail: 'high' | 'low' = 'low') {}
 
   async setLook(look: CharacterLook): Promise<void> {
-    const build = ++this.build, a = look.appearance, { pack } = this;
+    const build = ++this.build, a = look.appearance, { pack } = this; await pack.need([...look.items, ...Object.values(UNDERWEAR), ...(pack.info.hair[Math.round(a['hair.style'] ?? 0)] ? [`hair_${pack.info.hair[Math.round(a['hair.style'] ?? 0)]}`] : [])]); if (build !== this.build) return;
     const hairColor = new Color().setHSL((a['hair.color_hue'] ?? 25) / 360, 0.4, 0.0035 + (a['hair.color_value'] ?? 0.15) ** 1.7 * 0.42).lerp(new Color('#97928c'), Math.min(0.85, Math.max(0, (a['skin.ageing'] ?? 0) - 0.55) * 2.2)), style = Math.round(a['hair.style'] ?? 0), hair = style < pack.info.hair.length ? pack.garment(`hair_${pack.info.hair[style]}`) : undefined;
     const skin = await paintSkin(pack, look.gender, a, Character.skin[this.detail], hair?.scalp ? { scalp: hair.scalp, color: `#${hairColor.getHexString()}` } : undefined);
     if (build !== this.build) { skin.dispose(); return; }   // a newer look replaced this one while loading
@@ -55,7 +64,7 @@ export class Character {
     const small = (['eyes', 'lashes', 'teeth', 'tongue'] as const).map(k => ({ garment: pack.garment(k)!, positions: fitGarment(pack.garment(k)!, positions), key: k }));
     const hairPositions = hair && fitGarment(hair, positions);
 
-    place(positions); fitted.forEach(f => place(f.positions)); place(browPositions); small.forEach(s => place(s.positions)); const hat = fitted.find(f => slots.get(f.code) === 'hat'); if (hairPositions) { place(hairPositions); if (hat) pressHair(hairPositions, hat.positions); }
+    place(positions); fitted.forEach(f => place(f.positions)); place(browPositions); small.forEach(s => place(s.positions)); const hat = fitted.find(f => slots.get(f.code) === 'hat'); if (hairPositions) { place(hairPositions); if (hat && hat.garment.finish !== 'straw') pressHair(hairPositions, hat.positions); }
     const heads = pack.info.bones.map(b => { const v = new Vector3(); for (const j of b.head) v.add(new Vector3(positions[j * 3], positions[j * 3 + 1], positions[j * 3 + 2])); return v.divideScalar(b.head.length); });
     const bones = pack.info.bones.map(b => { const o = new Bone(); o.name = boneName(b.name); return o; });
     pack.info.bones.forEach((b, i) => { bones[i].position.copy(heads[i]); if (b.parent >= 0) { bones[i].position.sub(heads[b.parent]); bones[b.parent].add(bones[i]); } });
@@ -69,11 +78,13 @@ export class Character {
     // Trousers cover the ankle: socks and skin just above the hem are left out so they cannot poke through.
     const trousers = fitted.find(f => slots.get(f.code) === 'bottom'), shoes = fitted.find(f => slots.get(f.code) === 'footwear'), tucked = new Set<number>();
     if (trousers) { let hem = 1e9; for (let i = 1; i < trousers.positions.length; i += 3) hem = Math.min(hem, trousers.positions[i]); const top = 0.03; for (const v of pack.body.source) { const y = positions[v * 3 + 1]; if (y > hem + top && y < hem + 0.3 && Math.abs(positions[v * 3]) < 0.35) hidden.add(v); } if (shoes) for (let v = 0; v < shoes.positions.length / 3; v++) if (shoes.positions[v * 3 + 1] > hem + top * 0.6) tucked.add(v); }
+    // A top worn outside: the waistband under it is left out.
+    const over = fitted.find(f => f.garment.hem?.length), under = new Set<number>(); if (over && trousers) beneath(over.garment.hem!, over.positions, trousers.positions).forEach(v => under.add(v));
     // Skin next to covered skin sinks a few millimetres, so it cannot show through the cloth when joints bend.
     if (hidden.size) {
       const near = new Set<number>(), { source, lods } = pack.body, n = smoothNormals(positions, source, lods[0]);
       for (let pass = 0; pass < 2; pass++) { const covered = pass ? new Set([...hidden, ...near]) : hidden; for (let i = 0; i < lods[0].length; i += 3) { const t = [source[lods[0][i]], source[lods[0][i + 1]], source[lods[0][i + 2]]]; if (t.some(v => covered.has(v))) for (const v of t) if (!hidden.has(v)) near.add(v); } }
-      for (const v of near) for (let k = 0; k < 3; k++) positions[v * 3 + k] -= n[v * 3 + k] * 0.006;
+      for (const v of near) for (let k = 0; k < 3; k++) positions[v * 3 + k] -= n[v * 3 + k] * 0.01;
     }
     const headBone = pack.info.bones.findIndex(b => b.name === 'head');
     const high = this.detail === 'high', face = new Face(pack, scale), finish = high ? 'fine' : 'plain';
@@ -82,7 +93,7 @@ export class Character {
       data.source.forEach((v, i) => { for (let k = 0; k < 3; k++) { position[i * 3 + k] = p[v * 3 + k]; normal[i * 3 + k] = n[v * 3 + k]; } });
       // Hair is made of separate strips; light must see them as one rounded volume.
       if (strands) { const c = heads[headBone]; for (let i = 0; i < position.length; i += 3) { const x = position[i] - c.x, y = Math.max(0, position[i + 1] - c.y - 0.07), z = position[i + 2] - c.z - 0.01, l = Math.hypot(x, y, z) || 1, way = Math.sign(x * normal[i] + y * normal[i + 1] + z * normal[i + 2]) || 1; let sum = 0; [x, y, z].forEach((d, k) => { sum += (normal[i + k] = normal[i + k] * way * 0.35 + d / l) ** 2; }); sum = Math.sqrt(sum) || 1; for (let k = 0; k < 3; k++) normal[i + k] /= sum; } }
-      const indices = data.lods.map(l => { if (!skip?.size) return new BufferAttribute(l, 1); const kept: number[] = []; for (let i = 0; i < l.length; i += 3) if (![0, 1, 2].every(k => skip.has(data.source[l[i + k]]))) kept.push(l[i], l[i + 1], l[i + 2]); return new BufferAttribute(Uint16Array.from(kept), 1); });
+      const indices = data.lods.map((l, level) => { if (!skip?.size) return new BufferAttribute(l, 1); const kept: number[] = []; for (let i = 0; i < l.length; i += 3) if ([0, 1, 2].filter(k => skip.has(data.source[l[i + k]])).length < (level ? 2 : 3)) kept.push(l[i], l[i + 1], l[i + 2]); return new BufferAttribute(Uint16Array.from(kept), 1); });
       let surface: Surface = { position, normal, uv: data.uv, joints: data.joints, weights: data.weights, index: indices[0].array as Uint16Array | Uint32Array };
       let fine: BufferAttribute | undefined; if (round && high) { surface = refine(surface); fine = new BufferAttribute(surface.index, 1); }
       const g = new BufferGeometry(); if (strands) g.setAttribute('strand', new BufferAttribute(strandDirections(surface), 3));
@@ -98,9 +109,9 @@ export class Character {
     const moves = (key: string, data: MeshData, g: BufferGeometry) => face.attach(key, data, g.getAttribute('position') as BufferAttribute, g.getAttribute('normal') as BufferAttribute);
     const age = a['skin.ageing'] ?? 0, relief = `relief_${look.gender === 'male' ? 'male' : 'female'}_${age > 0.75 ? 'old' : age > 0.25 ? 'middleage' : 'young'}`;
     moves('body', pack.body, add(pack.body, positions, skinMaterial(skin, relief, finish), false, hidden));
-    for (const f of fitted) { if (rest) await rest(); add(f.garment, f.positions, clothMaterial(f.garment.map, f.garment.normalMap, slots.get(f.code) === 'footwear' ? 'leather' : 'cloth', finish), false, f === shoes ? tucked : undefined, true); }
+    for (const f of fitted) { if (rest) await rest(); add(f.garment, f.positions, clothMaterial(f.garment.map, f.garment.normalMap, f.garment.finish ?? (slots.get(f.code) === 'footwear' ? 'leather' : 'cloth'), finish, f.garment.tint), false, f === shoes ? tucked : f === trousers ? under : undefined, f.garment.lods[0].length < SMOOTH); }
     if (rest) await rest();
-    if (hair && hairPositions) { add(hair, hairPositions, hairMaterial(hair.map, hairColor, hair.mean, false), false, undefined, true, true); add(hair, hairPositions, hairMaterial(hair.map, hairColor, hair.mean, true), true, undefined, true, true); }
+    if (hair && hairPositions) { add(hair, hairPositions, hairMaterial(hair.map, hairColor, hair.mean, false), false, undefined, !hair.grown, true); add(hair, hairPositions, hairMaterial(hair.map, hairColor, hair.mean, true), true, undefined, !hair.grown, true); }
     add(small[0].garment, small[0].positions, eyeMaterial(irisColor(a['eyes.color'] ?? 0.3)), true);
     moves('lashes', small[1].garment, add(small[1].garment, small[1].positions, lit({ map: sharedTexture('lashes'), color: '#3a3230', transparent: true, depthWrite: false, side: DoubleSide }), true));
     for (const part of small.slice(2)) moves(part.key, part.garment, add(part.garment, part.positions, lit({ map: sharedTexture(part.key), color: part.key === 'teeth' ? '#e6dccb' : '#a08a88', roughness: 0.38, envMapIntensity: 0.25 }), true));

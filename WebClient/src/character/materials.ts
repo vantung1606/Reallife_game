@@ -1,4 +1,5 @@
 import { Color, DoubleSide, MeshStandardMaterial, type MeshStandardMaterialParameters, RepeatWrapping, type Texture, Vector2, type WebGLProgramParametersWithUniforms } from 'three';
+import type { ClothFinish } from './pack';
 import { lampLit } from '../world/night';
 import { sharedTexture } from './skin';
 
@@ -71,14 +72,15 @@ export function hairMaterial(name: string, color: Color, mean: number, soft: boo
   });
 }
 
-/** Woven cloth: threads visible from close by, and the soft bright rim that loose fibres give. Leather has neither. */
-export function clothMaterial(map: string, normal: string | null | undefined, kind: 'cloth' | 'leather', finish: Finish): MeshStandardMaterial {
-  const fine = finish === 'fine', woven = kind === 'cloth';
-  return material(`cloth-${kind}-${finish}-${!!normal}`, { map: sharedTexture(map), normalMap: normal ? sharedTexture(normal, false) : null, normalScale: new Vector2(1.35, 1.35), roughness: woven ? 0.92 : 0.46, side: DoubleSide }, s => {
-    if (!woven) return; if (fine) s.uniforms.weave = { value: tile('tile_weave') };
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${fine ? `uniform sampler2D weave;\n${FRAME}` : ''}`)
+const ROUGH: Record<ClothFinish, number> = { cloth: 0.92, leather: 0.46, silk: 0.5, rubber: 0.34, shell: 0.22, straw: 0.8 };
+/** Cloth in the hand: threads visible from close by, soft creases, and the bright rim that loose fibres give. Leather, plastic and straw have none of these. */
+export function clothMaterial(map: string, normal: string | null | undefined, kind: ClothFinish, finish: Finish, tint?: string): MeshStandardMaterial {
+  const fine = finish === 'fine', woven = kind === 'cloth' || kind === 'silk', threads = kind === 'silk' ? 0.12 : 0.55, folded = woven || kind === 'rubber', crease = normal ? 0.22 : 0.5;
+  return material(`cloth-${kind}-${finish}-${!!normal}`, { map: sharedTexture(map), ...(tint && { color: tint }), normalMap: normal ? sharedTexture(normal, false) : null, normalScale: new Vector2(1.35, 1.35), roughness: ROUGH[kind], side: DoubleSide }, s => {
+    if (!folded) return; if (fine) { s.uniforms.weave = { value: tile('tile_weave') }; s.uniforms.creases = { value: tile('tile_folds') }; }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${fine ? `uniform sampler2D weave, creases;\n${FRAME}` : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${fine ? `
-        vec3 thread = texture2D(weave, vMapUv * 26.0).rgb * 2.0 - 1.0; normal = normalize(surfaceFrame(-vViewPosition, normal, vMapUv) * vec3(thread.xy * 0.55, thread.z)); diffuseColor.rgb *= 0.88 + 0.16 * thread.z;` : ''}`)
-      .replace('#include <aomap_fragment>', 'float fuzz = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 3.0); reflectedLight.indirectDiffuse *= 1.0 + 0.7 * fuzz; reflectedLight.directDiffuse *= 1.0 + 0.35 * fuzz; reflectedLight.indirectSpecular *= 0.5;');
+        vec3 thread = texture2D(weave, vMapUv * 26.0).rgb * 2.0 - 1.0; vec2 fold = texture2D(creases, vMapUv * 1.7).rg * 2.0 - 1.0; normal = normalize(surfaceFrame(-vViewPosition, normal, vMapUv) * vec3(thread.xy * ${threads.toFixed(2)} + fold * ${crease.toFixed(2)}, thread.z)); diffuseColor.rgb *= 0.88 + 0.16 * thread.z;` : ''}`)
+      .replace('#include <aomap_fragment>', `float fuzz = ${kind === 'cloth' ? '1.0' : '0.25'} * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 3.0); reflectedLight.indirectDiffuse *= 1.0 + 0.7 * fuzz; reflectedLight.directDiffuse *= 1.0 + 0.35 * fuzz; reflectedLight.indirectSpecular *= ${kind === 'cloth' ? '0.5' : '0.9'};`);
   });
 }
