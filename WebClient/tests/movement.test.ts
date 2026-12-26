@@ -3,7 +3,7 @@ import { Collision, rayBox } from '../src/game/collision';
 import { Prediction, STEP } from '../src/game/prediction';
 import type { WorldMap } from '../src/world/types';
 
-const house = { x0: 10, z0: -5, x1: 20, z1: 5 }, map = { lots: [{ building: { footprint: house } }, { starter: true, building: { footprint: { x0: 100, z0: 0, x1: 109, z1: 8 } } }], lakes: [{ name: 'Hồ', x: 300, z: 0, rx: 60, rz: 20 }], limits: { x0: -36, z0: -400, x1: 2396, z1: 996 } } as unknown as WorldMap, speeds = [0, 1.5, 3.4, 5.8];
+const house = { x0: 10, z0: -5, x1: 20, z1: 5 }, map = { lots: [{ building: { footprint: house } }, { starter: true, building: { footprint: { x0: 100, z0: 0, x1: 109, z1: 8 } } }], lakes: [{ name: 'Hồ', x: 300, z: 0, rx: 60, rz: 20 }], taxiStands: [], walls: [], limits: { x0: -36, z0: -400, x1: 2396, z1: 996 } } as unknown as WorldMap, speeds = [0, 1.5, 3.4, 5.8];
 test('a body cannot enter a building from any side and leaves by the nearest one', () => {
   const c = new Collision(map); for (let a = 0; a < 6.28; a += 0.1) { const [x, z] = c.resolve(15 + Math.cos(a) * 4.9, Math.sin(a) * 4.9); expect(x > house.x0 && x < house.x1 && z > house.z0 && z < house.z1).toBe(false); }
   expect(c.resolve(10.1, 0)).toEqual([expect.closeTo(9.65), 0]); expect(c.resolve(-999, 5000)).toEqual([-36, 996]); expect(c.resolve(0, -999)[1]).toBe(-400);

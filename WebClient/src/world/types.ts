@@ -11,11 +11,13 @@ export const placeName = (l: Lot): string | null => l.shop?.name ?? l.name;
 export interface Road { name: string; x0: number; z0: number; x1: number; z1: number; width: number }
 export interface Ward { name: string; district: string; bounds: Rect }
 export interface Lake { name: string; x: number; z: number; rx: number; rz: number }
+/** Where taxis wait: the middle of the bay. */
+export interface TaxiStand { name: string; x: number; z: number }
 /** Streets for vehicles; anything narrower is a lane for people. */
 export const MAIN_WIDTH = 10;
 /** The house a player owns: lot index, level, colours of wall, roof and door, kind of fence, and the level being built or 0. */
 export type HomeState = [lot: number, level: number, wall: number, roof: number, door: number, fence: number, target: number];
-export interface WorldMap { wards: Ward[]; roads: Road[]; lots: Lot[]; lakes: Lake[]; limits: Rect; spawn: { x: number; z: number } }
+export interface WorldMap { wards: Ward[]; roads: Road[]; lots: Lot[]; lakes: Lake[]; taxiStands: TaxiStand[]; /** Things that stand in the way and are no building, as the server blocks them. */ walls: Rect[]; limits: Rect; spawn: { x: number; z: number } }
 export type Rgb = readonly [number, number, number];
 export const rgb = (hex: number): Rgb => [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255];
 export const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];

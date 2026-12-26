@@ -20,7 +20,7 @@ public sealed partial class WorkTests
     [Fact]
     public async Task A_new_player_gets_a_plot_a_furnished_house_and_little_money()
     {
-        Assert.Equal("60000", realm.SeededGrant);
+        Assert.Equal("200000", realm.SeededGrant);
         var p = await realm.RegisterAsync(); var c = await RealmFixture.CreateCharacterAsync(p); var home = await HomeAsync(p, c);
         Assert.InRange(home.GetProperty("areaM2").GetDouble(), 300, 750); Assert.Equal(1, home.GetProperty("level").GetInt32()); Assert.True(home.GetProperty("expansion").GetProperty("freeM2").GetDouble() > 100);
         Assert.Equal(StarterHome.Furniture.Count, home.GetProperty("furniture").GetArrayLength());

@@ -1,4 +1,4 @@
-import type { CharacterLook } from '../character/character';
+import type { CharacterLook } from '../people/look';
 import type { Room } from '../world/interior';
 import type { VehicleState } from '../world/traffic';
 import type { FestivalState } from '../world/festival';

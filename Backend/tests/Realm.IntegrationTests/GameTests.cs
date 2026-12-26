@@ -39,8 +39,8 @@ public class GameTests(RealmFixture realm)
         var stats = (await p.Http.GetAsync($"/api/v1/characters/{first}").DataAsync()).GetProperty("stats").EnumerateArray().ToDictionary(s => s.GetProperty("key").GetString()!, s => s.GetProperty("value").GetDecimal());
         Assert.Equal(500_000, stats["cash"]);
         Assert.Equal(100, stats["health"]);
-        await p.Http.PutAsJsonAsync($"/api/v1/characters/{first}/outfits", new { name = "Đi chơi", items = new[] { "top_polo", "bottom_jeans" }, equip = true }).DataAsync();
-        await p.Http.PutAsJsonAsync($"/api/v1/characters/{first}/outfits", new { name = "Gian lận", items = new[] { "top_suit" }, equip = true }).FailsAsync(400, "invalid_request");
+        await p.Http.PutAsJsonAsync($"/api/v1/characters/{first}/outfits", new { name = "Đi chơi", items = new[] { "fit_m05_sky" }, equip = true }).DataAsync();
+        await p.Http.PutAsJsonAsync($"/api/v1/characters/{first}/outfits", new { name = "Gian lận", items = new[] { "fit_m02" }, equip = true }).FailsAsync(400, "invalid_request");
         await AssertBooksBalance();
     }
 

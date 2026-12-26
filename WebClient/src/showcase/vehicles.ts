@@ -1,7 +1,7 @@
 // The vehicle test area: every model up close, with the game's own materials, lamps and light.
 import { CircleGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { glassMaterial, lampState, paintMaterial, trimMaterial, withLamps } from '../world/cars/material';
-import { CharacterPack } from '../character/pack';
+import { People } from '../people/library';
 import { Drivers } from '../world/cars/drivers';
 import { loadVehicles } from '../world/cars/models';
 import { Sky } from '../world/sky';
@@ -13,7 +13,7 @@ let q = new URLSearchParams(location.search); const get = (k: string, d: string)
 const canvas = document.querySelector('canvas')!, renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.toneMapping = NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
 const vehicles = await loadVehicles(), MODELS = vehicles.map(v => v.name), chosen = () => vehicles.find(v => v.name === get('m', 'sedan'))!;
 const scene = new Scene(), sky = new Sky(scene, renderer, 2048), camera = new PerspectiveCamera(32, 1, 0.05, 3000), ground = new Mesh(new CircleGeometry(60, 48).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: '#77797a', roughness: 0.95 })); ground.receiveShadow = true; scene.add(ground);
-const drivers = new Drivers(await CharacterPack.load()); scene.add(drivers.object);
+const drivers = new Drivers(await People.load()); scene.add(drivers.object);
 const paint = paintMaterial(), trim = trimMaterial(), glass = glassMaterial(), state = lampState(4); let car = new Group(), yaw = 0, pitch = 0, away = 6, height = 0.7, focus = 0, inside = false, frames = 0, last = 0, fps = 0;
 function build() {
   scene.remove(car); car = new Group(); const v = chosen(), m = v.levels[+get('d', '0')], one = new Matrix4(), add = (g: InstancedMesh['geometry'], mat: InstancedMesh['material'], n = 1, shadow = true) => { const i = withLamps(new InstancedMesh(g, mat, n), state); i.setMatrixAt(0, one); i.castShadow = i.receiveShadow = shadow; i.frustumCulled = false; car.add(i); return i; };

@@ -4,7 +4,7 @@
 import { place, play } from './player.mjs';
 const { p, check, shot, walk, visit, leave, enter, run } = await play(...process.argv.slice(2)), fps = async () => { await p.waitForTimeout(2500); return p.evaluate(() => { const d = window.realm.diagnostics; return `${d.fps} fps, ${d.calls} calls, ratio ${d.ratio.toFixed(2)}`; }); };
 const page = p.locator('.phone .page'), look = view => p.evaluate(v => Object.assign(window.realm.view, v), view);
-const app = async name => { if (!await p.locator('.phone').count()) await p.getByRole('button', { name: /^Điện thoại/ }).click(); for (let k = 0; k < 3 && !await p.locator('.launcher').count(); k++) await p.locator('.phone .back').click(); await p.locator('.app', { hasText: name }).click(); };
+const app = async name => { if (!await p.locator('.phone').count()) await p.getByRole('button', { name: /^Menu/ }).click(); for (let k = 0; k < 3 && !await p.locator('.launcher').count(); k++) await p.locator('.phone .back').click(); await p.locator('.app', { hasText: name }).click(); };
 
 const scenes = {
   async music(name, now) {

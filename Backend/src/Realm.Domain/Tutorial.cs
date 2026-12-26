@@ -27,7 +27,7 @@ public static class Tutorial
             new("sit", "Ngồi thử một chiếc ghế", "Tới chỗ có vòng vàng rồi nhấn E. Muốn đứng dậy thì bước đi.", Station: "sit"),
             new("light", "Bật tắt đèn", "Công tắc ở cạnh cửa ra vào.", Station: "light"),
             new("rest", "Nằm nghỉ một lát", "Giường ở phòng trong. Ngủ khoảng 15 giây thì hồi 50 thể lực.", Station: "rest"),
-            new("ui:property", "Xem giấy tờ nhà đất", "Nhấn P mở điện thoại, chọn Nhà đất.", "Chạm Điện thoại, chọn Nhà đất.")
+            new("ui:property", "Xem giấy tờ nhà đất", "Nhấn P mở Menu, chọn Nhà đất.", "Chạm Menu, chọn Nhà đất.")
         ]),
         new(3, "Quanh khu nhà mình", "Ra ngoài đi em, chị chỉ cho mấy chỗ hay lui tới. Gặp ai cứ hỏi chuyện, người ở đây dễ mến lắm.", "Vậy là biết chỗ mua đồ rồi. Tiệm đó cũng đang cần người làm.", 2000,
         [
@@ -36,9 +36,9 @@ public static class Tutorial
             // Inside the shop, because there is always someone behind the counter; streets can be empty.
             new("talk", "Hỏi chuyện người trong tiệm", "Tới gần người bán hàng rồi nhấn T. Gặp ai ngoài đường cũng hỏi được như vậy.", "Tới gần người bán hàng rồi chạm nút hỏi chuyện.")
         ]),
-        new(4, "Công việc đầu tiên", "Muốn có tiền thì phải đi làm em ạ. Tiền chị thấy em có chỉ đủ vài ngày. Mở điện thoại xem ai đang tuyển nào.", "Lương đầu tiên trong đời ở đây đó. Làm lâu thì lên bậc, lương cũng lên.", 2000,
+        new(4, "Công việc đầu tiên", "Muốn có tiền thì phải đi làm em ạ. Vốn em có đủ mở một tiệm nhỏ, nhưng làm vài ca cho quen đã. Mở Menu xem ai đang tuyển nào.", "Lương đầu tiên trong đời ở đây đó. Làm lâu thì lên bậc, lương cũng lên.", 2000,
         [
-            new("ui:work", "Xem việc đang tuyển", "Nhấn P mở điện thoại, chọn Việc làm.", "Chạm Điện thoại, chọn Việc làm."),
+            new("ui:work", "Xem việc đang tuyển", "Nhấn P mở Menu, chọn Việc làm.", "Chạm Menu, chọn Việc làm."),
             new("in:job", "Tới một nơi đang tuyển người", "Tiệm tạp hóa hay quán cà phê đều được.", Target: "job"),
             new("shift", "Nhận việc", "Bấm Vào ca trong ô tuyển người."),
             new("task", "Làm xong việc đầu tiên", "Tới chỗ có vòng vàng rồi nhấn E, đứng yên tới khi xong."),
@@ -54,13 +54,13 @@ public static class Tutorial
         ]),
         new(6, "Đường còn dài", "Từ đây là chuyện của em. Có người chăm làm để lên bậc, có người gom tiền mua đất, có người chỉ thích quen thật nhiều bạn. Không ai chấm điểm cả.", "Còn đúng một chuyện nữa thôi, là căn nhà của em.", 2000,
         [
-            new("ui:profile", "Xem em đang có những gì", "Mở điện thoại, chọn Hồ sơ. Tổng tài sản nằm ở dòng cuối."),
+            new("ui:profile", "Xem em đang có những gì", "Mở Menu, chọn Hồ sơ. Tổng tài sản nằm ở dòng cuối."),
             new("ui:parcel", "Xem giá một thửa đất", "Ở ngoài phố, bấm vào một tòa nhà hay lô đất bất kỳ, hoặc tìm trong Bản đồ."),
-            new("wave", "Vẫy tay chào thành phố", "Nhấn phím 1.", "Mở Nhiệm vụ trong điện thoại, chạm Vẫy tay.")
+            new("wave", "Vẫy tay chào thành phố", "Nhấn phím 1.", "Mở Nhiệm vụ trong Menu, chạm Vẫy tay.")
         ]),
-        new(7, "Nhà đẹp lên từng ngày", "Nhà nhỏ nhưng sửa kiểu gì là tùy em. Kê lại đồ, xây thêm phòng, sơn màu mới, có tiền thì gọi thợ xây to lên.", "Chị hết bài rồi. Chúc em sống vui ở NOVA. Muốn xem lại thì mở mục Nhiệm vụ trong điện thoại.", 2000,
+        new(7, "Nhà đẹp lên từng ngày", "Nhà nhỏ nhưng sửa kiểu gì là tùy em. Kê lại đồ, xây thêm phòng, sơn màu mới, có tiền thì gọi thợ xây to lên.", "Chị hết bài rồi. Chúc em sống vui ở NOVA. Muốn xem lại thì mở mục Nhiệm vụ trong Menu.", 2000,
         [
-            new("ui:build", "Mở bản vẽ nhà mình", "Ở trong nhà thì nhấn B. Ở đâu cũng được thì mở điện thoại, chọn Nhà đất, bấm Xây và sửa nhà.", "Mở điện thoại, chọn Nhà đất, chạm Xây và sửa nhà."),
+            new("ui:build", "Mở bản vẽ nhà mình", "Ở trong nhà thì nhấn B. Ở đâu cũng được thì mở Menu, chọn Nhà đất, bấm Xây và sửa nhà.", "Mở Menu, chọn Nhà đất, chạm Xây và sửa nhà."),
             new("furnish", "Sắm thêm một món đồ", "Chọn một món, kéo tới chỗ ưng ý rồi bấm Làm luôn. Cây cảnh trong nhóm Trang trí là rẻ nhất."),
             new("ui:levels", "Xem nhà lớn lên sẽ ra sao", "Trong bản vẽ, chọn Nâng cấp rồi bấm vào từng cấp để ngắm trước.")
         ])

@@ -6,7 +6,7 @@ const me = () => p.evaluate(() => ({ x: window.realm.player.x, z: window.realm.p
 /** Where something in the city is on the screen. */
 const onScreen = (x, y, z) => p.evaluate(([x, y, z]) => { const v = window.realm.view, q = v.camera.position.clone().set(x, y, z).project(v.camera); return { x: (q.x + 1) / 2 * innerWidth, y: (1 - q.y) / 2 * innerHeight, front: q.z < 1 }; }, [x, y, z]);
 const hold = async (x, y, ms = 650) => { await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await wait(ms); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
-const app = async name => { await p.locator('.dock button', { hasText: 'Điện thoại' }).tap(); await p.locator('.app', { hasText: name }).tap(); await wait(400); };
+const app = async name => { await p.locator('.dock button', { hasText: 'Menu' }).tap(); await p.locator('.app', { hasText: name }).tap(); await wait(400); };
 await t.run(async () => {
   // Choosing a house: a card with its name and distance, a mark in the city, a star kept by the server.
   const home = await p.evaluate(() => { const g = window.realm, l = g.map.lots.find(l => l.parcelId === g.home), f = l.building.footprint; Object.assign(g.view, { yaw: l.building.facing > 0 ? 0 : Math.PI, pitch: 0.25, distance: 7 }); return { x: (f.x0 + f.x1) / 2, z: l.building.facing > 0 ? f.z1 : f.z0 }; }); await wait(1500);

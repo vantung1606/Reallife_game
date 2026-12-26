@@ -2,7 +2,7 @@
 // Usage: node Tools/tests/friends.mjs <screenshot-prefix> [chrome|msedge] [desktop|phone]     The second player always has a desktop.
 import { place, play } from './player.mjs';
 const [prefix, channel, screen] = process.argv.slice(2), a = await play(prefix, channel, screen), b = await play(prefix + 'b-', channel, 'desktop', true), { p, check, shot } = a, q = b.p;
-const app = async (page, name) => { await page.locator('.drawer.away').waitFor({ state: 'detached' }); if (!await page.locator('.phone').count()) await page.getByRole('button', { name: /^Điện thoại/ }).click(); for (let k = 0; k < 3 && !await page.locator('.launcher').count(); k++) await page.locator('.phone .back').click(); await page.locator('.app', { hasText: name }).click(); };
+const app = async (page, name) => { await page.locator('.drawer.away').waitFor({ state: 'detached' }); if (!await page.locator('.phone').count()) await page.getByRole('button', { name: /^Menu/ }).click(); for (let k = 0; k < 3 && !await page.locator('.launcher').count(); k++) await page.locator('.phone .back').click(); await page.locator('.app', { hasText: name }).click(); };
 await a.run(async mine => {
   const hers = await b.join(); await b.leave(); const door = await p.evaluate(() => { const g = window.realm, l = g.map.lots.find(l => l.parcelId === g.home), f = l.building.footprint; return { x: (f.x0 + f.x1) / 2, z: l.building.facing > 0 ? f.z1 + 1.2 : f.z0 - 1.2 }; });
   await a.walk(door.x, door.z, 0.7); place(hers, door.x + 1.3, door.z); await b.enter(); await p.locator('.greet', { hasText: 'Gặp ' + hers }).waitFor({ timeout: 20000 }); check('the other player can be greeted', true); await p.locator('.greet').click(); await p.locator('.person').waitFor(); await shot('person');

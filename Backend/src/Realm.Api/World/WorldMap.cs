@@ -18,6 +18,8 @@ public sealed record Road(string Name, double X0, double Z0, double X1, double Z
 /// <summary>Water in the shape of an ellipse with half axes Rx and Rz.</summary>
 public sealed record Lake(string Name, double X, double Z, double Rx, double Rz);
 public sealed record Ward(string Name, string District, Rect Bounds);
+/// <summary>Where taxis wait: the middle of the bay, beside the avenue along the ward.</summary>
+public sealed record TaxiStand(string Name, double X, double Z);
 
 /// <summary>The city as built. The server derives it from the cadastre, uses it for collision, and sends it to clients to draw.</summary>
 public sealed class WorldMap
@@ -50,6 +52,7 @@ public sealed class WorldMap
         standing = lots.Select(l => l.Building is not null && !l.Starter).ToArray(); indexes = lots.Select((l, i) => (l.ParcelId, i)).ToDictionary(p => p.ParcelId, p => p.i);
         for (var i = 0; i < lots.Count; i++) if (lots[i].Building is { } b) { Block(b.Footprint, i); foreach (var f in Fence(lots[i])) Block(f, i); }
         foreach (var lake in Lakes) foreach (var r in Shore(lake)) Block(r, -1);
+        TaxiStands = [.. Bays()]; Walls = [.. TaxiStands.SelectMany(Waiting)]; foreach (var r in Walls) Block(r, -1);
     }
     private void Block(Rect r, int lot)
     {
@@ -92,6 +95,22 @@ public sealed class WorldMap
         if (of is null && passages is { } known) return known; var halves = (of ?? Lots).Where(l => l.Grounds is { Style: "lane" }).ToArray(); double Row(Lot l) => Roads.First(r => r.Name == l.Street).Z0;
         Passage[] found = [.. from a in halves from b in halves let f = a.Grounds!.Footprint let g = b.Grounds!.Footprint where f.X0 == g.X0 && f.Z1 == g.Z0 select new Passage((f.X0 + f.X1) / 2, Row(a), Row(b))]; if (of is null) passages = found; return found;
     }
+    public IReadOnlyList<TaxiStand> TaxiStands { get; }
+    /// <summary>Things that stand in the way and are no building: the client blocks the same.</summary>
+    public IReadOnlyList<Rect> Walls { get; }
+    /// <summary>One stand for each ward, on the wide pavement of the avenue at its western side, as far from the crossings as the ward allows.</summary>
+    private IEnumerable<TaxiStand> Bays()
+    {
+        const double fromKerb = 7;
+        foreach (var w in Wards)
+        {
+            if (Roads.Where(r => r.X0 == r.X1 && r.X0 < w.Bounds.X0).MaxBy(r => r.X0) is not { } avenue) continue; var middle = (w.Bounds.Z0 + w.Bounds.Z1) / 2;
+            double[] rows = [.. Roads.Where(r => r.Z0 == r.Z1 && r.X0 < w.Bounds.X0 + 1 && r.X1 > w.Bounds.X0 + 1).Select(r => r.Z0).Distinct().Order()]; if (rows.Length < 2) continue;
+            yield return new($"Trạm taxi {w.Name}", avenue.X0 + avenue.Width / 2 + fromKerb, rows.Zip(rows.Skip(1), (a, b) => (a + b) / 2).MinBy(z => Math.Abs(z - middle)));
+        }
+    }
+    /// <summary>The two cars that wait at a stand. Drawn by taxis.ts.</summary>
+    public static IEnumerable<Rect> Waiting(TaxiStand s) => new[] { -3.1, 3.1 }.Select(d => new Rect(s.X - 0.95, s.Z + d - 2.3, s.X + 0.95, s.Z + d + 2.3));
     public int IndexOf(Guid parcelId) => indexes[parcelId];
     public bool Stands(int lot) => Volatile.Read(ref standing[lot]);
     /// <summary>A house of this level now stands on the plot. It grows to the back, so the gate, the fence and the drive stay where they are.</summary>

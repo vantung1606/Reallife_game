@@ -71,7 +71,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         if (c.Activity is not null) return;
         var a = c.Actor;
         if (c.Car is not null) { garage.Leave(c); return; }
-        if (c.Room is not { } room) { if (!Deliver(c) && !garage.TryEnter(c) && !Tidy(c)) Enter(c); return; }
+        if (c.Room is not { } room) { if (Deliver(c) || garage.TryEnter(c) || Tidy(c)) return; if (map.TaxiStands.Any(s => Taxi.Distance(s.X, s.Z, a.X, a.Z) <= Taxi.AtStand) && !map.Lots.Any(l => l.Building is { } b && InteriorPlan.AtFront(b, a.X, a.Z))) c.Send(new { t = "open", panel = "taxi" }); else Enter(c); return; }
         if (room.StationAt(a.X, a.Z) is { } s)
         {
             if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { shift.Open ??= WorkTasks.For(shift.Job.Code, Random.Shared, streets); c.Send(new { t = "task", shift.Open.Text, shift.Open.Hint, shift.Open.Options, shift.Open.Ordered, picks = shift.Open.Answer.Length, place = s.Label }); return; }

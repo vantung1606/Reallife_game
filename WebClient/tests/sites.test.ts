@@ -8,7 +8,7 @@ import type { BuildingInfo, Lot, SiteInfo, WorldMap } from '../src/world/types';
 
 const plan = (style: string, floors: number, facing = 1): BuildingInfo => ({ style, floors, seed: 5, facing, footprint: { x0: 108, x1: 132, z0: 115, z1: 135 } });
 const lot = (more: Partial<Lot>): Lot => ({ parcelId: 'a', code: 'A', kind: 'lot', name: null, number: '1', street: 'S', zone: 'C1', ward: 0, bounds: { x0: 100, x1: 140, z0: 95, z1: 141 }, building: null, ...more }), site = (p: BuildingInfo): SiteInfo => ({ type: 'office', plan: p, start: 1000, end: 2000 });
-const map = (l: Lot) => ({ lots: [l], lakes: [], limits: { x0: 0, x1: 300, z0: 0, z1: 300 } }) as unknown as WorldMap;
+const map = (l: Lot) => ({ lots: [l], lakes: [], taxiStands: [], walls: [], limits: { x0: 0, x1: 300, z0: 0, z1: 300 } }) as unknown as WorldMap;
 
 test('work goes from earth to frame to a finished shell and never backwards', () => {
   const s = site(plan('tower', 24)), order = ['dig', 'frame', 'shell']; let last = -1, floors = 0; for (let t = 900; t <= 2100; t += 10) { const q = stageOf(s, t), n = order.indexOf(q.phase); expect(n).toBeGreaterThanOrEqual(last); expect(q.floors).toBeGreaterThanOrEqual(floors); last = n; floors = q.floors; } expect([last, floors]).toEqual([2, 24]);

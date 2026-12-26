@@ -7,13 +7,13 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Hệ thống | Server | Client web |
 |---|---|---|
 | Tài khoản, phiên, khôi phục mật khẩu | có | có; chưa có đổi mật khẩu trong game |
-| Tạo nhân vật: 33 thông số, 10 kiểu tóc, 16 món đồ ban đầu | có | có; sửa ngoại hình sau khi tạo chưa có giao diện |
+| Tạo nhân vật: 42 người mẫu quét từ người thật (Microsoft Rocketbox), 39 gương mặt, 29 bộ trang phục ban đầu, chỉnh chiều cao, vóc dáng, màu da và màu tóc | có | có; người chơi tạo nhân vật trước bản này giữ tên, tiền và nhà, được gán gương mặt gần nhất. Sửa ngoại hình sau khi tạo chưa có giao diện |
 | Thành phố: 1.024 lô đất; khu Bắc Nova dành cho người mới có 691 lô nhỏ, trong đó 460 lô trống để cấp | có | có; vào được một phòng ở tầng trệt của mỗi công trình. Tầng trên chỉ có ở nhà của người chơi |
-| Cấp đất và nhà khởi đầu: một lô ngẫu nhiên trong 5 kiểu khu, nhà 4 phòng, 14 món đồ, 600 RC, tài khoản ngân hàng | có; mỗi tài khoản một lần, không bán được | có; vào nhà, ngồi, ngủ, bật tắt đèn, mở tủ quần áo |
+| Cấp đất và nhà khởi đầu: một lô ngẫu nhiên trong 5 kiểu khu, nhà 4 phòng, 14 món đồ, 2.000 RC, tài khoản ngân hàng | có; mỗi tài khoản một lần, không bán được | có; vào nhà, ngồi, ngủ, bật tắt đèn, mở tủ quần áo |
 | Xây và sửa nhà mình: 5 cấp nhà (thêm gian sau, tầng hai, mái bằng, biệt thự ba tầng), tường, cửa đi, 21 loại đồ, màu sơn, mái, cửa, hàng rào, sàn | có; tính giá, kiểm tra lối đi, va chạm và quyền sở hữu, trả tiền qua sổ cái; nâng cấp mất 8–36 phút thật | có; bản vẽ kéo thả bằng chuột hoặc ngón tay, hoàn tác, xem trước, xem từ trên và ngang, bản nháp được giữ lại; thợ dựng giàn giáo ngoài nhà. Chưa sửa được cửa sổ và cây trong vườn; chưa thấy công nhân đứng làm |
 | Ngân hàng: gửi, rút, chuyển khoản, lịch sử, thu chi 7 ngày | có | có |
 | Máy quay: theo sau, mắt nhân vật, điện ảnh, bay trên thành phố, bốn góc khi ngồi xe, tùy chỉnh được lưu | không cần | có; thêm máy quay riêng khi xây nhà |
-| Điện thoại trong game | không cần | 16 ứng dụng: Sự kiện, Thành tựu, Kinh doanh, Bạn bè, Tin nhắn, Nhiệm vụ, Ngân hàng, Việc làm, Túi đồ, Mua sắm, Bản đồ, Nhà đất, Thành phố, Xe, Hồ sơ, Cài đặt |
+| Điện thoại trong game | không cần | 17 ứng dụng: Kim cương, Sự kiện, Thành tựu, Kinh doanh, Bạn bè, Tin nhắn, Nhiệm vụ, Ngân hàng, Việc làm, Túi đồ, Mua sắm, Bản đồ, Nhà đất, Thành phố, Xe, Hồ sơ, Cài đặt |
 | Hướng dẫn người mới | có; 7 bài, 28 bước, tính theo việc người chơi thật sự làm, quà 20 RC cho mỗi bài từ bài 2, mỗi tài khoản một lần | có; thẻ của Hạnh, cột sáng chỉ đường, vòng vàng trên đồ vật, bỏ qua và làm lại. Bài cuối là sửa nhà mình. Hạnh mới chỉ nói qua thẻ, chưa có mặt trong thành phố |
 | Đi lại nhiều người, cử chỉ, chat gần | có | có |
 | Bạn bè, tin nhắn riêng, chặn, báo cáo | có; tìm người theo tên đầy đủ, chỉ bạn bè nhắn được cho nhau, người bị chặn không được báo, quản lý xem và đóng báo cáo qua API | có; thông báo tới ngay, huy hiệu tin chưa đọc. Chưa có màn hình cho quản lý xem báo cáo, chưa có nhóm chat |
@@ -21,7 +21,10 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Tìm địa chỉ, chỉ đường, mua, bán, lịch sử, ví | có | có |
 | Bản đồ: tìm theo loại nơi (ăn uống, mua sắm, ngân hàng, bệnh viện, trường, công viên, cơ quan), đánh dấu sao, tự đi tới | có; nơi yêu thích lưu ở server, tối đa 20 | có; tự đi chưa chờ đèn giao thông |
 | Giao diện điện thoại | không cần | có; xem Mobile.md. Chưa thử trên điện thoại thật |
-| Hình ảnh: bốn mức, bảy thanh trượt, bóng ở góc khuất, tự giảm độ nét, giữ đều 30 hình/giây | không cần | có; xem Graphics.md |
+| Hình ảnh: bốn mức chung và từng phần riêng (người, tầm nhìn, cây cối, đồ ngoài phố, xe, cỏ, mưa), tự giảm độ nét, giữ đều 30 hình/giây | không cần | có; xem Graphics.md |
+| Về nhà nhanh và taxi: dịch chuyển về cổng nhà; trạm taxi trong thành phố, xe chở tới trạm khác hoặc địa chỉ đang tìm | có; server tính giá, trừ tiền qua sổ cái, có thời gian chờ | có; nút trong cài đặt và trên bản đồ |
+| Kim cương: 9 nhiệm vụ tuần (5 việc mỗi tuần), đổi sang RC một chiều (1 kim cương = 20 RC), mua trang phục nghề và vest | có; ví và sổ riêng, mỗi lần thưởng hay đổi chỉ tính một lần, theo tài khoản | có |
+| Nạp kim cương bằng chuyển khoản ngân hàng (mã VietQR, SePay báo tiền về) | có, **đang đóng** cho tới khi chủ game điền tài khoản nhận tiền; xem Operations.md. Chưa thử với ngân hàng thật | có; nói rõ khi chưa mở |
 | Chụp ảnh với sáu bộ lọc màu, ẩn giao diện | không cần | có |
 | Mất mạng, mạng yếu, tệp tải hỏng | có | có; tự thử lại và báo người chơi, xem Mobile.md |
 | Cư dân | 1.000 người có tên, gương mặt, nhà riêng, phần lớn có việc làm và lịch theo giờ: đi làm, ăn trưa, đi chợ, ra công viên, đứng sân, về ngủ. Quầy của 23 nơi công cộng có người trực ba ca | có; đi trên vỉa hè, chờ đèn, tránh nhau, ngồi ghế trong quán, ngồi ghế đá, đứng nói chuyện theo cặp. Hỏi được 5 chủ đề, kể đúng nhà, chỗ làm và giờ ca của mình. Mỗi người chơi thấy nhiều nhất 60 người gần nhất. Câu chuyện vẫn theo chủ đề có sẵn; đường xa vẫn đi bộ, chưa đi xe buýt |

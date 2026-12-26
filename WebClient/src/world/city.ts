@@ -9,6 +9,7 @@ import { breeze } from './weather';
 import { Grass } from './grass';
 import { footprintAt, HOME_SHAPES } from './homes';
 import { KERB, StreetPlan } from './streets';
+import { buildStands } from './taxis';
 import { SignalLights } from './traffic';
 import { avenue, buildJib, craneOf, laneArea, PAVED, planting, stageOf } from './sites';
 import { placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
@@ -16,9 +17,9 @@ import { placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, 
 /** What the drawing code needs to know; made from the player's choices in game/graphics.ts. */
 export interface Quality {
   /** Metres within which buildings are built in detail, and beyond which that detail is freed. */ detail: number; release: number;
-  /** Factor for the distances of trees and street furniture. */ props: number; grass: number; /** Drops of rain around the eye. */ rain: number;
+  /** Factors for the distances of street furniture and of trees. */ props: number; trees: number; grass: number; /** Drops of rain around the eye. */ rain: number;
   shadows: boolean; shadow: number; shadowRadius: number; pixelRatio: number; /** Factors for the distances of people and cars. */ people: number; cars: number;
-  /** Texture sizes for the player's own skin and for others, and sharpness at a slant. */ skin: number; crowdSkin: number; anisotropy: number;
+  /** Whether close people have relief on skin and cloth. */ fine: boolean; /** Sharpness of pictures seen at a slant. */ anisotropy: number;
 }
 interface Near { mesh: Mesh; sign?: Mesh; shops?: Mesh }
 
@@ -55,7 +56,7 @@ export class City {
     city.far = new BatchedMesh(shapes.length + spare, vertices, indices, city.material); city.far.receiveShadow = true; city.far.sortObjects = false;
     shapes.forEach((g, i) => city.place(city.built[i], g));
     city.object.add(city.far); progress(0.85); await pause();
-    city.props = new Props(map, city.plan, city.material, quality.props); city.grass = new Grass(city.plan.lawns, quality.grass); city.object.add(city.props.object, city.grass.object); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object); progress(1);
+    city.props = new Props(map, city.plan, city.material, quality.props, quality.trees); city.grass = new Grass(city.plan.lawns, quality.grass); city.object.add(city.props.object, city.grass.object); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object, buildStands(map.taxiStands, city.material)); progress(1);
     return city;
   }
   private place(l: Lot, shape: BufferGeometry) {
@@ -113,7 +114,7 @@ export class City {
   get stats() { return { detailed: this.near.size, waiting: this.queue.length }; }
 
   /** Other distances from now on. */
-  setQuality(q: Quality) { this.quality = q; this.props.density = q.props; this.grass.density = q.grass; this.last.set(1e9, 0, 0); }
+  setQuality(q: Quality) { this.quality = q; this.props.density = q.props; this.props.wood = q.trees; this.grass.density = q.grass; this.last.set(1e9, 0, 0); }
 
   /** Call every frame; builds at most one building per call so walking stays smooth. eye: leaves out what is behind it. */
   update(focus: Vector3, time: number, wide: boolean, eye?: PerspectiveCamera) {

@@ -8,14 +8,16 @@ Three.js 0.188, TypeScript, Vite, Preact cho giao diện. Mã nguồn: `WebClien
 | Không dùng React Three Fiber | Vòng lặp game chạy mỗi khung hình, không nên đi qua React |
 | Preact chỉ cho giao diện | Bảng và form là DOM thật: gõ tiếng Việt, bàn phím và trình đọc màn hình hoạt động bình thường |
 
-## Nhân vật (`src/character`)
+## Nhân vật (`src/people`)
 
-Dữ liệu gốc của MakeHuman (thân, da: CC0; quần áo và tóc cộng đồng: CC0 và CC-BY) và Mesh2Motion (động tác, CC0), đóng gói bằng `Tools/art/build-characters.mjs`: một thân người 26.756 tam giác, 3 mức chi tiết, 12 kiểu mặt, 45 dáng quần áo (85 món tính theo màu), 26 kiểu tóc, 46 động tác trên 61 xương. Hình dáng được tính **một lần** khi tạo nhân vật; sau đó mỗi người chỉ là một lưới có xương.
+Người trong game lấy từ Microsoft Rocketbox Avatar Library (MIT): người thật được quét và chụp ảnh. `Tools/art/build-people.mjs` đọc tệp FBX, đưa về tư thế đứng của game và ghi 42 người, mỗi người gồm đầu và thân, ba mức chi tiết, 14 biểu cảm.
 
-- `pack.bin` (4,8 MB) chứa thứ ai cũng cần. Mỗi dáng áo hoặc kiểu tóc nằm trong một tệp `worn/*.bin` riêng, chỉ tải khi có người mặc (`CharacterPack.need`). Các màu của một món dùng chung tệp.
-- Tủ đồ khai báo ở `Tools/art/wardrobe.mjs`; dòng SQL cho `clothing_items` in ra bằng `node Tools/art/wardrobe-sql.mjs`. `tests/wardrobe.test.ts` kiểm tra hai bên khớp nhau.
-- Khóa thông số trùng với `appearance_parameters` trên server.
-- Tên tác giả và giấy phép: `/credits.html`, sinh ra cùng gói, có liên kết trong phần Cài đặt.
+- Đầu của người này ghép được với thân của người khác cùng giới (`join.ts` khép cổ). Vì vậy 39 khuôn mặt và 42 bộ đồ cho ra nhiều người khác nhau.
+- `look.ts`: người chơi chọn mặt (`face.person`), bộ đồ (`fit_*`), chiều cao, cân nặng, màu da. Nhân vật tạo trước đây được suy ra một khuôn mặt và bộ đồ cố định từ thông số cũ.
+- `Tools/art/people/catalog.mjs` khai báo ai có mặt nào, bộ đồ nào, áo nào đổi được màu; `wardrobe-sql.mjs` in ra dòng SQL cho `clothing_items`. `tests/people.test.ts` kiểm tra hai bên khớp nhau.
+- Mỗi người chỉ được tải khi có mặt trong cảnh. Trang `people.html` (chỉ khi phát triển) vẽ từng người để xem.
+- 46 động tác của Mesh2Motion (CC0) nằm trong `people/motion.bin`.
+- Tên tác giả và giấy phép: `/credits.html`, có liên kết trong phần Cài đặt.
 
 ## Thành phố (`src/world`)
 

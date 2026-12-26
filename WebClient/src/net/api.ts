@@ -5,7 +5,12 @@ export interface CharacterDetail { character: CharacterSummary; appearance: Reco
 export interface Parameter { key: string; category: string; min: number; max: number; default: number; step: number }
 export interface Outfit { id: string; name: string; isEquipped: boolean; items: string[] }
 export interface Parcel { parcelId: string; parcelCode: string; placeName: string | null; kind: string; address: string; position: { x: number; z: number }; areaM2: number; zoningCode: string; referencePrice: number; owner: { type: string; name: string | null; mine: boolean }; listing: { id?: string; listingId?: string; price: number } | null }
+/** What taxis cost, in cents, and where they wait. */
+export interface Travel { stands: { name: string; x: number; z: number }[]; start: number; perHundred: number; pickUp: number; atStand: number; shortest: number; homeRest: number }
 export interface Feat { code: string; group: string; name: string; about: string; goal: number; value: number; xp: number; title: string | null; gifts: string[]; earnedAt: string | null }
+export interface GemOrder { code: string; gems: number; price: number; paidAt: string | null; bank: string; account: string; holder: string; /** What the picture code says. */ qr: string }
+export interface Diamonds { balance: number; rate: number; most: number; weekEnds: string; quests: { code: string; name: string; about: string; goal: number; value: number; gems: number; claimed: boolean }[]; history: { amount: number; kind: string; createdAt: string }[]; /** Nothing while topping up is closed. */ topUp: { packs: { code: string; gems: number; price: number }[]; orders: GemOrder[] } | null }
+export interface OutfitForSale { code: string; name: string; price: number; gems: number }
 export interface Growth { level: number; xp: number; from: number; next: number | null; title: string | null; feats: Feat[] }
 export interface Work { level: number; xp: number; nextLevelXp: number | null; shiftsToday: number; maxShifts: number; mealPrice: number; taxBps: number; jobs: { code: string; title: string; wage: number; tasks: number; taskSeconds: number; energyCost: number; minLevel: number; about: string }[]; care: number }
 export interface Contact { id: string; name: string; state: 'friend' | 'incoming' | 'outgoing' | 'blocked'; online: boolean; lastText: string | null; lastAt: string | null; lastMine: boolean; unread: number }
@@ -110,6 +115,9 @@ export class Api {
   buyCar(id: string, model: string, color: number, key: string) { return this.order(id, 'buy', { model, color }, key); }
   sellCar(id: string, key: string) { return this.order(id, 'sell', {}, key); }
   fetchCar(id: string, to: 'here' | 'home', key: string) { return this.order(id, 'fetch', { to }, key); }
+  async travel() { return (await this.call<Travel>('GET', '/travel')).data; }
+  async goHome(id: string) { await this.call('POST', `/characters/${id}/travel/home`, {}); }
+  async taxi(id: string, to: { x: number; z: number }, expectedFare: number, key: string) { return (await this.call<{ fare: number }>('POST', `/characters/${id}/travel/taxi`, { ...to, expectedFare }, { 'Idempotency-Key': key })).data.fare; }
   async city(character: string) { return (await this.call<CityView>('GET', `/city?character=${character}`)).data; }
   async lots() { return (await this.call<LotRow[]>('GET', '/city/lots')).data; }
   async traffic() { return (await this.call<Stretch[]>('GET', '/city/traffic')).data; }
@@ -122,6 +130,12 @@ export class Api {
   async bag(id: string) { return (await this.call<Good[]>('GET', `/characters/${id}/bag`)).data; }
   async buyGoods(id: string, items: { code: string; quantity: number }[], expectedTotal: number, key: string) { await this.call('POST', `/characters/${id}/bag`, { items, expectedTotal }, { 'Idempotency-Key': key }); }
   async growth(id: string) { return (await this.call<Growth>('GET', `/characters/${id}/growth`)).data; }
+  async diamonds(id: string) { return (await this.call<Diamonds>('GET', `/characters/${id}/gems`)).data; }
+  async claimWeekly(id: string, code: string) { return (await this.call<{ gems: number }>('POST', `/characters/${id}/gems/weekly/${code}`, {})).data.gems; }
+  async exchangeGems(id: string, gems: number, key: string) { await this.call('POST', `/characters/${id}/gems/exchange`, { gems }, { 'Idempotency-Key': key }); }
+  async orderGems(id: string, pack: string) { return (await this.call<GemOrder>('POST', `/characters/${id}/gems/orders`, { pack })).data; }
+  async outfitShop(id: string) { return (await this.call<OutfitForSale[]>('GET', `/characters/${id}/outfits/shop`)).data; }
+  async buyOutfit(id: string, code: string, withGems: boolean, expected: number, key: string) { await this.call('POST', `/characters/${id}/outfits/shop`, { code, withGems, expected }, { 'Idempotency-Key': key }); }
   async wearTitle(id: string, code: string | null) { await this.call('POST', `/characters/${id}/title`, { code }); }
   async business(id: string) { return (await this.call<Business>('GET', `/characters/${id}/business`)).data; }
   async openShop(id: string, parcelId: string, name: string, style: string, capital: number, expectedCost: number, key: string) { await this.call('POST', `/characters/${id}/business`, { parcelId, name, style, capital, expectedCost }, { 'Idempotency-Key': key }); }

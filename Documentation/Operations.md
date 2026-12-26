@@ -38,6 +38,25 @@ DATABASE_URL=${{Postgres.DATABASE_URL}}
 - Chưa có `Realm__SmtpHost` thì thư đặt lại mật khẩu không được gửi.
 - Dữ liệu trên Railway tách hẳn dữ liệu ở máy phát triển. Bật sao lưu của Railway cho Postgres.
 
+## Nạp kim cương bằng chuyển khoản
+
+Mục Nạp trong game đóng cho tới khi có đủ năm biến của dịch vụ Reallife_game:
+
+| Biến | Nội dung |
+|---|---|
+| `Realm__TopUp__BankNumber` | mã BIN sáu số của ngân hàng, ví dụ 970436 cho Vietcombank |
+| `Realm__TopUp__BankName` | tên ngân hàng để hiện cho người chơi |
+| `Realm__TopUp__Account` | số tài khoản nhận tiền |
+| `Realm__TopUp__Holder` | tên chủ tài khoản, viết hoa không dấu |
+| `Realm__TopUp__Secret` | khóa bí mật từ 16 ký tự, giống khóa đặt ở SePay |
+
+Ở SePay, tạo webhook cho giao dịch tiền vào tới `https://<tên miền>/api/v1/payments/sepay`, chọn chứng thực HMAC-SHA256 và dán cùng khóa bí mật.
+
+- Người chơi quét mã QR, nội dung chuyển khoản là mã đơn `RLM` và 8 chữ cái. Server chỉ cộng kim cương khi chữ ký đúng, thông báo không cũ quá 5 phút, đúng mã đơn và đủ tiền. Một giao dịch chỉ được tính một lần.
+- Chuyển thiếu, chuyển lại cho đơn đã trả hay sai mã được ghi vào `gem_payments` với `outcome` là `too_little`, `already_paid`, `no_order` để chủ game tự hoàn tiền.
+- Mới thử với thông báo tự ký ở máy phát triển, **chưa thử với ngân hàng thật**. Hãy tự nạp gói nhỏ nhất một lần trước khi mở cho mọi người.
+- Bán vật phẩm trong game lấy tiền thật ở Việt Nam có thể cần giấy phép trò chơi. Hãy hỏi người am hiểu trước khi mở.
+
 ## Chuyển lên VPS (chưa thực hiện)
 
 1. Chỉ dùng `Docker/docker-compose.yml`; tệp `dev` thêm tài khoản test và cổng database.

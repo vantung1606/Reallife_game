@@ -130,7 +130,8 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
         if (Math.Abs(car.Body.Speed) > StopToLeave) { c.Send(new { t = "notice", text = "Dừng hẳn xe rồi mới xuống được." }); return; }
         StepOut(c, car);
     }
-    private void StepOut(Client c, OwnedCar car)
+    /// <summary>Puts somebody beside the car, whatever it was doing.</summary>
+    public void StepOut(Client c, OwnedCar car)
     {
         var at = Beside(c, car); if (car.Driver == c) { car.Driver = null; car.Body.Speed = 0; } if (car.Passenger == c) car.Passenger = null;
         c.Car = null; c.Inputs.Clear(); (c.Actor.X, c.Actor.Z, c.Actor.Yaw, c.Actor.Motion) = (at.X, at.Z, at.Yaw, "idle"); car.Idle = 0; car.Unsaved = true; c.Send(new { t = "car", id = 0, x = at.X, z = at.Z, yaw = at.Yaw });

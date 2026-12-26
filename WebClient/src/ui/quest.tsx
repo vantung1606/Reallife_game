@@ -8,12 +8,14 @@ import type { Quest } from '../net/socket';
 const SIGNS: IconName[] = ['run', 'home', 'map', 'work', 'coins', 'shirt', 'person'];
 const touch = matchMedia('(pointer: coarse)').matches;
 /** Hints name the action key; on a touch screen that is the yellow button. */
-const forTouch = (s: string) => s.replace(/nhấn E\b/g, 'chạm nút vàng').replace(/Nhấn P mở điện thoại/g, 'Chạm Điện thoại');
+const forTouch = (s: string) => s.replace(/nhấn E\b/g, 'chạm nút vàng').replace(/Nhấn P mở Menu/g, 'Chạm Menu');
 
 /** The guide's card: who speaks, what to do now, and how far the mission has come. */
 export function QuestCard({ game, quest, brief = false }: { /** On a small screen only the task itself is shown until it is touched. */ brief?: boolean; game: Game; quest: Quest }) {
   const [amount, setAmount] = useState(quest.amount), [small, setSmall] = useState(brief), [asking, setAsking] = useState(false); useEffect(() => { setAmount(quest.amount); setAsking(false); }, [quest]); useEffect(() => game.on('step', setAmount), []);
   useEffect(() => { if (quest.step === 0) setSmall(brief); }, [quest.mission]);
+  // On a small screen the open card would hide the street, so it folds again by itself.
+  useEffect(() => { if (!brief || small || asking) return; const t = setTimeout(() => setSmall(true), 12000); return () => clearTimeout(t); }, [brief, small, asking, quest]);
   if (quest.status !== 'active') return null;
   const line = [quest.praise, quest.say].filter(Boolean).join(' '), count = quest.count ?? 1, here = quest.missions.find(m => m.id === quest.mission), prize = here && !here.done ? here.reward : 0;
   return <aside class={small ? 'quest small' : 'quest'} aria-label="Nhiệm vụ hướng dẫn">
@@ -21,7 +23,7 @@ export function QuestCard({ game, quest, brief = false }: { /** On a small scree
     <h3><Icon name={SIGNS[(quest.mission ?? 1) - 1] ?? 'map'} />{quest.title}</h3>
     <ol class="steps" aria-label={`Bước ${quest.step + 1} trên ${quest.steps}`}>{Array.from({ length: quest.steps ?? 0 }, (_, k) => <li key={k} class={k < quest.step ? 'done' : k === quest.step ? 'now' : ''} />)}</ol>
     {!small && line && <div class="says" key={quest.mission}><i aria-hidden="true">{quest.guide[0]}</i><p><b>{quest.guide}, {quest.role}</b>{line}</p></div>}
-    <p class="task" aria-live="polite"><b>{quest.text}</b>{count > 1 && <span> {Math.min(amount, count)}/{count} m</span>}</p>
+    <p class="task" aria-live="polite"><b>{quest.text}</b>{count > 1 ? <span> {Math.min(amount, count)}/{count} m</span> : small && <span> {quest.step + 1}/{quest.steps}</span>}</p>
     {!small && prize > 0 && <p class="prize"><Icon name="gift" />Xong bài này nhận {money(prize)}</p>}
     {!small && <p class="hint">{touch ? forTouch(quest.touch ?? '') : quest.hint}</p>}
     {!small && (asking ? <div class="row"><button onClick={() => game.quest('skip')}>Bỏ nhiệm vụ này</button><button onClick={() => game.quest('stop')}>Bỏ hết</button><button onClick={() => setAsking(false)}>Thôi</button></div> : <button class="skip" onClick={() => setAsking(true)}>Bỏ qua</button>)}

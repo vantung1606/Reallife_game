@@ -6,12 +6,13 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "art": "node ../Tools/art/build-characters.mjs && node ../Tools/art/build-world.mjs"
+    "art": "node ../Tools/art/build-world.mjs"
   },
   "dependencies": {
     "@fontsource-variable/phudu": "^5.3.1",
     "@fontsource/be-vietnam-pro": "^5.3.1",
     "preact": "^11.3.0",
+    "qrcode-generator": "^2.0.4",
     "three": "^0.188.0"
   },
   "devDependencies": {

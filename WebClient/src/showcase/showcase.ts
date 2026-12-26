@@ -1,10 +1,10 @@
 // The character showcase: the game's own characters, materials and light, seen from every side that matters for quality.
 import { BoxGeometry, CircleGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
-import { Character } from '../character/character';
-import { MOODS, type Mood } from '../character/face';
-import { CharacterPack } from '../character/pack';
+import { Character } from '../people/character';
+import { MOODS, type Mood } from '../people/face';
+import { People } from '../people/library';
 import { Sky } from '../world/sky';
-import { CAST } from '../character/cast';
+import { CAST } from '../people/cast';
 
 interface View { name: string; yaw: number; distance: number; fov: number; /** Share of body height the camera looks at. */ at: number; bone?: string }
 const VIEWS: Record<string, View> = {
@@ -24,7 +24,7 @@ sky.sun.shadow.normalBias = 0.012;
 const floor = new Mesh(new CircleGeometry(30, 64), new MeshStandardMaterial({ color: '#9da5a3', roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; const stool = new Mesh(new BoxGeometry(0.46, 0.44, 0.42), new MeshStandardMaterial({ color: '#6d5138', roughness: 0.6 })); stool.position.set(0, 0.22, -0.12); stool.castShadow = stool.receiveShadow = true;
 scene.add(floor, stool, ...studio, fill); const backdrop = new Color('#aeb8b8'), dome = scene.children.find(c => c.renderOrder === -10)!;
 
-const pack = await CharacterPack.load(); let person: Character | null = null, turn = 0, tilt = 0, zoom = 1, shownFor = '';
+const pack = await People.load(); let person: Character | null = null, turn = 0, tilt = 0, zoom = 1, shownFor = '';
 async function apply() {
   const base = CAST[+state.p] ?? CAST[0], cast = { ...base, items: [...(state.o ? state.o.split(',') : base.items), ...(state.w ? [state.w] : [])], appearance: { ...base.appearance, ...(state.h && { 'hair.style': +state.h }), ...Object.fromEntries(state.x.split(',').filter(Boolean).map(e => [e.split(':')[0], +e.split(':')[1]])) } }, key = [state.p, state.w, state.h, state.x, state.o].join(); if (shownFor !== key) { shownFor = key; const next = new Character(pack, 'high'); await next.setLook(cast); person?.dispose(); person = next; scene.add(next.object); }
   const c = person!; c.play(pack.loops.has(state.m) ? state.m : 'idle', 0); c.mood = state.e as Mood; c.settleFace(); stool.visible = ['sit', 'sitTalk', 'write', 'drive'].includes(state.m);

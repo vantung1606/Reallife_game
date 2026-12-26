@@ -3,7 +3,7 @@
 import { fund, place, play } from './player.mjs';
 const phone = process.argv[4] === 'phone', { p, check, shot, leave, enter, run } = await play(...process.argv.slice(2));
 const press = async () => { if (phone) await p.locator('.prompt').tap(); else await p.keyboard.press('KeyE'); }, page = p.locator('.phone .page'), cash = async () => Number((await p.locator('.cash').evaluate(e => e.getAttribute('aria-label') ?? e.textContent)).replace(/[^\d,]/g, '').replace(',', '.'));
-const app = async name => { await p.locator('.drawer.away').waitFor({ state: 'detached' }); if (!await p.locator('.phone').count()) await p.getByRole('button', { name: /Điện thoại/ }).first().click(); const back = p.getByLabel('Về màn hình chính'); if (await back.count()) await back.click(); await p.locator('.app', { hasText: name }).click(); };
+const app = async name => { await p.locator('.drawer.away').waitFor({ state: 'detached' }); if (!await p.locator('.phone').count()) await p.getByRole('button', { name: /Menu/ }).first().click(); const back = p.getByLabel('Về màn hình chính'); if (await back.count()) await back.click(); await p.locator('.app', { hasText: name }).click(); };
 await run(async name => {
   await leave(); fund(name, 100000); await enter(); const title = `Quán ${name.split(' ').pop()}`;
   await app('Kinh doanh'); await page.getByRole('button', { name: 'Tìm mặt bằng' }).click(); await page.locator('.places li').first().waitFor(); check('places to let are listed with visitors and price', await page.locator('.places li').count() > 3, (await page.locator('.places li').first().textContent())); await shot('places');

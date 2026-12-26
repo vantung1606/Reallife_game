@@ -30,13 +30,10 @@ Kiểm tra ngày 26/12/2026 trên máy phát triển (Intel UHD, i5-1035G1), Chr
 
 ## Hệ thống nhân vật
 
-- `Tools/art/build-characters.mjs` dựng gói nhân vật từ MakeHuman và Mesh2Motion. `lib/hair.mjs` mọc tóc từng lọn trên da đầu; `lib/made.mjs` làm nón lá, mũ bảo hiểm, tà áo dài và nếp vải. `lib/detail.mjs` sinh da nổi, bản đồ độ bóng, lỗ chân lông và vải dệt.
-- `character/materials.ts`: da, mắt, tóc, vải, da giày. Người ở gần dùng bản đủ chi tiết, người khác dùng cùng cách tính sáng nhưng ít ảnh hơn.
-- `character/face.ts`: biểu cảm. Chỉ ghi lại các đỉnh bị cử động, nên không tốn thêm bộ nhớ cho mỗi người.
-- `character/refine.ts`: làm tròn đường viền.
-- 46 động tác. Mới đưa vào gói: ngủ, dậy, mở cửa, bê đồ, lái xe, viết, nhắn tin, nhặt đồ và nhiều kiểu đi. Phần lớn chưa gắn vào việc gì trong game.
-
-**Trang xem nhân vật:** `/showcase.html`. Sáu người, mười góc nhìn, mười tám động tác, mười biểu cảm, bốn kiểu ánh sáng, chạy bằng đúng mã của game. Chụp hàng loạt: `node Tools/tests/showcase.mjs <ảnh.jpg> <số cột> "v=face&p=1" …`.
+- Ảnh chụp da, mặt, tóc và quần áo của Rocketbox (MIT) thay cho người dựng bằng MakeHuman trước đây. Xem `Documentation/Client.md`.
+- `people/material.ts`: da, mắt, tóc, vải. Người ở gần dùng đủ ba ảnh (màu, độ bóng, độ nổi), người ở xa chỉ dùng màu.
+- `people/face.ts`: biểu cảm và chớp mắt, chỉ ở mức chi tiết cao nhất.
+- Mức chi tiết của người chỉnh riêng được trong Cài đặt, không phụ thuộc cây cối, nhà cửa hay bóng đổ.
 
 ## Chi phí đo được
 

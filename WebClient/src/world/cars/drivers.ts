@@ -1,7 +1,7 @@
 import { Group, Matrix4, Vector3 } from 'three';
-import { Character } from '../../character/character';
-import type { CharacterPack } from '../../character/pack';
-import { CAST } from '../../character/cast';
+import { Character } from '../../people/character';
+import type { People } from '../../people/library';
+import { CAST } from '../../people/cast';
 import type { V3 } from './shell';
 
 export interface Cab { id: number; matrix: Matrix4; seat: V3; lean: number }
@@ -16,8 +16,8 @@ interface Driver { body: Character; hip: Vector3; cab: number }
 /** Real people behind the wheel of the nearest vehicles. A few are enough: further away the tinted glass hides the seats. */
 export class Drivers {
   readonly object = new Group(); private readonly people: Driver[] = [];
-  constructor(pack: CharacterPack) { void this.seat(pack); }
-  private async seat(pack: CharacterPack) {
+  constructor(pack: People) { void this.seat(pack); }
+  private async seat(pack: People) {
     for (let i = 0; i < MOST; i++) {
       const body = new Character(pack, 'low'), look = CAST[(i * 2 + 1) % CAST.length]; await body.setLook(look); body.play('drive', 0); body.update(0.4); body.setLod(1); body.object.updateMatrixWorld(true);
       const hip = new Vector3(); body.object.children[0].getWorldPosition(hip); body.object.matrixAutoUpdate = false; body.object.visible = false; body.object.traverse(o => { o.castShadow = false; }); this.object.add(body.object); this.people.push({ body, hip, cab: -1 });

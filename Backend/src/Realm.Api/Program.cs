@@ -13,6 +13,7 @@ using Realm.Api.Characters;
 using Realm.Api.City;
 using Realm.Api.Common;
 using Realm.Api.Events;
+using Realm.Api.Diamonds;
 using Realm.Api.Goods;
 using Realm.Api.Growth;
 using Realm.Api.Homes;
@@ -20,6 +21,7 @@ using Realm.Api.Jobs;
 using Realm.Api.Land;
 using Realm.Api.Realtime;
 using Realm.Api.Social;
+using Realm.Api.Travel;
 using Realm.Api.Tutorials;
 using Realm.Api.Vehicles;
 using Realm.Api.World;
@@ -43,9 +45,11 @@ builder.Services.AddSingleton<WorldServer>().AddHostedService(services => servic
 builder.Services.AddSingleton<CityState>().AddSingleton<Developments>().AddSingleton<Proposals>().AddSingleton<CityOffice>().AddHostedService(services => services.GetRequiredService<CityOffice>());
 builder.Services.AddSingleton<Shops>().AddSingleton<ShopService>().AddSingleton<ShopOffice>().AddHostedService(services => services.GetRequiredService<ShopOffice>());
 builder.Services.AddSingleton<GrowthService>().AddHostedService(services => services.GetRequiredService<GrowthService>());
+if (TopUpAccount.From(builder.Configuration) is { } topUpAccount) builder.Services.AddSingleton(topUpAccount);   // topping up stays closed without it
+builder.Services.AddSingleton<TopUps>().AddSingleton<GemService>();
 builder.Services.AddSingleton<RateLimiter>();
 if (settings.MailDirectory is { Length: > 0 }) builder.Services.AddSingleton<IEmailSender, FileEmailSender>(); else builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
-builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<HomeWorks>().AddHostedService(services => services.GetRequiredService<HomeWorks>()).AddSingleton<BankService>().AddSingleton<GoodsService>().AddSingleton<Guests>().AddSingleton<SocialService>().AddSingleton<TutorialService>().AddSingleton<Activities>().AddSingleton<Garage>().AddSingleton<VehicleService>().AddSingleton<Conversations>();
+builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<HomeWorks>().AddHostedService(services => services.GetRequiredService<HomeWorks>()).AddSingleton<BankService>().AddSingleton<GoodsService>().AddSingleton<Guests>().AddSingleton<SocialService>().AddSingleton<TutorialService>().AddSingleton<Activities>().AddSingleton<Garage>().AddSingleton<VehicleService>().AddSingleton<TravelService>().AddSingleton<Conversations>();
 builder.Services.AddExceptionHandler<ErrorHandler>().AddProblemDetails();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -108,10 +112,10 @@ var api = app.MapGroup("/api/v1");
 api.MapAuth();
 api.MapCharacters();
 api.MapWorld();
-api.MapJobs(); api.MapGoods(); api.MapShops(); api.MapSocial(); api.MapGrowth(); api.MapFavourites();
+api.MapJobs(); api.MapGoods(); api.MapShops(); api.MapSocial(); api.MapGrowth(); api.MapGems(); api.MapFavourites();
 api.MapHomes();
 api.MapBank();
-api.MapVehicles();
+api.MapVehicles(); api.MapTravel();
 api.MapCity();
 // Development only: room layouts for the drawing preview page.
 if (app.Environment.IsDevelopment() && app.Configuration.GetValue<double?>("Realm:Hour") is { } hour) CityClock.Shift = (hour * 60 - CityClock.Minute(DateTimeOffset.UtcNow) + 1440) % 1440;

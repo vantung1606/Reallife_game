@@ -1,7 +1,7 @@
 import { Group, type PerspectiveCamera, Vector3 } from 'three';
-import { Character, type CharacterLook } from '../character/character';
-import type { Mood } from '../character/face';
-import type { CharacterPack } from '../character/pack';
+import { Character, type CharacterLook } from '../people/character';
+import type { Mood } from '../people/face';
+import type { People } from '../people/library';
 import { sitInCar, type Rider } from '../world/cars/drivers';
 import { Umbrellas } from '../world/umbrellas';
 import type { ActorState, ServerMessage } from '../net/socket';
@@ -28,7 +28,7 @@ interface Actor { id: number; busy?: boolean; name: string; npc: boolean; key?: 
 export class Actors {
   readonly object = new Group(); private readonly all = new Map<number, Actor>(); private readonly waiting: Actor[] = []; private busy = false; private turn = 0; private readonly palm = new Vector3();
   readonly umbrellas = new Umbrellas(); /** Rain falls on those who are outside. */ rains = false;
-  constructor(private readonly pack: CharacterPack, private readonly labels: HTMLElement, private readonly height: (x: number, z: number) => number) {}
+  constructor(private readonly pack: People, private readonly labels: HTMLElement, private readonly height: (x: number, z: number) => number) {}
   get count() { return this.all.size; }
   /** Factor for the distances at which people lose detail and disappear. */
   reach = 1; private readonly ranks = new Map<number, number>();

@@ -5,12 +5,14 @@ import type { OwnedState } from '../net/socket';
 import { CAR_MODELS } from '../game/driving';
 import type { Piece, VehicleParts } from './cars/models';
 import { nightLight } from './night';
+import { TAXI_LIFT, TAXI_PAINT, TAXI_PLACES } from './taxis';
+import type { TaxiStand } from './types';
 import { BUS_PAINT, farVehicle, PAINTS, VEHICLES } from './vehicles';
 
-const DELAY = 0.18, /** Metres: up to here a vehicle has every detail, and up to here its own wheels, glass and lamps. */ CLOSE = 15, STREET = 65, /** Drivers are visible up to here. */ CABIN = 24, MOST = 60, GREEN = 15, AMBER = 3, CYCLE = 40, RATE = 0.5;
+const DELAY = 0.18, /** Metres: up to here a vehicle has every detail, and up to here its own wheels, glass and lamps. */ CLOSE = 15, STREET = 65, /** Drivers are visible up to here. */ CABIN = 24, MOST = 60, SIGHT = 170, GREEN = 15, AMBER = 3, CYCLE = 40, RATE = 0.5;
 export type VehicleState = [id: number, x: number, z: number, yaw: number, lamps: number];
 interface Sample { at: number; x: number; z: number; yaw: number }
-interface Vehicle { id: number; kind: number; model: number; color: Color; samples: Sample[]; x: number; z: number; yaw: number; rolled: number; speed: number; seen: number; /** From the server: 1 left, 2 right, 4 brake. */ lamps: number; brake: number; dive: number; lean: number; steer: number; /** Only players' cars: who sits in it, by actor number, and 1 locked, 2 one's own. */ owned?: { driver: number; passenger: number; flags: number } }
+interface Vehicle { id: number; kind: number; model: number; color: Color; samples: Sample[]; x: number; z: number; yaw: number; rolled: number; speed: number; seen: number; /** From the server: 1 left, 2 right, 4 brake. */ lamps: number; brake: number; dive: number; lean: number; steer: number; /** Only players' cars: who sits in it, by actor number, and 1 locked, 2 one's own. */ owned?: { driver: number; passenger: number; flags: number }; /** Waits at a stand, so high above the street. */ lift?: number }
 
 /** 0 green, 1 amber, 2 red. The same rule as Signals.At on the server. */
 export function signalAt(minute: number, x: number, z: number, eastWest: boolean): 0 | 1 | 2 {
@@ -56,6 +58,9 @@ export class TrafficView {
     const k = document.createElement('canvas'); k.width = 64; k.height = 128; const h = k.getContext('2d')!; h.filter = 'blur(7px)'; h.fillStyle = 'rgba(0,0,0,.8)'; h.fillRect(12, 14, 40, 100); const patch = new PlaneGeometry(1.45, 1.2); patch.rotateX(-Math.PI / 2); patch.translate(0, 0.03, 0); this.contact = add(new InstancedMesh(patch, new MeshBasicMaterial({ map: new CanvasTexture(k), transparent: true, depthWrite: false }), MOST), false); this.contact.receiveShadow = false;
     this.plates = add(plateMesh(this.plateNumber), false);
   }
+  /** Taxis that wait at their stands, with the driver inside. They never move, so the server does not send them. */
+  private waiting: Vehicle[] = [];
+  park(stands: readonly TaxiStand[]) { const model = this.models.findIndex(m => m.parts.name === 'sedan'); this.waiting = stands.flatMap((s, i) => TAXI_PLACES.map((d, k) => ({ id: 5000 + i * 2 + k, kind: 0, model, color: new Color(TAXI_PAINT), samples: [], x: s.x, z: s.z + d, yaw: 0, rolled: 0, speed: 0, seen: 0, lamps: 0, brake: 0, dive: 0, lean: 0, steer: 0, lift: TAXI_LIFT }))); }
   /** Kind and colour of every vehicle in the city, by number. */
   announce(list: [number, number][]) {
     const named = (n: string) => this.models.findIndex(m => m.parts.name === n), sedan = named('sedan'), hatch = named('hatch');
@@ -96,11 +101,12 @@ export class TrafficView {
   update(now: number, dt: number, eye: Vector3) {
     const at = now - DELAY, m = new Matrix4(), w = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1), p = new Vector3(), size = new Vector3(), spot = new Vector3(), tilt = new Euler(0, 0, 0, 'YXZ'), spin = new Euler(0, 0, 0, 'YXZ'), night = nightLight.night.value, far = VEHICLES.map(() => 0); const cabs: (Cab & { away: number })[] = []; let beam = 0, patch = 0, plate = 0;
     for (const k of this.models) for (const l of k.levels) l.count = 0; this.riders.clear();
+    for (const v of this.waiting) if (Math.abs(v.x - eye.x) < SIGHT && Math.abs(v.z - eye.z) < SIGHT) this.sample(v, v.x, v.z, v.yaw, 0, now);
     for (const v of this.live) {
       if (now - v.seen > 1) { this.live.delete(v); continue; }
-      this.drive(v, at, dt); const away = Math.hypot(v.x - eye.x, v.z - eye.z, eye.y), long = VEHICLES[v.kind]; q.setFromAxisAngle(up, v.yaw); p.set(v.x, 0, v.z);
+      this.drive(v, at, dt); const away = Math.hypot(v.x - eye.x, v.z - eye.z, eye.y), long = VEHICLES[v.kind]; q.setFromAxisAngle(up, v.yaw); p.set(v.x, v.lift ?? 0, v.z);
       if (patch < MOST) { w.compose(p, q, size.set(long.width, 1, long.length)); this.contact.setMatrixAt(patch++, w); }
-      if (night > 0.05 && beam < MOST && (!v.owned || v.owned.driver)) { spot.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)).multiplyScalar(long.length / 2 - 0.4); w.compose(p, q, one).setPosition(v.x + spot.x, 0, v.z + spot.z); this.beams.setMatrixAt(beam++, w); }
+      if (night > 0.05 && beam < MOST && !v.lift && (!v.owned || v.owned.driver)) { spot.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)).multiplyScalar(long.length / 2 - 0.4); w.compose(p, q, one).setPosition(v.x + spot.x, 0, v.z + spot.z); this.beams.setMatrixAt(beam++, w); }
       if (away > STREET * this.reach) { if (far[v.kind] < MOST) { this.far[v.kind].setMatrixAt(far[v.kind], m.compose(p, q, one)); this.far[v.kind].setColorAt(far[v.kind]++, v.color); } continue; }
       const model = this.models[v.model], level = model.levels[away < CLOSE * this.reach ? 0 : 1]; if (level.count >= MOST) continue; const n = level.count++, blink = (now * 1.45 + v.id * 0.37) % 1 < 0.5 ? 1 : 0, set = level.meshes;
       m.compose(p, q.setFromEuler(tilt.set(v.dive, v.yaw, v.lean)), one); set.paint.setMatrixAt(n, m); set.paint.setColorAt(n, v.color); set.trim.setMatrixAt(n, m); set.glass.setMatrixAt(n, m); level.lamps.setXYZW(n, v.brake, v.lamps & 1 ? blink : 0, v.lamps & 2 ? blink : 0, 0);

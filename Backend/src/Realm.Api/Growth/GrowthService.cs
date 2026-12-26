@@ -38,7 +38,7 @@ public sealed class GrowthService(NpgsqlDataSource source, WorldServer world, IL
         var life = await LookAsync(db, id); var had = life.Earned.Select(e => e.Code).ToHashSet(); var fresh = new List<Feat>();
         foreach (var f in Feats.Reached(life.Figures, had).ToArray()) if (await AwardAsync(db, id, f)) fresh.Add(f);
         if (fresh.Count > 0) life = await LookAsync(db, id);
-        foreach (var f in fresh) world.Tell(id, new { t = "feat", f.Name, f.About, f.Xp, f.Title, gifts = await GiftsAsync(db, f) });
+        foreach (var f in fresh) world.Tell(id, new { t = "feat", f.Name, f.About, f.Xp, f.Title, gifts = await GiftsAsync(db, id, f) });
         world.Grew(id, life.Xp, LifeLevel.Level(life.Xp));
     }
 
@@ -54,7 +54,12 @@ public sealed class GrowthService(NpgsqlDataSource source, WorldServer world, IL
         await tx.CommitAsync(); return true;
     }
 
-    private static async Task<string[]> GiftsAsync(NpgsqlConnection db, Feat f) => f.Clothes is null && f.Piece is null ? [] : (await db.QueryAsync<string>("SELECT name FROM clothing_items WHERE code = ANY(@clothes) UNION ALL SELECT name FROM household_items WHERE code = @Piece", new { clothes = f.Clothes ?? [], f.Piece })).ToArray();
+    private static async Task<string[]> GiftsAsync(NpgsqlConnection db, Guid id, Feat f)
+    {
+        if (f.Clothes is null && f.Piece is null) return []; var gender = await GenderAsync(db, id);
+        return (await db.QueryAsync<string>("SELECT name FROM clothing_items WHERE code = ANY(@clothes) UNION ALL SELECT name FROM household_items WHERE code = @Piece", new { clothes = (f.Clothes ?? []).Where(c => Feats.Fits(c, gender)).ToArray(), f.Piece })).ToArray();
+    }
+    private static async Task<string> GenderAsync(NpgsqlConnection db, Guid id) => await db.ExecuteScalarAsync<string>("SELECT display_gender FROM characters WHERE id = @id", new { id }) ?? "";
 
     private static async Task<Life> LookAsync(NpgsqlConnection db, Guid id)
     {
@@ -94,10 +99,11 @@ public sealed class GrowthService(NpgsqlDataSource source, WorldServer world, IL
         await using var again = await source.OpenConnectionAsync(); var life = await LookAsync(again, id); var level = LifeLevel.Level(life.Xp);
         var title = await again.ExecuteScalarAsync<string?>("SELECT title_code FROM characters WHERE id = @id", new { id });
         var names = (await again.QueryAsync<(string Code, string Name)>("SELECT code, name FROM clothing_items UNION ALL SELECT code, name FROM household_items")).ToLookup(n => n.Code, n => n.Name);
+        var gender = await GenderAsync(again, id);
         return new
         {
             level, life.Xp, from = LifeLevel.Start(level), next = level < LifeLevel.Max ? LifeLevel.Start(level + 1) : (int?)null, title,
-            feats = Feats.All.Select(f => new { f.Code, f.Group, f.Name, f.About, f.Goal, value = Math.Min(f.Goal, life.Figures.GetValueOrDefault(f.Fact)), f.Xp, f.Title, gifts = (f.Clothes ?? []).Append(f.Piece ?? "").SelectMany(c => names[c].Take(1)), earnedAt = life.Earned.FirstOrDefault(e => e.Code == f.Code)?.EarnedAt })
+            feats = Feats.All.Select(f => new { f.Code, f.Group, f.Name, f.About, f.Goal, value = Math.Min(f.Goal, life.Figures.GetValueOrDefault(f.Fact)), f.Xp, f.Title, gifts = (f.Clothes ?? []).Where(c => Feats.Fits(c, gender)).Append(f.Piece ?? "").SelectMany(c => names[c].Take(1)), earnedAt = life.Earned.FirstOrDefault(e => e.Code == f.Code)?.EarnedAt })
         };
     }
 

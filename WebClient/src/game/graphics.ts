@@ -5,23 +5,27 @@ export interface Graphics {
   /** Drawn pixels per CSS pixel, never more than the screen has. */ scale: number;
   /** 0 none, 1 low, 2 medium, 3 high. */ shadows: number;
   /** 0 small, 1 normal, 2 sharp. */ textures: number;
-  /** How far buildings, trees and street furniture keep their detail. */ view: number;
-  /** How far people are drawn, and how many of them in full detail. */ people: number;
+  /** How far buildings keep their detail. */ view: number;
+  /** How far trees keep their shape, and how many stand in gardens. */ trees: number;
+  /** Lamps, benches, signals: how far they are drawn. */ street: number;
+  /** How fine people are, how far they are drawn, and how many of them in full detail. */ people: number;
   /** How far cars keep their detail. */ cars: number;
-  /** Grass and rain. */ effects: number;
+  grass: number; rain: number;
   /** Smooth edges. */ smooth: boolean;
   /** Soft shade in corners and under things. */ corners: boolean;
   /** Lets the game lower the resolution when frames take too long. */ steady: boolean;
 }
 export type PresetName = 'low' | 'medium' | 'high' | 'ultra';
 export const PRESETS: Record<PresetName, Graphics> = {
-  low: { scale: 0.75, shadows: 1, textures: 0, view: 0.65, people: 0.6, cars: 0.6, effects: 0.5, smooth: true, corners: false, steady: true },
-  medium: { scale: 1, shadows: 2, textures: 1, view: 1, people: 1, cars: 1, effects: 1, smooth: true, corners: false, steady: true },
-  high: { scale: 1.5, shadows: 3, textures: 2, view: 1.5, people: 1.4, cars: 1.4, effects: 1.4, smooth: true, corners: false, steady: true },
-  ultra: { scale: 2, shadows: 3, textures: 2, view: 2, people: 1.8, cars: 1.8, effects: 1.8, smooth: true, corners: true, steady: false }
+  low: { scale: 0.75, shadows: 1, textures: 0, view: 0.5, trees: 0.5, street: 0.5, people: 0.5, cars: 0.5, grass: 0.5, rain: 0.5, smooth: true, corners: false, steady: true },
+  medium: { scale: 1, shadows: 2, textures: 1, view: 1, trees: 1, street: 1, people: 1, cars: 1, grass: 1, rain: 1, smooth: true, corners: false, steady: true },
+  high: { scale: 1.5, shadows: 3, textures: 2, view: 1.5, trees: 1.5, street: 1.5, people: 1.5, cars: 1.5, grass: 1.5, rain: 1.5, smooth: true, corners: false, steady: true },
+  ultra: { scale: 2, shadows: 3, textures: 2, view: 2, trees: 2, street: 2, people: 2, cars: 2, grass: 2, rain: 2, smooth: true, corners: true, steady: false }
 };
 /** Range and step of every slider. */
-export const LIMITS = { scale: [0.5, 2, 0.05], shadows: [0, 3, 1], textures: [0, 2, 1], view: [0.5, 2, 0.1], people: [0.4, 2, 0.1], cars: [0.4, 2, 0.1], effects: [0, 2, 0.1] } as const;
+export const LIMITS = { scale: [0.5, 2, 0.05], shadows: [0, 3, 1], textures: [0, 2, 1], view: [0.5, 2, 0.5], trees: [0.5, 2, 0.5], street: [0.5, 2, 0.5], people: [0.5, 2, 0.5], cars: [0.5, 2, 0.5], grass: [0, 2, 0.5], rain: [0, 2, 0.5] } as const;
+/** The parts that have a quality of their own: 0.5 low, 1 medium, 1.5 high, 2 highest; grass and rain can be left out. */
+export const PARTS = ['people', 'view', 'trees', 'street', 'cars', 'grass', 'rain'] as const;
 /** These two are fixed when the picture is created. */
 export const AFTER_RELOAD = ['smooth', 'textures'] as const;
 
@@ -44,8 +48,10 @@ export function readMachine(): Machine {
 }
 /** What was saved, made safe: anything missing or out of range falls back to the preset it was based on. */
 export function repair(saved: unknown, base: Graphics): Graphics {
-  if (!saved || typeof saved !== 'object') return base; const s = saved as Record<string, unknown>, out = { ...base };
-  for (const [k, [min, max]] of Object.entries(LIMITS)) { const v = s[k]; if (typeof v === 'number' && Number.isFinite(v)) out[k as keyof typeof LIMITS] = Math.min(max, Math.max(min, v)); }
+  if (!saved || typeof saved !== 'object') return base; const old = saved as Record<string, unknown>, out = { ...base };
+  // Before trees, streets, grass and rain had settings of their own, they followed these two.
+  const s: Record<string, unknown> = { trees: old.view, street: old.view, grass: old.effects, rain: old.effects, ...old };
+  for (const [k, [min, max]] of Object.entries(LIMITS)) { const v = s[k]; if (typeof v === 'number' && Number.isFinite(v)) out[k as keyof typeof LIMITS] = (PARTS as readonly string[]).includes(k) ? Math.round(Math.min(max, Math.max(min, v)) * 2) / 2 : Math.min(max, Math.max(min, v)); }
   for (const k of ['smooth', 'corners', 'steady'] as const) if (typeof s[k] === 'boolean') out[k] = s[k]; return out;
 }
 export function loadGraphics(): Graphics {
@@ -57,7 +63,7 @@ export function saveGraphics(g: Graphics) { localStorage.setItem(KEY, JSON.strin
 const SHADOW_MAPS = [512, 1024, 2048, 4096], SHADOW_REACH = [30, 30, 45, 80];
 /** The numbers the drawing code works with. */
 export function qualityOf(g: Graphics): Quality {
-  return { detail: 85 * g.view, release: 85 * g.view + 25, props: g.view, grass: g.effects, rain: Math.round(1800 * g.effects), shadow: SHADOW_MAPS[g.shadows], shadowRadius: SHADOW_REACH[g.shadows], shadows: g.shadows > 0, pixelRatio: g.scale, people: g.people, cars: g.cars, skin: [1024, 2048, 2048][g.textures], crowdSkin: [256, 512, 1024][g.textures], anisotropy: [1, 4, 8][g.textures] };
+  return { detail: 85 * g.view, release: 85 * g.view + 25, props: g.street, trees: g.trees, grass: g.grass, rain: Math.round(1800 * g.rain), shadow: SHADOW_MAPS[g.shadows], shadowRadius: SHADOW_REACH[g.shadows], shadows: g.shadows > 0, pixelRatio: g.scale, people: g.people, cars: g.cars, fine: g.people >= 1, anisotropy: [1, 4, 8][g.textures] };
 }
 
 /**

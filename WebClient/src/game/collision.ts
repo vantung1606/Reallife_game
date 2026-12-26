@@ -8,7 +8,7 @@ export function shore(l: Lake): Rect[] { const out: Rect[] = []; for (let z = -l
 export class Collision {
   private readonly cells = new Map<string, (Rect & { of?: string })[]>();
   private readonly limit: Rect;
-  constructor(map: WorldMap) { this.limit = map.limits; for (const l of map.lots) if (!l.starter) this.house(l); for (const l of map.lakes) shore(l).forEach(r => this.add(r)); }
+  constructor(map: WorldMap) { this.limit = map.limits; for (const l of map.lots) if (!l.starter) this.house(l); for (const l of map.lakes) shore(l).forEach(r => this.add(r)); for (const r of map.walls) this.add(r); }
   /** What stands on a plot now: the building with the fence round the plot, or the fence round the work. The same as WorldMap.Solid and WorldMap.Replace. */
   house(l: Lot) {
     for (const [k, list] of this.cells) if (list.some(r => r.of === l.code)) this.cells.set(k, list.filter(r => r.of !== l.code));

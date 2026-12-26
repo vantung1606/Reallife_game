@@ -229,6 +229,15 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         c.HopRest = HopEvery; var told = new { t = "jump", id = c.Actor.Id }; foreach (var o in clients.Values) if (o != c && o.Known.Contains(c.Actor.Id)) o.Send(told);
     }
     private void Honk(double x, double z) { foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - x) + Math.Abs(c.Actor.Z - z) < HornDistance) c.Send(new { t = "horn", x = Math.Round(x, 1), z = Math.Round(z, 1) }); }
+    /// <summary>A player gets somewhere without walking. Out of the car, the room or the work first; the car stays where it is.</summary>
+    public Task<bool> BringAsync(Guid characterId, double x, double z, double? yaw) => garage.Ask(() =>
+    {
+        if (clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is not { } c) return false;
+        if (c.Car is { } car) garage.StepOut(c, car); activities.Cancel(c); if (c.Room is not null) activities.Leave(c);
+        c.Emote = null; c.Rise = null; c.Inputs.Clear(); var a = c.Actor; (a.X, a.Z) = map.Resolve(x, z); a.Yaw = yaw ?? a.Yaw; a.Motion = "idle";
+        c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); return true;
+    });
+    public bool Working(Guid characterId) => clients.Values.Any(c => c.CharacterId == characterId && c.Shift is not null);
     /// <summary>Where a player is in the open city, or the door of the building they are in.</summary>
     public (double X, double Z)? WhereIs(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is { } c ? c.Actor.Space == 0 ? (c.Actor.X, c.Actor.Z) : (c.DoorX, c.DoorZ) : null;
     private static Walker OnFoot(Actor a) { var speed = a.Motion switch { "walk" => Speeds[1], "jog" => Speeds[2], "sprint" => Speeds[3], _ => 0 }; return new(a.X, a.Z, Math.Sin(a.Yaw) * speed, Math.Cos(a.Yaw) * speed); }

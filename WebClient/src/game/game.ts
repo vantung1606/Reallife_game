@@ -1,6 +1,6 @@
 import { CircleGeometry, Color, CylinderGeometry, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, TorusGeometry, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
-import { Character, type CharacterLook } from '../character/character';
-import { CharacterPack } from '../character/pack';
+import { Character, type CharacterLook } from '../people/character';
+import { People } from '../people/library';
 import type { Api } from '../net/api';
 import { load } from '../net/files';
 import { WorldSocket, type Achieved, type LevelInfo, type Place, type Quest, type ServerMessage, type ShopState, type SocialNews, type Shift, type Talk, type Task } from '../net/socket';
@@ -16,6 +16,7 @@ import { Drivers, sitInCar } from '../world/cars/drivers';
 import { loadVehicles } from '../world/cars/models';
 import { aroundStage, FestivalView, type FestivalState } from '../world/festival';
 import { pushOut, TrafficView } from '../world/traffic';
+import { atStand } from '../world/taxis';
 import type { HomeState, Lot, LotState, WorldMap } from '../world/types';
 import { placeName } from '../world/types';
 import { Rain, Weather, type WeatherKind } from '../world/weather';
@@ -57,7 +58,7 @@ const CLOSE_UP = 3;
 
 /** Owns the renderer and the frame loop, and connects the city, the player and the network. */
 export class Game {
-  readonly renderer: WebGLRenderer; map!: WorldMap; pack!: CharacterPack;
+  readonly renderer: WebGLRenderer; map!: WorldMap; pack!: People;
   player = { x: 0, y: 0, z: 0, yaw: 0 };
   /** The parcel the player's house stands on. */ home: string | null = null;
   fps = 0; readonly sound = new Sound();
@@ -79,7 +80,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, private readonly labels: HTMLElement) {
     // An opaque picture: otherwise the page behind it shines through the soft edges of leaves and lettering.
     const wish = { alpha: false, antialias: this.choices.smooth, powerPreference: 'high-performance', stencil: false } as const, context = canvas.getContext('webgl2', wish) as WebGL2RenderingContext | null; this.renderer = new WebGLRenderer({ canvas, ...wish, ...(context && { context }) }); this.renderer.debug.checkShaderErrors = import.meta.env.DEV; this.renderer.shadowMap.enabled = true; this.renderer.toneMapping = NeutralToneMapping;
-    Object.assign(Character.skin, { high: this.quality.skin, low: this.quality.crowdSkin }); this.steady.reset(this.best); canvas.addEventListener('webglcontextlost', () => this.emit('dark', undefined)); this.input = new Input(canvas); this.ownBubble.className = 'tag'; this.ownBubble.hidden = true; labels.append(this.ownBubble);
+    Character.fine = this.quality.fine; this.steady.reset(this.best); canvas.addEventListener('webglcontextlost', () => this.emit('dark', undefined)); this.input = new Input(canvas); this.ownBubble.className = 'tag'; this.ownBubble.hidden = true; labels.append(this.ownBubble);
     const resize = () => { this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(innerWidth, innerHeight, false); for (const c of [this.studioCamera, this.view?.camera]) if (c) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); } }; addEventListener('resize', resize); this.resize = resize; resize();
   }
   private readonly resize: () => void;
@@ -102,9 +103,9 @@ export class Game {
 
   async load() {
     const response = await load('/api/v1/world/map');
-    this.map = (await response.json()).data; this.sky = new Sky(this.world, this.renderer, this.quality.shadow); this.rain = new Rain(3600); this.world.add(this.rain.object); this.weather.onThunder = delay => this.sound.thunder(delay, !!this.room); this.studio.environment = this.sky.studioLight; this.studio.environmentIntensity = 0.5; this.buildStudio();
+    this.map = { taxiStands: [], walls: [], ...(await response.json()).data }; this.sky = new Sky(this.world, this.renderer, this.quality.shadow); this.rain = new Rain(3600); this.world.add(this.rain.object); this.weather.onThunder = delay => this.sound.thunder(delay, !!this.room); this.studio.environment = this.sky.studioLight; this.studio.environmentIntensity = 0.5; this.buildStudio();
     this.view = new FollowCamera(this.map, loadCamera()); this.outside = new Collision(this.map); const walls = this.outside; this.streets = { resolve: (x, z) => walls.resolve(...aroundStage(...pushOut(x, z, this.traffic.solid()), this.fair?.stage ?? null)) }; this.motion = new Prediction(this.streets, [0, 1.5, 3.4, 5.8]); this.world.add(this.mark.object); this.pilot = new Autopilot(walkingGround(this.map, (x, z, r) => { const [a, b] = walls.resolve(x, z, r); return a === x && b === z ? this.streets.resolve(x, z) : [a, b]; }), this.map.limits, g => this.emit('going', g), label => this.emit('chat', { id: performance.now() / 1000, name: '', text: `Không tìm được đường đi bộ tới ${label}.`, system: true })); this.resize(); this.bindInput();
-    const pack = CharacterPack.load(), vehicles = loadVehicles(); this.city = await City.create(this.map, this.quality, Math.min(this.quality.anisotropy, this.renderer.capabilities.getMaxAnisotropy()), p => this.emit('progress', p * 0.8)); this.world.add(this.city.object); this.traffic = new TrafficView(this.city.surface, await vehicles); this.world.add(this.traffic.object); this.fair = new FestivalView(this.city.surface, (x, z) => this.city.height(x, z)); this.world.add(this.fair.object);
+    const pack = People.load(), vehicles = loadVehicles(); this.city = await City.create(this.map, this.quality, Math.min(this.quality.anisotropy, this.renderer.capabilities.getMaxAnisotropy()), p => this.emit('progress', p * 0.8)); this.world.add(this.city.object); this.traffic = new TrafficView(this.city.surface, await vehicles); this.traffic.park(this.map.taxiStands); this.world.add(this.traffic.object); this.fair = new FestivalView(this.city.surface, (x, z) => this.city.height(x, z)); this.world.add(this.fair.object);
     this.pack = await pack; this.traffic.drivers = new Drivers(this.pack); this.world.add(this.traffic.drivers.object); this.actors = new Actors(this.pack, this.labels, (x, z) => this.ground(x, z)); this.world.add(this.actors.object, this.actors.umbrellas.object); this.applyQuality(); this.emit('progress', 0.86);
     this.sky.setTime(this.minute, this.weather); await this.renderer.compileAsync(this.world, this.view.camera); this.emit('progress', 0.92); const done = await warmUp(this.renderer, this.world, this.view.camera, this.pack); this.emit('progress', 0.98);
     await new Promise(r => setTimeout(r)); this.last = performance.now() / 1000; this.frame(this.last); done(); this.renderer.setAnimationLoop(t => { if (this.pace.take(t / 1000)) this.frame(t / 1000); }); this.emit('progress', 1); this.emit('ready', undefined);
@@ -245,7 +246,7 @@ export class Game {
     else if (r) { const s = r.stations.map(q => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).filter(q => q.d < 1.1).sort((a, b) => a.d - b.d)[0]?.q; if (s && (s.action !== 'work' || this.shift?.station === s.id)) text = s.label; else if (!r.floor && Math.abs(p.x - r.doorX) < 1.3 && Math.abs(p.z - (r.front > 0 ? r.z1 : r.z0)) < 1.5) text = 'Ra ngoài'; }
     else if (this.car) text = ''; else if (!this.view.wide && (this.beside = this.traffic.carAt(p.x, p.z, 1.35)) && (this.beside.mine || !this.beside.locked)) text = this.beside.mine ? 'Lên xe' : this.beside.full ? '' : 'Ngồi ghế bên';
     else if (!this.view.wide && this.fair?.reach(p.x, p.z)) text = 'Nhặt rác';
-    else if (!this.view.wide) { const l = this.map.lots.find(q => { const b = q.building; if (!b || (b.style === 'cottage' && !q.starter)) return false; const f = b.footprint, out = b.facing > 0 ? p.z - f.z1 : f.z0 - p.z; return out >= 0 && out <= 3.5 && p.x > f.x0 - 0.5 && p.x < f.x1 + 0.5; }); if (l) text = l.parcelId === this.home ? 'Vào nhà của bạn' : `Vào ${placeName(l) ?? `${BUILDING_NAMES[l.building!.style] ?? 'nhà'} số ${l.number}`}`; }
+    else if (!this.view.wide) { const l = this.map.lots.find(q => { const b = q.building; if (!b || (b.style === 'cottage' && !q.starter)) return false; const f = b.footprint, out = b.facing > 0 ? p.z - f.z1 : f.z0 - p.z; return out >= 0 && out <= 3.5 && p.x > f.x0 - 0.5 && p.x < f.x1 + 0.5; }); if (l) text = l.parcelId === this.home ? 'Vào nhà của bạn' : `Vào ${placeName(l) ?? `${BUILDING_NAMES[l.building!.style] ?? 'nhà'} số ${l.number}`}`; else if (atStand(this.map.taxiStands, p.x, p.z)) text = 'Đi taxi'; }
     if (text !== this.prompt) this.emit('prompt', this.prompt = text);
   }
   /** Distance and left-right direction of something heard. */

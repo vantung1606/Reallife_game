@@ -3,7 +3,7 @@ import { FollowCamera, type Subject } from '../src/game/camera';
 import { DEFAULT_CAMERA, readCamera } from '../src/game/camera-settings';
 import type { WorldMap } from '../src/world/types';
 
-const house = { x0: -5, z0: 2, x1: 5, z1: 12 }, map = { lots: [{ building: { footprint: house, floors: 2 } }], lakes: [], limits: { x0: -100, z0: -100, x1: 100, z1: 100 } } as unknown as WorldMap;
+const house = { x0: -5, z0: 2, x1: 5, z1: 12 }, map = { lots: [{ building: { footprint: house, floors: 2 } }], lakes: [], taxiStands: [], walls: [], limits: { x0: -100, z0: -100, x1: 100, z1: 100 } } as unknown as WorldMap;
 const me = (over: Partial<Subject> = {}): Subject => ({ x: 0, y: 0, z: 0, height: 1.7, yaw: 0, pace: 0, ...over });
 const settle = (c: FollowCamera, s: Subject, seconds = 3) => { for (let t = 0; t < seconds; t += 1 / 60) c.update(1 / 60, s); };
 
