@@ -1,10 +1,10 @@
-import { BatchedMesh, BufferGeometry, CanvasTexture, Color, Group, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, type PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { BatchedMesh, BufferGeometry, Color, Group, type Material, Matrix4, Mesh, type MeshBasicMaterial, type MeshStandardMaterial, type PerspectiveCamera, Vector3 } from 'three';
 import { buildLot } from './buildings';
 import { Builder } from './builder';
 import { cityMaterial, SURFACE } from './material';
-import { nightLight, underLamps } from './night';
+import { nightLight } from './night';
 import { Props } from './props';
-import { LETTERS, lightSigns, signMesh } from './signs';
+import { LETTERS, lightSigns, nameBoard, signMesh } from './signs';
 import { breeze } from './weather';
 import { Grass } from './grass';
 import { Petals } from './petals';
@@ -16,7 +16,10 @@ import { SignalLights } from './traffic';
 import { avenue, buildJib, craneOf, laneArea, PAVED, planting, stageOf } from './sites';
 import { banks, water, waterMesh } from './river';
 import { cut } from './water';
-import { placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
+import { beach, seaMesh } from './coast';
+import { Offing } from './offing';
+import { Piers } from './piers';
+import { builtArea, placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
 
 /** What the drawing code needs to know; made from the player's choices in game/graphics.ts. */
 export interface Quality {
@@ -35,7 +38,7 @@ export class City {
   private readonly farIds = new Map<string, number>();
   private readonly near = new Map<string, Near>(); private readonly plans = new Map<number, BuildingInfo>();
   private readonly built: Lot[];
-  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights; private petals!: Petals; private lastTime = 0;
+  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights; private petals!: Petals; private piers!: Piers; private offing: Offing | null = null; private lastTime = 0;
   private material!: Material;
   private readonly last = new Vector3(1e9, 0, 0);
   private queue: Lot[] = []; private hidden = ''; private readonly jibs = new Map<string, Mesh>(); private readonly stages = new Map<string, string>(); private ahead = 0; private checked = 0; private tints: ((l: Lot) => Color | null) | null = null;
@@ -51,9 +54,9 @@ export class City {
     const city = new City(map, quality), pause = () => new Promise(r => setTimeout(r)); const time = { value: 0 }, [material, trees] = await Promise.all([cityMaterial(anisotropy), treeModels(time), document.fonts.load(`700 72px ${LETTERS}`, 'Cà phê ở phố')]); city.material = material; progress(0.2);
     for (const b of city.plan.build()) { const m = new Mesh(b.build(), city.material); m.receiveShadow = true; city.object.add(m); await pause(); }
     // Land beyond the built area.
-    const land = new Builder(), S = 5000, around = cut({ x0: -S, x1: S, z0: -S, z1: S }, map), earth = (p: readonly (readonly [number, number])[]) => land.face(p.map(([x, z]) => [x, -0.06, z] as const), SURFACE.grass, rgb(0xc4d0b0));
-    for (const { r } of around.whole) earth([[r.x0, r.z1], [r.x1, r.z1], [r.x1, r.z0], [r.x0, r.z0]]); for (const { quad } of around.strips) earth(quad); const [river, stream] = map.waters ?? [], l = map.limits;
-    if (river) { banks(land, river, -S, l.x0 + 8, 0, -0.06); banks(land, river, l.x1 - 8, S, 0, -0.06); } if (stream) banks(land, stream, l.z1, S, 0, -0.06); city.object.add(new Mesh(land.build(), city.material), ...waterMesh(map));
+    const land = new Builder(), S = 5000, l = builtArea(map), around = cut({ x0: -S, x1: S, z0: -S, z1: map.sea ? l.z1 : S }, map), earth = (p: readonly (readonly [number, number])[]) => land.face(p.map(([x, z]) => [x, -0.06, z] as const), SURFACE.grass, rgb(0xc4d0b0));
+    for (const { r } of around.whole) earth([[r.x0, r.z1], [r.x1, r.z1], [r.x1, r.z0], [r.x0, r.z0]]); for (const { quad } of around.strips) earth(quad); const [river, stream] = map.waters ?? [];
+    if (river) { banks(land, river, -S, l.x0 + 8, 0, -0.06); banks(land, river, l.x1 - 8, S, 0, -0.06); } if (stream && !map.sea) banks(land, stream, l.z1, S, 0, -0.06); if (map.sea) { for (const b of beach(map)) { const m = new Mesh(b.build(), city.material); m.receiveShadow = true; city.object.add(m); } city.offing = new Offing(map, city.material); city.object.add(seaMesh(map), city.offing.object); } city.piers = new Piers(map, city.material, (x, z) => city.height(x, z)); city.object.add(city.piers.object); city.object.add(new Mesh(land.build(), city.material), ...waterMesh(map));
     progress(0.35);
     const shapes: BufferGeometry[] = []; let vertices = 0, indices = 0;
     // Room for the houses newcomers will get while the game is open.
@@ -124,7 +127,7 @@ export class City {
 
   /** Call every frame; builds at most one building per call so walking stays smooth. eye: leaves out what is behind it. */
   update(focus: Vector3, time: number, wide: boolean, eye?: PerspectiveCamera) {
-    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); for (const r of this.rice) r.update(focus, breeze.sway, !wide); water.tick(time); lightSigns(nightLight.night.value); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
+    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); for (const r of this.rice) r.update(focus, breeze.sway, !wide); water.tick(time); lightSigns(nightLight.night.value); this.piers.tick(nightLight.night.value); this.offing?.tick(time, focus.z, wide); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
     if (this.petals) { const dt = this.lastTime > 0 ? Math.min(0.1, Math.max(0, time - this.lastTime)) : 0.016; this.lastTime = time; this.petals.points.position.set(focus.x, 0, focus.z); this.petals.points.visible = !wide; this.petals.update(dt, time); }
     if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0)) {
       const fresh = this.last.x > 1e8; this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide, fresh);
@@ -153,10 +156,6 @@ const RICE = { green: { cell: 0.31, reach: 13, wide: 3.1, tall: 6.4, color: '#6e
 const front = (l: Lot) => { const f = l.building!.footprint; return (f.z1 - f.z0) / 2; };
 /** Name over the entrance of public places, taken from the address register. */
 function sign(l: Lot): Mesh {
-  const c = document.createElement('canvas'), g = c.getContext('2d')!, font = `700 72px ${LETTERS}`; g.font = font; const width = Math.ceil(g.measureText(placeName(l)!).width) + 92; c.width = width; c.height = 112;
-  for (const [color, edge] of [['#fff1d8', 1], ['#9a6240', 8]] as const) { g.fillStyle = color; g.beginPath(); g.roundRect(edge, edge, width - edge * 2, 112 - edge * 2, 52 - edge); g.fill(); } g.font = font; g.fillStyle = '#fff6e2'; g.textBaseline = 'middle'; g.fillText(placeName(l)!, 46, 62);
-  const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
-  const h = 0.85, f = l.building!.footprint, mesh = new Mesh(new PlaneGeometry(h * width / 112, h), underLamps(new MeshStandardMaterial({ map, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0, alphaTest: 0.4, alphaToCoverage: true, roughness: 0.6 })) as never);
-  mesh.geometry.computeBoundingBox(); const style = l.building!.style, front = (f.z1 - f.z0) / 2, canopy = ['hospital', 'school', 'mall'].includes(style);
+  const f = l.building!.footprint, mesh = nameBoard(placeName(l)!, 0.85), style = l.building!.style, front = (f.z1 - f.z0) / 2, canopy = ['hospital', 'school', 'mall'].includes(style);
   if (style === 'civic') mesh.position.set(0, 0.9 + Math.min(l.building!.floors, 3) * 4 - 0.25, front + 0.03); else if (canopy) mesh.position.set(0, 4.36, front + 4.02); else mesh.position.set(0, 4.45, front + 0.6); return mesh;
 }

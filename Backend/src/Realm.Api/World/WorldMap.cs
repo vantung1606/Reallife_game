@@ -15,8 +15,8 @@ public sealed record Lot(Guid ParcelId, string Code, string Kind, string? Name, 
 /// <summary>Building work on a plot. Plan is what will stand there; Start and End are milliseconds since 1970.</summary>
 public sealed record Site(string Type, Building Plan, long Start, long End);
 public sealed record Road(string Name, double X0, double Z0, double X1, double Z1, double Width);
-/// <summary>Water in the shape of an ellipse with half axes Rx and Rz.</summary>
-public sealed record Lake(string Name, double X, double Z, double Rx, double Rz);
+/// <summary>Water in the shape of an ellipse with half axes Rx and Rz. Kind: lake or pond.</summary>
+public sealed record Lake(string Name, double X, double Z, double Rx, double Rz, string Kind = "lake");
 /// <summary>Look: city, village, fields, new (building land) or works (industry). It decides how the ground between the houses is laid out.</summary>
 public sealed record Ward(string Name, string District, Rect Bounds, string Look = "city");
 /// <summary>Where taxis wait: the middle of the bay, beside the avenue along the ward.</summary>
@@ -25,11 +25,13 @@ public sealed record TaxiStand(string Name, double X, double Z);
 /// <summary>The city as built. The server derives it from the cadastre, uses it for collision, and sends it to clients to draw.</summary>
 public sealed class WorldMap
 {
-    public const double MinX = -36, MinZ = -400, MaxX = 2396, MaxZ = 1580, SpawnX = 60, SpawnZ = 103;
+    public const double MinX = -36, MinZ = -400, MaxX = 2396, MaxZ = 1676, SpawnX = 60, SpawnZ = 103;
+    /// <summary>Where the streets end in the south; behind it lies the beach.</summary>
+    public const double TownZ = 1580;
     private const double Cell = 32;
     /// <summary>Half of a bridge deck: beside the avenue, and beside a street. Wide enough for the pavements people walk on.</summary>
     public const double AvenueDeck = 12.5, StreetDeck = 12;
-    private const double RiverZ = 1040, RiverHalf = 28, StreamX = 880, StreamHalf = 4, Bank = 0.5;
+    private const double RiverZ = 1040, RiverHalf = 28, StreamX = 880, StreamHalf = 4, Bank = 0.5, SeaZ = 1644, SeaHalf = 60, SeaPier = 612, RiverPier = 520, LakePier = 1420, FootbridgeZ = 1340;
     private static readonly string[] BridgeNames = ["Cầu Tây Nova", "Cầu Bến Thuyền", "Cầu Rồng Nova", "Cầu Cảng Khô", "Cầu Đông Nova"];
     public IReadOnlyList<Ward> Wards { get; }
     public IReadOnlyList<Road> Roads { get; }
@@ -37,7 +39,7 @@ public sealed class WorldMap
     private readonly Lot[] lots;
     /// <summary>The plots as the city was founded, before anybody rebuilt anything. This is what the map endpoint sends.</summary>
     public IReadOnlyList<Lot> Founded { get; }
-    public IReadOnlyList<Lake> Lakes { get; } = [new("Hồ Sen", 1480, -20, 140, 32)];
+    public IReadOnlyList<Lake> Lakes { get; } = [new("Hồ Sen", 1480, -20, 140, 32), new("Ao Làng", 333, 1268, 17, 11, "pond")];
     private readonly ConcurrentDictionary<(int, int), (Rect Shape, int Lot)[]> solids = [];
     // Newcomers' plots are empty until a house is built on them; every other building always stands.
     private readonly bool[] standing;
@@ -56,9 +58,8 @@ public sealed class WorldMap
         (Wards, Roads, this.lots, Founded) = (wards, roads, [.. lots], lots);
         standing = lots.Select(l => l.Building is not null && !l.Starter).ToArray(); indexes = lots.Select((l, i) => (l.ParcelId, i)).ToDictionary(p => p.ParcelId, p => p.i);
         for (var i = 0; i < lots.Count; i++) if (lots[i].Building is { } b) { Block(b.Footprint, i); foreach (var f in Fence(lots[i])) Block(f, i); }
-        foreach (var lake in Lakes) foreach (var r in Shore(lake)) Block(r, -1);
-        TaxiStands = [.. Bays()]; (Waters, Bridges) = Flow(); Stacks = [.. lots.Where(l => l.Kind == "yard").SelectMany(l => Yards.Fill(new(l.Bounds.X0, l.Bounds.Z0, l.Bounds.X1, l.Bounds.Z1), BuildingPlan.Seed(l.Code)))];
-        Walls = [.. TaxiStands.SelectMany(Waiting), .. Wet(), .. Stacks.Select(s => new Rect(s.Ground.X0, s.Ground.Z0, s.Ground.X1, s.Ground.Z1))]; foreach (var r in Walls) Block(r, -1);
+        TaxiStands = [.. Bays()]; (Waters, Bridges) = Flow(); Sea = Waterway.Between("Biển Nova", true, MinX - 4, MaxX + 4, SeaZ + SeaHalf, SeaHalf, 7, [140, SeaPier, StreamX, 1240, 1620, 2010], 26); Piers = [.. Jetties()]; Stacks = [.. lots.Where(l => l.Kind == "yard").SelectMany(l => Yards.Fill(new(l.Bounds.X0, l.Bounds.Z0, l.Bounds.X1, l.Bounds.Z1), BuildingPlan.Seed(l.Code)))];
+        Walls = [.. TaxiStands.SelectMany(Waiting), .. Lakes.SelectMany(Shore).Concat(Wet()).SelectMany(Open), .. Piers.Select(p => Of(p.Stall)), .. Stacks.Select(s => new Rect(s.Ground.X0, s.Ground.Z0, s.Ground.X1, s.Ground.Z1))]; foreach (var r in Walls) Block(r, -1);
     }
     private void Block(Rect r, int lot)
     {
@@ -110,10 +111,46 @@ public sealed class WorldMap
     private (Waterway[], Bridge[]) Flow()
     {
         double[] avenues = [.. Roads.Where(r => r.X0 == r.X1).Select(r => r.X0).Order()]; var streets = Roads.Where(r => r.Z0 == r.Z1 && r.Z0 > RiverZ && r.X0 < StreamX && r.X1 > StreamX).OrderBy(r => r.Z0).ToArray();
-        var river = Waterway.Between("Sông Nova", true, MinX - 4, MaxX + 4, RiverZ, RiverHalf, 10, avenues, 24); var stream = Waterway.Between("Suối Trong", false, RiverZ, MaxZ + 4, StreamX, StreamHalf, 13, [RiverZ + 30, .. streets.Select(r => r.Z0)], 18);
+        var river = Waterway.Between("Sông Nova", true, MinX - 4, MaxX + 4, RiverZ, RiverHalf, 10, avenues, 24); var stream = Waterway.Between("Suối Trong", false, RiverZ, TownZ + 4, StreamX, StreamHalf, 13, [RiverZ + 30, .. streets.Select(r => r.Z0)], 18);
         return ([river, stream], [.. avenues.Select((x, i) => new Bridge(i < BridgeNames.Length ? BridgeNames[i] : $"Cầu số {i + 1}", new(x - AvenueDeck, RiverZ - RiverHalf, x + AvenueDeck, RiverZ + RiverHalf), false, i == 2)), .. streets.Select(r => new Bridge($"Cầu {r.Name}", new(StreamX - StreamHalf, r.Z0 - StreetDeck, StreamX + StreamHalf, r.Z0 + StreetDeck), true, false))]);
     }
-    private IEnumerable<Rect> Wet() => Waters.SelectMany((w, i) => w.Strips(i == 0 ? MinX - 4 : RiverZ + RiverHalf, (i == 0 ? MaxX : MaxZ) + 4, Bridges.Where(b => b.EastWest != w.EastWest).Select(b => w.EastWest ? (b.Deck.X0, b.Deck.X1) : (b.Deck.Z0, b.Deck.Z1)), Bank)).Select(p => new Rect(p.X0, p.Z0, p.X1, p.Z1));
+    /// <summary>The open sea south of the beach; its northern bank is the shore line.</summary>
+    public Waterway Sea { get; }
+    /// <summary>Places made for fishing: one at every kind of water.</summary>
+    public IReadOnlyList<Pier> Piers { get; }
+    private IEnumerable<Pier> Jetties()
+    {
+        var (river, stream) = (Waters[0], Waters[1]); var (lake, pond) = (Lakes[0], Lakes[1]); double Edge(Lake l, double x) => l.Z - l.Rz * Math.Sqrt(1 - Math.Pow((x - l.X) / l.Rx, 2));
+        var at = Edge(pond, 338); yield return new("Cầu ao Đình Làng", "pond", [new(336.6, at - 2.2, 339.4, at + 5.4)], false, 343.6, at - 8.6, Math.PI);
+        at = Edge(lake, LakePier); yield return new("Bến câu Hồ Sen", "lake", [new(LakePier - 1.5, at - 2.4, LakePier + 1.5, at + 11), new(LakePier - 4.5, at + 11, LakePier + 4.5, at + 15.5)], false, LakePier + 7, at - 9.6, Math.PI);
+        at = river.Middle(RiverPier) - river.Half; yield return new("Bến câu Sông Nova", "river", [new(RiverPier - 1.6, at - 2, RiverPier + 1.6, at + 9), new(RiverPier - 6, at + 9, RiverPier + 6, at + 13)], false, RiverPier + 6, at - 4.6, Math.PI);
+        at = stream.Middle(FootbridgeZ); yield return new("Cầu gỗ Suối Trong", "stream", [new(at - 6.4, FootbridgeZ - 1.5, at + 6.4, FootbridgeZ + 1.5)], false, at + 12, FootbridgeZ - 5, -Math.PI / 2);
+        at = Sea.Middle(SeaPier) - Sea.Half; yield return new("Bến câu Biển Nova", "sea", [new(SeaPier - 1.7, at - 3, SeaPier + 1.7, at + 18), new(SeaPier - 7, at + 18, SeaPier + 7, at + 23), new(SeaPier + 7, at + 19.4, SeaPier + 13.4, at + 21.8)], true, SeaPier + 8, at - 14, Math.PI);
+    }
+    private static Rect Of(Patch p) => new(p.X0, p.Z0, p.X1, p.Z1);
+    private IEnumerable<Rect> Open(Rect wall) => Pier.Carve(new(wall.X0, wall.Z0, wall.X1, wall.Z1), Piers.SelectMany(p => p.Decks)).Select(Of);
+    private static bool Holds(Patch p, double x, double z, double spare) => x > p.X0 - spare && x < p.X1 + spare && z > p.Z0 - spare && z < p.Z1 + spare;
+    /// <summary>The kind of water at a place, or null on land and on planks. spare: how far from every edge.</summary>
+    public string? WaterAt(double x, double z, double spare = 0)
+    {
+        if (Piers.Any(p => p.Decks.Any(d => Holds(d, x, z, spare))) || Bridges.Any(b => Holds(b.Deck, x, z, spare))) return null;
+        foreach (var l in Lakes) if (Math.Pow((x - l.X) / (l.Rx - spare), 2) + Math.Pow((z - l.Z) / (l.Rz - spare), 2) < 1) return l.Kind;
+        if (z > Sea.Middle(x) - Sea.Half + spare) return "sea"; if (Math.Abs(z - Waters[0].Middle(x)) < Waters[0].Half - spare) return "river";
+        return z > RiverZ && z < SeaZ && Math.Abs(x - Waters[1].Middle(z)) < Waters[1].Half - spare ? "stream" : null;
+    }
+    /// <summary>Metres of ground a line may pass before it reaches the water.</summary>
+    private const double OverLand = 4.5;
+    /// <summary>Where a float comes down that is thrown in this direction, as far as reach allows; if there is no water that way, in the nearest direction where there is.</summary>
+    public (double X, double Z, double Yaw, string Kind)? CastAt(double x, double z, double yaw, double reach)
+    {
+        for (var k = 0; k < 24; k++)
+        {
+            var turn = yaw + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * Math.PI / 12; double sin = Math.Sin(turn), cos = Math.Cos(turn); var first = 0.0; while (first < OverLand + 0.1 && WaterAt(x + sin * first, z + cos * first) is null) first += 0.4;
+            if (first > OverLand) continue; for (var d = reach; d >= Math.Max(1.6, first + 0.4); d -= 0.4) if (WaterAt(x + sin * d, z + cos * d, 0.5) is { } kind) return (x + sin * d, z + cos * d, turn, kind);
+        }
+        return null;
+    }
+    private IEnumerable<Rect> Wet() => Waters.SelectMany((w, i) => w.Strips(i == 0 ? MinX - 4 : RiverZ + RiverHalf, i == 0 ? MaxX + 4 : SeaZ + 12, Bridges.Where(b => b.EastWest != w.EastWest).Select(b => w.EastWest ? (b.Deck.X0, b.Deck.X1) : (b.Deck.Z0, b.Deck.Z1)), Bank)).Concat(Sea.Strips(MinX - 4, MaxX + 4, [], Bank)).Select(Of);
     /// <summary>Things that stand in the way and are no building: the client blocks the same.</summary>
     public IReadOnlyList<Rect> Walls { get; }
     /// <summary>One stand for each ward, on the wide pavement of the avenue at its western side, as far from the crossings as the ward allows.</summary>
@@ -153,7 +190,7 @@ public sealed class WorldMap
         var order = wards.Select((w, i) => (w.Id, i)).ToDictionary(p => p.Id, p => p.i);
         // Addressed streets run east-west and continue through the gaps; unnamed connectors fill the north-south gaps.
         var roads = streets.Select(s => new Road(s.Name, s.X0 - 40, s.Z, s.X1 + 40, s.Z, s.Width))
-            .Concat(new[] { -20d, 580, 1180, 1780, 2380 }.Select(x => new Road("Trục Bắc - Nam", x, MinZ, x, MaxZ, 16))).ToList();
+            .Concat(new[] { -20d, 580, 1180, 1780, 2380 }.Select(x => new Road("Trục Bắc - Nam", x, MinZ, x, TownZ, 16))).ToList();
         var lots = rows.Select(r =>
         {
             var bounds = new Rect(r.X0, r.Z0, r.X1, r.Z1);

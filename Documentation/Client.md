@@ -113,3 +113,9 @@ Client dự đoán bước đi bằng cùng quy tắc va chạm với server (`c
 ## Hiệu năng
 
 Bốn mức chất lượng và từng mục riêng trong Cài đặt (`graphics.ts`), cùng lựa chọn giữ đều 30 hình/giây (`pace.ts`). Độ phân giải tự giảm khi dưới 28 khung hình/giây và tự tăng lại khi còn dư. Số đo và cách đo: Graphics.md.
+
+## Biển, câu cá, âm thanh
+
+- `fishing/`: cần, dây, phao, 24 mô hình cá, ảnh cá; `ui/fishing/`: thanh căng dây, thẻ cá, sổ cá, quầy, xếp hạng.
+- `world/coast.ts`: bờ cát và sóng; `world/offing.ts`: đảo, hải đăng, thuyền ở xa; `world/piers.ts`: cầu câu.
+- `game/speaker.ts` giữ cho tiếng luôn bật trên điện thoại; `game/audio.ts` tạo từng tiếng. `Tools/tests/sound.mjs` đo tiếng thật ngay trước khi ra loa.

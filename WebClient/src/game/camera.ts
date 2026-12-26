@@ -19,6 +19,8 @@ export class FollowCamera {
   constructor(private readonly map: WorldMap, public settings: CameraSettings = DEFAULT_CAMERA) { const l = map.limits; this.city = new Vector3((l.x0 + l.x1) / 2, 0, (l.z0 + l.z1) / 2); this.pitch = settings.tilt; this.distance = this.shown = this.reach = settings.distance; }
 
   /** The player is being led somewhere, so the view comes along behind. */ led = false;
+  /** A direction the view turns to by itself until the player looks elsewhere. */ private toward: number | null = null;
+  drift(yaw: number | null) { this.toward = yaw; }
   carView = 1; private drove = 0;
   /** In and out of a car, and from one of its views to the next. */
   ride(view: number, s: Subject) { this.carView = view; const v = CAR_VIEWS[view]; if (v.back) { this.mode = 'follow'; this.distance = v.back + (s.car?.long ?? 4.5) / 2; this.pitch = v.tilt; this.reach = Math.min(this.reach, this.distance); } else { this.mode = 'eyes'; this.yaw = s.yaw + Math.PI; this.pitch = 0.06; } this.drove = s.yaw; }
@@ -48,7 +50,7 @@ export class FollowCamera {
     if (mode === 'sky') { this.over.set(subject.x, 1, subject.z); this.distance = clamp(this.distance * 6, 28, FAR); this.pitch = 0.5; } else if (this.mode === 'sky' || this.distance > 60) { this.distance = this.settings.distance; this.pitch = this.settings.tilt; }
     if (mode === 'eyes') { this.yaw = subject.yaw + Math.PI; this.pitch = 0.02; } if (mode === 'cinema') this.cut(subject.yaw, 0); if (this.mode === 'eyes' && mode === 'follow') this.distance = this.settings.distance; this.mode = mode;
   }
-  turn(dx: number, dy: number) { const s = this.settings.sensitivity * (this.mode === 'eyes' ? 0.75 : 1); this.untouched = 0; this.yaw -= dx * 0.0045 * s; const eyes = this.mode === 'eyes'; this.pitch = clamp(this.pitch + dy * 0.0035 * s * (this.settings.invertY ? -1 : 1), eyes ? -1.2 : this.mode === 'sky' ? 0.12 : this.mode === 'build' ? 0.06 : -0.35, eyes ? 1.2 : 1.5); }
+  turn(dx: number, dy: number) { this.toward = null; const s = this.settings.sensitivity * (this.mode === 'eyes' ? 0.75 : 1); this.untouched = 0; this.yaw -= dx * 0.0045 * s; const eyes = this.mode === 'eyes'; this.pitch = clamp(this.pitch + dy * 0.0035 * s * (this.settings.invertY ? -1 : 1), eyes ? -1.2 : this.mode === 'sky' ? 0.12 : this.mode === 'build' ? 0.06 : -0.35, eyes ? 1.2 : 1.5); }
   zoom(steps: number) {
     if (this.mode === 'build') { this.distance = clamp(this.distance * Math.exp(steps * 0.14 * this.settings.zoomSpeed), ...this.range); return; }
     if (this.mode === 'eyes') { if (steps > 0) { this.mode = 'follow'; this.distance = 1.8; this.shown = this.reach = NEAR; this.pitch = 0.15; } return; } if (this.mode === 'cinema') return;
@@ -88,6 +90,7 @@ export class FollowCamera {
 
   private follow(dt: number, p: Subject) {
     if (p.car) this.distance = Math.max(this.distance, p.car.long / 2 + 1.6); if (!p.car && (this.settings.auto || this.led) && p.pace && this.untouched > 1.2 && this.shown < 30) { const behind = wrap(p.yaw + Math.PI - this.yaw); if (Math.abs(behind) < 2.2) this.yaw += behind * (1 - Math.exp(-dt * 0.9)); }
+    if (this.toward !== null) { const off = wrap(this.toward - this.yaw); this.yaw += off * (1 - Math.exp(-dt * 4)); if (Math.abs(off) < 0.01) this.toward = null; }
     this.shown += (this.distance - this.shown) * (1 - Math.exp(-dt * 9));
     const s = this.shown, lift = clamp(Math.log(s / 12) / Math.log(20), 0, 1), pitch = Math.max(-0.35, this.pitch * (1 - lift) + (0.95 + this.pitch * 0.25) * lift);
     // Close to the face the camera looks at the eyes; further away at the chest.

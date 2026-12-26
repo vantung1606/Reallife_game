@@ -57,7 +57,8 @@ public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITe
     {
         public double X, Z; public Interior? Room; private int seq; private readonly byte[] buffer = new byte[256 * 1024];
         public Task SendAsync(object m) => socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(m), WebSocketMessageType.Text, true, CancellationToken.None);
-        public async Task<JsonElement> UntilAsync(string type, Func<JsonElement, bool>? match = null, int seconds = 10)
+        /// <param name="types">More kinds of message that will do.</param>
+        public async Task<JsonElement> UntilAsync(string type, Func<JsonElement, bool>? match = null, int seconds = 10, params string[] types)
         {
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
             while (true)
@@ -65,7 +66,7 @@ public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITe
                 var n = 0; ValueWebSocketReceiveResult r; do { r = await socket.ReceiveAsync(buffer.AsMemory(n), limit.Token); n += r.Count; } while (!r.EndOfMessage);
                 var m = JsonDocument.Parse(Encoding.UTF8.GetString(buffer, 0, n)).RootElement; var t = m.GetProperty("t").GetString();
                 if (t is "hello" or "s" or "room") (X, Z) = (m.GetProperty("x").GetDouble(), m.GetProperty("z").GetDouble());
-                if (t == type && (match is null || match(m))) return m;
+                if ((t == type || types.Contains(t)) && (match is null || match(m))) return m;
             }
         }
         /// <summary>Steps short enough for the server's limit on messages.</summary>

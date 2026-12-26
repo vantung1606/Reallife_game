@@ -20,11 +20,11 @@ export class Character {
   private readonly bones: Bone[]; private readonly skeleton: Skeleton; private readonly puppet: Puppet; private readonly shown: Pose; private readonly wanted: Pose; private readonly from: Pose;
   private mesh: SkinnedMesh | null = null; private material: MeshStandardMaterial | null = null; private face: Face | null = null; private dressed: Dressed | null = null; private levels: (BufferGeometry | null)[] = []; private person: CharacterLook | null = null;
   private build = 0; private lod = 0; private shadow = true; private hollow = { value: 0 }; private current = 'idle'; private time = Math.random() * 20; private phase = 0; private rate = 1; private fading = 0; private fade = 0.2; private feeling: Mood = 'calm'; private fetching = false;
-  private readonly sway = { x: 0, z: 0, vx: 0, vz: 0 }; private readonly last = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, known: false }; private readonly id: { neck: number; head: number; tail: number; tail2: number; hand: number };
+  private readonly sway = { x: 0, z: 0, vx: 0, vz: 0 }; private readonly last = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, known: false }; private readonly id: { neck: number; head: number; tail: number; tail2: number; hand: number; left: number };
 
   constructor(private readonly people: People, private readonly detail: 'high' | 'low' = 'low') {
     const { rig } = people, { root, bones, skeleton } = rig.skeleton(); this.bones = bones; this.skeleton = skeleton; this.figure.add(root); this.object.add(this.figure); this.puppet = new Puppet(rig); this.shown = new Pose(bones.length); this.wanted = new Pose(bones.length); this.from = new Pose(bones.length);
-    this.id = { neck: rig.index('neck'), head: rig.index('head'), tail: rig.index('tail'), tail2: rig.index('tail2'), hand: rig.index('handR') }; if (detail === 'low') this.lod = 1;
+    this.id = { neck: rig.index('neck'), head: rig.index('head'), tail: rig.index('tail'), tail2: rig.index('tail2'), hand: rig.index('handR'), left: rig.index('handL') }; if (detail === 'low') this.lod = 1;
   }
 
   /** Dresses and shapes the person. The old look stays until the new one is there. */
@@ -60,6 +60,9 @@ export class Character {
   /** Holds something upright in the right hand, such as an umbrella. */ hold = false; private grip = 0;
   /** The hand that holds, in the world. */
   hand(out: Vector3) { this.bones[this.id.hand].getWorldPosition(out); return !!this.mesh && this.grip > 0.6; }
+
+  /** Where a hand is in the world, whatever it does: 1 the left, -1 the right. */
+  palm(side: 1 | -1, out: Vector3) { return this.bones[side > 0 ? this.id.left : this.id.hand].getWorldPosition(out); }
 
   /** Where the hips are, in the space of the object. */
   hips(out: Vector3) { return out.copy(this.bones[0].position).multiply(this.figure.scale); }

@@ -60,6 +60,7 @@ export class TrafficView {
   }
   /** Taxis that wait at their stands, with the driver inside. They never move, so the server does not send them. */
   private waiting: Vehicle[] = [];
+  /** Height of the ground under a car that has left the streets. */ ground: (x: number, z: number) => number = () => 0;
   park(stands: readonly TaxiStand[]) { const model = this.models.findIndex(m => m.parts.name === 'sedan'); this.waiting = stands.flatMap((s, i) => TAXI_PLACES.map((d, k) => ({ id: 5000 + i * 2 + k, kind: 0, model, color: new Color(TAXI_PAINT), samples: [], x: s.x, z: s.z + d, yaw: 0, rolled: 0, speed: 0, seen: 0, lamps: 0, brake: 0, dive: 0, lean: 0, steer: 0, lift: TAXI_LIFT }))); }
   /** Kind and colour of every vehicle in the city, by number. */
   announce(list: [number, number][]) {
@@ -104,9 +105,9 @@ export class TrafficView {
     for (const v of this.waiting) if (Math.abs(v.x - eye.x) < SIGHT && Math.abs(v.z - eye.z) < SIGHT) this.sample(v, v.x, v.z, v.yaw, 0, now);
     for (const v of this.live) {
       if (now - v.seen > 1) { this.live.delete(v); continue; }
-      this.drive(v, at, dt); const away = Math.hypot(v.x - eye.x, v.z - eye.z, eye.y), long = VEHICLES[v.kind]; q.setFromAxisAngle(up, v.yaw); p.set(v.x, v.lift ?? 0, v.z);
+      this.drive(v, at, dt); const away = Math.hypot(v.x - eye.x, v.z - eye.z, eye.y), long = VEHICLES[v.kind]; q.setFromAxisAngle(up, v.yaw); p.set(v.x, v.lift ?? (v.owned ? this.ground(v.x, v.z) : 0), v.z);
       if (patch < MOST) { w.compose(p, q, size.set(long.width, 1, long.length)); this.contact.setMatrixAt(patch++, w); }
-      if (night > 0.05 && beam < MOST && !v.lift && (!v.owned || v.owned.driver)) { spot.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)).multiplyScalar(long.length / 2 - 0.4); w.compose(p, q, one).setPosition(v.x + spot.x, 0, v.z + spot.z); this.beams.setMatrixAt(beam++, w); }
+      if (night > 0.05 && beam < MOST && !v.lift && (!v.owned || v.owned.driver)) { spot.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)).multiplyScalar(long.length / 2 - 0.4); w.compose(p, q, one).setPosition(v.x + spot.x, p.y, v.z + spot.z); this.beams.setMatrixAt(beam++, w); }
       if (away > STREET * this.reach) { if (far[v.kind] < MOST) { this.far[v.kind].setMatrixAt(far[v.kind], m.compose(p, q, one)); this.far[v.kind].setColorAt(far[v.kind]++, v.color); } continue; }
       const model = this.models[v.model], level = model.levels[away < CLOSE * this.reach ? 0 : 1]; if (level.count >= MOST) continue; const n = level.count++, blink = (now * 1.45 + v.id * 0.37) % 1 < 0.5 ? 1 : 0, set = level.meshes;
       m.compose(p, q.setFromEuler(tilt.set(v.dive, v.yaw, v.lean)), one); set.paint.setMatrixAt(n, m); set.paint.setColorAt(n, v.color); set.trim.setMatrixAt(n, m); set.glass.setMatrixAt(n, m); level.lamps.setXYZW(n, v.brake, v.lamps & 1 ? blink : 0, v.lamps & 2 ? blink : 0, 0);

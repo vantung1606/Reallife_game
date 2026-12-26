@@ -2,24 +2,29 @@ import { Builder } from './builder';
 import { SURFACE } from './material';
 import { slab, STONE, type Point } from './facade';
 import { cropOf, field, paddy } from './fields';
-import { banks, bridge, containers, gantry, railing } from './river';
+import { banks, bridge, containers, gantry, lakeLevel, railing } from './river';
 import { band, cut, middle, outline } from './water';
-import { MAIN_WIDTH, randomFrom, rgb, type Lake, type Lot, type Rect, type Ward, type WorldMap } from './types';
+import { deckAt } from './piers';
+import { sandHeight } from './coast';
+import { ball } from './story';
+import { builtArea, MAIN_WIDTH, mix, randomFrom, rgb, type Lake, type Lot, type Rect, type Ward, type WorldMap } from './types';
 
 export const KERB = 0.15;
 const PAINT = rgb(0xfff8e8), YELLOW = rgb(0xffd166);
 
 const CELL = 40, cellOf = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+/** Metres around a lake where no grass grows: a path, or only the rim of a pond. */
+const shoreWidth = (l: Lake) => (l.kind === 'pond' ? 1.5 : 5);
 /** Where grass grows. Later areas lie on top of earlier ones. */
 export class Lawns {
   private readonly areas: { r: Rect; y: number; lake?: Lake }[] = [];
   grow(r: Rect, y: number) { this.areas.push({ r, y }); }
   cover(r: Rect) { this.areas.push({ r, y: -1 }); }
-  pond(lake: Lake) { this.areas.push({ r: { x0: lake.x - lake.rx - 5, x1: lake.x + lake.rx + 5, z0: lake.z - lake.rz - 5, z1: lake.z + lake.rz + 5 }, y: -1, lake }); }
+  pond(lake: Lake) { const e = shoreWidth(lake); this.areas.push({ r: { x0: lake.x - lake.rx - e, x1: lake.x + lake.rx + e, z0: lake.z - lake.rz - e, z1: lake.z + lake.rz + e }, y: -1, lake }); }
   /** Height of the grass at any point near (x, z), or -1 where none grows; null when there is no grass at all. */
   around(x: number, z: number, reach: number): ((x: number, z: number) => number) | null {
     const near = this.areas.filter(({ r }) => r.x1 > x - reach && r.x0 < x + reach && r.z1 > z - reach && r.z0 < z + reach).reverse(); if (!near.some(a => a.y > 0)) return null;
-    return (px, pz) => near.find(({ r, lake }) => px > r.x0 && px < r.x1 && pz > r.z0 && pz < r.z1 && (!lake || Math.hypot((px - lake.x) / (lake.rx + 5), (pz - lake.z) / (lake.rz + 5)) < 1))?.y ?? -1;
+    return (px, pz) => near.find(({ r, lake }) => px > r.x0 && px < r.x1 && pz > r.z0 && pz < r.z1 && (!lake || Math.hypot((px - lake.x) / (lake.rx + shoreWidth(lake)), (pz - lake.z) / (lake.rz + shoreWidth(lake))) < 1))?.y ?? -1;
   }
 }
 
@@ -32,9 +37,9 @@ export class StreetPlan {
     this.northSouth = map.roads.filter(r => r.x0 === r.x1).map(r => ({ x: r.x0, half: r.width / 2 })).sort((a, b) => a.x - b.x);
     for (let c = 0; c + 1 < this.northSouth.length; c++) {
       const x0 = this.northSouth[c].x + this.northSouth[c].half, x1 = this.northSouth[c + 1].x - this.northSouth[c + 1].half, middle = (x0 + x1) / 2;
-      const across = map.roads.filter(r => r.z0 === r.z1 && r.x0 < middle && r.x1 > middle).sort((a, b) => a.z0 - b.z0); let z = map.limits.z0;
+      const across = map.roads.filter(r => r.z0 === r.z1 && r.x0 < middle && r.x1 > middle).sort((a, b) => a.z0 - b.z0); let z = builtArea(map).z0;
       for (const r of across) { this.blocks.push({ x0, x1, z0: z, z1: r.z0 - r.width / 2 }); z = r.z0 + r.width / 2; }
-      this.blocks.push({ x0, x1, z0: z, z1: map.limits.z1 });
+      this.blocks.push({ x0, x1, z0: z, z1: builtArea(map).z1 });
     }
   }
   /** The ward a block belongs to, which decides how its ground looks. The strip between the old city and the river belongs to the city. */
@@ -43,6 +48,7 @@ export class StreetPlan {
   rural(x: number, z: number) { return this.map.wards.some(w => (w.look === 'village' || w.look === 'fields') && x > w.bounds.x0 - 11 && x < w.bounds.x1 + 11 && z > w.bounds.z0 - 20 && z < w.bounds.z1 + 20); }
   /** Height of the ground a foot stands on. */
   height(x: number, z: number) {
+    const deck = deckAt(this.map, x, z); if (deck !== null) return deck; if (this.map.sea && z > builtArea(this.map).z1) return sandHeight(this.map, x, z);
     const inside = (r: Rect) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1; if (!this.blocks.some(inside)) return 0;
     const lot = this.lotsAt.get(cellOf(x, z))?.find(l => inside(l.bounds)); if (lot) return KERB + (lot.kind === 'farm' ? 0 : lot.grounds ? 0.09 : lot.kind === 'park' ? 0.075 : 0.05);
     return KERB + (this.greens.some(inside) ? 0.025 : 0);
@@ -53,7 +59,7 @@ export class StreetPlan {
 
   /** One builder per column of the city, so distant ground can be skipped. */
   build(): Builder[] {
-    const { map } = this, { z0: north, z1: south } = map.limits, out: Builder[] = [];
+    const { map } = this, { z0: north, z1: south } = builtArea(map), out: Builder[] = [];
     for (let c = 0; c + 1 < this.northSouth.length; c++) {
       const b = new Builder(), left = this.northSouth[c], right = this.northSouth[c + 1], x0 = left.x + left.half, x1 = right.x - right.half, last = c + 2 === this.northSouth.length, middle = (x0 + x1) / 2;
       const road = (r: Rect, village = false) => { for (let x = r.x0; x < r.x1; x += 80) for (let z = r.z0; z < r.z1; z += 80) flat(b, { x0: x, x1: Math.min(r.x1, x + 80), z0: z, z1: Math.min(r.z1, z + 80) }, 0, village ? SURFACE.ground : SURFACE.asphalt, village ? rgb(0xf0dcb8) : rgb(0xffffff)); };
@@ -73,7 +79,7 @@ export class StreetPlan {
       const wards = map.wards.map((w, i) => ({ ...w, i })).filter(w => w.bounds.x0 >= x0 && w.bounds.x1 <= x1);
       for (const w of wards) {
         const lots = map.lots.filter(l => l.ward === w.i);
-        for (const l of lots) { if (l.kind === 'farm') { field(b, l, KERB); this.lawns.cover(l.bounds); const crop = cropOf(l); if (crop === 'green' || crop === 'ripe') this.rice[crop].grow(paddy(l.bounds), KERB); continue; } const surface = l.kind === 'park' || (l.kind === 'plot' && l.zone !== 'I1') ? SURFACE.grass : l.kind === 'yard' ? SURFACE.concrete : l.kind === 'parking' ? SURFACE.asphalt : l.zone === 'I1' ? SURFACE.concrete : ['house', 'cottage'].includes(l.building?.style ?? 'house') ? SURFACE.grass : SURFACE.plaza; flat(b, l.bounds, KERB + 0.05, surface, surface === SURFACE.grass ? rgb(0xe6f0d8) : surface === SURFACE.concrete ? rgb(0xe6d8c2) : rgb(0xffffff)); if (surface === SURFACE.grass) this.lawns.grow(l.bounds, KERB + 0.05); else this.lawns.cover(l.bounds); if (l.building) this.lawns.cover(l.building.footprint); if (l.kind === 'park') { const way = parkGate(map, l), path = { x0: way.x - 0.95, x1: way.x + 0.95, z0: way.z0, z1: way.z1 + 1 }; flat(b, path, KERB + 0.07, SURFACE.sidewalk, rgb(0xf5efe4)); this.lawns.cover(path); const lake = map.lakes.find(w => w.x > l.bounds.x0 && w.x < l.bounds.x1 && w.z > l.bounds.z0 && w.z < l.bounds.z1); if (lake) { water(b, lake); this.lawns.pond(lake); } else { paths(b, l.bounds); const r = l.bounds, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, R = Math.min(r.x1 - r.x0, r.z1 - r.z0) * 0.2; this.lawns.cover({ ...r, z0: cz - 1.35, z1: cz + 1.35 }); this.lawns.cover({ ...r, x0: cx - 1.35, x1: cx + 1.35 }); this.lawns.pond({ name: '', x: cx, z: cz, rx: R - 5, rz: R - 5 }); } } if (l.starter) stakes(b, l.bounds); if (l.building?.style === 'house') this.lawns.cover(drive(b, l.bounds, l.building.footprint, l.building.facing)); }
+        for (const l of lots) { if (l.kind === 'farm') { field(b, l, KERB); this.lawns.cover(l.bounds); const crop = cropOf(l); if (crop === 'green' || crop === 'ripe') this.rice[crop].grow(paddy(l.bounds), KERB); continue; } const surface = l.kind === 'park' || (l.kind === 'plot' && l.zone !== 'I1') ? SURFACE.grass : l.kind === 'yard' ? SURFACE.concrete : l.kind === 'parking' ? SURFACE.asphalt : l.zone === 'I1' ? SURFACE.concrete : ['house', 'cottage'].includes(l.building?.style ?? 'house') ? SURFACE.grass : SURFACE.plaza; flat(b, l.bounds, KERB + 0.05, surface, surface === SURFACE.grass ? rgb(0xe6f0d8) : surface === SURFACE.concrete ? rgb(0xe6d8c2) : rgb(0xffffff)); if (surface === SURFACE.grass) this.lawns.grow(l.bounds, KERB + 0.05); else this.lawns.cover(l.bounds); if (l.building) this.lawns.cover(l.building.footprint); if (l.kind === 'park') { const way = parkGate(map, l), path = { x0: way.x - 0.95, x1: way.x + 0.95, z0: way.z0, z1: way.z1 + 1 }; flat(b, path, KERB + 0.07, SURFACE.sidewalk, rgb(0xf5efe4)); this.lawns.cover(path); const lake = map.lakes.find(w => w.x > l.bounds.x0 && w.x < l.bounds.x1 && w.z > l.bounds.z0 && w.z < l.bounds.z1); if (lake) { const over = (map.piers ?? []).flatMap(p => p.decks), free = (x: number, z: number) => !over.some(d => x > d.x0 - 0.9 && x < d.x1 + 0.9 && z > d.z0 - 1 && z < d.z1 + 5); (lake.kind === 'pond' ? pond : water)(b, lake, free); this.lawns.pond(lake); } else { paths(b, l.bounds); const r = l.bounds, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, R = Math.min(r.x1 - r.x0, r.z1 - r.z0) * 0.2; this.lawns.cover({ ...r, z0: cz - 1.35, z1: cz + 1.35 }); this.lawns.cover({ ...r, x0: cx - 1.35, x1: cx + 1.35 }); this.lawns.pond({ name: '', x: cx, z: cz, rx: R - 5, rz: R - 5 }); } } if (l.starter) stakes(b, l.bounds); if (l.building?.style === 'house') this.lawns.cover(drive(b, l.bounds, l.building.footprint, l.building.facing)); }
       }
       out.push(b);
     }
@@ -81,7 +87,7 @@ export class StreetPlan {
   }
   /** One raised block: kerb and pavement along the streets, a quay or an earth bank at the water, grass inside. */
   private block(b: Builder, k: Rect, half: (edge: number) => number) {
-    const { z0: north, z1: south } = this.map.limits, { whole, strips } = cut(k, this.map);
+    const { z0: north, z1: south } = builtArea(this.map), { whole, strips } = cut(k, this.map);
     const paved = (h: number) => (h * 2 < MAIN_WIDTH ? 7 : 16) - h;
     for (const { r, wet } of whole) {
       const look = this.wardOf(r)?.look, country = look === 'village' || look === 'fields', walk = country ? SURFACE.ground : SURFACE.sidewalk, tone = country ? rgb(0xd9c7a6) : rgb(0xf0f0f0), wide = country ? 4.4 : 11.5;
@@ -98,10 +104,10 @@ export class StreetPlan {
   }
   /** Banks, bridges and railings of the running water in one column of the city. */
   private crossings(b: Builder, x0: number, x1: number, last: boolean) {
-    const [river, stream] = this.map.waters ?? [], { bridges = [], limits } = this.map; if (!river) return;
+    const [river, stream] = this.map.waters ?? [], { bridges = [] } = this.map, south = builtArea(this.map).z1; if (!river) return;
     const mouth: [number, number][] = stream ? [[middle(stream, band(river)[1]) - stream.half, middle(stream, band(river)[1]) + stream.half]] : []; banks(b, river, x0, x1, -1, KERB, mouth);
-    const at: number[] = []; for (let x = x0 + 4.7; x < x1 - 4; x += 10) at.push(x); at.push(x1 - 4.7); for (let k = 1; k < at.length; k++) railing(b, [at[k - 1], middle(river, at[k - 1]) - river.half - 0.35], [at[k], middle(river, at[k]) - river.half - 0.35], KERB, rgb(0xfff1d8));
-    if (stream && band(stream)[0] > x0 && band(stream)[1] < x1) banks(b, stream, band(river)[1] - 20, limits.z1, 0, KERB);
+    const at: number[] = []; for (let x = x0 + 4.7; x < x1 - 4; x += 10) at.push(x); at.push(x1 - 4.7); const gates = (this.map.piers ?? []).filter(p => p.kind === 'river').map(p => p.decks[0]), rail = (from: number, to: number) => { if (to - from > 0.3) railing(b, [from, middle(river, from) - river.half - 0.35], [to, middle(river, to) - river.half - 0.35], KERB, rgb(0xfff1d8)); }; for (let k = 1; k < at.length; k++) { const g = gates.find(d => d.x1 > at[k - 1] && d.x0 < at[k]); if (g) { rail(at[k - 1], g.x0 - 0.1); rail(g.x1 + 0.1, at[k]); } else rail(at[k - 1], at[k]); }
+    if (stream && band(stream)[0] > x0 && band(stream)[1] < x1) { banks(b, stream, band(river)[1] - 20, south, 0, KERB); if (this.map.sea) { const m = middle(stream, south), [l, r] = band(stream); for (const [p, q] of [[l, m - stream.half], [m + stream.half, r]]) b.face([[p, -0.1, south], [q, -0.1, south], [q, KERB, south], [p, KERB, south]], SURFACE.concrete, STONE); } }
     for (const g of bridges) { const m = (g.deck.x0 + g.deck.x1) / 2; if (g.eastWest ? m > x0 && m < x1 : Math.abs(m - (x0 - 8)) < 0.1 || (last && Math.abs(m - (x1 + 8)) < 0.1)) bridge(b, g, g.eastWest ? 7 : 8); }
     for (const l of this.map.lots) if (l.kind === 'yard' && l.bounds.x0 >= x0 && l.bounds.x1 <= x1) { containers(b, (this.map.stacks ?? []).filter(s => s.ground.x0 >= l.bounds.x0 && s.ground.x1 <= l.bounds.x1 && s.ground.z0 >= l.bounds.z0 && s.ground.z1 <= l.bounds.z1), KERB + 0.05); gantry(b, l.bounds, KERB + 0.05); }
   }
@@ -115,17 +121,28 @@ export function parkGate(map: WorldMap, park: Lot): { x: number; z0: number; z1:
 }
 /** Marks an empty plot: a red-topped boundary stone in each corner. */
 function stakes(b: Builder, r: Rect) { for (const x of [r.x0 + 0.3, r.x1 - 0.3]) for (const z of [r.z0 + 0.3, r.z1 - 0.3]) { b.box(x - 0.07, x + 0.07, KERB, KERB + 0.42, z - 0.07, z + 0.07, SURFACE.concrete, STONE, 'flrk'); b.box(x - 0.075, x + 0.075, KERB + 0.42, KERB + 0.55, z - 0.075, z + 0.075, SURFACE.plain, rgb(0xb8432a)); } }
-/** A lake with a stone edge, a path around it, and lotus. */
-function water(b: Builder, l: Lake) {
-  const n = 72, ring = (grow: number, y: number) => Array.from({ length: n }, (_, k) => { const q = k / n * Math.PI * 2; return [l.x + Math.sin(q) * (l.rx + grow), y, l.z + Math.cos(q) * (l.rz + grow)] as const; });
-  const outer = ring(5, KERB + 0.08), inner = ring(1.6, KERB + 0.08); for (let k = 0; k < n; k++) { const j = (k + 1) % n; b.face([outer[k], outer[j], inner[j], inner[k]], SURFACE.sidewalk, rgb(0xf5efe4)); }
-  const rim = [ring(0.55, KERB), ring(0.55, KERB + 0.34), ring(0.1, KERB + 0.34), ring(0.1, KERB + 0.02)]; for (let i = 0; i < 3; i++) for (let k = 0; k < n; k++) { const j = (k + 1) % n; b.face([rim[i][k], rim[i][j], rim[i + 1][j], rim[i + 1][k]], SURFACE.concrete, STONE); }
-  b.face(ring(0.12, KERB + 0.09), SURFACE.carGlass, rgb(0x6cc3cb));
-  const random = randomFrom(77); for (let k = 0; k < 150; k++) {
-    const q = random() * 6.283, out = 0.55 + random() * 0.4, x = l.x + Math.sin(q) * l.rx * out, z = l.z + Math.cos(q) * l.rz * out, r = 0.35 + random() * 0.45, y = KERB + 0.1 + random() * 0.12, turn = random() * 6;
+/** A village pond: a soft rim of earth with round stones, reeds and a few lotus leaves. free: where nothing may stand in the way of the planks. */
+function pond(b: Builder, l: Lake, free: (x: number, z: number) => boolean) {
+  const n = 60, random = randomFrom(41), wobble = Array.from({ length: n }, (_, k) => 0.16 * Math.sin(k * 0.73) + 0.12 * Math.sin(k * 1.9 + 1)), ring = (grow: number, y: number, k: number) => { const q = k % n / n * 6.283, g = grow + wobble[k % n] * Math.min(1, Math.max(0, grow + 0.5)); return [l.x + Math.sin(q) * (l.rx + g), y, l.z + Math.cos(q) * (l.rz + g)] as const; };
+  const rim = [[2.1, KERB + 0.045], [1.3, KERB + 0.15], [0.65, KERB + 0.21], [0.2, KERB + 0.15], [-0.35, KERB + 0.02]], tones = [0xe6f0d8, 0xd9e8b8, 0xe9d6a6, 0xd8b98a, 0x9fae84].map(rgb); b.patch(rim.map(([g, y]) => Array.from({ length: n + 1 }, (_, k) => ring(g, y, k))), SURFACE.grass, i => tones[i], (i, j) => [j / n * 90, i * 0.6]);
+  for (let k = 0; k < 46; k++) { const q = (k + random() * 0.7) / 46 * 6.283, g = 0.25 + random() * 0.45, x = l.x + Math.sin(q) * (l.rx + g), z = l.z + Math.cos(q) * (l.rz + g), r = 0.16 + random() * 0.24; if (free(x, z)) ball(b, x, KERB + 0.12 + r * 0.25, z, r, mix(rgb(0xcfc0a8), rgb(0xfff3dd), random()), SURFACE.concrete, 9); }
+  for (let k = 0; k < 13; k++) { const q = (k + random() * 0.6) / 13 * 6.283, cx = l.x + Math.sin(q) * (l.rx - 0.7), cz = l.z + Math.cos(q) * (l.rz - 0.7); if (!free(cx, cz)) continue; for (let i = 0; i < 9; i++) { const x = cx + (random() - 0.5) * 1.1, z = cz + (random() - 0.5) * 0.9, h = 0.8 + random() * 0.75, lean = (random() - 0.5) * 0.35, w = 0.035, a = random() * 6.283, sx = Math.cos(a) * w, sz = Math.sin(a) * w, y = KERB, tip = [x + lean, y + h, z + lean * 0.6] as const; if (i % 3) { b.face([[x - sx, y, z - sz], [x + sx, y, z + sz], tip], SURFACE.plain, mix(rgb(0x5f9f4c), rgb(0xa9cf62), random())); b.face([[x + sx, y, z + sz], [x - sx, y, z - sz], tip], SURFACE.plain, rgb(0x6fae52)); } else { b.tube([[x, y, z], tip], [0.014, 0.01], 5, SURFACE.plain, rgb(0x7fae58)); b.tube([[x + lean * 0.78, y + h * 0.78, z + lean * 0.47], tip], [0.045, 0.04], 7, SURFACE.plain, rgb(0x9a6240), true); } } }
+  lotus(b, l, 34, lakeLevel(l), free);
+}
+/** Leaves and flowers that float on the water, more of them near its edge. */
+function lotus(b: Builder, l: Lake, count: number, level: number, free: (x: number, z: number) => boolean) {
+  const random = randomFrom(77); for (let k = 0; k < count; k++) {
+    const q = random() * 6.283, out = 0.55 + random() * 0.4, x = l.x + Math.sin(q) * l.rx * out, z = l.z + Math.cos(q) * l.rz * out, r = 0.35 + random() * 0.45, y = level + 0.012 + random() * 0.03, turn = random() * 6; if (!free(x, z)) continue;
     b.face(Array.from({ length: 9 }, (_, i) => { const a = turn + i / 9 * 5.8; return [x + Math.sin(a) * r, y + (i % 2) * 0.02, z + Math.cos(a) * r] as const; }), SURFACE.plain, rgb([0x7fc06a, 0x93cf72, 0x6db26a][k % 3]));
     if (k % 4 === 0) for (let i = 0; i < 6; i++) { const a = turn + i * 1.047, s = Math.sin(a), c = Math.cos(a), w = 0.09, h = y + 0.3, petal = [[x, h, z], [x + s * 0.14 + c * w, h + 0.1, z + c * 0.14 - s * w], [x + s * 0.2, h + 0.3, z + c * 0.2], [x + s * 0.14 - c * w, h + 0.1, z + c * 0.14 + s * w]] as const; b.face(petal, SURFACE.plain, rgb(0xff9dbb)); b.face([...petal].reverse(), SURFACE.plain, rgb(0xffc4d4)); }
   }
+}
+/** A lake with a stone edge, a path around it, and lotus. free: where the planks of a pier lead over the edge. */
+function water(b: Builder, l: Lake, free: (x: number, z: number) => boolean) {
+  const n = 72, ring = (grow: number, y: number) => Array.from({ length: n }, (_, k) => { const q = k / n * Math.PI * 2; return [l.x + Math.sin(q) * (l.rx + grow), y, l.z + Math.cos(q) * (l.rz + grow)] as const; });
+  const outer = ring(5, KERB + 0.08), inner = ring(1.6, KERB + 0.08); for (let k = 0; k < n; k++) { const j = (k + 1) % n; b.face([outer[k], outer[j], inner[j], inner[k]], SURFACE.sidewalk, rgb(0xf5efe4)); }
+  const rim = [ring(0.55, KERB), ring(0.55, KERB + 0.34), ring(0.1, KERB + 0.34), ring(0.1, KERB + 0.02)]; for (let i = 0; i < 3; i++) for (let k = 0; k < n; k++) { const j = (k + 1) % n; b.face([rim[i][k], rim[i][j], rim[i + 1][j], rim[i + 1][k]], SURFACE.concrete, STONE); }
+  lotus(b, l, 150, lakeLevel(l), free);
 }
 function flat(b: Builder, r: Rect, y: number, surface: Parameters<Builder['face']>[1], color: Parameters<Builder['face']>[2]) { b.face([[r.x0, y, r.z1], [r.x1, y, r.z1], [r.x1, y, r.z0], [r.x0, y, r.z0]], surface, color); }
 function line(b: Builder, x0: number, x1: number, z0: number, z1: number, color: Parameters<Builder['face']>[2], surface: Parameters<Builder['face']>[1] = SURFACE.plain, y = 0.02) { flat(b, { x0, x1, z0, z1 }, y, surface, color); }

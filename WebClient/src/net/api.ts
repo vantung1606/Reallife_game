@@ -7,6 +7,13 @@ export interface Parameter { key: string; category: string; min: number; max: nu
 export interface SavedLook { place: number; gender: Gender; appearance: Record<string, number>; items: string[] }
 export interface Outfit { id: string; name: string; isEquipped: boolean; items: string[] }
 export interface Parcel { parcelId: string; parcelCode: string; placeName: string | null; kind: string; address: string; position: { x: number; z: number }; areaM2: number; zoningCode: string; referencePrice: number; owner: { type: string; name: string | null; mine: boolean }; listing: { id?: string; listingId?: string; price: number } | null }
+/** Rods and baits: what the stall sells, and how much of it the player has. reach: metres; strength: what it holds; minLevel: level as an angler. */
+export interface Gear { code: string; name: string; about: string; kind: 'rod' | 'bait'; price: number; pack: number; minLevel: number; strength: number; reel: number; reach: number; luck: number; quantity: number }
+/** A page of the book of fish. name, about and baits are unknown until one is caught. */
+export interface BookPage { code: string; name: string | null; about: string | null; waters: string[]; rarity: number; fromHour: number; toHour: number; seasons: string[]; baits: string[] | null; minCm: number; maxCm: number; caught: number; bestMm: number | null; bestG: number | null; firstAt: string | null; lastAt: string | null }
+/** sold: what the stalls paid today; market: what they pay in a day at most. Both in cents. */
+export interface Fishing { xp: number; level: number; from: number; next: number | null; season: string; room: number; sold: number; market: number; gear: Gear[]; basket: { id: string; code: string; water: string; mm: number; g: number; price: number; caughtAt: string }[]; book: BookPage[] }
+export interface FishRank { place: number; name: string; value: number; species: string | null; mine: boolean }
 /** What taxis cost, in cents, and where they wait. */
 export interface Travel { stands: { name: string; x: number; z: number }[]; start: number; perHundred: number; pickUp: number; atStand: number; shortest: number; homeRest: number }
 export interface Feat { code: string; group: string; name: string; about: string; goal: number; value: number; xp: number; title: string | null; gifts: string[]; earnedAt: string | null }
@@ -121,6 +128,13 @@ export class Api {
   sellCar(id: string, key: string) { return this.order(id, 'sell', {}, key); }
   fetchCar(id: string, to: 'here' | 'home', key: string) { return this.order(id, 'fetch', { to }, key); }
   async travel() { return (await this.call<Travel>('GET', '/travel')).data; }
+  async fishing(id: string) { return (await this.call<Fishing>('GET', `/characters/${id}/fishing`)).data; }
+  async fishRanks(id: string, by: string) { return (await this.call<FishRank[]>('GET', `/characters/${id}/fishing/ranks?by=${by}`)).data; }
+  async buyGear(id: string, code: string, key: string) { await this.call('POST', `/characters/${id}/fishing/gear`, { code }, { 'Idempotency-Key': key }); }
+  async sellFish(id: string, ids: string[], key: string) { return (await this.call<{ paid: number }>('POST', `/characters/${id}/fishing/sales`, { ids }, { 'Idempotency-Key': key })).data.paid; }
+  async releaseFish(id: string, ids: string[]) { await this.call('POST', `/characters/${id}/fishing/releases`, { ids }); }
+  /** Tells everybody nearby about the best one of a kind. */
+  async boastFish(id: string, code: string) { await this.call('POST', `/characters/${id}/fishing/boasts`, { code }); }
   async goHome(id: string) { await this.call('POST', `/characters/${id}/travel/home`, {}); }
   async taxi(id: string, to: { x: number; z: number }, expectedFare: number, key: string) { return (await this.call<{ fare: number }>('POST', `/characters/${id}/travel/taxi`, { ...to, expectedFare }, { 'Idempotency-Key': key })).data.fare; }
   async city(character: string) { return (await this.call<CityView>('GET', `/city?character=${character}`)).data; }

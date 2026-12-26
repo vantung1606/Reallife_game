@@ -5,7 +5,8 @@ import { nightLight } from '../world/night';
 
 const SIZE = 144;
 /** Draws something else into a corner of the screen, just before the frame itself covers it, and gives it as a picture. */
-export function snapshot(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): string {
+export function snapshot(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, wish = SIZE): string {
+  const SIZE = Math.min(wish, renderer.domElement.width, renderer.domElement.height);
   const indoors = nightLight.indoors.value, night = nightLight.night.value; nightLight.indoors.value = nightLight.night.value = 0;
   const ratio = renderer.getPixelRatio(), out = renderer.domElement; renderer.setViewport(0, 0, SIZE / ratio, SIZE / ratio); renderer.setScissor(0, 0, SIZE / ratio, SIZE / ratio); renderer.setScissorTest(true); renderer.render(scene, camera); renderer.setScissorTest(false); nightLight.indoors.value = indoors; nightLight.night.value = night;
   const c = document.createElement('canvas'); c.width = c.height = SIZE; c.getContext('2d')!.drawImage(out, 0, out.height - SIZE, SIZE, SIZE, 0, 0, SIZE, SIZE); renderer.setViewport(0, 0, out.width / ratio, out.height / ratio); renderer.setScissor(0, 0, out.width / ratio, out.height / ratio); return c.toDataURL('image/webp', 0.85);

@@ -17,7 +17,7 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, Guests guests, Shops shops, Festivals festivals, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, Guests guests, Shops shops, Festivals festivals, Angling angling, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     /// <summary>The space of a building is its lot's number plus one; each floor above adds this much.</summary>
@@ -68,10 +68,9 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
 
     private void Use(Client c)
     {
-        if (c.Activity is not null) return;
-        var a = c.Actor;
+        var a = c.Actor; if (c.Activity is not null || a.Line is not null) return;
         if (c.Car is not null) { garage.Leave(c); return; }
-        if (c.Room is not { } room) { if (Deliver(c) || garage.TryEnter(c) || Tidy(c)) return; if (map.TaxiStands.Any(s => Taxi.Distance(s.X, s.Z, a.X, a.Z) <= Taxi.AtStand) && !map.Lots.Any(l => l.Building is { } b && InteriorPlan.AtFront(b, a.X, a.Z))) c.Send(new { t = "open", panel = "taxi" }); else Enter(c); return; }
+        if (c.Room is not { } room) { if (Deliver(c) || garage.TryEnter(c) || Tidy(c)) return; if (map.Lots.Any(l => l.Building is { } b && InteriorPlan.AtFront(b, a.X, a.Z))) Enter(c); else if (map.TaxiStands.Any(s => Taxi.Distance(s.X, s.Z, a.X, a.Z) <= Taxi.AtStand)) c.Send(new { t = "open", panel = "taxi" }); else if (angling.ByWater(a)) c.Send(new { t = "open", panel = "fishing" }); return; }
         if (room.StationAt(a.X, a.Z) is { } s)
         {
             if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { shift.Open ??= WorkTasks.For(shift.Job.Code, Random.Shared, streets); c.Send(new { t = "task", shift.Open.Text, shift.Open.Hint, shift.Open.Options, shift.Open.Ordered, picks = shift.Open.Answer.Length, place = s.Label }); return; }
@@ -174,7 +173,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     /// <summary>Eats, drinks or uses something from the bag, wherever one stands.</summary>
     private void Take(Client c, string code)
     {
-        if (c.Activity is not null || c.Car is not null) { c.Send(new { t = "notice", text = c.Car is null ? "Hãy làm xong việc đang làm đã." : "Hãy xuống xe rồi hãy ăn uống." }); return; }
+        if (c.Activity is not null || c.Car is not null || c.Actor.Line is not null) { c.Send(new { t = "notice", text = c.Actor.Line is not null ? "Hãy thu cần câu rồi hãy ăn uống." : c.Car is null ? "Hãy làm xong việc đang làm đã." : "Hãy xuống xe rồi hãy ăn uống." }); return; }
         Run(c, async () =>
         {
             var known = (await goods.CatalogueAsync()).GetValueOrDefault(code) ?? throw AppException.NotFound("Good"); if (known.Raw) throw AppException.Conflict("raw", "Món này phải nấu ở bếp nhà bạn.");
@@ -228,16 +227,5 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     internal static void TellNeeds(Client c) => c.Send(new { t = "needs", v = c.Needs.Values.Select(v => Math.Round(v, 1)) });
     private static void SetEnergy(Client c, double energy) { c.Energy = energy; c.Send(new { t = "energy", value = Math.Round(energy, 1) }); }
 
-    private void Run(Client c, Func<Task<Action>> work)
-    {
-        c.Busy = true;
-        _ = Task.Run(async () =>
-        {
-            Action result;
-            try { result = await work(); }
-            catch (AppException e) { result = () => c.Send(new { t = "notice", text = e.Message }); }
-            catch (Exception e) { logger.LogError(e, "Activity failed"); result = () => c.Send(new { t = "notice", text = "Có lỗi, hãy thử lại." }); }
-            c.Results.Enqueue(() => { c.Busy = false; result(); });
-        });
-    }
+    private void Run(Client c, Func<Task<Action>> work) => c.Run(logger, work);
 }

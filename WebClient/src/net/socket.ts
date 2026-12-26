@@ -5,6 +5,7 @@ import type { FestivalState } from '../world/festival';
 import type { HomeState, LotState } from '../world/types';
 import type { WeatherKind } from '../world/weather';
 import type { Incident } from '../world/trouble';
+import type { CatchNews, LineNews, PullNews } from '../fishing/protocol';
 /** A shift in progress; station is where the next task waits. */
 export interface Shift { title: string; done: number; total: number; station: number; label: string; wage: number; level: number; /** A parcel: where it goes and how many seconds the way should take. */ target?: { x: number; z: number }; seconds?: number }
 export interface SocialNews { kind: 'request' | 'accepted' | 'message' | 'invite' | 'changed'; from?: string; name?: string; more?: { text?: string; x?: number; z?: number; label?: string } }
@@ -28,6 +29,7 @@ export type ServerMessage =
   | ({ t: 'festival' } & FestivalState) | { t: 'litter'; id: number; left: number; name: string } | { t: 'cleaned'; people: number }
   | { t: 'weather'; kind: WeatherKind } | { t: 'shops'; list: ShopState[] } | { t: 'business' } | { t: 'lots'; now: number; lots: LotState[] } | { t: 'city'; news?: CityNews }
   | ({ t: 'quest' } & Quest) | { t: 'step'; amount: number } | { t: 'reward'; amount: number; title: string; /** Who gives it, if not the neighbourhood. */ from?: string } | ({ t: 'level' } & LevelInfo) | ({ t: 'feat' } & Achieved) | { t: 'title'; id: number; title: string | null }
+  | ({ t: 'line' } & LineNews) | ({ t: 'pull' } & PullNews) | ({ t: 'catch' } & CatchNews) | { t: 'tackle' }
   | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number } | { t: 'jump'; id: number } | ({ t: 'incident' } & Incident) | { t: 'say'; id: number; text: string }
   | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; /** The same visit goes on: the owner changed the house. */ again?: boolean; lights?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }
   | { t: 'home'; home: HomeState } | { t: 'light'; on: boolean } | { t: 'open'; panel: string } | { t: 'seat'; x: number; z: number; yaw: number; rise: [number, number] }

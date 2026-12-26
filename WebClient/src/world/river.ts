@@ -1,36 +1,47 @@
-import { Mesh, MeshStandardMaterial, PlaneGeometry, Vector2 } from 'three';
+import { CircleGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, Vector2 } from 'three';
 import type { Builder, V3 } from './builder';
 import { DARK, STONE } from './facade';
 import { SURFACE } from './material';
 import { lampLit } from './night';
 import { breeze } from './weather';
 import { band, middle, turns } from './water';
-import { mix, randomFrom, rgb, type Bridge, type Rect, type Stack, type Waterway, type WorldMap } from './types';
+import { mix, randomFrom, rgb, type Bridge, type Lake, type Rect, type Stack, type Waterway, type WorldMap } from './types';
 
 /** Height of the water, and of the ground people walk on at its banks. */
 export const WATER = -1.5; const BANK = 0.15, FAR = 5000, GOLD = rgb(0xf7bd45), DEEP = -3;
 
-/** The surface of all running water: flat, with moving ripples, lying below the ground so that the banks cut its edge. */
-export function waterMesh(map: WorldMap): Mesh[] {
-  const material = new MeshStandardMaterial({ color: '#58b7bd', roughness: 0.2, metalness: 0, envMapIntensity: 0.62 });
-  material.onBeforeCompile = s => {
-    lampLit(s); Object.assign(s.uniforms, { flow: water.flow, wind: breeze.force });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.0)).xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform vec2 flow; uniform float wind; varying vec2 vPlace;
+/** Shader code: soft noise, and waves made of three layers of it. Needs flow, wind and vPlace. */
+export const WAVES = `
       float wHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x), f.y); }
-      float wave(vec2 p) { return wNoise(p * 0.55 + flow) * 0.6 + wNoise(p.yx * 1.5 - flow * 1.7) * 0.28 + wNoise(p * 3.6 + flow.yx * 2.4) * 0.12; }`)
+      float wave(vec2 p) { return wNoise(p * 0.55 + flow) * 0.6 + wNoise(p.yx * 1.5 - flow * 1.7) * 0.28 + wNoise(p * 3.6 + flow.yx * 2.4) * 0.12; }`;
+/** Turns the surface with those waves; far away it is calmer. */
+export const RELIEF = `{ float calm = 1.0 / (1.0 + length(vViewPosition) * 0.018), e = 0.12, h = wave(vPlace); vec2 slope = vec2(wave(vPlace + vec2(e, 0.0)) - h, wave(vPlace + vec2(0.0, e)) - h) / e * (0.10 + 0.16 * wind) * calm;
+        normal = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 0.0)).xyz); }`;
+/** Water with moving ripples. */
+function rippling(color: string): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({ color, roughness: 0.2, metalness: 0, envMapIntensity: 0.62 });
+  material.onBeforeCompile = s => {
+    lampLit(s, 0.3); Object.assign(s.uniforms, { flow: water.flow, wind: breeze.force });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.0)).xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      uniform vec2 flow; uniform float wind; varying vec2 vPlace;${WAVES}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.78 + 0.4 * wNoise(vPlace * vec2(0.021, 0.06)) + 0.08 * wNoise(vPlace * 0.4 + flow);')
-      .replace('#include <normal_fragment_maps>', `{ float calm = 1.0 / (1.0 + length(vViewPosition) * 0.018), e = 0.12, h = wave(vPlace); vec2 slope = vec2(wave(vPlace + vec2(e, 0.0)) - h, wave(vPlace + vec2(0.0, e)) - h) / e * (0.10 + 0.16 * wind) * calm;
-        normal = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 0.0)).xyz); }`);
+      .replace('#include <normal_fragment_maps>', RELIEF);
   };
-  return (map.waters ?? []).map((w, i) => {
-    const [a, b] = band(w), from = i ? middle(map.waters![0], w.line[0][1]) : -FAR, along = FAR - from, g = new PlaneGeometry(w.eastWest ? along : b - a, w.eastWest ? b - a : along); g.rotateX(-Math.PI / 2);
-    const m = new Mesh(g, material); m.position.set(w.eastWest ? from + along / 2 : (a + b) / 2, WATER + (i ? 0.01 : 0), w.eastWest ? (a + b) / 2 : from + along / 2); m.receiveShadow = true; return m;
-  });
+  return material;
 }
-export const water = { flow: { value: new Vector2() }, tick(time: number) { this.flow.value.set(time * 0.22, time * 0.05); } };
+/** Height of the water in a lake above the ground around it. */
+export const lakeLevel = (l: Lake) => BANK + (l.kind === 'pond' ? 0.13 : 0.09);
+/** The surface of all water inland. Rivers lie below the ground so that the banks cut their edge; the stream ends in the sea. */
+export function waterMesh(map: WorldMap): Mesh[] {
+  const material = rippling('#58b7bd'), still = (map.lakes ?? []).map((l): Mesh => { const m = new Mesh(new CircleGeometry(1, 72).rotateX(-Math.PI / 2), rippling(l.kind === 'pond' ? '#74bfa0' : '#62bfc6')); m.scale.set(l.rx + 0.12, 1, l.rz + 0.12); m.position.set(l.x, lakeLevel(l), l.z); m.receiveShadow = true; return m; });
+  return still.concat((map.waters ?? []).map((w, i) => {
+    const [a, b] = band(w), from = i ? middle(map.waters![0], w.line[0][1]) : -FAR, to = i && map.sea ? middle(map.sea, w.line[w.line.length - 1][1]) - map.sea.half + 0.6 : FAR, along = to - from, g = new PlaneGeometry(w.eastWest ? along : b - a, w.eastWest ? b - a : along); g.rotateX(-Math.PI / 2);
+    const m = new Mesh(g, material); m.position.set(w.eastWest ? from + along / 2 : (a + b) / 2, WATER + (i ? 0.01 : 0), w.eastWest ? (a + b) / 2 : from + along / 2); m.receiveShadow = true; return m;
+  }));
+}
+export const water = { flow: { value: new Vector2() }, time: { value: 0 }, tick(time: number) { this.time.value = time; this.flow.value.set(time * 0.22, time * 0.05); } };
 
 /** Quays and earth banks between two places along the water. stone: which side is a built quay: -1 north or west, 1 the other, 0 neither. */
 export function banks(b: Builder, w: Waterway, from: number, to: number, stone: number, top: number, skip: readonly [number, number][] = []) {

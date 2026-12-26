@@ -1,4 +1,4 @@
-import type { Lot } from '../world/types';
+import type { Lot, WorldMap } from '../world/types';
 
 /** Kinds of places a person looks for on the map. */
 export interface Sight { id: string; name: string; color: string; icon: string; is: (l: Lot) => boolean }
@@ -10,8 +10,11 @@ export const SIGHTS: Sight[] = [
   { id: 'hospital', name: 'Bệnh viện', color: '#b3262e', icon: 'M12 5v14M5 12h14', is: kinds('hospital') },
   { id: 'school', name: 'Trường học', color: '#8a6a12', icon: 'M3 9l9-4 9 4-9 4zM7 11v5q5 3 10 0v-5', is: kinds('school') },
   { id: 'park', name: 'Công viên', color: '#3d7a3a', icon: 'M12 20v-6M12 4l5 7h-3l3 4H7l3-4H7z', is: l => l.kind === 'park' || l.grounds?.style === 'garden' },
+  { id: 'fishing', name: 'Câu cá', color: '#2b8fa3', icon: 'M3 12q7-8 14-2l4-3v10l-4-3q-7 6-14-2zM8 11v.01', is: () => false },
   { id: 'office', name: 'Cơ quan', color: '#4b4f6b', icon: 'M6 20V6h12v14M10 10h4M10 14h4M4 20h16', is: kinds('city_hall', 'court', 'land_registry', 'police', 'post_office') },
   { id: 'site', name: 'Công trường', color: '#a8620f', icon: 'M4 20h16M7 20V5h11M7 5l-3 3M15 5v6M13 11h4v3h-4z', is: l => !!l.site },
   { id: 'yard', name: 'Khu công nghiệp', color: '#5a6a72', icon: 'M4 20V10l5 3v-3l5 3v-3l6 4v6zM8 17h2M13 17h2', is: kinds('yard', 'utility') }
 ];
 export const sightOf = (l: Lot) => SIGHTS.find(s => s.is(l));
+/** Where on the map a kind of place is found. Piers stand in the water and not on a plot. */
+export const spotsOf = (map: WorldMap, s: Sight): { x: number; z: number }[] => s.id === 'fishing' ? (map.piers ?? []) : map.lots.filter(l => sightOf(l) === s).map(({ bounds: b }) => ({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }));

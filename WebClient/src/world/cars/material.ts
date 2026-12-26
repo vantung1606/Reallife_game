@@ -24,6 +24,6 @@ function finish(shader: WebGLProgramParametersWithUniforms) {
 /** Everything opaque that is not painted in the car's colour. */
 export function trimMaterial() { const m = new MeshStandardMaterial({ envMapIntensity: 1.1 }); m.onBeforeCompile = finish; return m; }
 /** Smooth toy lacquer: the plain colour under a soft clear coat. */
-export function paintMaterial() { const m = new MeshPhysicalMaterial({ roughness: 0.42, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.18, envMapIntensity: 0.9 }); m.onBeforeCompile = lampLit; return m; }
+export function paintMaterial() { const m = new MeshPhysicalMaterial({ roughness: 0.42, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.18, envMapIntensity: 0.9 }); m.onBeforeCompile = s => lampLit(s); return m; }
 /** Clear, slightly blue glass with a pale sheen at a flat angle. */
 export function glassMaterial() { const m = new MeshStandardMaterial({ color: '#a9d8e8', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 1.2 }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float edge = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.5); diffuseColor.a = mix(diffuseColor.a, 0.8, edge);\n#include <opaque_fragment>'); }; return m; }

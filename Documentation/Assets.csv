@@ -8,3 +8,5 @@ Bốn loại cây,Tự dựng: Tools/art/chibi/trees.mjs,của dự án,chibi/tr
 "Xe: sedan, hatchback, SUV, xe tải, xe buýt",Tự dựng: WebClient/src/world/cars,của dự án,bin,17000-22000 khi ở gần; 6000-9200 ngoài phố,-,riêng,1.8,3,final
 Bầu trời,Tự viết: WebClient/src/world/sky.ts,của dự án,shader,1216,-,riêng,0,-,final
 "Phông Be Vietnam Pro, Baloo 2",Fontsource,OFL 1.1,woff2,-,-,-,0.2,-,final
+"Biển, đảo, hải đăng, cầu câu, quầy cá",Tự dựng: WebClient/src/world/coast.ts offing.ts piers.ts,của dự án,bin,-,-,riêng,0,-,final
+"24 loài cá, cần câu, mồi",Tự dựng: WebClient/src/fishing,của dự án,bin,-,-,riêng,0,-,final

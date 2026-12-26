@@ -9,13 +9,15 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Tài khoản, phiên, khôi phục mật khẩu | có | có; chưa có đổi mật khẩu trong game |
 | Tạo nhân vật chibi 3D: 29 kiểu tóc, 85 món đồ với 259 màu, 10 kiểu mắt, 8 dáng mặt, thanh chỉnh khuôn mặt và vóc dáng, ngẫu nhiên, hoàn tác, làm lại, sáu chỗ lưu kiểu | có; server kiểm tra giới hạn và đồ sở hữu. Nhân vật cũ giữ tên, tiền, nhà, giới tính, chiều cao, màu da, màu tóc; đồ đã mua đổi sang món tương đương trở lên | có; mở lại phòng này ở tủ quần áo trong nhà để đổi ngoại hình |
 | Thành phố: 1.214 lô đất; khu Bắc Nova dành cho người mới có 691 lô nhỏ, trong đó 460 lô trống để cấp | có | có; vào được một phòng ở tầng trệt của mỗi công trình. Tầng trên chỉ có ở nhà của người chơi |
-| Sông Nova, Suối Trong, 7 cây cầu (có Cầu Rồng) | có; nước chặn người và xe, chỉ qua được trên cầu | có; bờ kè phía thành phố, bờ đất phía nam, mặt nước gợn theo gió. Chưa có thuyền, chưa bơi hay câu cá được |
+| Sông Nova, Suối Trong, 7 cây cầu (có Cầu Rồng) | có; nước chặn người và xe, chỉ qua được trên cầu | có; bờ kè phía thành phố, bờ đất phía nam, mặt nước gợn theo gió. Chưa có thuyền để lái, chưa bơi được |
+| Biển phía nam: bãi cát, đảo, hải đăng, bến câu; hồ, sông, suối, ao đều có cầu câu | có; bờ biển và mặt cầu do server kiểm tra | có; sóng, đảo và thuyền ở xa chỉ để ngắm |
+| Câu cá: 5 bến, 24 loài, cần, mồi, giằng cá, sổ cá, bán ở quầy, xếp hạng, khoe cá | có; server quyết định cá nào cắn, cân nặng, có dính hay không, tiền bán, giới hạn mỗi ngày | có; mỗi loài có mô hình riêng, giữ và thả để kéo, điện thoại và máy tính |
 | Khu Nam Sông: làng 57 nhà, chợ, quán nước, trường; 50 thửa ruộng; khu đô thị mới còn đất trống; khu công nghiệp có nhà máy, cảng và bãi container | có; cư dân ở và làm việc tại đây, trạm taxi ở cả bốn phường | có; lúa xanh, lúa chín, ruộng nước. Ruộng chỉ để ngắm, chưa trồng hay gặt được. Nhà trong làng dùng chung kiểu với khu người mới |
 | Cấp đất và nhà khởi đầu: một lô ngẫu nhiên trong 5 kiểu khu, nhà 4 phòng, 14 món đồ, 2.000 RC, tài khoản ngân hàng | có; mỗi tài khoản một lần, không bán được | có; vào nhà, ngồi, ngủ, bật tắt đèn, mở tủ quần áo |
 | Xây và sửa nhà mình: 5 cấp nhà (thêm gian sau, tầng hai, mái bằng, biệt thự ba tầng), tường, cửa đi, 21 loại đồ, màu sơn, mái, cửa, hàng rào, sàn | có; tính giá, kiểm tra lối đi, va chạm và quyền sở hữu, trả tiền qua sổ cái; nâng cấp mất 8–36 phút thật | có; bản vẽ kéo thả bằng chuột hoặc ngón tay, hoàn tác, xem trước, xem từ trên và ngang, bản nháp được giữ lại; thợ dựng giàn giáo ngoài nhà. Chưa sửa được cửa sổ và cây trong vườn; chưa thấy công nhân đứng làm |
 | Ngân hàng: gửi, rút, chuyển khoản, lịch sử, thu chi 7 ngày | có | có |
 | Máy quay: theo sau, mắt nhân vật, điện ảnh, bay trên thành phố, bốn góc khi ngồi xe, tùy chỉnh được lưu | không cần | có; thêm máy quay riêng khi xây nhà |
-| Điện thoại trong game | không cần | 17 ứng dụng: Kim cương, Sự kiện, Thành tựu, Kinh doanh, Bạn bè, Tin nhắn, Nhiệm vụ, Ngân hàng, Việc làm, Túi đồ, Mua sắm, Bản đồ, Nhà đất, Thành phố, Xe, Hồ sơ, Cài đặt |
+| Điện thoại trong game | không cần | 18 ứng dụng: Câu cá, Kim cương, Sự kiện, Thành tựu, Kinh doanh, Bạn bè, Tin nhắn, Nhiệm vụ, Ngân hàng, Việc làm, Túi đồ, Mua sắm, Bản đồ, Nhà đất, Thành phố, Xe, Hồ sơ, Cài đặt |
 | Hướng dẫn người mới | có; 7 bài, 28 bước, tính theo việc người chơi thật sự làm, quà 20 RC cho mỗi bài từ bài 2, mỗi tài khoản một lần | có; thẻ của Hạnh, cột sáng chỉ đường, vòng vàng trên đồ vật, bỏ qua và làm lại. Bài cuối là sửa nhà mình. Hạnh mới chỉ nói qua thẻ, chưa có mặt trong thành phố |
 | Đi lại nhiều người, cử chỉ, chat gần | có | có |
 | Bạn bè, tin nhắn riêng, chặn, báo cáo | có; tìm người theo tên đầy đủ, chỉ bạn bè nhắn được cho nhau, người bị chặn không được báo, quản lý xem và đóng báo cáo qua API | có; thông báo tới ngay, huy hiệu tin chưa đọc. Chưa có màn hình cho quản lý xem báo cáo, chưa có nhóm chat |
@@ -37,7 +39,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Mua đồ ăn uống và mang theo: 11 món | có; chỉ mua được khi đứng trong quán hoặc cửa hàng, mỗi món mang tối đa 20 | có |
 | Ăn và nghỉ hồi thể lực | có; chỉ ngủ được ở nhà mình | có |
 | Ngày đêm: một ngày dài 48 phút thật, đèn đường, cửa sổ sáng đèn, trăng sao | có | có |
-| Âm thanh tổng hợp: bước chân, gió, tiếng phố, chim, dế, nút bấm | không cần | có; nhạc mới có ở đêm nhạc công viên, chưa nghe thấy bước chân người khác |
+| Âm thanh tổng hợp: bước chân, gió, tiếng phố, sóng biển, suối, chim, dế, nút bấm | không cần | có; tự bật lại sau cuộc gọi hay khóa màn hình; nhạc mới có ở đêm nhạc công viên, chưa nghe thấy bước chân người khác |
 | Thời tiết: quang, nhiều mây, gió lớn, sương mù, mưa, mưa dông | có; tính từ thời gian nên mọi người thấy như nhau, đổi sớm nhất sau 5 phút thật. Mưa làm cư dân rời công viên và sân về nhà, đi nhanh hơn; xe thành phố chạy chậm lại 18–32%; phanh xe người chơi kém đi 25–38% | có; mây, ánh sáng, bóng đổ, tầm nhìn, chớp và sấm, mưa rơi, mặt đường ướt có vũng nước và gợn sóng, đường khô dần, cây cỏ nghiêng theo gió, đèn đường bật khi trời tối vì dông, người đi bộ che ô. Mưa vẫn rơi xuyên qua mái hiên |
 | Quy hoạch: 11 loại khu, bản đồ màu theo khu, chủ đất, giá, chất lượng sống, hạ tầng, việc làm | có; mỗi loại khu quy định loại công trình, số tầng, mật độ, giá đất | có; nút "Quy hoạch" (phím N) hoặc ứng dụng Thành phố trong điện thoại |
 | Xây trên đất của mình: 10 loại công trình, đặt, kéo, xoay, chọn kích thước và số tầng | có; kiểm tra ranh giới, mặt đường, mật độ, đường đủ rộng, hạ tầng còn chỗ; tiền qua sổ cái; mất 4–75 phút thật | có; xem trước đúng mẫu nhà sẽ mọc lên, thấy công trường qua ba giai đoạn (hố móng, khung và cần cẩu tháp, hoàn thiện), xong thì nhà thật thay chỗ. Hoàn tác, làm lại, bản vẽ dở được giữ trên máy. Chưa có công nhân đi lại ở công trường |
@@ -48,7 +50,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Bảng giao thông | có; đo tốc độ thật của từng đoạn phố | có; tô màu đoạn kẹt và liệt kê năm đoạn chậm nhất |
 | Kinh doanh: mở quán hoặc cửa hàng ở nhà phố của mình hay mặt bằng thuê của thành phố, tối đa 2 nơi mỗi người | có; giấy phép 150 RC, nhập hàng bằng 55% giá thường, tự đặt giá, tối đa 4 nhân viên. Mỗi giờ trong game cư dân ghé mua theo dân số, chất lượng khu, giờ, số đối thủ, số món và giá. Thiếu tiền lương thì nhân viên nghỉ, thiếu tiền thuê thì mất chỗ. Mọi khoản qua sổ cái | có; kho, giá, sổ sách 7 ngày, biển tên trước cửa. Người chơi khác vào mua trực tiếp theo giá của chủ. Cư dân mua hàng được tính bằng số, chưa thấy họ xếp hàng mua; người đứng quầy là cư dân có sẵn. Ca làm trong quán vẫn do thành phố trả lương, chưa tuyển người chơi khác |
 | Sự kiện của thành phố | có; đêm nhạc trong công viên mỗi tối 18:30–22:00, ban ngày luân phiên phiên chợ (cửa hàng của thành phố giảm 20%) và buổi dọn công viên. Mưa thì đêm nhạc và buổi dọn tạm nghỉ | có; sân khấu, đèn, ba người biểu diễn, 15 cư dân tới nghe, nhạc tổng hợp; rác nhặt được; giá cũ gạch ngang. Xe chưa tránh sân khấu |
-| Cấp độ, thành tựu, danh hiệu | có; 29 thành tựu do server tự xét mỗi 8 giây, cấp tính từ bài hướng dẫn, nghề và thành tựu, vài món đồ thưởng | có; vòng cấp độ, báo khi đạt, danh sách kèm tiến độ, danh hiệu hiện dưới tên với mọi người |
+| Cấp độ, thành tựu, danh hiệu | có; 34 thành tựu do server tự xét mỗi 8 giây, cấp tính từ bài hướng dẫn, nghề và thành tựu, vài món đồ thưởng | có; vòng cấp độ, báo khi đạt, danh sách kèm tiến độ, danh hiệu hiện dưới tên với mọi người |
 | Nhiệm vụ ngày: 3 việc mỗi ngày, mỗi việc 80 RC, xong cả ba thêm 3 kim cương | có; tính từ sổ sách của thành phố, trả một lần mỗi ngày | có; nút Nhiệm vụ ở thanh dưới (điện thoại) và phía trên (máy tính, phím J), số đỏ khi có thưởng chờ nhận |
 | Lộ trình 10 chương, từ người mới đến tới kiến trúc sư trưởng | có; việc đã làm từ trước vẫn được tính, nhận thưởng theo thứ tự | có; mỗi chương có chuyện kể, mục tiêu, nút đi tới đúng chỗ. Hết hướng dẫn thì mục tiêu kế tiếp hiện trên màn hình |
 | Kiến trúc sư trưởng: ký duyệt một đề xuất mỗi ngày, không chờ bỏ phiếu | có | có, trong Thành phố, thẻ Biểu quyết |
@@ -161,3 +163,10 @@ Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này.
 - Phiên Nakama vẫn gia hạn được sau khi đăng xuất hoặc đổi mật khẩu.
 - Tạo nhân vật đồng thời có thể làm cạn connection pool.
 - Vai trò API có thể mở lại tin bán đã đóng hoặc thêm bút toán vào giao dịch cũ.
+
+## Câu cá và âm thanh (27/12/2026)
+
+- Test máy chủ: 274 bài, 273 đạt ở lượt chạy đủ; bài còn lại chỉ lệch do làm tròn số, đã sửa và chạy lại đạt cùng 8 bài câu cá khác.
+- Test client: 136/136. Trình duyệt: câu cá 17/17, âm thanh 16/16 trên cỡ điện thoại và trên máy tính.
+- Lỗi "âm thanh lúc có lúc không": game xin bật tiếng lúc ngón tay chạm xuống, trình duyệt điện thoại chỉ cho phép lúc nhấc tay lên, nên tiếng có thể tắt cả buổi. Giờ mỗi lần chạm đều xin lại khi còn thiếu. Tiếng nền cũng từng to hơn bước chân và nút bấm; đã đo và cân lại.
+- Chưa thử trên iPhone thật. Trang web trên iPhone im khi máy gạt sang im lặng; Cài đặt có ô để vẫn có tiếng.

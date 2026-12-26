@@ -137,3 +137,7 @@ Hội thoại: `TalkRoles.cs` có 22 vai (người bán hàng, điều dưỡng,
 Các bài và bước nằm trong `Realm.Domain/Tutorial.cs`. Mỗi bước chờ một "sự việc" (`walk`, `sit`, `paid`, `deposit`…). Mô phỏng, socket và API báo sự việc cho `TutorialService.Note`; chỉ bước hiện tại lắng nghe. Sự việc `in:…`, `out`, `shift` là trạng thái, đang đúng sẵn thì bước tự qua. Chỉ sự việc `ui:…` do trình duyệt báo, vì server không thấy màn hình; giả mạo chúng không có lợi gì ngoài một món quà vốn chỉ trả một lần. Tiến độ lưu trong `tutorial_progress`, quà đi qua sổ cái với khóa `tutorial:<bài>`.
 
 Thêm bài: thêm vào cuối danh sách. Thêm loại sự việc: gọi `Note` ở nơi việc xảy ra và ghi tên vào `TutorialTests`.
+
+## Câu cá
+
+`Realm.Domain/Fishing.cs` giữ luật: cá nào ở nước nào, giờ nào, thích mồi gì, nặng bao nhiêu, dây căng ra sao. `Realtime/Angling.cs` chạy từng lượt câu trong nhịp mô phỏng; client chỉ gửi "quăng", "giật", "giữ", "thả". `WorldMap.WaterAt` và `CastAt` phải giống `WebClient/src/fishing/water.ts`; `WebClient/tests/cast.json` giữ 276 lần quăng mà cả hai bên cùng kiểm tra.

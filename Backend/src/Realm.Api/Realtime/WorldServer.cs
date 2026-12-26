@@ -6,6 +6,7 @@ using System.Threading.Channels;
 using Dapper;
 using Npgsql;
 using Realm.Api.Business;
+using Realm.Api.Common;
 using Realm.Api.Events;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
@@ -38,6 +39,8 @@ public sealed class Actor(int id, string name, Look look, bool npc)
     /// <summary>0 is the open city; otherwise the building the actor is in.</summary>
     public int Space;
     public string Motion = "idle";
+    /// <summary>The line this actor has in the water.</summary>
+    public Line? Line;
 }
 
 public sealed record MoveInput(int Seq, double Dx, double Dz, int Pace);
@@ -79,17 +82,31 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public Guide? Guide;
     public ConcurrentQueue<string> Commands { get; } = new();
     public ConcurrentQueue<(int Id, string Topic)> Talks { get; } = new();
+    public ConcurrentQueue<AnglerMove> Angler { get; } = new();
     public ConcurrentQueue<Action> Results { get; } = new();
     // A slow client loses old snapshots instead of growing server memory.
     public Channel<byte[]> Outbox { get; } = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
     private readonly Queue<long> chatTimes = new();
 
     public void Send(object message) => Outbox.Writer.TryWrite(JsonSerializer.SerializeToUtf8Bytes(message, WorldServer.Json));
+    /// <summary>Does something slow away from the simulation loop. What it returns runs on the loop; meanwhile the player can begin nothing else.</summary>
+    internal void Run(ILogger logger, Func<Task<Action>> work)
+    {
+        Busy = true;
+        _ = Task.Run(async () =>
+        {
+            Action result;
+            try { result = await work(); }
+            catch (AppException e) { result = () => Send(new { t = "notice", text = e.Message }); }
+            catch (Exception e) { logger.LogError(e, "Activity failed"); result = () => Send(new { t = "notice", text = "Có lỗi, hãy thử lại." }); }
+            Results.Enqueue(() => { Busy = false; result(); });
+        });
+    }
     public bool MayChat() { var now = Environment.TickCount64; while (chatTimes.TryPeek(out var t) && now - t > 10_000) chatTimes.Dequeue(); if (chatTimes.Count >= 5) return false; chatTimes.Enqueue(now); return true; }
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Conversations conversations, TutorialService tutorial, Garage garage, Festivals festivals, Incidents incidents, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Conversations conversations, TutorialService tutorial, Garage garage, Festivals festivals, Incidents incidents, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
     public static readonly double[] Speeds = [0, 1.5, 3.4, 5.8];   // m/s: stand, walk, jog, sprint
@@ -159,9 +176,13 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         foreach (var c in clients.Values) if (c.Actor.Space == from.Actor.Space && !c.Muted.Contains(from.CharacterId) && Distance(c.Actor, from.Actor) <= ChatDistance) c.Send(new { t = "chat", id = from.Actor.Id, name = from.Actor.Name, text });
     }
 
+    /// <summary>Says something for a player who is in the city. False when the player is not.</summary>
+    public async Task<bool> SayAsync(Guid characterId, string text) { if (clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is not { } c) return false; await ChatAsync(c, text); return true; }
+
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        await LoadResidentsAsync(); await garage.LoadAsync(); garage.Horn += car => Honk(car.Body.X, car.Body.Z);
+        await LoadResidentsAsync(); await garage.LoadAsync(); await angling.LoadAsync(); angling.Seen += (actor, message) => { foreach (var c in clients.Values) if (c.Actor == actor || c.Known.Contains(actor.Id)) c.Send(message); };
+        garage.Horn += car => Honk(car.Body.X, car.Body.Z);
         activities.RoomMessage += (space, message) => { foreach (var c in clients.Values) if (c.Actor.Space == space) c.Send(message); };
         activities.Everybody += Tell; festivals.Cleaned += who => { foreach (var c in clients.Values.Where(c => who.Contains(c.CharacterId))) { Activities.Feel(c, c.Needs.Plus(mood: Festivals.Thanks)); c.Send(new { t = "notice", text = "Công viên sạch rồi. Cả khu phố cảm ơn bạn!" }); } };
         homes.Built += h => { foreach (var c in clients.Values) c.Send(new { t = "home", home = h.Message() }); };
@@ -175,7 +196,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             try
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart();
-                foreach (var c in clients.Values) { activities.Tick(c, dt); Talk(c); Move(c, dt); Feel(c, dt); Hop(c, dt); }
+                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); Move(c, dt); Feel(c, dt); Hop(c, dt); }
                 if (tick % 20 == 1) { Look(Weather.At(DateTimeOffset.UtcNow)); Celebrate(DateTimeOffset.UtcNow); } garage.Tick(dt);
                 if (!clients.IsEmpty)
                 {
@@ -238,7 +259,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     private void Hop(Client c, double dt)
     {
         c.HopRest = Math.Max(0, c.HopRest - dt); if (!c.Hops) return; c.Hops = false;
-        if (c.HopRest > 0 || c.Car is not null || c.Activity is not null || c.Rise is not null) return;
+        if (c.HopRest > 0 || c.Car is not null || c.Activity is not null || c.Rise is not null || c.Actor.Line is not null) return;
         c.HopRest = HopEvery; var told = new { t = "jump", id = c.Actor.Id }; foreach (var o in clients.Values) if (o != c && o.Known.Contains(c.Actor.Id)) o.Send(told);
     }
     private void Honk(double x, double z) { foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - x) + Math.Abs(c.Actor.Z - z) < HornDistance) c.Send(new { t = "horn", x = Math.Round(x, 1), z = Math.Round(z, 1) }); }
@@ -246,7 +267,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     public Task<bool> BringAsync(Guid characterId, double x, double z, double? yaw) => garage.Ask(() =>
     {
         if (clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is not { } c) return false;
-        if (c.Car is { } car) garage.StepOut(c, car); activities.Cancel(c); if (c.Room is not null) activities.Leave(c);
+        if (c.Car is { } car) garage.StepOut(c, car); activities.Cancel(c); angling.Stop(c); if (c.Room is not null) activities.Leave(c);
         c.Emote = null; c.Rise = null; c.Inputs.Clear(); var a = c.Actor; (a.X, a.Z) = map.Resolve(x, z); a.Yaw = yaw ?? a.Yaw; a.Motion = "idle";
         c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); return true;
     });
@@ -273,7 +294,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             c.Budget--; c.LastSeq = i.Seq;
             var length = Math.Sqrt(i.Dx * i.Dx + i.Dz * i.Dz);
             if (length < 0.01 || i.Pace == 0) { c.Actor.Motion = c.Emote ?? "idle"; continue; }
-            activities.Cancel(c); c.Emote = null; if (c.Rise is { } rise) { (c.Actor.X, c.Actor.Z) = rise; c.Rise = null; }
+            activities.Cancel(c); angling.Stop(c); c.Emote = null; if (c.Rise is { } rise) { (c.Actor.X, c.Actor.Z) = rise; c.Rise = null; }
             // Tired people cannot sprint.
             var pace = c.Energy < ShiftPay.Tired ? Math.Min(i.Pace, 2) : i.Pace; var speed = Speeds[pace] * Step / length; double x = c.Actor.X + i.Dx * speed, z = c.Actor.Z + i.Dz * speed;
             if (c.Room is null) { (x, z) = traffic.PushOut(x, z); (x, z) = FestivalGround.PushOut(x, z, festivals.Stage); }
@@ -296,7 +317,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         var seen = new List<object>();
         foreach (var (a, _) in near)
         {
-            if (c.Known.Add(a.Id)) c.Send(new { t = "actor", id = a.Id, name = a.Name, npc = a.Npc, key = a.Key, title = a.Title, busy = a.Performs, look = a.Look });
+            if (c.Known.Add(a.Id)) { c.Send(new { t = "actor", id = a.Id, name = a.Name, npc = a.Npc, key = a.Key, title = a.Title, busy = a.Performs, look = a.Look }); if (a.Line is { } line) c.Send(line.View(a.Id)); }
             seen.Add(new object[] { a.Id, Math.Round(a.X, 2), Math.Round(a.Z, 2), Math.Round(a.Yaw, 2), a.Motion });
         }
         c.Send(new { t = "s", q = c.LastSeq, x = Math.Round(c.Actor.X, 3), z = Math.Round(c.Actor.Z, 3), n = clients.Count, a = seen,

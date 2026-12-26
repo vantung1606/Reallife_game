@@ -1,0 +1,35 @@
+INSERT INTO fish_species(code, name, about, waters, rarity, min_cm, max_cm, build, force, price, from_hour, to_hour, seasons, baits, xp, sort_order) VALUES
+('ca_chep','Cá chép','Hiền lành, ở đâu cũng gặp. Hợp cho người mới câu.','{pond,lake,river,stream}',1,25,80,15,0.70,320,5,20,'{spring,summer,autumn,winter}','{bot,giun}',3,1),
+('ca_ro','Cá rô đồng','Nhỏ mà khỏe, thích nấp dưới bờ cỏ.','{pond,stream}',1,10,25,20,0.35,220,6,19,'{summer,autumn}','{giun}',3,2),
+('ca_tre','Cá trê','Râu dài, đi kiếm ăn khi trời tối.','{pond,river,lake}',1,20,60,9,0.75,300,17,8,'{spring,summer,autumn,winter}','{giun,tep}',3,3),
+('ca_me','Cá mè','Đi theo đàn ở vùng nước rộng.','{lake,river}',1,25,70,12,0.60,280,5,19,'{spring,summer,autumn}','{bot}',3,4),
+('ca_loc','Cá lóc','Thợ săn của đồng ruộng, giật mồi rất gắt.','{pond,stream,lake}',2,25,85,8,1.00,620,5,18,'{summer,autumn}','{tep,moi_gia}',6,5),
+('ca_dieu_hong','Cá diêu hồng','Vảy hồng óng ánh, thịt ngọt.','{lake,river,stream}',2,20,45,19,0.70,560,6,18,'{spring,summer,autumn,winter}','{bot,giun}',6,6),
+('ca_vang','Cá vàng','Đuôi xòe như chiếc váy. Ai câu được cũng thấy vui.','{pond,lake}',3,8,22,22,0.30,1200,7,17,'{spring,summer}','{bot}',12,7),
+('ca_koi','Cá koi','Lưng trắng đốm cam, nhiều người chơi cá săn tìm.','{lake,pond}',4,30,80,14,1.10,3600,6,18,'{spring,autumn}','{bot}',30,8),
+('ca_chep_rong','Cá chép hóa rồng','Người già kể rằng nó sắp vượt vũ môn. Vảy vàng, râu dài, bơi như rồng lượn.','{river,lake}',5,90,140,13,1.90,14000,4,7,'{spring,summer,autumn,winter}','{bot,tep}',120,9),
+('ca_he','Cá hề','Sọc trắng cam, sống quanh hải quỳ.','{sea}',2,6,12,24,0.25,520,6,18,'{spring,summer,autumn}','{tep,giun}',6,10),
+('ca_buom','Cá bướm nhiệt đới','Vàng rực, bơi chập chờn như cánh bướm.','{sea}',2,8,20,20,0.35,560,7,18,'{spring,summer}','{tep,giun}',6,11),
+('ca_noc','Cá nóc','Giận là phồng tròn như quả bóng gai.','{sea}',2,12,40,28,0.55,540,5,19,'{summer,autumn,winter}','{tep}',6,12),
+('ca_ngu','Cá ngừ','Bơi nhanh như tên bắn, kéo rất nặng tay.','{sea}',3,50,180,17,1.70,1700,4,11,'{spring,summer}','{moi_gia,tep}',14,13),
+('ca_duoi','Cá đuối','Lướt sát đáy như tấm chăn bay.','{sea}',3,50,160,10,1.40,1500,16,6,'{summer,autumn,winter}','{tep}',14,14),
+('ca_ngua','Cá ngựa hoàng kim','Bé xíu, đứng thẳng, đuôi cuộn quanh cọng rong.','{sea}',4,8,25,6,0.25,3200,8,16,'{spring,summer}','{giun,tep}',30,15),
+('ca_mat_trang','Cá mặt trăng','Tròn như trăng rằm, nặng bằng cả chiếc xe con.','{sea}',4,80,240,25,2.10,4400,9,17,'{summer,autumn}','{tep}',32,16),
+('ca_kiem','Cá kiếm','Mũi dài như thanh kiếm. Cần yếu là đứt dây.','{sea}',4,120,320,6,2.50,4800,4,10,'{summer,autumn}','{moi_gia}',34,17),
+('ca_anh_trang','Cá ánh trăng','Chỉ nổi lên những đêm yên tĩnh, cả thân tỏa sáng xanh.','{sea}',5,60,150,12,2.20,15000,21,4,'{spring,summer,autumn,winter}','{moi_gia,tep}',130,18),
+('tom','Tôm càng xanh','Hai càng dài màu lam, búng một cái là mất.','{river,stream}',2,10,30,12,0.30,600,18,7,'{spring,summer,autumn}','{giun}',6,19),
+('cua','Cua biển','Đi ngang, kẹp chặt không buông.','{sea,river}',2,10,28,60,0.50,640,16,8,'{autumn,winter}','{tep,giun}',6,20),
+('muc','Mực ống','Thấy ánh đèn là tới. Câu ban đêm vui nhất.','{sea}',2,15,50,9,0.60,660,18,5,'{spring,summer,autumn}','{moi_gia,tep}',6,21),
+('sao_bien','Sao biển','Nằm yên dưới cát, nhấc lên như nhặt sao.','{sea}',2,8,30,8,0.20,480,0,24,'{spring,summer,autumn,winter}','{giun}',6,22),
+('sua','Sứa','Trong veo, trôi theo dòng nước.','{sea}',2,15,60,5,0.30,500,8,20,'{summer}','{tep}',6,23),
+('bach_tuoc','Bạch tuộc','Tám tay ôm lấy mồi, thông minh và nghịch ngợm.','{sea}',3,30,110,7,1.20,1600,18,6,'{autumn,winter,spring}','{tep}',14,24)
+ON CONFLICT (code) DO NOTHING;
+INSERT INTO fishing_gear(code, name, about, kind, price, pack, min_level, strength, reel, reach, luck, sort_order) VALUES
+('can_truc','Cần trúc','Cây cần đầu tiên, làm từ trúc già. Hợp câu ao và suối.','rod',0,1,1,1.0,1.0,6.5,1.0,1),
+('can_may','Cần máy','Thân dẻo, có máy cuốn dây. Ra sông ra hồ đều tốt.','rod',18000,1,3,1.6,1.3,9.0,1.15,2),
+('can_bien','Cần biển','Chắc tay, dây dày, kéo được cá lớn ngoài khơi.','rod',65000,1,7,2.6,1.5,12.0,1.35,3),
+('giun','Giun đất','Mồi dễ kiếm, cá đồng rất thích.','bait',400,10,1,1,1,1,1,11),
+('bot','Bột thơm','Bột nhào với cám rang, cá chép và cá cảnh mê.','bait',300,10,1,1,1,1,1,12),
+('tep','Tép tươi','Mồi mặn cho cá dữ và cá biển.','bait',600,10,1,1,1,1,1,13),
+('moi_gia','Mồi giả','Con cá nhựa lấp lánh, gọi cá săn mồi.','bait',1500,10,3,1,1,1,1,14)
+ON CONFLICT (code) DO NOTHING;

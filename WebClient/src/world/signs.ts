@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import type { Board } from './builder';
 import { underLamps } from './night';
 
@@ -17,6 +17,12 @@ function material(): MeshStandardMaterial {
 }
 /** Lettering lights up after dark. */
 export function lightSigns(night: number) { if (shared) shared.emissiveIntensity = night * 0.9; }
+/** A wooden board with one name on it, as high as h; it lights up when its emissiveIntensity is raised. */
+export function nameBoard(text: string, h: number): Mesh {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, font = `700 72px ${LETTERS}`; g.font = font; const width = Math.ceil(g.measureText(text).width) + 92; c.width = width; c.height = 112;
+  for (const [color, edge] of [['#fff1d8', 1], ['#9a6240', 8]] as const) { g.fillStyle = color; g.beginPath(); g.roundRect(edge, edge, width - edge * 2, 112 - edge * 2, 52 - edge); g.fill(); } g.font = font; g.fillStyle = '#fff6e2'; g.textBaseline = 'middle'; g.fillText(text, 46, 62);
+  const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4; const mesh = new Mesh(new PlaneGeometry(h * width / 112, h), underLamps(new MeshStandardMaterial({ map, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0, alphaTest: 0.4, alphaToCoverage: true, roughness: 0.6 }))); mesh.geometry.computeBoundingBox(); return mesh;
+}
 export function signMesh(boards: readonly Board[]): Mesh {
   const m = material(), p: number[] = [], n: number[] = [], uv: number[] = [], index: number[] = [];
   // Steps of five visit every name once before any repeats.

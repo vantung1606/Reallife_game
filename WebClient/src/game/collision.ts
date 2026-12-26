@@ -1,14 +1,12 @@
 import { fences } from '../world/cottage';
 import { SITE_FENCE } from '../world/sites';
-import type { Lake, Lot, Rect, WorldMap } from '../world/types';
+import type { Lot, Rect, WorldMap } from '../world/types';
 const CELL = 32;
-/** Water as strips of four metres, exactly as WorldMap.Shore cuts it. */
-export function shore(l: Lake): Rect[] { const out: Rect[] = []; for (let z = -l.rz; z < l.rz; z += 4) { const half = l.rx * Math.sqrt(Math.max(0, 1 - ((z + 2) / l.rz) ** 2)); out.push({ x0: l.x - half, z0: l.z + z, x1: l.x + half, z1: l.z + z + 4 }); } return out; }
 /** The same rules as WorldMap.Resolve on the server, so a predicted step ends where the server puts it. */
 export class Collision {
   private readonly cells = new Map<string, (Rect & { of?: string })[]>();
   private readonly limit: Rect;
-  constructor(map: WorldMap) { this.limit = map.limits; for (const l of map.lots) if (!l.starter) this.house(l); for (const l of map.lakes) shore(l).forEach(r => this.add(r)); for (const r of map.walls) this.add(r); }
+  constructor(map: WorldMap) { this.limit = map.limits; for (const l of map.lots) if (!l.starter) this.house(l); for (const r of map.walls) this.add(r); }
   /** What stands on a plot now: the building with the fence round the plot, or the fence round the work. The same as WorldMap.Solid and WorldMap.Replace. */
   house(l: Lot) {
     for (const [k, list] of this.cells) if (list.some(r => r.of === l.code)) this.cells.set(k, list.filter(r => r.of !== l.code));

@@ -3,7 +3,7 @@ import type { Game } from '../game/game';
 import type { Api, Feat, Growth } from '../net/api';
 import type { Achieved, LevelInfo } from '../net/socket';
 
-const GROUPS: Record<string, string> = { start: 'Những ngày đầu', work: 'Nghề nghiệp', money: 'Tiền bạc', home: 'Nhà và xe', land: 'Đất đai', business: 'Kinh doanh', people: 'Con người', city: 'Thành phố' };
+const GROUPS: Record<string, string> = { start: 'Những ngày đầu', work: 'Nghề nghiệp', money: 'Tiền bạc', home: 'Nhà và xe', land: 'Đất đai', business: 'Kinh doanh', people: 'Con người', city: 'Thành phố', play: 'Vui chơi' };
 const count = (n: number) => n.toLocaleString('vi-VN');
 /** These are counted in cents. */
 const inMoney = (f: Feat) => f.code === 'saver' || f.code === 'wealth' || f.code === 'sales', far = (f: Feat) => (inMoney(f) ? `${count(Math.floor(f.value / 100))}/${count(f.goal / 100)} RC` : `${count(f.value)}/${count(f.goal)}`);

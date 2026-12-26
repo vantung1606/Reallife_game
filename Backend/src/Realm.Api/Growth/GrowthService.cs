@@ -15,9 +15,9 @@ public sealed class GrowthService(NpgsqlDataSource source, WorldServer world, IL
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(8);
     private const string Courier = "courier";
     private sealed record Earned { public string Code { get; init; } = ""; public DateTime EarnedAt { get; init; } }
-    private sealed record Life(Dictionary<string, long> Figures, Earned[] Earned, int Missions, decimal Career)
+    private sealed record Life(Dictionary<string, long> Figures, Earned[] Earned, int Missions, decimal Career, decimal Fishing)
     {
-        public int Xp => LifeLevel.Xp(Earned.Select(e => e.Code), Missions, Career);
+        public int Xp => LifeLevel.Xp(Earned.Select(e => e.Code), Missions, Career, Fishing);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -76,6 +76,9 @@ public sealed class GrowthService(NpgsqlDataSource source, WorldServer world, IL
             SELECT pay.*, things.pieces, things.kinds, land.lots, land.home, money.bank, money.cash + money.bank + things.worth + land.worth AS wealth,
               coalesce((SELECT bit_count(done::bit(32)) FROM tutorial_progress WHERE character_id = @id), 0) AS missions,
               coalesce((SELECT value FROM character_stats WHERE character_id = @id AND stat_key = 'career_xp'), 0) AS career_xp,
+              coalesce((SELECT value FROM character_stats WHERE character_id = @id AND stat_key = 'fishing_xp'), 0) AS fishing_xp,
+              (SELECT coalesce(sum(caught), 0) FROM fish_book WHERE character_id = @id) AS fish, (SELECT count(*) FROM fish_book WHERE character_id = @id) AS fish_kinds,
+              (SELECT count(*) FROM fish_book b JOIN fish_species s ON s.code = b.species_code WHERE b.character_id = @id AND s.rarity = 5) AS fish_legends,
               (SELECT count(*) FROM vehicles WHERE character_id = @id) AS cars,
               (SELECT count(*) FROM developments WHERE character_id = @id AND finished_at IS NOT NULL) AS built,
               (SELECT count(*) FROM businesses WHERE founder_character_id = @id) AS shops,
@@ -90,8 +93,8 @@ public sealed class GrowthService(NpgsqlDataSource source, WorldServer world, IL
               (SELECT count(*) FROM event_visits WHERE character_id = @id) AS events
             FROM pay, things, land, money
             """, new { id, Courier });
-        var career = Convert.ToDecimal(row["career_xp"]); var figures = row.Where(p => p.Key != "career_xp").ToDictionary(p => p.Key, p => Convert.ToInt64(p.Value));
-        figures["career"] = ShiftPay.Level(career); return new(figures, earned, (int)figures["missions"], career);
+        var career = Convert.ToDecimal(row["career_xp"]); var figures = row.Where(p => p.Key is not ("career_xp" or "fishing_xp")).ToDictionary(p => p.Key, p => Convert.ToInt64(p.Value));
+        figures["career"] = ShiftPay.Level(career); return new(figures, earned, (int)figures["missions"], career, Convert.ToDecimal(row["fishing_xp"]));
     }
 
     internal static async Task<Dictionary<string, long>> FiguresAsync(NpgsqlConnection db, Guid id) => (await LookAsync(db, id)).Figures;

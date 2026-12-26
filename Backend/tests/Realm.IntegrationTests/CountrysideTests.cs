@@ -28,7 +28,7 @@ public sealed partial class WorldTests
     public void Streets_cross_the_stream_and_the_fields_do_not()
     {
         var world = Get<WorldMap>(); var stream = world.Waters[1]; foreach (var street in new[] { 1225.0, 1455 }) foreach (var walk in new[] { -10.0, 0, 10 }) Assert.True(Walk(world, 850, street + walk, 1, 0, 160).X > 900, $"{street} {walk}");
-        foreach (var z in new[] { 1130.0, 1180, 1290, 1340, 1400, 1500, 1560 }) Assert.True(Walk(world, 850, z, 1, 0, 160).X < stream.Middle(z), $"{z}");
+        Assert.True(Walk(world, 850, 1340, 1, 0, 160).X > 900, "the footbridge"); foreach (var z in new[] { 1130.0, 1180, 1290, 1330, 1350, 1400, 1500, 1560 }) Assert.True(Walk(world, 850, z, 1, 0, 160).X < stream.Middle(z), $"{z}");
         // Nothing was laid out in the water.
         Assert.All(world.Lots, l => { for (var x = l.Bounds.X0; x <= l.Bounds.X1; x += 2) for (var z = l.Bounds.Z0; z <= l.Bounds.Z1; z += l.Bounds.Depth) { Assert.True(Math.Abs(z - world.Waters[0].Middle(x)) > world.Waters[0].Half, l.Code); Assert.True(z < 1040 || Math.Abs(x - stream.Middle(z)) > stream.Half, l.Code); } });
     }

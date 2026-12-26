@@ -11,7 +11,8 @@ nightLight.lampMap.value.needsUpdate = true;
  * Hundreds of lamps for the price of one texture lookup: the light they throw on the ground is painted once into a map
  * of the city, and every surface reads it at its own position.
  */
-export function lampLit(shader: WebGLProgramParametersWithUniforms) {
+/** share: how much of the light of lamps comes back; water swallows most of it. */
+export function lampLit(shader: WebGLProgramParametersWithUniforms, share = 1) {
   Object.assign(shader.uniforms, nightLight);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night, lit; uniform sampler2D lampMap; uniform vec4 lampArea, room, stageLight; uniform vec2 roomShape; uniform float indoors, roomLamp;')
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -25,12 +26,12 @@ export function lampLit(shader: WebGLProgramParametersWithUniforms) {
       } else if (indoors > 0.0) reflectedLight.directDiffuse *= 1.0 - 0.93 * night;
       if (night > 0.0 && !within) {
         float pool = texture2D(lampMap, (spot.xz - lampArea.xy) / lampArea.zw).r; pool *= pool;
-        reflectedLight.indirectDiffuse += material.diffuseContribution * vec3(1.0, 0.76, 0.48) * pool * night * 2.3 * (0.42 + 0.58 * max(facing.y, 0.0)) * (1.0 - smoothstep(4.0, 11.0, spot.y));
+        reflectedLight.indirectDiffuse += material.diffuseContribution * vec3(1.0, 0.76, 0.48) * pool * night * ${(2.3 * share).toFixed(2)} * (0.42 + 0.58 * max(facing.y, 0.0)) * (1.0 - smoothstep(4.0, 11.0, spot.y));
         if (stageLight.w > 0.0) { vec3 to = stageLight.xyz - spot; float d2 = dot(to, to); if (d2 < 196.0) { float ends = 1.0 - d2 / 196.0; reflectedLight.indirectDiffuse += material.diffuseContribution * vec3(1.0, 0.72, 0.44) * stageLight.w * night * ends * ends * (0.35 + 0.65 * max(0.0, dot(facing, to) * inversesqrt(d2))) / (1.0 + 0.09 * d2); } }
       }`);
 }
 /** For materials without shader changes of their own. */
-export function underLamps<T extends Material>(material: T): T { material.onBeforeCompile = lampLit; return material; }
+export function underLamps<T extends Material>(material: T): T { material.onBeforeCompile = s => lampLit(s); return material; }
 
 export interface Glow { x: number; z: number; radius: number; power: number }
 export interface Spill { x0: number; x1: number; z: number; toward: number; power: number }

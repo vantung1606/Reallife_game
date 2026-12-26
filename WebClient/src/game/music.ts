@@ -1,14 +1,15 @@
 /** The band's song, played note by note in the browser, so there is no recording to license. Everybody hears the same bar, because it follows the clock. */
-const BEAT = 60 / 104 / 2, AHEAD = 0.25, CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], TUNE = [76, 0, 74, 72, 0, 72, 74, 0, 76, 0, 79, 76, 74, 0, 72, 0, 69, 0, 72, 74, 76, 0, 74, 72, 74, 0, 71, 0, 67, 0, 69, 71], pitch = (n: number) => 440 * 2 ** ((n - 69) / 12);
+const BEAT = 60 / 104 / 2, AHEAD = 0.6, CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], TUNE = [76, 0, 74, 72, 0, 72, 74, 0, 76, 0, 79, 76, 74, 0, 72, 0, 69, 0, 72, 74, 76, 0, 74, 72, 74, 0, 71, 0, 67, 0, 69, 71], pitch = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
 export class Music {
-  private readonly out: GainNode; private readonly tone: BiquadFilterNode; private readonly side: StereoPannerNode; private next = 0; private loud = 0;
+  private readonly out: GainNode; private readonly tone: BiquadFilterNode; private readonly side: StereoPannerNode; private next = 0; private loud = 0; private told = -1;
   constructor(private readonly context: AudioContext, to: AudioNode, private readonly noise: AudioBuffer) {
     this.out = context.createGain(); this.out.gain.value = 0; this.tone = context.createBiquadFilter(); this.tone.type = 'lowpass'; this.side = context.createStereoPanner(); this.out.connect(this.tone).connect(this.side).connect(to);
   }
   /** distance in metres, or null when nobody plays. Call every frame. */
   play(distance: number | null, pan: number, muffled: boolean) {
-    const c = this.context, t = c.currentTime; this.loud = distance === null ? 0 : Math.max(0, 1 - distance / 95) ** 2 * (muffled ? 0.35 : 1); this.out.gain.setTargetAtTime(this.loud * 0.5, t, 0.3); this.tone.frequency.setTargetAtTime(muffled ? 420 : 9000 - Math.min(75, distance ?? 75) * 95, t, 0.3); this.side.pan.setTargetAtTime(pan, t, 0.15);
+    const c = this.context, t = c.currentTime; this.loud = distance === null ? 0 : Math.max(0, 1 - distance / 95) ** 2 * (muffled ? 0.35 : 1);
+    if (t - this.told > 0.1) { this.told = t; this.out.gain.setTargetAtTime(this.loud * 0.5, t, 0.3); this.tone.frequency.setTargetAtTime(muffled ? 420 : 9000 - Math.min(75, distance ?? 75) * 95, t, 0.3); this.side.pan.setTargetAtTime(pan, t, 0.15); }
     if (this.loud < 0.002) { this.next = 0; return; }
     const wall = Date.now() / 1000 - t; if (!this.next) this.next = Math.ceil((t + wall) / BEAT);
     // After a pause of the page the missed notes are left out.

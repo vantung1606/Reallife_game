@@ -38,6 +38,11 @@ public static class Feats
         new("proposal", "city", "Người đề xướng", "Gửi một đề xuất cho thành phố", "proposals", 1, 60),
         new("event", "city", "Đi hội", "Tham gia một sự kiện của thành phố", "events", 1, 30),
         new("events_5", "city", "Có mặt mọi cuộc vui", "Tham gia năm sự kiện", "events", 5, 100, "Người mê hội", ["tai_tho-1", "canh_tien-1"]),
+        new("first_fish", "play", "Con cá đầu tiên", "Câu được một con cá", "fish", 1, 20),
+        new("fish_100", "play", "Cần thủ", "Câu được 100 con", "fish", 100, 120, "Cần thủ", ["non_la-1"]),
+        new("fish_kinds_10", "play", "Bạn của biển hồ", "Câu được 10 loài khác nhau", "fish_kinds", 10, 100, "Bạn của biển hồ", ["mu_rom-2"]),
+        new("fish_kinds_24", "play", "Trọn bộ sưu tập", "Câu được cả 24 loài", "fish_kinds", 24, 400, "Bậc thầy câu cá"),
+        new("fish_legend", "play", "Chuyện khó tin", "Câu được một con cá huyền thoại", "fish_legends", 1, 200, "Người gặp huyền thoại"),
         new("architect", "city", "Kiến trúc sư trưởng", "Đi hết lộ trình 10 chương", "chapters", 10, 400, "Kiến trúc sư trưởng"),
     ];
 
@@ -48,9 +53,10 @@ public static class Feats
 /// <summary>How far somebody has come in the city as a whole. Derived from what is stored elsewhere, so it can never disagree with it.</summary>
 public static class LifeLevel
 {
-    public const int Max = 60, XpPerMission = 15;
+    public const int Max = 60, XpPerMission = 15, FishingShare = 5;
+    // Fish come quicker than shifts, so only a part of what they teach counts for life as a whole.
     /// <summary>Experience with which a level begins: every level takes 40 more than the one before.</summary>
     public static int Start(int level) => 20 * level * (level - 1);
     public static int Level(int xp) { var level = 1; while (level < Max && xp >= Start(level + 1)) level++; return level; }
-    public static int Xp(IEnumerable<string> earned, int missions, decimal careerXp) { var codes = earned.ToHashSet(); return Feats.All.Where(f => codes.Contains(f.Code)).Sum(f => f.Xp) + missions * XpPerMission + (int)careerXp; }
+    public static int Xp(IEnumerable<string> earned, int missions, decimal careerXp, decimal fishingXp = 0) { var codes = earned.ToHashSet(); return Feats.All.Where(f => codes.Contains(f.Code)).Sum(f => f.Xp) + missions * XpPerMission + (int)careerXp + (int)(fishingXp / FishingShare); }
 }

@@ -87,12 +87,14 @@ public static class WorldSocket
                 case "take" when c.Commands.Count < 4 && m.TryGetProperty("code", out var good) && good.ValueKind == JsonValueKind.String && good.GetString()!.Length <= 40: c.Commands.Enqueue("take:" + good.GetString()); break;
                 case "v" when c.Commands.Count < 4 && m.TryGetProperty("a", out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is "lock" or "horn": c.Commands.Enqueue(v.GetString()!); break;
                 case "t" when c.Talks.Count < 4 && Number(m, "id") is { } who && m.TryGetProperty("topic", out var topic) && topic.ValueKind == JsonValueKind.String: c.Talks.Enqueue(((int)Math.Clamp(who, 0, int.MaxValue), topic.GetString()!)); break;
-                case "e" when m.TryGetProperty("name", out var e) && e.ValueKind == JsonValueKind.String: if (c.Activity is null) c.Emote = WorldServer.Emotes.Contains(e.GetString()!) ? e.GetString() : null; if (c.Emote == "wave") tutorial.Note(c, "wave"); break;
+                case "e" when m.TryGetProperty("name", out var e) && e.ValueKind == JsonValueKind.String: if (c.Activity is null && c.Actor.Line is null) c.Emote = WorldServer.Emotes.Contains(e.GetString()!) ? e.GetString() : null; if (c.Emote == "wave") tutorial.Note(c, "wave"); break;
+                case "fish" when c.Angler.Count < 8 && Text(m, "a") is "cast" or "strike" or "reel" or "stop": c.Angler.Enqueue(new(Text(m, "a")!, Math.Clamp(Number(m, "power") ?? 0, 0, 1), Number(m, "yaw") ?? 0, Text(m, "rod") ?? "", Text(m, "bait") ?? "", m.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True)); break;
                 case "ui" when m.TryGetProperty("name", out var screen) && screen.ValueKind == JsonValueKind.String && Tutorial.ScreenFacts.Contains("ui:" + screen.GetString()): tutorial.Note(c, "ui:" + screen.GetString()); break;
                 case "quest" when m.TryGetProperty("a", out var act) && act.ValueKind == JsonValueKind.String: tutorial.Choose(c, act.GetString()!, (int)Math.Clamp(Number(m, "id") ?? 0, 0, 99)); break;
                 case "c" when m.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String: await world.ChatAsync(c, t.GetString()!); break;
             }
         }
     }
+    private static string? Text(JsonElement m, string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: <= 40 } s ? s : null;
     private static double? Number(JsonElement m, string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && double.IsFinite(d) ? d : null;
 }

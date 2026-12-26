@@ -79,3 +79,15 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `GET /characters/{id}/favourites` | Mã các lô người chơi đã đánh dấu sao, tối đa 20 |
 | `PUT`, `DELETE /characters/{id}/favourites/{parcelId}` | Đánh dấu, bỏ dấu. Gọi lặp lại không sao. Quá 20 nơi thì bị từ chối |
 | `/ws?ticket=` | WebSocket, vé từ `POST /realtime/tickets`. Giao thức: Architecture.md |
+
+## Câu cá
+
+| | |
+|---|---|
+| `GET /characters/{id}/fishing` | Cấp câu, cần và mồi đang có, giá ở quầy, giỏ cá, sổ cá 24 loài |
+| `GET /characters/{id}/fishing/ranks?by=count,size,rare,book` | Mười người đứng đầu và thứ hạng của mình |
+| `POST .../fishing/gear` | Mua cần hoặc mồi. Phải đứng gần quầy ở bến câu; cần `Idempotency-Key` |
+| `POST .../fishing/sales` | Bán cá trong giỏ. Phải đứng gần quầy; có giới hạn mỗi ngày |
+| `POST .../fishing/releases` | Thả cá |
+| `POST .../fishing/boasts` | Khoe một con với người đứng gần |
+| WebSocket `fish` | Quăng, giật, giữ hoặc thả dây, thu cần. Server trả về từng giai đoạn: chờ, cá cắn, giằng, bắt được hoặc mất |
