@@ -1,7 +1,7 @@
 // The vehicle test area: every model up close, with the game's own materials, lamps and light.
 import { CircleGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { glassMaterial, lampState, paintMaterial, trimMaterial, withLamps } from '../world/cars/material';
-import { People } from '../people/library';
+import { People } from '../people/people';
 import { Drivers } from '../world/cars/drivers';
 import { loadVehicles } from '../world/cars/models';
 import { Sky } from '../world/sky';

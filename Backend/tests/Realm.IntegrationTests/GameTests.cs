@@ -39,8 +39,6 @@ public class GameTests(RealmFixture realm)
         var stats = (await p.Http.GetAsync($"/api/v1/characters/{first}").DataAsync()).GetProperty("stats").EnumerateArray().ToDictionary(s => s.GetProperty("key").GetString()!, s => s.GetProperty("value").GetDecimal());
         Assert.Equal(500_000, stats["cash"]);
         Assert.Equal(100, stats["health"]);
-        await p.Http.PutAsJsonAsync($"/api/v1/characters/{first}/outfits", new { name = "Đi chơi", items = new[] { "fit_m05_sky" }, equip = true }).DataAsync();
-        await p.Http.PutAsJsonAsync($"/api/v1/characters/{first}/outfits", new { name = "Gian lận", items = new[] { "fit_m02" }, equip = true }).FailsAsync(400, "invalid_request");
         await AssertBooksBalance();
     }
 
@@ -66,7 +64,7 @@ public class GameTests(RealmFixture realm)
         var victim = await RealmFixture.CreateCharacterAsync(a);
         await b.Http.GetAsync($"/api/v1/characters/{victim}").FailsAsync(404, "not_found");
         await b.Http.GetAsync($"/api/v1/characters/{victim}/wallet").FailsAsync(404, "not_found");
-        await b.Http.PutAsJsonAsync($"/api/v1/characters/{victim}/appearance", new { appearance = new { } }).FailsAsync(404, "not_found");
+        await b.Http.PutAsJsonAsync($"/api/v1/characters/{victim}/look", new { displayGender = "male", appearance = new { }, items = new[] { "nong_dan-1" } }).FailsAsync(404, "not_found");
         await Buy(b, victim, await CheapListingAsync(b), Key()).FailsAsync(404, "not_found");
         await b.Http.PostAsJsonAsync("/api/v1/realtime/tickets", new { characterId = victim }).FailsAsync(404, "not_found");
     }

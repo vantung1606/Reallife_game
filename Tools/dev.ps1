@@ -1,13 +1,14 @@
 # Runs REALM directly on Windows, without containers.
 #   Tools\dev.ps1 setup    first time: secrets, database cluster, roles, npm packages, build
 #   Tools\dev.ps1 start    database + API; the API also serves the built game at http://127.0.0.1:8090
+#   Tools\dev.ps1 start -Play   the same with an empty city in a database of its own, for Tools\tests; it is made anew each time
 #   Tools\dev.ps1 stop | status | database | migrate | build | test | backup
-param([Parameter(Position = 0)][ValidateSet('setup','database','start','stop','status','migrate','build','test','backup')][string]$Command = 'start', [switch]$LoadTest, [string]$Only, [int]$Residents, [double]$Hour = -1, [int]$BuildSeconds, [int]$DaySeconds, [int]$VoteSeconds, [int]$ShopSeconds, [int]$IncidentSeconds, [ValidateSet('','theft','quarrel','faint','fire')][string]$Incident, [ValidateSet('','clear','cloudy','wind','fog','rain','storm')][string]$Weather, [ValidateSet('','none','music','market','cleanup')][string]$Festival)
+param([Parameter(Position = 0)][ValidateSet('setup','database','start','stop','status','migrate','build','test','backup')][string]$Command = 'start', [switch]$LoadTest, [switch]$Play, [string]$Only, [int]$Residents, [double]$Hour = -1, [int]$BuildSeconds, [int]$DaySeconds, [int]$VoteSeconds, [int]$ShopSeconds, [int]$IncidentSeconds, [ValidateSet('','theft','quarrel','faint','fire')][string]$Incident, [ValidateSet('','clear','cloudy','wind','fog','rain','storm')][string]$Weather, [ValidateSet('','none','music','market','cleanup')][string]$Festival)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $runtime = Join-Path $root '.runtime'; $data = Join-Path $runtime 'pgdata'; $logs = Join-Path $runtime 'logs'; $pg = Join-Path $runtime 'pgsql\bin'
 $dotnet = Join-Path $runtime 'dotnet\dotnet.exe'; if (-not (Test-Path $dotnet)) { $dotnet = 'dotnet' }
-$pgPort = 5433; $apiPort = 8090; $pidFile = Join-Path $runtime 'api.pid'
+$pgPort = 5433; $apiPort = 8090; $pidFile = Join-Path $runtime 'api.pid'; $city = if ($Play) { 'realm_play' } else { 'realm' }
 if ($dotnet -ne 'dotnet') { $env:DOTNET_ROOT = Split-Path $dotnet }
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'
 New-Item -ItemType Directory -Force $logs | Out-Null
@@ -50,9 +51,13 @@ function Initialize-TestDatabases($s) {
     }
   } finally { $env:PGPASSWORD = $null }
 }
+function Reset-PlayDatabase($s) {
+  Start-Database; $env:PGPASSWORD = $s.POSTGRES_PASSWORD; $psql = Join-Path $pg 'psql.exe'
+  try { foreach ($sql in 'DROP DATABASE IF EXISTS realm_play WITH (FORCE)', 'CREATE DATABASE realm_play OWNER realm_owner', 'REVOKE CONNECT ON DATABASE realm_play FROM PUBLIC', 'GRANT CONNECT ON DATABASE realm_play TO realm_app') { Invoke-Checked $psql @('-q', '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1', '-p', $pgPort, '-U', 'postgres', '-c', $sql) } } finally { $env:PGPASSWORD = $null }
+}
 function Update-Database($s) {
   Start-Database
-  $env:REALM_OWNER_CONNECTION = Get-Connection 'realm_owner' $s.REALM_OWNER_PASSWORD 'realm' 4
+  $env:REALM_OWNER_CONNECTION = Get-Connection 'realm_owner' $s.REALM_OWNER_PASSWORD $city 4
   $env:REALM_MIGRATIONS_DIR = Join-Path $root 'Database\Migrations'; $env:REALM_SEEDS_DIR = Join-Path $root 'Database\Seeds'
   $env:REALM_ENVIRONMENT = 'Development'; $env:REALM_TEST_ACCOUNT_PASSWORD = $s.TEST_ACCOUNT_PASSWORD
   Invoke-Checked $dotnet @((Join-Path $root 'Backend\src\Realm.Migrator\bin\Release\net10.0\Realm.Migrator.dll'))
@@ -71,7 +76,7 @@ function Start-Api($s) {
   Stop-Api
   if (Test-Port $apiPort) { throw "Port $apiPort is used by another program." }
   $env:ASPNETCORE_ENVIRONMENT = 'Development'; $env:ASPNETCORE_URLS = "http://127.0.0.1:$apiPort"; $env:DOTNET_gcServer = '0'
-  Set-ApiEnvironment $s 'realm'; if ($LoadTest) { $env:Realm__AuthRequestsPerMinute = '1000'; $env:Realm__RequestsPerMinute = '10000' }   # sign-up limits raised for Tools\tests\crowd.mjs only
+  Set-ApiEnvironment $s $city; Set-Content (Join-Path $runtime 'city') $city; if ($LoadTest) { $env:Realm__AuthRequestsPerMinute = '1000'; $env:Realm__RequestsPerMinute = '10000' }   # sign-up limits raised for Tools\tests\crowd.mjs only
   if ($Residents) { $env:Realm__Residents = "$Residents" }   # start -Residents 1000: another size of the population
   if ($BuildSeconds) { $env:Realm__BuildSeconds = "$BuildSeconds" }   # start -BuildSeconds 20: houses grow quickly, for Tools\tests\build.mjs only
   if ($DaySeconds) { $env:Realm__CityDaySeconds = "$DaySeconds" }   # start -DaySeconds 5: the city grows quickly
@@ -98,7 +103,7 @@ switch ($Command) {
   'database' { Initialize-Database $s; Update-Database $s }
   'build'   { Stop-Api; Build-Backend; Build-Web }
   'migrate' { Update-Database $s }
-  'start'   { Update-Database $s; Start-Api $s; Write-Host "REALM: http://127.0.0.1:$apiPort" }
+  'start'   { Stop-Api; if ($Play) { Reset-PlayDatabase $s }; Update-Database $s; Start-Api $s; Write-Host "REALM: http://127.0.0.1:$apiPort" }
   'stop'    { Stop-Api; if (Test-Port $pgPort) { Invoke-Checked (Join-Path $pg 'pg_ctl.exe') @('stop', '-D', $data, '-m', 'fast') } }
   'status'  { "database: $(Test-Port $pgPort)"; "api: $(Test-Port $apiPort)" }
   'test'    {

@@ -1,54 +1,34 @@
-// The character showcase: the game's own characters, materials and light, seen from every side that matters for quality.
-import { BoxGeometry, CircleGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
-import { Character } from '../people/character';
-import { MOODS, type Mood } from '../people/face';
-import { People } from '../people/library';
-import { Sky } from '../world/sky';
+// The character showcase: people of the game in its own materials, from every side that matters. For looking at what Tools/art/chibi makes.
+// ?p=hair=a;top=b|hair=c … one person per column; v=three,face … the rows.
+// ?m=walk,sit&u=0,0.25&who=0&mood=happy … movements of somebody of the cast: a row for each, a column for each moment. who=* everybody, u by person.
+import { ACESFilmicToneMapping, CircleGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer } from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { assemble, type Piece } from '../people/assemble';
+import { faceUniforms, personMaterial } from '../people/material';
 import { CAST } from '../people/cast';
+import { Character } from '../people/character';
+import type { Mood } from '../people/face';
+import { part } from '../people/parts';
+import { People } from '../people/people';
+import { Rig } from '../people/rig';
 
-interface View { name: string; yaw: number; distance: number; fov: number; /** Share of body height the camera looks at. */ at: number; bone?: string }
-const VIEWS: Record<string, View> = {
-  full: { name: 'Toàn thân', yaw: 0.35, distance: 4.4, fov: 26, at: 0.52 }, front: { name: 'Mặt trước', yaw: 0, distance: 4.4, fov: 26, at: 0.52 }, side: { name: 'Mặt bên', yaw: 1.57, distance: 4.4, fov: 26, at: 0.52 }, back: { name: 'Mặt sau', yaw: 3.14, distance: 4.4, fov: 26, at: 0.52 },
-  face: { name: 'Cận mặt', yaw: 0.32, distance: 1.15, fov: 20, at: 0.925, bone: 'head' }, skin: { name: 'Cận da', yaw: 0.45, distance: 0.55, fov: 16, at: 0.92, bone: 'head' }, hair: { name: 'Cận tóc', yaw: 2.3, distance: 1.25, fov: 22, at: 0.93, bone: 'head' }, lips: { name: 'Cận miệng', yaw: 0.25, distance: 0.42, fov: 16, at: 0.9, bone: 'head' }, hand: { name: 'Bàn tay', yaw: 0.9, distance: 0.9, fov: 20, at: 0.45, bone: 'finger3-1.L' }, cloth: { name: 'Quần áo', yaw: 0.4, distance: 1.5, fov: 24, at: 0.74, bone: 'spine02' }
+document.body.classList.add('bare');
+const query = new URLSearchParams(location.search), canvas = document.querySelector('canvas')!, renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); renderer.shadowMap.enabled = true; renderer.toneMapping = query.get('tone') === 'aces' ? ACESFilmicToneMapping : NeutralToneMapping;
+const scene = new Scene(); scene.background = new Color('#cfe3e2'); scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.42;
+const key = new DirectionalLight('#fff1dc', 2.5), rim = new DirectionalLight('#bfe0ff', 1.5); key.position.set(1.6, 2.8, 2.6); rim.position.set(-2.2, 2.4, -2.4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.normalBias = 0.012; key.shadow.radius = 5; Object.assign(key.shadow.camera, { left: -2.4, right: 2.4, top: 2, bottom: -1, near: 0.5, far: 9 });
+const floor = new Mesh(new CircleGeometry(8, 64), new MeshStandardMaterial({ color: '#d8e6d8', roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(key, rim, new HemisphereLight('#f4fbff', '#cdbfa8', 0.75), floor);
+const views = (query.get('v') ?? 'three,front,side,back').split(','), VIEW: Record<string, [yaw: number, at: number, distance: number, height: number]> = { three: [0.5, 0.74, 4.3, 0.12], front: [0, 0.74, 4.3, 0.12], side: [1.5708, 0.74, 4.3, 0.12], back: [3.1416, 0.74, 4.3, 0.12], face: [0, 1.17, 1.65, 0], face3: [0.55, 1.17, 1.65, 0.05], face9: [1.35, 1.17, 1.65, 0.05], head: [0.5, 1.2, 1.9, 0.12], headfront: [0, 1.2, 1.9, 0.06], headside: [1.5708, 1.2, 1.9, 0.1], headback: [2.6, 1.2, 1.9, 0.2], torso: [0, 0.76, 1.5, 0.05], torso3: [0.6, 0.76, 1.5, 0.1], torsob: [3.1416, 0.76, 1.5, 0.1], legs: [0.5, 0.3, 1.7, 0.1], legsb: [2.7, 0.3, 1.7, 0.1] };
+const rig = await Rig.load(), body = await part('body', true), level = +(query.get('level') ?? 0), HAIR = ['#5a3826', '#2b2223', '#8a4b2b', '#c9905a', '#6b3a4a', '#3b3f58'];
+const moves = query.get('m')?.split(','), moments = (query.get('u') ?? '0,0.25,0.5,0.75').split(',').map(Number);
+const pack = moves ? await People.load() : null, posed = moves ? await Promise.all((query.get('who') === '*' ? CAST.map((_, i) => i) : moves.flatMap(() => moments.map(() => +(query.get('who') ?? 0)))).map(async (who, i) => { const c = new Character(pack!, 'high'); await c.setLook({ ...CAST[who], appearance: { ...CAST[who].appearance, ...JSON.parse(query.get('look') ?? '{}') } }); const every = query.get('who') === '*', name = moves[every ? i % moves.length : Math.floor(i / moments.length)]; if (query.get('mood')) c.mood = query.get('mood') as Mood; c.play(name, 0); const at = every ? moments[i % moments.length] : moments[i % moments.length]; for (let k = 0; k < 20; k++) c.update(c.duration(name) * at / 20); c.settleFace(); c.setLod(level); c.object.visible = false; scene.add(c.object); return c.object; })) : [];
+const people = moves ? posed : await Promise.all((query.get('p') ?? '').split('|').map(async (text, i) => {
+  const pieces: Piece[] = [{ part: body, paints: [{ color: query.get('skin') ?? '#fbdcc8' }] }]; for (const item of text.split(';').filter(Boolean)) { const [slot, code, ...colors] = item.split(/[=,]/), h = HAIR[i % HAIR.length]; pieces.push({ part: await part(code, true), paints: slot === 'hair' ? [{ color: colors[0] ? '#' + colors[0] : h, second: '#' + (colors[1] ?? new Color(colors[0] ? '#' + colors[0] : h).offsetHSL(0.01, 0.02, 0.09).getHexString()) }, { color: '#e0566b' }, { color: '#f5d76a' }] : (colors.length ? colors : ['e9e2d4']).map(c => ({ color: '#' + c.split('+')[0], second: c.includes('+') ? '#' + c.split('+')[1] : undefined, pattern: +(c.split('+')[2] ?? 0) })) }); }
+  const hat = pieces.find(p => p.part.hat)?.part.hat; if (hat) for (const p of pieces) if (p.part.name.startsWith('toc_')) p.fit = rig.underHat(hat);
+  const mesh = new Mesh(assemble(pieces, level, new Set(pieces.flatMap(p => p.part.hides)), null), personMaterial(faceUniforms())); mesh.castShadow = mesh.receiveShadow = true; mesh.visible = false; scene.add(mesh); return mesh;
+}));
+const table = !!moves && query.get('who') !== '*', across = query.has('down'), draw = () => {
+  const W = innerWidth, H = innerHeight, cols = across ? views.length : Math.max(people.length, 1), lines = across ? people.length : views.length, single = people.length === 1 && !across, w = W / (single ? views.length : cols), h = H / (single ? 1 : lines); renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.setScissorTest(true);
+  if (table) { const cw = W / moments.length, ch = H / moves!.length, [yaw, at, distance, up] = VIEW[views[0]]; people.forEach((mesh, n) => { people.forEach(o => { o.visible = o === mesh; }); const x = n % moments.length, y = Math.floor(n / moments.length), c = new PerspectiveCamera(24, cw / ch, 0.05, 40); c.position.set(Math.sin(yaw) * distance, at + up * distance, Math.cos(yaw) * distance); c.lookAt(0, at, 0); renderer.setViewport(x * cw, H - (y + 1) * ch, cw, ch); renderer.setScissor(x * cw, H - (y + 1) * ch, cw, ch); renderer.render(scene, c); }); return; }
+  people.forEach((mesh, n) => { people.forEach(o => { o.visible = o === mesh; }); views.forEach((name, i) => { const [yaw, at, distance, up] = VIEW[name], c = new PerspectiveCamera(22, w / h, 0.05, 40), target = new Vector3(0, at, 0), x = single || across ? i : n, y = single ? 0 : across ? n : i; c.position.set(Math.sin(yaw) * distance, at + up * distance, Math.cos(yaw) * distance); c.lookAt(target); renderer.setViewport(x * w, H - (y + 1) * h, w, h); renderer.setScissor(x * w, H - (y + 1) * h, w, h); renderer.render(scene, c); }); });
 };
-const MOTIONS: Record<string, string> = { idle: 'Đứng', walk: 'Đi bộ', stroll: 'Đi dạo', jog: 'Chạy', sprint: 'Chạy nhanh', sit: 'Ngồi', sleep: 'Ngủ', talk: 'Nói chuyện', listen: 'Lắng nghe', wave: 'Vẫy tay', phone: 'Gọi điện', texting: 'Nhắn tin', carry: 'Mang đồ', use: 'Tương tác', openDoor: 'Mở cửa', eat: 'Ăn uống', drive: 'Lái xe', write: 'Làm việc' };
-const MOOD_NAMES: Record<Mood, string> = { calm: 'Bình thường', happy: 'Vui', laugh: 'Cười', sad: 'Buồn', surprised: 'Bất ngờ', angry: 'Tức giận', tired: 'Mệt', shy: 'Ngượng', focused: 'Tập trung', asleep: 'Nhắm mắt' };
-const LIGHTS: Record<string, string> = { studio: 'Trong phòng chụp', noon: 'Nắng trưa', evening: 'Chiều muộn', cloudy: 'Trong bóng râm' };
-const query = new URLSearchParams(location.search), state = { p: '0', v: 'full', m: 'idle', e: 'calm', l: 'studio', /** For tests: one more thing to wear, and another hair style. */ w: '', h: '', /** Any parameter, as key:value pairs with commas, and a whole outfit. */ x: '', o: '' };
-
-const canvas = document.querySelector('canvas')!, panel = document.querySelector('#panel')!, stats = document.querySelector('#stats')!;
-const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }); renderer.shadowMap.enabled = true; renderer.toneMapping = NeutralToneMapping;
-const scene = new Scene(), sky = new Sky(scene, renderer, 2048), camera = new PerspectiveCamera(26, 1, 0.03, 200), studio = [new DirectionalLight('#fff0dc', 2.5), new DirectionalLight('#a9cdf0', 2.2), new DirectionalLight('#ffe2c4', 0.7)] as const, fill = new HemisphereLight('#eaf1f5', '#8d8a80', 0.55);
-studio[0].position.set(2.2, 3.4, 3); studio[1].position.set(-2.6, 2.8, -2.6); studio[2].position.set(-3, 1.6, 2.4); studio[0].castShadow = true; studio[0].shadow.mapSize.set(2048, 2048); studio[0].shadow.normalBias = 0.008; studio[0].shadow.bias = -0.0006; studio[0].shadow.radius = 2; Object.assign(studio[0].shadow.camera, { left: -1.3, right: 1.3, top: 1.9, bottom: -1.5, near: 1, far: 9 });
-sky.sun.shadow.normalBias = 0.012;
-const floor = new Mesh(new CircleGeometry(30, 64), new MeshStandardMaterial({ color: '#9da5a3', roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; const stool = new Mesh(new BoxGeometry(0.46, 0.44, 0.42), new MeshStandardMaterial({ color: '#6d5138', roughness: 0.6 })); stool.position.set(0, 0.22, -0.12); stool.castShadow = stool.receiveShadow = true;
-scene.add(floor, stool, ...studio, fill); const backdrop = new Color('#aeb8b8'), dome = scene.children.find(c => c.renderOrder === -10)!;
-
-const pack = await People.load(); let person: Character | null = null, turn = 0, tilt = 0, zoom = 1, shownFor = '';
-async function apply() {
-  const base = CAST[+state.p] ?? CAST[0], cast = { ...base, items: [...(state.o ? state.o.split(',') : base.items), ...(state.w ? [state.w] : [])], appearance: { ...base.appearance, ...(state.h && { 'hair.style': +state.h }), ...Object.fromEntries(state.x.split(',').filter(Boolean).map(e => [e.split(':')[0], +e.split(':')[1]])) } }, key = [state.p, state.w, state.h, state.x, state.o].join(); if (shownFor !== key) { shownFor = key; const next = new Character(pack, 'high'); await next.setLook(cast); person?.dispose(); person = next; scene.add(next.object); }
-  const c = person!; c.play(pack.loops.has(state.m) ? state.m : 'idle', 0); c.mood = state.e as Mood; c.settleFace(); stool.visible = ['sit', 'sitTalk', 'write', 'drive'].includes(state.m);
-  const inside = state.l === 'studio'; studio.forEach(l => { l.visible = inside; }); fill.visible = inside; dome.visible = !inside; scene.background = inside ? backdrop : null; sky.sun.visible = !inside; sky.setTime(state.l === 'evening' ? 17.1 * 60 : 11.2 * 60); if (state.l === 'cloudy') sky.sun.intensity = 0.15; for (const o of scene.children) if (o instanceof HemisphereLight && o !== fill) o.visible = !inside; if (inside) scene.environment = sky.studioLight; scene.environmentIntensity = inside ? 0.45 : 0.75;
-  if (!inside) sky.update(new Vector3(0, 0, 0), 2.2, 0, 1); history.replaceState(null, '', `?${new URLSearchParams(state)}`); draw();
-}
-const point = new Vector3();
-function draw() {
-  const v = VIEWS[state.v] ?? VIEWS.full, c = person!, wide = innerWidth > 700 && !document.body.classList.contains('bare'), bone = v.bone && c.object.getObjectByName(v.bone.replace(/[.-]/g, '_'));
-  c.object.updateWorldMatrix(true, true); if (bone) { bone.getWorldPosition(point); if (v.bone === 'head') point.y += v.distance < 0.5 ? -0.01 : v.distance < 0.7 ? 0.035 : 0.035, point.z += 0.05; } else point.set(0, state.m === 'sit' ? 0.62 : state.m === 'sleep' ? 0.2 : c.height * v.at, 0);
-  const yaw = v.yaw + turn, d = v.distance * zoom; camera.fov = v.fov; camera.position.set(point.x + Math.sin(yaw) * Math.cos(tilt) * d, point.y + Math.sin(tilt) * d, point.z + Math.cos(yaw) * Math.cos(tilt) * d); camera.lookAt(point); camera.aspect = innerWidth / innerHeight; if (wide) camera.setViewOffset(innerWidth, innerHeight, -132, 0, innerWidth, innerHeight); else camera.clearViewOffset(); camera.updateProjectionMatrix(); renderer.render(scene, camera);
-}
-const group = (title: string, key: keyof typeof state, options: [string, string][]) => { const f = document.createElement('fieldset'), l = document.createElement('legend'), row = document.createElement('div'); l.textContent = title; row.className = 'row'; for (const [value, name] of options) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.dataset.k = key; b.dataset.v = value; b.onclick = () => { state[key] = value; if (key === 'v') turn = tilt = 0, zoom = 1; mark(); void apply(); }; row.append(b); } f.append(l, row); panel.append(f); };
-const mark = () => panel.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(state[b.dataset.k as keyof typeof state] === b.dataset.v)));
-group('Nhân vật', 'p', CAST.map((c, i) => [String(i), c.name])); group('Góc nhìn', 'v', Object.entries(VIEWS).map(([k, v]) => [k, v.name])); group('Động tác', 'm', Object.entries(MOTIONS)); group('Biểu cảm', 'e', Object.keys(MOODS).map(k => [k, MOOD_NAMES[k as Mood]])); group('Ánh sáng', 'l', Object.entries(LIGHTS));
-
-const resize = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight, false); }; addEventListener('resize', resize); resize();
-canvas.onpointermove = e => { if (e.buttons) { turn -= e.movementX * 0.008; tilt = Math.max(-0.4, Math.min(1.2, tilt + e.movementY * 0.006)); } }; canvas.onwheel = e => { zoom = Math.max(0.4, Math.min(3, zoom * Math.exp(Math.sign(e.deltaY) * 0.12))); };
-let frozen = false, last = 0, frames = 0, since = 0;
-/** For tests: applies a query, advances to a fixed moment and holds still. */
-Object.assign(window, { show: async (query: string, seconds = 0.6) => { document.title = 'loading'; frozen = true; Object.assign(state, Object.fromEntries(new URLSearchParams(query))); document.body.classList.toggle('bare', query.includes('bare')); await apply(); mark(); for (let t = 0; t < seconds; t += 0.05) person!.update(0.05); person!.settleFace(); draw(); await new Promise(r => setTimeout(r, 700)); draw(); document.title = 'ready'; } });
-Object.assign(state, Object.fromEntries([...query].filter(([k]) => k in state))); if (query.has('bare')) document.body.classList.add('bare'); await apply(); mark();
-if (query.has('still')) await (window as unknown as { show: (q: string) => Promise<void> }).show(String(query));
-renderer.setAnimationLoop(now => {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; if (frozen) return; person?.update(dt); draw(); frames++;
-  if (now - since > 1000) { const i = renderer.info.render; stats.textContent = `${Math.round(frames * 1000 / (now - since))} khung hình/giây, ${i.triangles.toLocaleString('vi-VN')} tam giác, ${i.calls} lệnh vẽ`; frames = 0; since = now; }
-});
+draw(); (window as unknown as { done: boolean }).done = true; if (query.has('live')) renderer.setAnimationLoop(draw);

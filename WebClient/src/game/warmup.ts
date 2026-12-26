@@ -1,7 +1,7 @@
 import { Group, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
 import { CAST } from '../people/cast';
 import { Character, type CharacterLook } from '../people/character';
-import type { People } from '../people/library';
+import type { People } from '../people/people';
 
 /**
  * Prepares the graphics programs for people while the loading bar is still shown. Without this the picture stops for up to

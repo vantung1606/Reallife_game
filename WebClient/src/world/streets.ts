@@ -9,6 +9,7 @@ import { MAIN_WIDTH, randomFrom, rgb, type Lake, type Lot, type Rect, type Ward,
 export const KERB = 0.15;
 const PAINT = rgb(0xe8e6de), YELLOW = rgb(0xdcae3c);
 
+const CELL = 40, cellOf = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
 /** Where grass grows. Later areas lie on top of earlier ones. */
 export class Lawns {
   private readonly areas: { r: Rect; y: number; lake?: Lake }[] = [];
@@ -27,6 +28,7 @@ export class StreetPlan {
   readonly blocks: Rect[] = []; readonly lawns = new Lawns(); /** Where green and ripe rice stands. */ readonly rice = { green: new Lawns(), ripe: new Lawns() };
   readonly northSouth: { x: number; half: number }[];
   constructor(readonly map: WorldMap) {
+    for (const l of map.lots) for (let x = Math.floor(l.bounds.x0 / CELL); x <= Math.floor(l.bounds.x1 / CELL); x++) for (let z = Math.floor(l.bounds.z0 / CELL); z <= Math.floor(l.bounds.z1 / CELL); z++) { const k = `${x},${z}`; this.lotsAt.set(k, [...this.lotsAt.get(k) ?? [], l]); }
     this.northSouth = map.roads.filter(r => r.x0 === r.x1).map(r => ({ x: r.x0, half: r.width / 2 })).sort((a, b) => a.x - b.x);
     for (let c = 0; c + 1 < this.northSouth.length; c++) {
       const x0 = this.northSouth[c].x + this.northSouth[c].half, x1 = this.northSouth[c + 1].x - this.northSouth[c + 1].half, middle = (x0 + x1) / 2;
@@ -40,7 +42,14 @@ export class StreetPlan {
   /** Whether a place lies among houses with gardens and fields rather than pavements. */
   rural(x: number, z: number) { return this.map.wards.some(w => (w.look === 'village' || w.look === 'fields') && x > w.bounds.x0 - 11 && x < w.bounds.x1 + 11 && z > w.bounds.z0 - 20 && z < w.bounds.z1 + 20); }
   /** Height of the ground a foot stands on. */
-  height(x: number, z: number) { return this.blocks.some(b => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) ? KERB : 0; }
+  height(x: number, z: number) {
+    const inside = (r: Rect) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1; if (!this.blocks.some(inside)) return 0;
+    const lot = this.lotsAt.get(cellOf(x, z))?.find(l => inside(l.bounds)); if (lot) return KERB + (lot.kind === 'farm' ? 0 : lot.grounds ? 0.09 : lot.kind === 'park' ? 0.075 : 0.05);
+    return KERB + (this.greens.some(inside) ? 0.025 : 0);
+  }
+  /** Grass between the pavements, a little higher than they are. */ private readonly greens: Rect[] = [];
+  /** Lots by squares of the city, because people ask for the ground under them in every picture. */
+  private readonly lotsAt = new Map<string, Lot[]>();
 
   /** One builder per column of the city, so distant ground can be skipped. */
   build(): Builder[] {
@@ -83,7 +92,7 @@ export class StreetPlan {
       }
       slab(b, inner, KERB, walk, tone);
       const quay = wet.s ? 7 : 0, top = wet.n ? 0 : r.z0 <= north ? 4 : country ? 4.4 : paved(half(r.z0)), low = wet.s ? quay : r.z1 >= south ? 4 : country ? 4.4 : paved(half(r.z1)), green = { x0: r.x0 + (wet.w ? 0 : wide), x1: r.x1 - (wet.e ? 0 : wide), z0: r.z0 + top, z1: r.z1 - low };
-      flat(b, green, KERB + 0.025, SURFACE.grass, rgb(0xeef5e2)); this.lawns.grow(green, KERB + 0.025);
+      flat(b, green, KERB + 0.025, SURFACE.grass, rgb(0xeef5e2)); this.lawns.grow(green, KERB + 0.025); this.greens.push(green);
     }
     for (const { quad, north: city } of strips) b.face(quad.map(p => [p[0], KERB, p[1]] as const), city ? SURFACE.sidewalk : SURFACE.grass, city ? rgb(0xf5efe4) : rgb(0xe6f0d8));
   }

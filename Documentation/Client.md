@@ -10,15 +10,16 @@ Three.js 0.188, TypeScript, Vite, Preact cho giao diện. Mã nguồn: `WebClien
 
 ## Nhân vật (`src/people`)
 
-Người trong game lấy từ Microsoft Rocketbox Avatar Library (MIT): người thật được quét và chụp ảnh. `Tools/art/build-people.mjs` đọc tệp FBX, đưa về tư thế đứng của game và ghi 42 người, mỗi người gồm đầu và thân, ba mức chi tiết, 14 biểu cảm.
+Mọi người trong game là chibi 3D cao khoảng 2,8 đầu. Thân người dựng từ mẫu "Chibi Base Body" (CC-BY-4.0, ghi nguồn ở `/credits.html`), nắn lại tỷ lệ, bàn tay, bàn chân và gắn bộ xương riêng. Tóc, quần áo, giày, mũ, phụ kiện do dự án tự dựng.
 
-- Đầu của người này ghép được với thân của người khác cùng giới (`join.ts` khép cổ). Vì vậy 39 khuôn mặt và 42 bộ đồ cho ra nhiều người khác nhau.
-- `look.ts`: người chơi chọn mặt (`face.person`), bộ đồ (`fit_*`), chiều cao, cân nặng, màu da. Nhân vật tạo trước đây được suy ra một khuôn mặt và bộ đồ cố định từ thông số cũ.
-- `Tools/art/people/catalog.mjs` khai báo ai có mặt nào, bộ đồ nào, áo nào đổi được màu; `wardrobe-sql.mjs` in ra dòng SQL cho `clothing_items`. `tests/people.test.ts` kiểm tra hai bên khớp nhau.
-- Dáng đứng, đi, chạy, ngồi, nói chuyện, gọi điện, vẫy tay, nhảy là chuyển động ghi từ người thật (Rocketbox, MIT). `Tools/art/people/mocap.mjs` chuyển sang bộ xương của game, `moves.mjs` chọn bản ghi cho từng động tác. Nữ có bản riêng (đuôi `F`). Mỗi động tác đi và chạy ghi sẵn tốc độ thật, nên bước chân khớp với quãng đường.
-- Mỗi người chỉ được tải khi có mặt trong cảnh. Trang `people.html` (chỉ khi phát triển) vẽ từng người để xem.
-- 46 động tác của Mesh2Motion (CC0) nằm trong `people/motion.bin`.
-- Tên tác giả và giấy phép: `/credits.html`, có liên kết trong phần Cài đặt.
+- `Tools/art/chibi/build.mjs [tên…]` dựng mọi hình khối và ghi vào `WebClient/public/assets/chibi`: `body.mjs` là thân và xương, `styles.mjs` là các kiểu tóc, `cuts.mjs` và `clothes.mjs` là mẫu cắt quần áo, `things.mjs` là phụ kiện, `props.mjs` là đồ trong vườn của phòng tạo nhân vật. Mỗi món có ba mức chi tiết; mức gần nhất nằm trong tệp `.near.bin` và chỉ tải khi cần.
+- `Tools/art/chibi/pictures.mjs [tên…]` chụp ảnh nhỏ của từng món bằng chính mô hình trong game (trang `pictures.html`, cần Vite đang chạy ở cổng 5199).
+- `wardrobe.ts` là danh sách tóc và quần áo, `look.ts` là các thông số ngoại hình cùng giới hạn. `Tools/art/chibi/seed.mjs` sinh ra `Database/Seeds/0018_chibi_people.sql` từ hai tệp này; `tests/people.test.ts` báo lỗi khi hai bên lệch nhau.
+- `face.ts` và `face-shader.ts` vẽ mắt, mày, mi, miệng, má hồng thẳng trên mặt bằng shader nên đổi biểu cảm và chớp mắt không cần thêm hình khối.
+- `motions.ts` chứa các động tác tự viết (đứng, đi, chạy, nhảy, vẫy tay, ăn mừng, múa, ngủ, ngồi, làm việc…), `pose.ts` áp vào xương. Tốc độ bước khớp với quãng đường đi được.
+- `dress.ts` ghép người với đồ mặc: phần da bị che kín thì không vẽ, tóc nép lại dưới mũ.
+- `studio/` là phòng tạo nhân vật (vườn, ánh sáng, máy quay), `ui/creator/` là giao diện, dùng cho cả lúc tạo nhân vật và lúc mở tủ quần áo trong nhà.
+- Trang `showcase.html` (chỉ khi phát triển) vẽ một người bất kỳ để soi.
 
 ## Thành phố (`src/world`)
 

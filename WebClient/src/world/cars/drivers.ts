@@ -1,15 +1,15 @@
 import { Group, Matrix4, Vector3 } from 'three';
 import { Character } from '../../people/character';
-import type { People } from '../../people/library';
+import type { People } from '../../people/people';
 import { CAST } from '../../people/cast';
 import type { V3 } from './shell';
 
 export interface Cab { id: number; matrix: Matrix4; seat: V3; lean: number }
 /** A player or friend on a seat of a car. */
 export interface Rider { matrix: Matrix4; seat: V3; lean: number }
-const PLACE = new Matrix4();
+const PLACE = new Matrix4(), AT = new Vector3();
 /** Puts a body whose animation is already chosen on the seat: hips on the cushion, leaning back with it. */
-export function sitInCar(body: Character, r: Rider) { const o = body.object, hip = o.children[0].position; PLACE.makeTranslation(...r.seat).multiply(TILT.makeRotationX(-r.lean)).multiply(HIP.makeTranslation(-hip.x, -hip.y, -hip.z)).premultiply(r.matrix).decompose(o.position, o.quaternion, o.scale); }
+export function sitInCar(body: Character, r: Rider) { const o = body.object, hip = body.hips(AT); PLACE.makeTranslation(...r.seat).multiply(TILT.makeRotationX(-r.lean)).multiply(HIP.makeTranslation(-hip.x, -hip.y, -hip.z)).premultiply(r.matrix).decompose(o.position, o.quaternion, o.scale); }
 const MOST = 4, TILT = new Matrix4(), HIP = new Matrix4();
 interface Driver { body: Character; hip: Vector3; cab: number }
 
@@ -19,8 +19,8 @@ export class Drivers {
   constructor(pack: People) { void this.seat(pack); }
   private async seat(pack: People) {
     for (let i = 0; i < MOST; i++) {
-      const body = new Character(pack, 'low'), look = CAST[(i * 2 + 1) % CAST.length]; await body.setLook(look); body.play('drive', 0); body.update(0.4); body.setLod(1); body.object.updateMatrixWorld(true);
-      const hip = new Vector3(); body.object.children[0].getWorldPosition(hip); body.object.matrixAutoUpdate = false; body.object.visible = false; body.object.traverse(o => { o.castShadow = false; }); this.object.add(body.object); this.people.push({ body, hip, cab: -1 });
+      const body = new Character(pack, 'low'), look = CAST[(i * 2 + 1) % CAST.length]; await body.setLook(look); body.play('drive', 0); body.update(0.4); body.setLod(1);
+      const hip = body.hips(new Vector3()); body.object.matrixAutoUpdate = false; body.object.visible = false; body.object.traverse(o => { o.castShadow = false; }); this.object.add(body.object); this.people.push({ body, hip, cab: -1 });
       await new Promise(r => setTimeout(r, 120));   // spread the work of shaping people over several frames
     }
   }

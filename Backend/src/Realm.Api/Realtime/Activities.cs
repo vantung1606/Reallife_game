@@ -88,7 +88,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
             if (s.Action == "rest")
             {
                 if (!c.OwnsRoom) { c.Send(new { t = "notice", text = "Bạn chỉ ngủ được trong nhà của mình." }); return; }
-                Begin(c, s, RestSeconds, "sit", () => Run(c, async () => { var energy = await jobs.RestAsync(c.CharacterId); return () => { SetEnergy(c, energy); Feel(c, c.Needs.Plus(mood: 6)); tutorial.Note(c, "rest"); }; })); return;
+                Begin(c, s, RestSeconds, "lie", () => Run(c, async () => { var energy = await jobs.RestAsync(c.CharacterId); return () => { SetEnergy(c, energy); Feel(c, c.Needs.Plus(mood: 6)); tutorial.Note(c, "rest"); }; })); return;
             }
         }
         if (room.AtDoor(a.X, a.Z)) { Leave(c); return; }

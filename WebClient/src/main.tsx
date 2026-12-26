@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { reopen, takeBack } from './game/recover';
-import '@fontsource/be-vietnam-pro/latin-400.css'; import '@fontsource/be-vietnam-pro/vietnamese-400.css'; import '@fontsource/be-vietnam-pro/latin-600.css'; import '@fontsource/be-vietnam-pro/vietnamese-600.css'; import '@fontsource-variable/phudu';
+import '@fontsource/be-vietnam-pro/latin-400.css'; import '@fontsource/be-vietnam-pro/vietnamese-400.css'; import '@fontsource/be-vietnam-pro/latin-600.css'; import '@fontsource/be-vietnam-pro/vietnamese-600.css'; import '@fontsource-variable/baloo-2';
 import './ui/style.css';
 import './ui/mobile/mobile.css';
 import { followKeyboard } from './ui/mobile/layout';
@@ -9,13 +9,12 @@ import { fullScreen } from './ui/mobile/screen';
 import { ScreenHelp } from './ui/mobile/screen-help';
 import { Game } from './game/game';
 import { Api, type CharacterDetail, type CharacterSummary } from './net/api';
-import { FREE } from './people/look';
-import { Creator } from './ui/creator';
+import { STARTERS } from './people/wardrobe';
+import { Creator } from './ui/creator/creator';
 import { Hud } from './ui/hud';
 import { Choose, SignIn, Welcome } from './ui/start';
 
 const api = new Api(), game = new Game(document.getElementById('view') as HTMLCanvasElement, document.getElementById('labels')!), loading = game.load();
-const starters = (all: { code: string; group: string }[]) => all.filter(c => FREE.has(c.group)).map(c => c.code);
 type Screen = 'wait' | 'sign' | 'welcome' | 'choose' | 'create' | 'play';
 
 function App() {
@@ -36,8 +35,8 @@ function App() {
     {screen === 'sign' && <SignIn api={api} onDone={() => list()} />}
     {screen === 'choose' && <Choose list={people} max={3} busy={busy || !ready} onPick={c => play(c.id)} onNew={() => setScreen('create')} onLogout={() => api.logout().catch(() => {}).then(() => setScreen('sign'))} />}
     {screen === 'welcome' && <Welcome ready={ready} onStart={() => setScreen('create')} />}
-    {screen === 'create' && (ready ? <Creator game={game} api={api} starters={starters(game.pack.clothes)} onDone={id => play(id, true)} onCancel={people.length ? () => { game.showTitle(); setScreen('choose'); } : undefined} /> : <main class="sign"><h1>REALM</h1><p class="city">Đang dựng thành phố…</p></main>)}
-    {screen === 'play' && me && <Hud game={game} api={api} me={me} arrived={arrived} items={items} onItems={setItems} onLeave={async () => { playing.current = ''; await game.leave(); await list(); }} />}
+    {screen === 'create' && (ready ? <Creator game={game} api={api} purpose={{ kind: 'new', owned: STARTERS, onDone: id => void play(id, true), onCancel: people.length ? () => setScreen('choose') : undefined }} /> : <main class="sign"><h1>REALM</h1><p class="city">Đang dựng thành phố…</p></main>)}
+    {screen === 'play' && me && <Hud game={game} api={api} me={me} arrived={arrived} items={items} onLook={(c, i) => { setMe(c); setItems(i); }} onLeave={async () => { playing.current = ''; await game.leave(); await list(); }} />}
   </>;
 }
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('stats')) Object.assign(window, { realm: game });

@@ -33,6 +33,6 @@ public class TalkTests
     public void Trouble_has_a_number_to_call_and_something_to_say()
     {
         Assert.Equal(["113", "114", "115"], Trouble.Services.Select(Trouble.Number)); Assert.All(Trouble.All, t => { Assert.Contains(t.Service, Trouble.Services); Assert.True(t.Cries.Length >= 2); Assert.NotEmpty(t.Solved); Assert.InRange(t.Severity, 1, 5); });
-        Assert.All(Trouble.Services, s => Assert.Contains(Trouble.All, t => t.Service == s)); Assert.Equal("fit_m24", Uniforms.For("police", false, 1)); Assert.Null(Uniforms.For("office", true, 1));
+        Assert.All(Trouble.Services, s => Assert.Contains(Trouble.All, t => t.Service == s)); Assert.Equal("canh_sat-1", Uniforms.For("police", false, 1)![0]); Assert.Null(Uniforms.For("office", true, 1));
     }
 }

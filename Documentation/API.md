@@ -14,8 +14,9 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | GET ○ | `/character-creator/parameters` | giới hạn cho giao diện Character Creator |
 | GET, POST | `/characters` | tối đa 3 nhân vật mỗi tài khoản |
 | GET | `/characters/{id}` | ngoại hình và 15 chỉ số |
-| PUT | `/characters/{id}/appearance` | |
-| GET, PUT | `/characters/{id}/wardrobe`, `/characters/{id}/outfits` | |
+| PUT | `/characters/{id}/look` | đổi ngoại hình và đồ đang mặc trong một lần; chỉ mặc được đồ mình có |
+| GET | `/characters/{id}/wardrobe` | |
+| GET, PUT, DELETE | `/character-creator/looks`, `/character-creator/looks/{place}` | sáu chỗ lưu kiểu nhân vật của tài khoản |
 | GET | `/characters/{id}/wallet?before=` | số dư và 50 bút toán gần nhất |
 | GET | `/characters/{id}/work` | danh sách nghề, bậc cần có, bậc nghề, số ca đã làm hôm nay |
 | GET | `/characters/{id}/contacts` | bạn bè, lời mời, người đang chặn, tin cuối và số tin chưa đọc |

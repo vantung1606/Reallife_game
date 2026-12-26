@@ -1,9 +1,9 @@
 ﻿asset,source,license,format,triangles,texture,shader,size_mb,lod,status
-"42 người: khuôn mặt, thân, quần áo",Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox),MIT (giấy phép ở WebClient/public/credits.html),people/*.bin + webp,xem people.json,1024px mỗi phần,personMaterial (MeshStandardMaterial),30,3,final; đã ghép đầu và thân, đổi màu áo
-"Đứng, đi, chạy, ngồi, nói chuyện, gọi điện, vẫy tay, nhảy, vỗ tay",Microsoft Rocketbox Avatar Library (ghi chuyển động người thật),MIT,people/motion.bin,-,-,-,trong 30,-,final; chuyển sang bộ xương của game
-20 động tác,Mesh2Motion (github.com/Mesh2Motion/mesh2motion-app),CC0,people/motion.bin,-,-,-,trong 30,-,final
+Thân người chibi,"Chibi Base Body - monymensss (sketchfab.com/3d-models/chibi-base-body-96d80b8fd2f542999b11e94ef4ddd9fb)",CC-BY-4.0 (ghi nguồn ở WebClient/public/credits.html),chibi/body.bin,11000 / 3400 / 900,tính trong shader,people/material.ts,trong 29,3,final; đã nắn lại tỷ lệ và gắn xương
+"Tóc, quần áo, giày, mũ, phụ kiện, đồ trong vườn",Tự dựng: Tools/art/chibi,của dự án,chibi/*.bin + webp,xem Tools/art/chibi,tính trong shader,people/material.ts,29,3,final
+Động tác của người,Tự viết: WebClient/src/people/motions.ts,của dự án,mã TypeScript,-,-,-,0,-,final
 14 bề mặt PBR,"ambientCG: Asphalt025C, PavingStones070, PavingStones128, Grass004, Bricks076C, Plaster001, Concrete034, RoofingTiles013A, Tiles074, WoodSiding008, Bark012, Ground037, Marble006, PaintedPlaster017",CC0,webp,-,"512px, màu + pháp tuyến + độ nhám",cityMaterial,1.8,mipmap,final
 "Công trình, đường, đèn, ghế, trạm xe buýt, cây",Tự viết: WebClient/src/world,của dự án,mã TypeScript,tối đa 130000 mỗi nhà khi ở gần,dùng 14 bề mặt trên; lá cây và biển hiệu tự vẽ,cityMaterial,0,2,final
 "Xe: sedan, hatchback, SUV, xe tải, xe buýt",Tự dựng: WebClient/src/world/cars,của dự án,bin,21000-32000,-,riêng,2.4,2,final
 Bầu trời,Tự viết: WebClient/src/world/sky.ts,của dự án,shader,1216,-,riêng,0,-,final
-"Phông Be Vietnam Pro, Phudu",Fontsource,OFL 1.1,woff2,-,-,-,0.2,-,final
+"Phông Be Vietnam Pro, Baloo 2",Fontsource,OFL 1.1,woff2,-,-,-,0.2,-,final

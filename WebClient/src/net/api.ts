@@ -1,8 +1,10 @@
 export class ApiError extends Error { constructor(readonly status: number, readonly code: string, message: string) { super(message); } }
 interface Tokens { accessToken: string; refreshToken: string }
+import type { CharacterLook, Gender } from '../people/look';
 export interface CharacterSummary { id: string; name: string; age: number; displayGender: 'female' | 'male' | 'unspecified' }
 export interface CharacterDetail { character: CharacterSummary; appearance: Record<string, number>; stats: { key: string; value: number }[] }
 export interface Parameter { key: string; category: string; min: number; max: number; default: number; step: number }
+export interface SavedLook { place: number; gender: Gender; appearance: Record<string, number>; items: string[] }
 export interface Outfit { id: string; name: string; isEquipped: boolean; items: string[] }
 export interface Parcel { parcelId: string; parcelCode: string; placeName: string | null; kind: string; address: string; position: { x: number; z: number }; areaM2: number; zoningCode: string; referencePrice: number; owner: { type: string; name: string | null; mine: boolean }; listing: { id?: string; listingId?: string; price: number } | null }
 /** What taxis cost, in cents, and where they wait. */
@@ -95,11 +97,8 @@ export class Api {
 
   async characters() { return (await this.call<CharacterSummary[]>('GET', '/characters')).data; }
   async character(id: string) { return (await this.call<CharacterDetail>('GET', `/characters/${id}`)).data; }
-  async createCharacter(c: { name: string; age: number; displayGender: string; appearance: Record<string, number> }) { return (await this.call<CharacterDetail>('POST', '/characters', c)).data; }
-  async parameters() { return (await this.call<Parameter[]>('GET', '/character-creator/parameters')).data; }
-  async saveAppearance(id: string, appearance: Record<string, number>) { await this.call('PUT', `/characters/${id}/appearance`, { appearance }); }
+  async createCharacter(c: { name: string; age: number; displayGender: Gender; appearance: Record<string, number>; items: string[] }) { return (await this.call<CharacterDetail>('POST', '/characters', c)).data; }
   async wardrobe(id: string) { return (await this.call<{ items: string[]; outfits: Outfit[] }>('GET', `/characters/${id}/wardrobe`)).data; }
-  async wear(id: string, name: string, items: string[]) { await this.call('PUT', `/characters/${id}/outfits`, { name, items, equip: true }); }
   async favourites(id: string) { return (await this.call<string[]>('GET', `/characters/${id}/favourites`)).data; }
   async favour(id: string, parcel: string, on: boolean) { await this.call(on ? 'PUT' : 'DELETE', `/characters/${id}/favourites/${parcel}`); }
   async wallet(id: string) { return (await this.call<Wallet>('GET', `/characters/${id}/wallet`)).data; }
@@ -147,6 +146,11 @@ export class Api {
   async claimWeekly(id: string, code: string) { return (await this.call<{ gems: number }>('POST', `/characters/${id}/gems/weekly/${code}`, {})).data.gems; }
   async exchangeGems(id: string, gems: number, key: string) { await this.call('POST', `/characters/${id}/gems/exchange`, { gems }, { 'Idempotency-Key': key }); }
   async orderGems(id: string, pack: string) { return (await this.call<GemOrder>('POST', `/characters/${id}/gems/orders`, { pack })).data; }
+  async changeLook(id: string, look: CharacterLook) { return (await this.call<CharacterDetail>('PUT', `/characters/${id}/look`, { displayGender: look.gender, appearance: look.appearance, items: look.items })).data; }
+  /** Looks that the account keeps in six places. */
+  async looks() { return (await this.call<SavedLook[]>('GET', '/character-creator/looks')).data; }
+  async saveLook(place: number, gender: Gender, appearance: Record<string, number>, items: string[]) { await this.call('PUT', `/character-creator/looks/${place}`, { gender, appearance, items }); }
+  async dropLook(place: number) { await this.call('DELETE', `/character-creator/looks/${place}`); }
   async outfitShop(id: string) { return (await this.call<OutfitForSale[]>('GET', `/characters/${id}/outfits/shop`)).data; }
   async buyOutfit(id: string, code: string, withGems: boolean, expected: number, key: string) { await this.call('POST', `/characters/${id}/outfits/shop`, { code, withGems, expected }, { 'Idempotency-Key': key }); }
   async wearTitle(id: string, code: string | null) { await this.call('POST', `/characters/${id}/title`, { code }); }

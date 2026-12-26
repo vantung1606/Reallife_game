@@ -9,7 +9,7 @@
     "art": "node ../Tools/art/build-world.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/phudu": "^5.3.1",
+    "@fontsource-variable/baloo-2": "^6.0.0",
     "@fontsource/be-vietnam-pro": "^5.3.1",
     "preact": "^11.3.0",
     "qrcode-generator": "^2.0.4",

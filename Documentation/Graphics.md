@@ -2,37 +2,22 @@
 
 Kiểm tra ngày 26/12/2026 trên máy phát triển (Intel UHD, i5-1035G1), Chrome, mức Vừa.
 
-## Vì sao người trông như nhựa (trước khi sửa)
+## Hướng hình ảnh
 
-| Nguyên nhân | Đã sửa |
-|---|---|
-| Da chỉ có một ảnh màu, độ bóng đều khắp người | Da nổi lấy từ ảnh da, lỗ chân lông, độ bóng khác nhau ở trán, mũi, môi, thân |
-| Ánh sáng tắt đột ngột ở vùng tối của da | Ánh sáng tán trong da: viền tối ấm, tai và ngón tay mỏng sáng lên khi ngược nắng |
-| Không có chỗ tối tự nhiên ở hốc mắt, mũi, tai | Độ khuất tính sẵn từ hình cơ thể |
-| Tóc như mũ: mép cắt cứng, từng dải sáng khác nhau | Chân tóc nhạt dần, mép mềm, ánh sáng chạy dọc sợi, cả mái tóc nhận sáng như một khối |
-| Mắt tối đều, mặt không cử động | Mống mắt sáu tông màu, mí che bóng; 14 chuyển động cơ mặt, 10 tâm trạng, chớp mắt, đảo mắt, mấp máy khi nói |
-| Vai, tay áo, tóc gãy góc | Chia lưới và uốn theo pháp tuyến cho nhân vật ở gần |
-| Đứng khuỵu gối như nhân vật đối kháng | Duỗi gối trong bước chuyển động tác, bàn chân giữ nguyên chỗ |
-| Cư dân na ná nhau | Mỗi cư dân có 24 thông số mặt và dáng riêng |
+Từ 26/12/2026 game đổi từ tả thực sang chibi 3D kiểu truyện tranh: người, trang phục, giao diện, rồi tới cảnh vật và các trò tiêu khiển. Làm từng hạng mục, soi trong game rồi mới sang hạng mục sau.
 
-## Đại tu hướng tả thực (đang làm)
-
-Đích đến: thành phố Việt Nam hiện đại, lấy cảm hứng từ Đà Nẵng. Làm từng hạng mục, soi trong game, rồi mới sang hạng mục sau. Tài nguyên cũ chỉ bỏ khi thứ thay thế đã chạy được.
-
-| Thứ tự | Hạng mục | Hiện trạng trước khi sửa | Cách làm | Tình trạng |
-|---|---|---|---|---|
-| 1 | Người | Cao hơn 8 đầu như búp bê, một kiểu mặt, tóc như mũ, đồ dính thân | Tỷ lệ 7,7 đầu, 12 kiểu mặt, vóc người theo cân nặng thật, tóc từng lọn, tủ đồ xứ nóng | xong |
-| 2 | Ánh sáng, vật liệu | Người đi đêm tối đen, màu ngày hơi xám | Đèn phố chiếu lên người, chỉnh trời, mưa ướt | kế tiếp |
-| 3 | Phố và nhà | Nhà ngoại ô kiểu Mỹ, hàng rào gỗ trắng | Nhà ống, mái tôn, cổng sắt, dây điện, biển hiệu | chờ |
-| 4 | Cầu Rồng, Ngã Ba Huế | Chưa có | Dựng mới | chờ |
-| 5 | Xe | Ô tô cơ bản, chưa có xe máy | Thêm xe máy, nâng chi tiết | chờ |
-| 6 | Tối ưu | | Đo lại trên máy bàn và điện thoại | chờ |
+| Thứ tự | Hạng mục | Tình trạng |
+|---|---|---|
+| 1 | Nhân vật, trang phục, phòng tạo nhân vật | xong |
+| 2 | Cảnh vật: cây, nhà, đường, xe, đồ đạc | đang làm |
+| 3 | Câu cá và bộ sưu tập cá | chờ |
+| 4 | Bàn chơi bài | chờ |
+| 5 | Các trò tiêu khiển khác | chờ |
 
 ## Hệ thống nhân vật
 
-- Ảnh chụp da, mặt, tóc và quần áo của Rocketbox (MIT) thay cho người dựng bằng MakeHuman trước đây. Xem `Documentation/Client.md`.
-- `people/material.ts`: da, mắt, tóc, vải. Người ở gần dùng đủ ba ảnh (màu, độ bóng, độ nổi), người ở xa chỉ dùng màu.
-- `people/face.ts`: biểu cảm và chớp mắt, chỉ ở mức chi tiết cao nhất.
+- `people/material.ts`: da, vải, len, da thuộc, kim loại dùng chung một chương trình vẽ, mỗi chất có độ bóng, viền sáng và hoa văn riêng. Độ khuất ở nếp gấp được tính sẵn khi dựng hình.
+- `people/face.ts`: biểu cảm, chớp mắt, đảo mắt, mấp máy khi nói.
 - Mức chi tiết của người chỉnh riêng được trong Cài đặt, không phụ thuộc cây cối, nhà cửa hay bóng đổ.
 
 ## Chi phí đo được
@@ -45,7 +30,7 @@ Kiểm tra ngày 26/12/2026 trên máy phát triển (Intel UHD, i5-1035G1), Chr
 | Bỏ nhân vật của mình | 27 | 46 | 478.000 |
 | Bỏ bóng đổ | 20 | 43 | 402.000 |
 
-Nhân vật chi tiết tốn khoảng 1,5 đến 4 ms. Bóng đổ là phần đắt nhất đo được. Đo trước đợt đại tu. Gói nhân vật nay gồm 4,8 MB hình khối chung và 15,2 MB đồ mặc, tóc tải theo nhu cầu.
+Bóng đổ là phần đắt nhất đo được. Bảng này đo trước khi đổi sang chibi.
 
 ## Xe
 

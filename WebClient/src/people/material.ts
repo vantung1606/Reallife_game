@@ -1,54 +1,82 @@
-import { Color, CustomBlending, DoubleSide, FrontSide, MeshStandardMaterial, OneFactor, type Texture, Vector2, type WebGLProgramParametersWithUniforms, ZeroFactor } from 'three';
+import { Color, DoubleSide, MeshStandardMaterial, Vector4 } from 'three';
 import { lampLit } from '../world/night';
+import { FACE_PARS } from './face-shader';
 
-/** Tone of somebody's skin and colour of their shirt; a tint of null leaves the shirt as it is. */
-export interface Dress { skin: Color; tint: Color | null; /** How bright the shirt in the picture is on average. */ shirt: number }
-/** Soft edges of hair decide how much of a point is covered, but the picture itself stays opaque: the page must not shine through. */
-const SOLID = { blending: CustomBlending, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } as const;
-const SIGNATURE = '(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight)';
+/** Everything the face can change, one set for each person. */
+export const faceUniforms = () => ({
+  uEye: { value: new Vector4(0.049, 0.054, 0.086, 0.07) }, uEyeForm: { value: new Vector4(0.5, 0.6, 0.12, 1.124) }, uGaze: { value: new Vector4(0, 0, 1, 1) }, uIrisSize: { value: new Vector4(0.79, 0.98, 0.44, 1) }, uLash: { value: new Vector4(0.1, 0.8, 2, 0.6) },
+  uIris: { value: new Color('#3b2016') }, uIrisLight: { value: new Color('#a8683c') }, uLashColor: { value: new Color('#2a1a18') }, uBrowColor: { value: new Color('#4a3024') }, uBrow: { value: new Vector4(0.022, -0.06, 0.0042, 0.03) }, uBrowForm: { value: new Vector4(0.006, 0, 0, 0.5) },
+  uMouth: { value: new Vector4(0.021, 0.0075, 0, 1.024) }, uMouthForm: { value: new Vector4(0, 0, 1, 1) }, uCheek: { value: new Vector4(0.5, 0, 0, 0) }, uBlush: { value: new Color('#ff9a8c') }, uLips: { value: new Color('#a24a42') }, /** Vest and shorts that everybody wears under the clothes. */ uUnder: { value: new Color('#f3efe8') }
+});
+/** Everything that hangs on the head shrinks into the neck. */
+const HOLLOW = `#ifdef USE_SKINNING\n  if (uHollow > 0.5 && dot(vec4(greaterThan(skinIndex, vec4(3.5))) * vec4(lessThan(skinIndex, vec4(6.5))), skinWeight) > 0.5) transformed = vec3(0.0, 0.93, -0.03);\n#endif`;
+export type Face = ReturnType<typeof faceUniforms>;
 
-/**
- * One material for skin, hair and clothes: the last channel of the picture tells them apart (0.5 skin, 0.75 shirt, 1 the rest,
- * less than 0.3 nothing). Light goes a little way into skin and comes out warmer, eyes are wet, cloth has a soft rim.
- */
-export function personMaterial(map: Texture, relief: Texture | null, dress: Dress, head: boolean, loose = false): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ map, normalMap: relief, normalScale: new Vector2(0.9, 0.9), roughness: 1, side: head ? DoubleSide : FrontSide, ...(head && { alphaTest: 0.32, alphaToCoverage: true, ...SOLID }) }), uniforms = { skinTone: { value: dress.skin }, shirtTint: { value: dress.tint ?? new Color(1, 1, 1) }, shirtMix: { value: dress.tint ? 1 : 0 }, shirtMean: { value: Math.max(0.03, dress.shirt) }, /** From here on the picture holds loose strands of hair. */ strands: { value: loose ? 0.6667 : 2 } };
-  m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
-    Object.assign(s.uniforms, uniforms);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shine; varying float vShine;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvShine = shine;');
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 skinTone, shirtTint; uniform float shirtMix, shirtMean, strands; varying float vShine; float skinPart = 0.0, shirtPart = 0.0, gloss = 0.32;')
-      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
-        void RE_Direct_Person${SIGNATURE} {
-          vec3 l = directLight.direction; float n = dot(geometryNormal, l);
-          // Soft 3-step Chibi cel-shading ramp with warm peach shadow wrap.
-          float raw = smoothstep(-0.18, 0.72, n);
-          float cel = mix(0.28, 1.0, smoothstep(0.18, 0.26, raw) * 0.55 + smoothstep(0.62, 0.72, raw) * 0.45);
-          vec3 softTone = mix(vec3(0.95, 0.80, 0.84), vec3(1.04, 1.01, 0.98), cel);
-          vec3 glow = mix(vec3(cel), cel * softTone, skinPart);
-          reflectedLight.directDiffuse += glow * directLight.color * BRDF_Lambert(material.diffuseContribution);
-          reflectedLight.directSpecular += smoothstep(0.68, 0.92, raw) * directLight.color * BRDF_GGX(l, geometryViewDir, geometryNormal, material) * ${head ? 'mix(mix(0.35, 0.42, skinPart), 1.35, vShine)' : 'mix(0.22, 0.35, skinPart)'};
-        }
-        #undef RE_Direct
-        #define RE_Direct RE_Direct_Person`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        float kind = diffuseColor.a; skinPart = 1.0 - smoothstep(0.52, 0.64, kind); shirtPart = smoothstep(0.62, 0.70, kind) * (1.0 - smoothstep(0.82, 0.92, kind)); ${head ? 'skinPart *= step(0.4, kind);' : ''}
-        diffuseColor.rgb *= mix(vec3(1.0), skinTone, skinPart); float shade = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / shirtMean;
-        // Chibi pastel lift & cheerful candy-bright shirt colours.
-        diffuseColor.rgb = mix(diffuseColor.rgb, min(vec3(0.98), (shirtTint * 1.16 + vec3(0.06)) * clamp(shade, 0.35, 1.55)), shirtPart * shirtMix);
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(1.0, 0.91, 0.87), diffuseColor.rgb * 1.18, 0.82), skinPart * 0.42);
-        ${head ? `
-        // Sparkly bright Chibi eyes + subtle rosy cheek blush glow.
-        float seen = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)), white = smoothstep(0.22, 0.44, seen);
-        float glint = smoothstep(0.75, 0.92, dot(normalize(vNormal), normalize(vec3(0.25, 0.45, 0.85))));
-        vec3 chibiEye = mix(vec3(0.24, 0.15, 0.22) + vec3(0.95) * glint * 0.65, vec3(0.98, 0.97, 0.99), white);
-        diffuseColor.rgb = mix(diffuseColor.rgb, chibiEye, vShine);
-        float cheekMask = smoothstep(0.32, 0.52, vMapUv.y) * (1.0 - smoothstep(0.55, 0.72, vMapUv.y)) * skinPart;
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 0.88, 0.90) + vec3(0.11, 0.03, 0.05), cheekMask * 0.32);` : 'diffuseColor.a = 1.0;'}`)
-      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>${head ? '\nif (vMapUv.x > strands) { normal *= faceDirection; nonPerturbedNormal = normal; gloss = 0.07; }' : ''}`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(mix(${head ? '0.62' : '0.78'}, 0.58, skinPart), 0.06, vShine);`)
-      .replace('#include <aomap_fragment>', `float fres = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 2.4); float rim = (1.0 - vShine) * smoothstep(0.25, 0.85, fres); reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * (1.0 + 0.65 * rim) + vec3(0.22, 0.20, 0.24) * rim * 0.35; reflectedLight.indirectSpecular *= mix(${head ? 'mix(gloss * 0.65, 0.45, skinPart)' : '0.45'}, 0.85, vShine);`);
-    lampLit(s);
+const VERTEX_PARS = /* glsl */`
+attribute vec4 paint; attribute vec4 paint2; attribute vec2 stuff; attribute vec2 place; attribute vec3 rest;
+varying vec4 vPaint; varying vec4 vPaint2; varying vec2 vPlace; varying vec3 vRest; varying vec3 vRestNormal; varying vec3 vAxisX; varying vec3 vAxisY; varying vec3 vAxisZ; flat varying float vStuff; varying float vLight; varying float vTrunk;
+vec3 toLinear(vec3 c) { return mix(pow(c * 0.9478672986 + vec3(0.0521327014), vec3(2.4)), c * 0.0773993808, vec3(lessThanEqual(c, vec3(0.04045)))); }`;
+const VERTEX = /* glsl */`
+vPaint = vec4(toLinear(paint.rgb), paint.a); vPaint2 = vec4(toLinear(paint2.rgb), paint2.a * 255.0); vPlace = place; vRest = rest; vRestNormal = normal; vStuff = stuff.x; vLight = stuff.y;
+#ifdef USE_SKINNING
+  vTrunk = dot(vec4(lessThan(skinIndex, vec4(2.5))) + vec4(equal(skinIndex, vec4(12.0))) + vec4(equal(skinIndex, vec4(21.0))), skinWeight); mat3 turned = mat3(skinMatrix); vAxisX = normalMatrix * (turned * vec3(1.0, 0.0, 0.0)); vAxisY = normalMatrix * (turned * vec3(0.0, 1.0, 0.0)); vAxisZ = normalMatrix * (turned * vec3(0.0, 0.0, 1.0));
+#else
+  vTrunk = 1.0; vAxisX = normalMatrix * vec3(1.0, 0.0, 0.0); vAxisY = normalMatrix * vec3(0.0, 1.0, 0.0); vAxisZ = normalMatrix * vec3(0.0, 0.0, 1.0);
+#endif`;
+const FRAGMENT_PARS = /* glsl */`
+uniform vec3 uUnder; varying vec4 vPaint; varying vec4 vPaint2; varying vec2 vPlace; varying vec3 vRest; varying vec3 vRestNormal; varying vec3 vAxisX; varying vec3 vAxisY; varying vec3 vAxisZ; flat varying float vStuff; varying float vLight; varying float vTrunk;
+${FACE_PARS}
+bool is(float kind) { return abs(vStuff - kind) < 0.5; }
+float bandOf(float x, float w) { float f = fwidth(x) * 1.2; return smoothstep(0.5 - w * 0.5 - f, 0.5 - w * 0.5 + f, fract(x)) - smoothstep(0.5 + w * 0.5 - f, 0.5 + w * 0.5 + f, fract(x)); }
+/** The place on cloth in metres, laid around the body from the side it faces. */
+vec2 onCloth() { vec3 n = abs(vRestNormal); return n.x > n.z ? vec2(vRest.z * sign(vRestNormal.x), vRest.y) : vec2(-vRest.x * sign(vRestNormal.z), vRest.y); }
+/** Two colors of a cloth, by the number of the pattern. */
+vec3 patterned(vec3 a, vec3 b, float p) {
+  if (p < 0.5) return a; vec2 c = vPlace; float round = abs(c.y - vRest.y) < 0.002 ? clamp(length(vRest.xz - vec2(0.0, 0.02)) / 0.13, 0.7, 1.9) : 1.0;
+  // Where a sleeve is sewn on, the cloth turns so fast that a drawing on it would be torn.
+  vec2 way = vec2(length(dFdx(vRest)), length(dFdy(vRest))); float run = max(length(dFdx(c)) / max(1e-6, way.x), length(dFdy(c)) / max(1e-6, way.y)); if (p > 2.5 && p != 4.0) b = mix(b, a, smoothstep(1.7, 2.3, run)); if (p < 1.5) return mix(a, b, bandOf(c.y * 28.0, 0.42)); if (p < 2.5) { float u = bandOf(c.x * 17.0, 0.44), v = bandOf(c.y * 17.0, 0.44), t = max(bandOf(c.x * 17.0 + 0.5, 0.07), bandOf(c.y * 17.0 + 0.5, 0.07)); return mix(mix(a, b, 0.42 * (u + v)), mix(vec3(1.0), a, 0.25), 0.5 * t); }
+  if (p < 3.5) { vec2 g = c * 26.0, i = floor(g); g = fract(vec2(g.x + 0.5 * mod(i.y, 2.0), g.y)) - 0.5; g.x *= round; return mix(a, b, aa(length(g) - 0.17)); } if (p < 4.5) return mix(a, b, bandOf(c.x * 34.0, 0.3)); if (p < 5.5) { vec2 g = c * 15.0, i = floor(g); g = fract(vec2(g.x + 0.5 * mod(i.y, 2.0), g.y)) - 0.5; g.x *= round; float t = atan(g.y, g.x), l = length(g); vec3 o = mix(a, b, aa(l - 0.15 - 0.075 * cos(t * 5.0))); return mix(o, mix(a, vec3(1.0, 0.72, 0.18), 1.0 - smoothstep(1.7, 2.3, run)), aa(l - 0.07)); }
+  if (p < 6.5) { vec2 g = floor(c * 22.0); return mix(a, b, mod(g.x + g.y, 2.0)); } if (p < 7.5) { float t = abs(fract(c.x * 13.0) - 0.5) * 0.5; return mix(a, b, bandOf(c.y * 13.0 + t * 1.3, 0.34)); } return mix(a, b, smoothstep(-0.02, 0.02, c.y));
+}
+/** Height of the surface of a material in its own units; only its slope is used. */
+float relief(float kind) {
+  vec2 c = onCloth(); if (kind < 3.5) return 0.05 * sin(c.x * 2600.0) * sin(c.y * 2600.0); if (kind < 4.5) { vec2 g = vec2(c.x * 105.0, c.y * 78.0); float v = abs(fract(g.x) - 0.5); return 1.5 * (0.5 - abs(fract(g.y + v * 0.9) - 0.5)) * smoothstep(0.5, 0.25, v); } if (kind < 5.5) return 0.28 * sin((c.x + c.y) * 1500.0); if (kind < 6.5) return 0.07 * sin(c.x * 1300.0 + 2.0 * sin(c.y * 900.0)) * sin(c.y * 1250.0 + 1.5 * sin(c.x * 700.0));
+  if (abs(kind - 9.0) < 0.5) { vec2 g = vPlace * vec2(1.0, 1.0); return 1.3 * abs(sin(g.x * 95.0 + 1.5708 * step(0.5, fract(g.y * 30.0)))) * abs(sin(g.y * 94.2478)); } if (abs(kind - 11.0) < 0.5) return 0.45 * (sin(c.x * 500.0 + sin(c.y * 640.0) * 2.0) * sin(c.y * 560.0)); return 0.0;
+}`;
+const COLOR = /* glsl */`
+vec3 seenFrom = normalize(vViewPosition); vec3 toEye = vec3(dot(seenFrom, normalize(vAxisX)), dot(seenFrom, normalize(vAxisY)), dot(seenFrom, normalize(vAxisZ))); vec2 eyeBend = vec2(0.0); float eyeGloss = 0.0, strand = 0.0; vec3 cloth = vPaint.rgb;
+float nearness = smoothstep(4.5, 1.2, length(vViewPosition));
+if (is(0.0) && vRest.y < 0.96 && vRest.y > 0.44) { float ux = abs(vRest.x), uy = vRest.y, suit = min(aa(0.5 - vTrunk), aa(0.462 - uy)); if (uy > 0.76) suit = min(suit, aa(ux - 0.1)); suit = min(suit, max(aa(uy - 0.868 - 0.5 * max(0.0, -vRest.z - 0.02)), min(aa(abs(ux - 0.066) - 0.017), aa(uy - 0.945)))); suit = min(suit, 1.0 - aa(abs(uy - 0.60) - 0.0012) * 0.35); cloth = mix(cloth, uUnder, suit); }
+if (is(1.0) || is(0.0)) { if (vRest.y > 0.98 && vRestNormal.z > 0.05 && vRest.z > 0.04) { vec4 seenFace = faceAt(vRest.xy, toEye, cloth, eyeBend, eyeGloss); cloth = seenFace.rgb; } }
+else if (is(2.0)) { float thin = fwidth(vPlace.x); strand = sin(vPlace.x * 9.0 + 0.7) * 0.45 * smoothstep(0.35, 0.08, thin) + sin(vPlace.x * 23.0 + 1.3) * 0.35 * smoothstep(0.14, 0.03, thin) + sin(vPlace.x * 51.0 + 4.0) * 0.2 * smoothstep(0.06, 0.013, thin); cloth = mix(vPaint.rgb, vPaint2.rgb, smoothstep(0.35, 1.0, vPlace.y)); cloth *= 1.0 + 0.16 * strand; cloth *= 0.80 + 0.20 * smoothstep(0.0, 0.32, vPlace.y); }
+else cloth = patterned(vPaint.rgb, vPaint2.rgb, vPaint2.a);
+if (is(5.0)) cloth *= 0.93 + 0.12 * sin((onCloth().x + onCloth().y) * 1500.0) * smoothstep(0.0013, 0.0005, fwidth(onCloth().x) + fwidth(onCloth().y)) + 0.09 * sin(vRest.y * 60.0 + sin(vRest.x * 50.0));
+if (is(9.0)) cloth *= 0.90 + 0.16 * abs(sin(vPlace.y * 94.2478)) * nearness;
+diffuseColor.rgb = cloth;`;
+const ROUGH = /* glsl */`
+float roughnessFactor = roughness; if (is(0.0) || is(1.0)) roughnessFactor = mix(0.62, 0.06, eyeGloss); else if (is(2.0)) roughnessFactor = 0.46; else if (is(3.0)) roughnessFactor = 0.88; else if (is(4.0) || is(11.0)) roughnessFactor = 0.96; else if (is(5.0)) roughnessFactor = 0.84; else if (is(6.0)) roughnessFactor = 0.42; else if (is(7.0)) roughnessFactor = 0.5; else if (is(8.0)) roughnessFactor = 0.28; else if (is(10.0)) roughnessFactor = 0.08; else if (is(12.0)) roughnessFactor = 0.38; else roughnessFactor = 0.72;`;
+const NORMAL = /* glsl */`
+if (eyeGloss > 0.0) normal = normalize(mix(normal, normalize(normalize(vAxisZ) + normalize(vAxisX) * eyeBend.x + normalize(vAxisY) * (eyeBend.y + 0.12)), 0.85 * min(1.0, eyeGloss)));
+#ifdef GL_OES_standard_derivatives
+#endif
+if (vStuff > 2.5 && nearness > 0.0) {
+  float high = relief(vStuff); vec2 slope = vec2(dFdx(high), dFdy(high)); vec2 step_ = fwidth(onCloth()); float period = is(3.0) ? 0.0024 : is(4.0) ? 0.0095 : is(5.0) ? 0.003 : is(9.0) ? 0.012 : is(6.0) ? 0.0048 : 0.011, far_ = nearness * smoothstep(period * 0.42, period * 0.16, max(step_.x, step_.y));
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); normal = normalize(abs(det) * normal - far_ * 0.0011 * sign(det) * (slope.x * r1 + slope.y * r2));
+}`;
+/** Light that wanders through skin, the ring of light on hair, and a soft edge against the background. */
+const GLOW = /* glsl */`
+{ vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse; float bright = dot(lit, vec3(0.3, 0.5, 0.2)) / max(0.04, dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))), edge = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.6);
+  if (is(0.0) || is(1.0)) { totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.42, 0.30) * bright * (0.10 + 0.42 * edge) * (1.0 - eyeGloss); totalEmissiveRadiance += diffuseColor.rgb * eyeGloss * bright * 0.34; }
+  else if (is(2.0)) { float up = atan(normal.y, max(0.02, normal.z)); float ringA = exp(-pow((up - 0.62 + 0.07 * strand) / 0.13, 2.0)), ringB = exp(-pow((up - 0.24 + 0.10 * strand) / 0.24, 2.0)); totalEmissiveRadiance += (diffuseColor.rgb * 1.6 + 0.045) * bright * (0.62 * ringA + 0.18 * ringB) * smoothstep(0.35, 0.95, vLight) * smoothstep(-0.1, 0.5, normal.z); totalEmissiveRadiance += diffuseColor.rgb * bright * edge * 0.45; }
+  else totalEmissiveRadiance += diffuseColor.rgb * bright * edge * (is(4.0) || is(11.0) || is(12.0) ? 0.55 : 0.28); }`;
+
+/** The one material of a whole person: what is skin, hair or cloth stands in the corners. hollow: 1 hides the head and what grows on it, for a camera inside. */
+export function personMaterial(face: Face, hollow: { value: number } = { value: 0 }): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ roughness: 0.7, metalness: 0, side: DoubleSide }); m.customProgramCacheKey = () => 'chibi-person';
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, face, { uHollow: hollow }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uHollow;\n${VERTEX_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${HOLLOW}`).replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>\n${VERTEX}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`).replace('#include <color_fragment>', COLOR).replace('#include <roughnessmap_fragment>', ROUGH).replace('#include <normal_fragment_maps>', NORMAL).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = is(8.0) ? 0.85 : 0.0;')
+      .replace('#include <aomap_fragment>', `float ambientOcclusion = vStuff < 1.5 ? mix(1.0, vLight, 0.55) : vLight; reflectedLight.indirectDiffuse *= ambientOcclusion; reflectedLight.indirectSpecular *= ambientOcclusion * ambientOcclusion; reflectedLight.directDiffuse *= mix(1.0, ambientOcclusion, 0.45);\n${GLOW}`); lampLit(s);
   };
-  m.customProgramCacheKey = () => `person-${head}`; return m;
+  return m;
 }

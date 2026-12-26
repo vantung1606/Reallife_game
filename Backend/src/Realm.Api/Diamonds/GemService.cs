@@ -82,12 +82,11 @@ public sealed class GemService(NpgsqlDataSource source, TopUps topUps, TimeProvi
 
     private static async Task<Outfit[]> ForSaleAsync(NpgsqlConnection db, Guid id)
     {
-        var gender = await db.ExecuteScalarAsync<string>("SELECT display_gender FROM characters WHERE id = @id", new { id }) ?? "";
-        return [.. (await db.QueryAsync<Outfit>("""
+        return [.. await db.QueryAsync<Outfit>("""
             SELECT i.code, i.name, i.reference_price AS price FROM clothing_items i
-            WHERE i.code LIKE 'fit\_%' AND i.asset_status = 'final' AND NOT i.is_starter AND NOT EXISTS (SELECT 1 FROM character_clothing c WHERE c.character_id = @id AND c.item_code = i.code)
+            WHERE i.for_sale AND i.asset_status = 'final' AND NOT EXISTS (SELECT 1 FROM character_clothing c WHERE c.character_id = @id AND c.item_code = i.code)
             ORDER BY i.reference_price, i.code
-            """, new { id })).Where(o => Feats.Fits(o.Code, gender))];
+            """, new { id })];
     }
 
     /// <summary>What the character has done since a moment, the beginning of the week or of the day.</summary>

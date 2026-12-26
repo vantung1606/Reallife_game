@@ -7,7 +7,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Hệ thống | Server | Client web |
 |---|---|---|
 | Tài khoản, phiên, khôi phục mật khẩu | có | có; chưa có đổi mật khẩu trong game |
-| Tạo nhân vật: 42 người mẫu quét từ người thật (Microsoft Rocketbox), 39 gương mặt, 29 bộ trang phục ban đầu, chỉnh chiều cao, vóc dáng, màu da và màu tóc | có | có; người chơi tạo nhân vật trước bản này giữ tên, tiền và nhà, được gán gương mặt gần nhất. Sửa ngoại hình sau khi tạo chưa có giao diện |
+| Tạo nhân vật chibi 3D: 29 kiểu tóc, 85 món đồ với 259 màu, 10 kiểu mắt, 8 dáng mặt, thanh chỉnh khuôn mặt và vóc dáng, ngẫu nhiên, hoàn tác, làm lại, sáu chỗ lưu kiểu | có; server kiểm tra giới hạn và đồ sở hữu. Nhân vật cũ giữ tên, tiền, nhà, giới tính, chiều cao, màu da, màu tóc; đồ đã mua đổi sang món tương đương trở lên | có; mở lại phòng này ở tủ quần áo trong nhà để đổi ngoại hình |
 | Thành phố: 1.214 lô đất; khu Bắc Nova dành cho người mới có 691 lô nhỏ, trong đó 460 lô trống để cấp | có | có; vào được một phòng ở tầng trệt của mỗi công trình. Tầng trên chỉ có ở nhà của người chơi |
 | Sông Nova, Suối Trong, 7 cây cầu (có Cầu Rồng) | có; nước chặn người và xe, chỉ qua được trên cầu | có; bờ kè phía thành phố, bờ đất phía nam, mặt nước gợn theo gió. Chưa có thuyền, chưa bơi hay câu cá được |
 | Khu Nam Sông: làng 57 nhà, chợ, quán nước, trường; 50 thửa ruộng; khu đô thị mới còn đất trống; khu công nghiệp có nhà máy, cảng và bãi container | có; cư dân ở và làm việc tại đây, trạm taxi ở cả bốn phường | có; lúa xanh, lúa chín, ruộng nước. Ruộng chỉ để ngắm, chưa trồng hay gặt được. Nhà trong làng dùng chung kiểu với khu người mới |

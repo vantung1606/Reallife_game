@@ -7,9 +7,9 @@ using Realm.Domain;
 
 namespace Realm.Api.Characters;
 
-public sealed record CreateCharacterRequest(string? Name, int Age, string? DisplayGender, Dictionary<string, decimal>? Appearance);
-public sealed record AppearanceRequest(Dictionary<string, decimal>? Appearance);
-public sealed record OutfitRequest(string? Name, string[]? Items, bool Equip);
+/// <param name="Items">What the newcomer has on. They own every free piece from the first moment.</param>
+public sealed record CreateCharacterRequest(string? Name, int Age, string? DisplayGender, Dictionary<string, decimal>? Appearance, string[]? Items = null);
+public sealed record LookRequest(string? DisplayGender, Dictionary<string, decimal>? Appearance, string[]? Items);
 public sealed record CharacterSummary { public Guid Id { get; init; } public string Name { get; init; } = ""; public int Age { get; init; } public string DisplayGender { get; init; } = ""; public DateTime CreatedAt { get; init; } }
 public sealed record StatValue { public string Key { get; init; } = ""; public string Category { get; init; } = ""; public string Name { get; init; } = ""; public string Unit { get; init; } = ""; public decimal Value { get; init; } public decimal Min { get; init; } public decimal? Max { get; init; } }
 
@@ -30,7 +30,7 @@ public sealed class CharacterService(NpgsqlDataSource source, HomeService homes)
         var name = request.Name?.Trim() ?? "";
         if (name.Length is < 2 or > 40 || !name.All(c => char.IsLetter(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark || c is ' ' or '\'' or '-')) throw AppException.Invalid("Name must be 2-40 letters.");
         if (request.Age is < 18 or > 100) throw AppException.Invalid("Age must be between 18 and 100.");
-        if (request.DisplayGender is not ("female" or "male" or "unspecified")) throw AppException.Invalid("Display gender must be female, male or unspecified.");
+        EnsureGender(request.DisplayGender);
         // The connection is returned to the pool before GetAsync asks for one; holding both could exhaust it.
         var id = await InsertAsync(userId, request, name, ip);
         return await GetAsync(userId, id);
@@ -54,10 +54,11 @@ public sealed class CharacterService(NpgsqlDataSource source, HomeService homes)
         await db.ExecuteAsync("""
             INSERT INTO character_appearances(character_id, parameters) VALUES (@id, @appearance::jsonb);
             INSERT INTO character_stats(character_id, stat_key, value) SELECT @id, key, default_value FROM stat_definitions WHERE storage = 'stored';
-            INSERT INTO character_clothing(character_id, item_code) SELECT @id, code FROM clothing_items WHERE is_starter AND asset_status = 'final';
+            INSERT INTO character_clothing(character_id, item_code) SELECT @id, code FROM clothing_items WHERE is_starter;
             WITH a AS (INSERT INTO ledger_accounts(kind, character_id) VALUES ('wallet', @id) RETURNING id)
             INSERT INTO wallets(character_id, ledger_account_id) SELECT @id, id FROM a;
             """, new { id, appearance });
+        if (request.Items is { Length: > 0 } items) await WearAsync(db, id, items);
         await GrantStartingMoneyAsync(db, userId, id);
         await HomeService.OpenBankAccountAsync(db, id);
         var home = await homes.GrantAsync(db, userId, id);
@@ -79,7 +80,10 @@ public sealed class CharacterService(NpgsqlDataSource source, HomeService homes)
         ORDER BY a.id
         """, new { userId, characterId });
 
-    private static async Task<string> ResolveAppearanceAsync(NpgsqlConnection db, Dictionary<string, decimal>? requested)
+    internal static void EnsureGender(string? gender) { if (gender is not ("female" or "male" or "unspecified")) throw AppException.Invalid("Display gender must be female, male or unspecified."); }
+
+    /// <summary>Checks an appearance and fills in what is missing. The answer is what the database keeps.</summary>
+    internal static async Task<string> ResolveAppearanceAsync(NpgsqlConnection db, Dictionary<string, decimal>? requested)
     {
         var limits = (await db.QueryAsync<LimitRow>("SELECT key, min_value AS min, max_value AS max, default_value AS default FROM appearance_parameters"))
             .Select(l => new AppearanceLimit(l.Key, l.Min, l.Max, l.Default)).ToArray();
@@ -112,19 +116,28 @@ public sealed class CharacterService(NpgsqlDataSource source, HomeService homes)
         return new { character = summary, appearance = JsonSerializer.Deserialize<Dictionary<string, decimal>>(appearance!), stats };
     }
 
-    public async Task UpdateAppearanceAsync(Guid userId, Guid id, AppearanceRequest request)
+    /// <summary>A new look out of the dressing room: body, face, hair and clothes change together or not at all.</summary>
+    public async Task<object> ChangeLookAsync(Guid userId, Guid id, LookRequest request)
     {
-        await using var db = await source.OpenConnectionAsync();
-        await EnsureOwnedAsync(db, userId, id);
-        var json = await ResolveAppearanceAsync(db, request.Appearance);
-        await db.ExecuteAsync("UPDATE character_appearances SET parameters = @json::jsonb WHERE character_id = @id", new { id, json });
+        EnsureGender(request.DisplayGender);
+        await using (var db = await source.OpenConnectionAsync())
+        {
+            await EnsureOwnedAsync(db, userId, id);
+            await using var tx = await db.BeginTransactionAsync();
+            await db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @id FOR UPDATE", new { id });
+            var parameters = await ResolveAppearanceAsync(db, request.Appearance);
+            await db.ExecuteAsync("UPDATE characters SET display_gender = @DisplayGender WHERE id = @id AND display_gender <> @DisplayGender; UPDATE character_appearances SET parameters = @parameters::jsonb WHERE character_id = @id", new { id, request.DisplayGender, parameters });
+            await WearAsync(db, id, request.Items ?? []);
+            await tx.CommitAsync();
+        }
+        return await GetAsync(userId, id);
     }
 
     public async Task<object> GetWardrobeAsync(Guid userId, Guid id)
     {
         await using var db = await source.OpenConnectionAsync();
         await EnsureOwnedAsync(db, userId, id);
-        var items = await db.QueryAsync<string>("SELECT item_code FROM character_clothing WHERE character_id = @id ORDER BY item_code", new { id });
+        var items = await db.QueryAsync<string>("SELECT o.item_code FROM character_clothing o JOIN clothing_items i ON i.code = o.item_code WHERE o.character_id = @id AND i.asset_status = 'final' ORDER BY o.item_code", new { id });
         var outfits = await db.QueryAsync<OutfitRow>("""
             SELECT o.id, o.name, o.is_equipped, coalesce(array_agg(i.item_code ORDER BY i.item_code) FILTER (WHERE i.item_code IS NOT NULL), '{}') AS items
             FROM character_outfits o LEFT JOIN character_outfit_items i ON i.outfit_id = o.id WHERE o.character_id = @id GROUP BY o.id ORDER BY o.name
@@ -132,29 +145,23 @@ public sealed class CharacterService(NpgsqlDataSource source, HomeService homes)
         return new { items, outfits };
     }
 
-    public async Task<object> SaveOutfitAsync(Guid userId, Guid id, OutfitRequest request)
+    private const string Everyday = "Mặc hằng ngày";
+    private const int MostItems = 10;
+
+    /// <summary>Puts clothes on. Only what the character owns, one thing for every part of the body, and nobody without a top and a bottom.</summary>
+    private static async Task WearAsync(NpgsqlConnection db, Guid id, string[] requested)
     {
-        var name = request.Name?.Trim() ?? "";
-        var items = request.Items?.Distinct().ToArray() ?? [];
-        if (name.Length is 0 or > 40 || items.Length is 0 or > 10) throw AppException.Invalid("An outfit needs a name (1-40 characters) and 1-10 items.");
-        await using (var db = await source.OpenConnectionAsync())
-        {
-            await EnsureOwnedAsync(db, userId, id);
-            await using var tx = await db.BeginTransactionAsync();
-            await db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @id FOR UPDATE", new { id });
-            var slots = (await db.QueryAsync<string>("SELECT c.slot FROM character_clothing o JOIN clothing_items c ON c.code = o.item_code WHERE o.character_id = @id AND o.item_code = ANY(@items)", new { id, items })).ToArray();
-            if (slots.Length != items.Length) throw AppException.Invalid("The character does not own every item.");
-            if (slots.Distinct().Count() != slots.Length || (slots.Contains("dress") && (slots.Contains("top") || slots.Contains("bottom")))) throw AppException.Invalid("Two items use the same body slot.");
-            var saved = await db.ExecuteScalarAsync<int>("SELECT count(*) FROM character_outfits WHERE character_id = @id AND name <> @name", new { id, name });
-            if (saved >= 20) throw AppException.Conflict("outfit_limit", "At most 20 outfits can be saved.");
-            if (request.Equip) await db.ExecuteAsync("UPDATE character_outfits SET is_equipped = false WHERE character_id = @id AND is_equipped", new { id });
-            var outfit = await db.ExecuteScalarAsync<Guid>("""
-                INSERT INTO character_outfits(character_id, name, is_equipped) VALUES (@id, @name, @Equip)
-                ON CONFLICT (character_id, name) DO UPDATE SET is_equipped = excluded.is_equipped RETURNING id
-                """, new { id, name, request.Equip });
-            await db.ExecuteAsync("DELETE FROM character_outfit_items WHERE outfit_id = @outfit; INSERT INTO character_outfit_items(outfit_id, character_id, item_code) SELECT @outfit, @id, unnest(@items)", new { outfit, id, items });
-            await tx.CommitAsync();
-        }
-        return await GetWardrobeAsync(userId, id);
+        var items = requested.Distinct().ToArray();
+        if (items.Length is 0 or > MostItems) throw AppException.Invalid($"Between 1 and {MostItems} things can be worn.");
+        var slots = (await db.QueryAsync<string>("SELECT c.slot FROM character_clothing o JOIN clothing_items c ON c.code = o.item_code WHERE o.character_id = @id AND o.item_code = ANY(@items) AND c.asset_status = 'final'", new { id, items })).ToArray();
+        if (slots.Length != items.Length) throw AppException.Invalid("The character does not own every item.");
+        if (slots.Distinct().Count() != slots.Length || (slots.Contains("dress") && (slots.Contains("top") || slots.Contains("bottom")))) throw AppException.Invalid("Two items use the same body slot.");
+        if (!slots.Contains("dress") && !(slots.Contains("top") && slots.Contains("bottom"))) throw AppException.Invalid("Something for the upper and the lower body is missing.");
+        await db.ExecuteAsync("""
+            UPDATE character_outfits SET is_equipped = false WHERE character_id = @id AND is_equipped AND name <> @Everyday;
+            INSERT INTO character_outfits(character_id, name, is_equipped) VALUES (@id, @Everyday, true) ON CONFLICT (character_id, name) DO UPDATE SET is_equipped = true;
+            DELETE FROM character_outfit_items i USING character_outfits o WHERE o.id = i.outfit_id AND o.character_id = @id AND o.name = @Everyday;
+            INSERT INTO character_outfit_items(outfit_id, character_id, item_code) SELECT o.id, @id, i FROM character_outfits o CROSS JOIN unnest(@items) i WHERE o.character_id = @id AND o.name = @Everyday;
+            """, new { id, items, Everyday });
     }
 }

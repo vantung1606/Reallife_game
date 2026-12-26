@@ -110,8 +110,9 @@ public sealed class Incidents(WorldMap map, NpgsqlDataSource source, IConfigurat
         .Where(w => w.Count > 1).OrderBy(w => w.Any(p => p.Over is not null)).ThenBy(Stroll.Length).FirstOrDefault() ?? [new(o.X, o.Z)];
     private void Send(Case o, Client? caller, IEnumerable<Client> clients, Population city, Func<string, string, string[]?, Actor> cast)
     {
-        var way = Shortest(o, Doors(o, city), city); way = [.. way.SkipLast(1), new Footstep(o.X, o.Z)]; var (name, gender, clothes) = o.What.Service switch { "police" => ("Công an phường", "male", "fit_m24"), "fire" => ("Lính cứu hỏa", "male", "fit_m17"), _ => Random.Shared.Next(2) == 0 ? ("Bác sĩ cấp cứu", "male", "fit_m19") : ("Bác sĩ cấp cứu", "female", "fit_f16") };
-        o.Helper = cast(name, gender, [clothes]); o.Way = way.Count > 1 ? new(o.Helper.Id, way, HelpSpeed) : null; (o.Helper.X, o.Helper.Z, o.Helper.Space) = (way[0].X, way[0].Z, 0); o.State = State.Coming; o.Age = 0; if (caller is not null) o.Caller = (caller.UserId, caller.CharacterId);
+        var way = Shortest(o, Doors(o, city), city); way = [.. way.SkipLast(1), new Footstep(o.X, o.Z)]; var (name, role, woman) = o.What.Service switch { "police" => ("Công an phường", "police", false), "fire" => ("Lính cứu hỏa", "fire", false), _ => ("Bác sĩ cấp cứu", "hospital", Random.Shared.Next(2) == 0) };
+        // An odd number: a doctor in white, whether man or woman.
+        o.Helper = cast(name, woman ? "female" : "male", Uniforms.For(role, woman, 1)); o.Way = way.Count > 1 ? new(o.Helper.Id, way, HelpSpeed) : null; (o.Helper.X, o.Helper.Z, o.Helper.Space) = (way[0].X, way[0].Z, 0); o.State = State.Coming; o.Age = 0; if (caller is not null) o.Caller = (caller.UserId, caller.CharacterId);
         Tell(o, clients, Message(o)); Save(db => db.ExecuteAsync("UPDATE public_incidents SET status = 'responding' WHERE id = @Key", new { o.Key }));
     }
 

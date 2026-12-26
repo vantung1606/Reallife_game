@@ -131,7 +131,7 @@ public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic
     private void Dress(Resident r, string? role)
     {
         var a = r.Actor; var uniform = role is null ? null : Uniforms.For(role, a.Look.Gender == "female", r.Number);
-        if (uniform is not null) { if (a.Look.Items is [var on] && on == uniform) return; r.Own ??= a.Look.Items; a.Look = a.Look with { Items = [uniform] }; Dressed?.Invoke(a); }
+        if (uniform is not null) { if (r.Own is not null && a.Look.Items.SequenceEqual(uniform)) return; r.Own ??= a.Look.Items; a.Look = a.Look with { Items = uniform }; Dressed?.Invoke(a); }
         else if (r.Own is { } own) { r.Own = null; a.Look = a.Look with { Items = own }; Dressed?.Invoke(a); }
     }
 
