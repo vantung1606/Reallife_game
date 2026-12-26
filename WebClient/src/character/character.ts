@@ -3,6 +3,7 @@ import { boneName, type CharacterPack, type MeshData } from './pack';
 import { fitGarment, shapeBody, smoothNormals, type Appearance, type Gender } from './shape';
 import { underLamps } from '../world/night';
 import { Face, type Mood } from './face';
+import { pressHair } from './hat';
 import { clothMaterial, eyeMaterial, hairMaterial, skinMaterial } from './materials';
 import { refine, strandDirections, type Surface } from './refine';
 import { paintSkin, sharedTexture } from './skin';
@@ -32,7 +33,7 @@ export class Character {
 
   async setLook(look: CharacterLook): Promise<void> {
     const build = ++this.build, a = look.appearance, { pack } = this;
-    const hairColor = new Color().setHSL((a['hair.color_hue'] ?? 25) / 360, 0.4, 0.0035 + (a['hair.color_value'] ?? 0.15) ** 1.7 * 0.42).lerp(new Color('#97928c'), Math.min(0.85, Math.max(0, (a['skin.ageing'] ?? 0) - 0.55) * 2.2)), style = Math.round(a['hair.style'] ?? 0), covered = look.items.some(i => pack.info.clothes.find(c => c.code === i)?.slot === 'hat'), hair = style < pack.info.hair.length && !covered ? pack.garment(`hair_${pack.info.hair[style]}`) : undefined;
+    const hairColor = new Color().setHSL((a['hair.color_hue'] ?? 25) / 360, 0.4, 0.0035 + (a['hair.color_value'] ?? 0.15) ** 1.7 * 0.42).lerp(new Color('#97928c'), Math.min(0.85, Math.max(0, (a['skin.ageing'] ?? 0) - 0.55) * 2.2)), style = Math.round(a['hair.style'] ?? 0), hair = style < pack.info.hair.length ? pack.garment(`hair_${pack.info.hair[style]}`) : undefined;
     const skin = await paintSkin(pack, look.gender, a, this.detail === 'high' ? 2048 : 512, hair?.scalp ? { scalp: hair.scalp, color: `#${hairColor.getHexString()}` } : undefined);
     if (build !== this.build) { skin.dispose(); return; }   // a newer look replaced this one while loading
     const { positions, scale } = shapeBody(pack, look.gender, a);
@@ -50,7 +51,7 @@ export class Character {
     const small = (['eyes', 'lashes', 'teeth', 'tongue'] as const).map(k => ({ garment: pack.garment(k)!, positions: fitGarment(pack.garment(k)!, positions), key: k }));
     const hairPositions = hair && fitGarment(hair, positions);
 
-    place(positions); fitted.forEach(f => place(f.positions)); place(browPositions); small.forEach(s => place(s.positions)); if (hairPositions) place(hairPositions);
+    place(positions); fitted.forEach(f => place(f.positions)); place(browPositions); small.forEach(s => place(s.positions)); const hat = fitted.find(f => slots.get(f.code) === 'hat'); if (hairPositions) { place(hairPositions); if (hat) pressHair(hairPositions, hat.positions); }
     const heads = pack.info.bones.map(b => { const v = new Vector3(); for (const j of b.head) v.add(new Vector3(positions[j * 3], positions[j * 3 + 1], positions[j * 3 + 2])); return v.divideScalar(b.head.length); });
     const bones = pack.info.bones.map(b => { const o = new Bone(); o.name = boneName(b.name); return o; });
     pack.info.bones.forEach((b, i) => { bones[i].position.copy(heads[i]); if (b.parent >= 0) { bones[i].position.sub(heads[b.parent]); bones[b.parent].add(bones[i]); } });

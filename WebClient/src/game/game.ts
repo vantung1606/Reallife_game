@@ -2,13 +2,14 @@ import { CircleGeometry, Color, CylinderGeometry, DirectionalLight, HemisphereLi
 import { Character, type CharacterLook } from '../character/character';
 import { CharacterPack } from '../character/pack';
 import type { Api } from '../net/api';
-import { WorldSocket, type Place, type Quest, type ServerMessage, type ShopState, type SocialNews, type Shift, type Talk, type Task } from '../net/socket';
+import { WorldSocket, type Achieved, type LevelInfo, type Place, type Quest, type ServerMessage, type ShopState, type SocialNews, type Shift, type Talk, type Task } from '../net/socket';
 import { BUILDING_NAMES } from '../ui/labels';
 import { City, QUALITY } from '../world/city';
 import { FLOOR, floorOf, InteriorView, RoomCollision, type Room } from '../world/interior';
 import { Sky } from '../world/sky';
 import { Drivers, sitInCar } from '../world/cars/drivers';
 import { loadVehicles } from '../world/cars/models';
+import { aroundStage, FestivalView, type FestivalState } from '../world/festival';
 import { pushOut, TrafficView } from '../world/traffic';
 import type { HomeState, Lot, LotState, WorldMap } from '../world/types';
 import { placeName } from '../world/types';
@@ -40,7 +41,7 @@ export interface Line { id: number; name: string; text: string; system?: boolean
 export interface CarInfo { id: number; seat: 'driver' | 'passenger'; locked: boolean }
 /** Another player, for the cards about people. chat: open the messages at once. */
 export interface Person { key: string; name: string; chat?: boolean }
-export interface Events { weather: WeatherKind; /** Something changed in a shop of the player. */ business: void; /** A vote, a day or a plot of the city changed. */ city: void; car: CarInfo | null; lock: boolean; progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string; clock: string; prompt: string; room: Room | null; act: { seconds: number; label: string; sleep: boolean }; shift: Shift | null; paid: { gross: number; tax: number; level: number; done: number; total: number; good: number; extra: number }; task: Task | null; answer: { done: boolean; right: number[] }; needs: number[]; bag: void; energy: number; money: void; near: { id: number; name: string; key?: string } | null; talk: Talk | null; person: Person; social: SocialNews; /** Something was done to the list of friends. */ contacts: void; target: Place; quest: Quest; step: number; view: CameraMode; reward: { amount: number; title: string }; /** Houses were built somewhere in the city. */ homes: void; /** Something about the player's own house changed. */ house: void; /** Something in the world opens a window. */ open: string }
+export interface Events { festival: FestivalState; level: LevelInfo; feat: Achieved; weather: WeatherKind; /** Something changed in a shop of the player. */ business: void; /** A vote, a day or a plot of the city changed. */ city: void; car: CarInfo | null; lock: boolean; progress: number; ready: void; state: 'online' | 'connecting' | 'replaced' | 'closed'; online: number; chat: Line; parcel: Lot; place: string; key: string; clock: string; prompt: string; room: Room | null; act: { seconds: number; label: string; sleep: boolean }; shift: Shift | null; paid: { gross: number; tax: number; level: number; done: number; total: number; good: number; extra: number }; task: Task | null; answer: { done: boolean; right: number[] }; needs: number[]; bag: void; energy: number; money: void; near: { id: number; name: string; key?: string } | null; talk: Talk | null; person: Person; social: SocialNews; /** Something was done to the list of friends. */ contacts: void; target: Place; quest: Quest; step: number; view: CameraMode; reward: { amount: number; title: string }; /** Houses were built somewhere in the city. */ homes: void; /** Something about the player's own house changed. */ house: void; /** Something in the world opens a window. */ open: string }
 type Handler<K extends keyof Events> = (value: Events[K]) => void;
 export const savedQuality = (): QualityName => { const q = localStorage.getItem('realm.quality'); return q === 'low' || q === 'medium' || q === 'high' ? q : 'medium'; };
 
@@ -78,8 +79,8 @@ export class Game {
   async load() {
     const response = await fetch('/api/v1/world/map'); if (!response.ok) throw new Error('Máy chủ chưa sẵn sàng.');
     this.map = (await response.json()).data; this.sky = new Sky(this.world, this.renderer, this.quality.shadow); this.rain = new Rain(this.quality.rain); this.world.add(this.rain.object); this.weather.onThunder = delay => this.sound.thunder(delay, !!this.room); this.studio.environment = this.sky.studioLight; this.studio.environmentIntensity = 0.5; this.buildStudio();
-    this.view = new FollowCamera(this.map, loadCamera()); this.outside = new Collision(this.map); const walls = this.outside; this.streets = { resolve: (x, z) => walls.resolve(...pushOut(x, z, this.traffic.solid())) }; this.motion = new Prediction(this.streets, [0, 1.5, 3.4, 5.8]); this.resize(); this.bindInput();
-    const pack = CharacterPack.load(), vehicles = loadVehicles(); this.city = await City.create(this.map, this.quality, Math.min(4, this.renderer.capabilities.getMaxAnisotropy()), p => this.emit('progress', p * 0.8)); this.world.add(this.city.object); this.traffic = new TrafficView(this.city.surface, await vehicles); this.world.add(this.traffic.object);
+    this.view = new FollowCamera(this.map, loadCamera()); this.outside = new Collision(this.map); const walls = this.outside; this.streets = { resolve: (x, z) => walls.resolve(...aroundStage(...pushOut(x, z, this.traffic.solid()), this.fair?.stage ?? null)) }; this.motion = new Prediction(this.streets, [0, 1.5, 3.4, 5.8]); this.resize(); this.bindInput();
+    const pack = CharacterPack.load(), vehicles = loadVehicles(); this.city = await City.create(this.map, this.quality, Math.min(4, this.renderer.capabilities.getMaxAnisotropy()), p => this.emit('progress', p * 0.8)); this.world.add(this.city.object); this.traffic = new TrafficView(this.city.surface, await vehicles); this.world.add(this.traffic.object); this.fair = new FestivalView(this.city.surface, (x, z) => this.city.height(x, z)); this.world.add(this.fair.object);
     this.renderer.setAnimationLoop(t => this.frame(t / 1000)); this.pack = await pack; this.traffic.drivers = new Drivers(this.pack); this.world.add(this.traffic.drivers.object); this.actors = new Actors(this.pack, this.labels, (x, z) => this.ground(x, z)); this.world.add(this.actors.object, this.actors.umbrellas.object); this.emit('progress', 1); this.emit('ready', undefined);
   }
   private buildStudio() {
@@ -119,7 +120,7 @@ export class Game {
   private receive(m: ServerMessage) {
     const now = performance.now() / 1000;
     switch (m.t) {
-      case 'hello': this.selfId = m.id; if (this.car) { this.setCar(null); this.view.alight(this.player.yaw); } this.clock = { minute: m.minute, at: now }; this.showRoom(null); this.setShift(null); this.tired = m.tired; this.setEnergy(m.energy); this.setNeeds(m.needs); this.traffic.announce(m.vehicles); this.settleHomes(m.homes); this.settleLots(m.now, m.lots); this.settleShops(m.shops); this.setWeather(m.weather); this.setTalk(null); this.motion.place(m.x, m.z, m.speeds); if (!this.settled) { this.settled = true; this.view.yaw = this.lookHome(m.x, m.z); this.view.focus.set(m.x, 1.5, m.z); this.city.settle(new Vector3(m.x, 0, m.z)); } break;
+      case 'hello': this.selfId = m.id; if (this.car) { this.setCar(null); this.view.alight(this.player.yaw); } this.clock = { minute: m.minute, at: now }; this.showRoom(null); this.setShift(null); this.tired = m.tired; this.setEnergy(m.energy); this.setNeeds(m.needs); this.traffic.announce(m.vehicles); this.settleHomes(m.homes); this.settleLots(m.now, m.lots); this.settleShops(m.shops); this.setWeather(m.weather); this.celebrate(m.festival); this.setTalk(null); this.motion.place(m.x, m.z, m.speeds); if (!this.settled) { this.settled = true; this.view.yaw = this.lookHome(m.x, m.z); this.view.focus.set(m.x, 1.5, m.z); this.city.settle(new Vector3(m.x, 0, m.z)); } break;
       case 's': if (this.driving && m.c) this.driving.confirm(m.q, { x: m.c[0], z: m.c[1], yaw: m.c[2], speed: m.c[3], steer: m.c[4] }); else if (!this.car) this.motion.confirm(m.q, m.x, m.z); this.actors.receive(m.a, now); this.traffic.receive(m.v, now); this.traffic.receiveOwned(m.o, now); { const mine = m.o.find(o => o[9] & 2); if (mine) { this.parked = { x: mine[3], z: mine[4] }; this.setLocked(!!(mine[9] & 1)); } } this.emit('online', m.n); break;
       case 'room': { const from = this.room; if (m.room) m.room.mine = m.mine; this.showRoom(m.room); this.motion.jump(m.x, m.z, m.room ? new RoomCollision(m.room) : this.streets); Object.assign(this.player, { x: m.x, z: m.z, yaw: m.yaw, y: this.ground(m.x, m.z) }); if (this.table) break; if (m.again) this.view.room = m.room && { ...m.room, floor: floorOf(m.room) }; else { this.enterView(m.yaw); const s = m.room?.front ?? 1; if (from && m.room && from.doorX === m.room.doorX && from.floor !== m.room.floor) this.view.yaw = (m.room.floor ?? 0) > (from.floor ?? 0) ? Math.atan2(-s, -0.5 * s) : Math.atan2(-0.35 * s, -s); else this.sound.door(); } this.lit = m.lights ?? true; this.inside?.lights(this.lit); this.setTask(null); if (!m.room && this.shift?.station !== -1) this.setShift(null); else this.placeMarker(); break; }
       case 'car': if (m.id) this.board(m); else { this.setCar(null); this.motion.jump(m.x, m.z, this.streets); Object.assign(this.player, { x: m.x, z: m.z, yaw: m.yaw }); this.view.alight(m.yaw); this.sound.door(); } break;
@@ -136,6 +137,9 @@ export class Game {
       case 'actor': this.actors.add(m); break; case 'gone': this.actors.remove(m.id); break;
       case 'chat': this.sound.chat(); this.emit('chat', { id: now, name: m.name, text: m.text }); if (m.id === this.selfId) { this.ownBubble.replaceChildren(Object.assign(document.createElement('span'), { textContent: m.text })); this.bubbleUntil = now + 6; } else this.actors.say(m.id, m.text, now); break;
       case 'quest': if (m.praise) this.sound.success(); this.currentQuest = m; this.placeMarker(); this.emit('quest', m); break; case 'step': this.emit('step', m.amount); break;
+      case 'festival': this.celebrate(m); break; case 'litter': this.fair!.clean(m.id); if (this.festival) this.emit('festival', this.festival); break;
+      case 'cleaned': this.sound.success(); this.emit('chat', { id: now, name: '', text: `Công viên đã sạch, nhờ công của ${m.people} người.`, system: true }); break;
+      case 'level': this.level = m; this.emit('level', m); break; case 'feat': this.sound.success(); this.emit('feat', m); break; case 'title': this.actors.title(m.id, m.title); break;
       case 'reward': this.sound.cash(); this.emit('reward', m); this.emit('money', undefined); break;
       case 'talk': this.setTalk(m); this.actors.say(m.id, m.text, now); this.sound.chat(); break;
       case 'horn': { const s = this.earshot(m.x, m.z); this.sound.horn(s.distance, s.pan); break; }
@@ -149,7 +153,7 @@ export class Game {
   private settleShops(list: ShopState[]) { const open = new Map(list.map(([i, name, style]) => [i, { name, style }])); let changed = false; this.map.lots.forEach((l, i) => { if ((l.shop || open.has(i)) && this.city.showShop(l, open.get(i) ?? null)) changed = true; }); if (changed) { this.emit('city', undefined); this.emit('business', undefined); } }
   private settleLots(now: number, list: LotState[]) { this.city.clock = now; let changed = false; for (const s of list) if (this.city.showLot(s)) { changed = true; this.outside.house(this.map.lots[s.i]); } if (changed) { this.emit('homes', undefined); this.emit('city', undefined); } }
   /** Height a foot stands on: the room's floor inside, the street or pavement outside. */
-  private ground(x: number, z: number) { const r = this.room; return r && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 ? floorOf(r) : this.city.height(x, z); }
+  private ground(x: number, z: number) { const r = this.room; return r && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 ? floorOf(r) : this.city.height(x, z) + (this.fair?.rise(x, z) ?? 0); }
   private limit<T extends { pace: number }>(go: T): T { return go.pace === 3 && this.energy < this.tired ? { ...go, pace: 2 } : go; }
   private setEnergy(value: number) { this.energy = value; this.emit('energy', value); }
   private lit = true;
@@ -178,6 +182,7 @@ export class Game {
     if (this.emote && performance.now() / 1000 < this.emoteUntil && (this.emote === 'sit' || Number.isFinite(this.emoteUntil)) || this.task) text = ''; else if (!r && !this.car && drop && !this.view.wide && this.map.lots.some(l => { const b = l.building; if (!b) return false; const f = b.footprint, out = b.facing > 0 ? p.z - f.z1 : f.z0 - p.z; return drop.x > f.x0 && drop.x < f.x1 && drop.z > f.z0 - 2 && drop.z < f.z1 + 2 && out >= 0 && out <= 3.5 && p.x > f.x0 - 0.5 && p.x < f.x1 + 0.5; })) text = 'Trao hàng';
     else if (r) { const s = r.stations.map(q => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).filter(q => q.d < 1.1).sort((a, b) => a.d - b.d)[0]?.q; if (s && (s.action !== 'work' || this.shift?.station === s.id)) text = s.label; else if (!r.floor && Math.abs(p.x - r.doorX) < 1.3 && Math.abs(p.z - (r.front > 0 ? r.z1 : r.z0)) < 1.5) text = 'Ra ngoài'; }
     else if (this.car) text = ''; else if (!this.view.wide && (this.beside = this.traffic.carAt(p.x, p.z, 1.35)) && (this.beside.mine || !this.beside.locked)) text = this.beside.mine ? 'Lên xe' : this.beside.full ? '' : 'Ngồi ghế bên';
+    else if (!this.view.wide && this.fair?.reach(p.x, p.z)) text = 'Nhặt rác';
     else if (!this.view.wide) { const l = this.map.lots.find(q => { const b = q.building; if (!b || (b.style === 'cottage' && !q.starter)) return false; const f = b.footprint, out = b.facing > 0 ? p.z - f.z1 : f.z0 - p.z; return out >= 0 && out <= 3.5 && p.x > f.x0 - 0.5 && p.x < f.x1 + 0.5; }); if (l) text = l.parcelId === this.home ? 'Vào nhà của bạn' : `Vào ${placeName(l) ?? `${BUILDING_NAMES[l.building!.style] ?? 'nhà'} số ${l.number}`}`; }
     if (text !== this.prompt) this.emit('prompt', this.prompt = text);
   }
@@ -212,7 +217,9 @@ export class Game {
   }
   use() { this.socket?.send({ t: 'u' }); }
   /** The last thing the guide said; kept for screens that open later. */
-  currentQuest: Quest | null = null;
+  private fair: FestivalView | null = null; festival: FestivalState | null = null; /** When it was told, on the page's own clock. */ festivalAt = 0; get litterLeft() { return this.fair?.left ?? 0; }
+  private celebrate(f: FestivalState) { this.festival = f; this.festivalAt = performance.now(); this.fair!.show(f); this.emit('festival', f); }
+  currentQuest: Quest | null = null; level: LevelInfo | null = null;
   quest(action: 'skip' | 'stop' | 'start', id = 0) { this.socket?.send({ t: 'quest', a: action, id }); }
   /** Tells the guide which screen was opened or that the player looked around. Nothing of value depends on it. */
   saw(name: string) { if (this.currentQuest?.status === 'active') this.socket?.send({ t: 'ui', name }); }
@@ -315,7 +322,7 @@ export class Game {
   }
   /** Everything around the player. */
   private frameWorld(now: number, dt: number, wide: boolean, moved = false) {
-    const v = this.view, p = this.player, self = this.self!; seeThrough.value = v.mode === 'build' || (v.mode === 'follow' && v.distance < 40) ? v.camera.position.distanceTo(v.focus) : 0; const here = v.centre ? new Vector3(v.centre.x, 0, v.centre.z) : new Vector3(p.x, 0, p.z); this.city.update(here, now, wide);
+    const v = this.view, p = this.player, self = this.self!; seeThrough.value = v.mode === 'build' || (v.mode === 'follow' && v.distance < 40) ? v.camera.position.distanceTo(v.focus) : 0; const here = v.centre ? new Vector3(v.centre.x, 0, v.centre.z) : new Vector3(p.x, 0, p.z); this.city.update(here, now, wide); this.fair!.object.visible = !this.room && !this.table; this.fair!.update(now, p.x, p.z); { const s = this.festival?.paused ? null : this.fair!.stage; this.sound.concert(s && this.earshot(s.x, s.z), !!this.room); }
     const ahead = new Vector3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)).multiplyScalar(this.quality.shadowRadius * 0.55).add(here); const room = this.table ? null : this.room; this.sky.update(room ? new Vector3((room.x0 + room.x1) / 2, 0, (room.z0 + room.z1) / 2) : wide ? here : ahead, room ? Math.max(room.x1 - room.x0, room.z1 - room.z0) * 0.62 : wide ? Math.min(420, v.distance * 0.7) : this.quality.shadowRadius, now, v.camera.position.y); this.sound.surround(now, { night: this.sky.now.night, altitude: v.camera.position.y, indoors: !!room, rain: this.weather.air.rain, wind: this.weather.air.wind }); this.rain.update(v.camera, this.weather, this.sky.now.night, !!room || !!this.table); if (this.marker) { this.marker.position.y = (this.room ? floorOf(this.room) : FLOOR) + 1.9 + Math.sin(now * 3) * 0.08; this.marker.rotation.y = now * 2; } if (this.frames % 8 === 0 && !this.table) { this.findPrompt(); this.findPeople(); } this.city.setSignals(this.cityTime, p.x, p.z); if (!moved) this.traffic.update(now, dt, v.camera.position); const car = this.traffic.nearest(p.x, p.z); this.sound.engine(car && { ...this.earshot(p.x + car.dx, p.z + car.dz), speed: car.speed, heavy: car.heavy }, !!room); this.actors.rains = !this.room && this.weather.air.rain > 0.1; this.actors.update(now, dt, v.camera, here, wide, this.traffic.riders); this.ownUmbrella(wide);
     this.ownBubble.hidden = now > this.bubbleUntil || wide; if (!this.ownBubble.hidden) { const q = new Vector3(p.x, p.y + self.height + 0.22, p.z).project(v.camera); this.ownBubble.style.transform = `translate(${(q.x + 1) / 2 * innerWidth}px,${(1 - q.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
     if (this.frames % 30 === 0) { const w = this.map.wards.find(k => p.x >= k.bounds.x0 - 20 && p.x < k.bounds.x1 + 20 && p.z >= k.bounds.z0 - 20 && p.z < k.bounds.z1 + 20), road = this.map.roads.find(r => r.z0 === r.z1 ? Math.abs(p.z - r.z0) < 17 && p.x > r.x0 && p.x < r.x1 : Math.abs(p.x - r.x0) < 19), text = room ? room.name : [road?.name, w?.name, w?.district].filter(Boolean).join(', '); if (text !== this.place) this.emit('place', this.place = text); }

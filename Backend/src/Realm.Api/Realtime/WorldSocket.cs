@@ -16,7 +16,7 @@ namespace Realm.Api.Realtime;
 public static class WorldSocket
 {
     private const int MaxMessage = 1024, MaxMessagesPerSecond = 60;
-    private sealed record PlayerRow { public Guid UserId { get; init; } public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Items { get; init; } = []; public double? LastX { get; init; } public double? LastZ { get; init; } public decimal Energy { get; init; } public decimal[] Needs { get; init; } = []; }
+    private sealed record PlayerRow { public Guid UserId { get; init; } public string? TitleCode { get; init; } public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Items { get; init; } = []; public double? LastX { get; init; } public double? LastZ { get; init; } public decimal Energy { get; init; } public decimal[] Needs { get; init; } = []; }
 
     public static void MapWorldSocket(this WebApplication app) => app.Map("/ws", async (HttpContext http, string? ticket, IEphemeralStore store, NpgsqlDataSource source, WorldServer world, WorldMap map, HomeService homes, TutorialService tutorial, SocialService social, ILogger<WorldServer> logger) =>
     {
@@ -27,7 +27,7 @@ public static class WorldSocket
         PlayerRow row;
         await using (var db = await source.OpenConnectionAsync())
             row = await db.QuerySingleOrDefaultAsync<PlayerRow>("""
-                SELECT c.user_id, c.name::text, c.display_gender AS gender, a.parameters::text AS appearance, c.last_x, c.last_z,
+                SELECT c.user_id, c.title_code, c.name::text, c.display_gender AS gender, a.parameters::text AS appearance, c.last_x, c.last_z,
                   coalesce((SELECT value FROM character_stats s WHERE s.character_id = c.id AND s.stat_key = 'energy'), 100) AS energy,
                   (SELECT array_agg(s.value ORDER BY array_position(@keys, s.stat_key)) FROM character_stats s WHERE s.character_id = c.id AND s.stat_key = ANY(@keys)) AS needs,
                   coalesce((SELECT array_agg(i.item_code) FROM character_outfits o JOIN character_outfit_items i ON i.outfit_id = o.id WHERE o.character_id = c.id AND o.is_equipped), '{}') AS items
@@ -37,7 +37,7 @@ public static class WorldSocket
         // The first day begins in front of one's own house.
         var arrival = (X: WorldMap.SpawnX, Z: WorldMap.SpawnZ); if (row.LastX is null && await homes.LotAsync(row.UserId) is { } own) arrival = HomeService.Gate(own);
         var (x, z) = map.Resolve(row.LastX ?? arrival.X, row.LastZ ?? arrival.Z);
-        var actor = world.NewActor(row.Name, new(row.Gender, JsonDocument.Parse(row.Appearance).RootElement, row.Items), x, z, Guid.Parse(characterId));
+        var actor = world.NewActor(row.Name, new(row.Gender, JsonDocument.Parse(row.Appearance).RootElement, row.Items), x, z, Guid.Parse(characterId)); actor.Title = Feats.All.FirstOrDefault(f => f.Code == row.TitleCode)?.Title;
         var client = new Client(actor, row.UserId, Guid.Parse(characterId), socket) { Energy = (double)row.Energy, Needs = row.Needs is [var a, var b, var h, var m] ? new((double)a, (double)b, (double)h, (double)m) : Needs.Fresh };
         client.Muted = await social.MutedAsync(client.CharacterId);
         if (!world.Join(client)) { await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "full", CancellationToken.None); return; }

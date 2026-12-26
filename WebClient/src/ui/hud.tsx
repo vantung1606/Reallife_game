@@ -6,6 +6,8 @@ import { money, type Api, type CharacterDetail, type Home, type Wallet } from '.
 import { BuildMode } from './build';
 import { CityMode } from './city';
 import { Clothes } from './creator';
+import { FestivalNews } from './events';
+import { FeatNews, LevelBadge } from './growth';
 import { EMOTES } from './labels';
 import { Minimap, type Target } from './map';
 import { HomeCard, Phone, type AppName } from './phone';
@@ -39,13 +41,14 @@ export function Hud({ game, api, me, items, arrived, onItems, onLeave }: { /** T
     {building && <BuildMode quest={quest} game={game} api={api} id={id} balance={wallet?.balance ?? 0} onHome={setHome} onMoney={() => void refresh()} onClose={() => setBuilding(false)} />}
     {planning && <CityMode game={game} api={api} id={id} balance={wallet?.balance ?? 0} start={planning.start} onMoney={() => void refresh()} onGuide={l => { setPlanning(null); guide({ label: l.name ?? `${l.number} ${l.street}`, position: { x: (l.bounds.x0 + l.bounds.x1) / 2, z: game.map.roads.find(r => r.name === l.street)!.z0 > l.bounds.z0 ? l.bounds.z1 : l.bounds.z0 } }); }} onClose={() => setPlanning(null)} />}
     {inside && !building && <div class="fix"><button onClick={openBuild}>Sửa nhà <kbd>B</kbd></button>{guests && <button onClick={() => void api.sendGuestsHome(id).then(() => setGuests(false))}>Tiễn khách</button>}</div>}
-    <header class="who"><b>{me.character.name}</b><span><time>{clock}</time><Sky game={game} />{place || 'NOVA CITY'}</span><Energy game={game} /><NeedsBar game={game} onOpen={() => phone('bag')} /></header>
+    <header class="who"><LevelBadge game={game} onOpen={() => phone('feats')} /><b>{me.character.name}</b><span><time>{clock}</time><Sky game={game} />{place || 'NOVA CITY'}</span><Energy game={game} /><NeedsBar game={game} onOpen={() => phone('bag')} /></header>
     <Conversation game={game} />
     <Activity game={game} api={api} id={id} onShop={() => setApp('shop')} />
-    <TaskCard game={game} />
+    <TaskCard game={game} /><FeatNews wait={!!reward} game={game} onOpen={() => setApp('feats')} />
     <div class="top"><button class="cash" title="Tiền mặt" onClick={() => setApp(app === 'bank' ? null : 'bank')} aria-expanded={app === 'bank'}>{wallet ? money(wallet.balance) : '…'}</button><button onClick={() => phone('home')} aria-expanded={!!app}>Điện thoại {contacts.waiting > 0 && <b class="badge">{contacts.waiting}</b>}<kbd>P</kbd></button><button onClick={() => setApp(app === 'map' ? null : 'map')} aria-expanded={app === 'map'}>Bản đồ <kbd>M</kbd></button><button class="plan" onClick={() => openCity()}>Quy hoạch <kbd>N</kbd></button><button onClick={() => setWardrobe(!wardrobe)} aria-expanded={wardrobe}>Tủ đồ <kbd>O</kbd></button></div>
     <Minimap game={game} target={target} online={online} homes={homes} onClear={() => guide(null)} />
     {state !== 'online' && <div class="banner" role="status">{state === 'replaced' ? <>Nhân vật vừa vào từ một cửa sổ khác. <button onClick={() => location.reload()}>Vào lại tại đây</button></> : 'Đang kết nối thành phố…'}</div>}
+    <FestivalNews game={game} guided={target?.label} onGuide={guide} />
     <News reading={app === 'messages' && person?.chat ? person.key : undefined} game={game} onOpen={meet} onGuide={guide} />
     {person && !(person.chat && app === 'messages') && <PersonCard key={person.key} game={game} api={api} id={id} contacts={contacts} person={person} onChat={() => meet({ ...person, chat: true })} onClose={() => setPerson(null)} />}
     {app && <Phone contacts={contacts} person={person} onPerson={setPerson} game={game} api={api} me={me} app={app} clock={clock} wallet={wallet} quest={quest} home={home} target={target} onApp={setApp} onClose={() => setApp(null)} onGuide={guide} onParcel={setParcel} onChange={refresh} onBuild={openBuild} onCity={() => openCity()} onWardrobe={() => { setApp(null); setWardrobe(true); }} onLeave={onLeave} />}

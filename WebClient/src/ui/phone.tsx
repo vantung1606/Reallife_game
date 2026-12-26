@@ -6,6 +6,8 @@ import { Bank } from './bank';
 import { Business } from './business';
 import { Cars } from './cars';
 import { Bag, Shop } from './goods';
+import { Festivals } from './events';
+import { Feats } from './growth';
 import { SETTINGS, WORKPLACES } from './labels';
 import { CityMap, type Target } from './map';
 import { Owned } from './property';
@@ -13,7 +15,7 @@ import { Quests } from './quest';
 import { Friends, Letters, Messages, type useContacts } from './social';
 import type { Quest } from '../net/socket';
 
-export type AppName = 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'events' | 'feats' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are on the phone. */
 const APPS: { id: AppName; name: string; color: string; icon: string }[] = [
   { id: 'quests', name: 'Nhiệm vụ', color: '#8a3b5c', icon: 'M7 4h10v16H7zM10 9h4M10 12.500h4M10 16h2.500' },
@@ -23,7 +25,7 @@ const APPS: { id: AppName; name: string; color: string; icon: string }[] = [
   { id: 'bag', name: 'Túi đồ', color: '#a4572c', icon: 'M5 9h14l-1 11H6zM9 9V7a3 3 0 0 1 6 0v2' }, { id: 'shop', name: 'Mua sắm', color: '#2d7d74', icon: 'M4 5h2l2 10h9l2-7H7M9.500 19h.01M16 19h.01' },
   { id: 'map', name: 'Bản đồ', color: '#2f6f8f', icon: 'M9 5 4 7v12l5-2 6 2 5-2V5l-5 2zM9 5v12M15 7v12' }, { id: 'property', name: 'Nhà đất', color: '#c27c1c', icon: 'M4 11 12 4l8 7M6 10v9h12v-9M10 19v-5h4v5' },
   { id: 'city', name: 'Thành phố', color: '#3d6b35', icon: 'M4 20V9l5-3v14M9 20V4l6 3v13M15 20v-9l5 2v7M3 20h18' }, { id: 'cars', name: 'Xe', color: '#1f5c66', icon: 'M4 16v-4l2-5h12l2 5v4zM4 12h16M6.500 16v2.500M17.500 16v2.500M7.500 14h.01M16.500 14h.01' },
-  { id: 'profile', name: 'Hồ sơ', color: '#5b4a78', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20c.6-4 3.6-6 7.5-6s6.900 2 7.500 6' }, { id: 'settings', name: 'Cài đặt', color: '#4b5b60', icon: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3M15 5v4M9 10v4M15 15v4' }
+  { id: 'events', name: 'Sự kiện', color: '#7a3f8f', icon: 'M9 18V6l10-2v11M9 18a2.500 2.500 0 1 1-2.500-2.500A2.500 2.500 0 0 1 9 18M19 15a2.500 2.500 0 1 1-2.500-2.500A2.500 2.500 0 0 1 19 15' }, { id: 'feats', name: 'Thành tựu', color: '#a8741a', icon: 'M8 3l2.500 6M16 3l-2.500 6M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12M9.500 15l1.800 1.800 3.200-3.600' }, { id: 'profile', name: 'Hồ sơ', color: '#5b4a78', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20c.6-4 3.6-6 7.5-6s6.900 2 7.500 6' }, { id: 'settings', name: 'Cài đặt', color: '#4b5b60', icon: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3M15 5v4M9 10v4M15 15v4' }
 ];
 interface Props { contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** Opens the drawing board of the own house. */ onBuild: () => void; onLeave: () => void }
 
@@ -45,6 +47,8 @@ export function Phone(p: Props) {
       {app === 'map' && <MapApp {...p} />}
       {app === 'property' && <Property {...p} />}
       {app === 'cars' && <Cars game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
+      {app === 'events' && <Festivals game={p.game} onGuide={p.onGuide} onClose={p.onClose} />}
+      {app === 'feats' && <Feats game={p.game} api={p.api} id={p.me.character.id} />}
       {app === 'profile' && <Profile {...p} />}
       {app === 'settings' && <Settings game={p.game} onLeave={p.onLeave} />}
     </div>
@@ -68,10 +72,10 @@ function Property({ api, me, home, onGuide, onParcel, onBuild }: Props) {
   const things = home ? [...home.furniture.reduce((m, f) => m.set(f.name, (m.get(f.name) ?? 0) + 1), new Map<string, number>())] : [];
   return <>{home ? <><h3>Nhà của bạn</h3><HomeCard home={home} /><p>Nhà cấp {home.level}. Đất còn trống {Math.round(home.expansion.freeM2)} m², quy hoạch cho xây tối đa {home.expansion.maxFloors} tầng.{home.work && ` Thợ đang xây lên cấp ${home.work.level}.`}</p><button class="primary" onClick={onBuild}>Xây và sửa nhà</button><div class="row"><button onClick={() => onGuide({ label: 'Nhà của bạn', position: home.gate })}>Chỉ đường về nhà</button><button onClick={() => onParcel(home.parcelId)}>Giấy tờ đất</button></div><h3>Đồ đạc trong nhà</h3><ul class="rows">{things.map(([name, n]) => <li key={name}><span>{name}</span><b>{n}</b></li>)}</ul></> : <p>Bạn chưa có nhà.</p>}<Owned api={api} id={me.character.id} onPick={p => onParcel(p.parcelId)} /></>;
 }
-function Profile({ api, me, wallet, home, onWardrobe }: Props) {
+function Profile({ api, me, wallet, home, onWardrobe, onApp }: Props) {
   const id = me.character.id, [work, setWork] = useState<Work | null>(null), [bank, setBank] = useState<number | null>(null), [land, setLand] = useState<Parcel[]>([]); useEffect(() => { api.work(id).then(setWork, () => {}); api.bank(id).then(b => setBank(b.balance), () => {}); api.properties(id).then(setLand, () => {}); }, []);
   const ground = land.reduce((s, l) => s + l.referencePrice, 0), things = home?.furniture.reduce((s, f) => s + f.referencePrice, 0) ?? 0, ready = wallet && bank !== null;
-  return <><h3 class="name">{me.character.name}</h3><p>{me.character.age} tuổi{work && `, bậc nghề ${work.level}`}</p><dl><dt>Tiền mặt</dt><dd>{wallet ? money(wallet.balance) : '…'}</dd><dt>Trong ngân hàng</dt><dd>{bank === null ? '…' : money(bank)}</dd><dt>Đất</dt><dd>{money(ground)}</dd><dt>Đồ đạc</dt><dd>{money(things)}</dd><dt>Tổng tài sản</dt><dd><b>{ready ? money(wallet.balance + bank + ground + things) : '…'}</b></dd></dl><small>Đất và đồ đạc tính theo giá tham khảo.</small><button onClick={onWardrobe}>Mở tủ quần áo</button></>;
+  return <><h3 class="name">{me.character.name}</h3><p>{me.character.age} tuổi{work && `, bậc nghề ${work.level}`}</p><dl><dt>Tiền mặt</dt><dd>{wallet ? money(wallet.balance) : '…'}</dd><dt>Trong ngân hàng</dt><dd>{bank === null ? '…' : money(bank)}</dd><dt>Đất</dt><dd>{money(ground)}</dd><dt>Đồ đạc</dt><dd>{money(things)}</dd><dt>Tổng tài sản</dt><dd><b>{ready ? money(wallet.balance + bank + ground + things) : '…'}</b></dd></dl><small>Đất và đồ đạc tính theo giá tham khảo.</small><div class="row"><button onClick={onWardrobe}>Tủ quần áo</button><button onClick={() => onApp('feats')}>Thành tựu và danh hiệu</button></div></>;
 }
 function Search({ api, onPick }: { api: Api; onPick: (p: Parcel) => void }) {
   const [query, setQuery] = useState(''), [page, setPage] = useState(1), [found, setFound] = useState<{ data: Parcel[]; total: number } | null>(null), [error, setError] = useState('');

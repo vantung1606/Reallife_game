@@ -43,6 +43,8 @@ public sealed class RealmFixture : IAsyncLifetime
 
     public WebApplicationFactory<Program> CreateApp(int authPerMinute, string? database = null) => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
     {
+        b.UseSetting("Realm:Festival", "none");   // prices and residents are the usual ones, whatever the time
+        b.UseSetting("Realm:ListenSeconds", "3");
         b.UseSetting("Realm:RequestsPerMinute", "100000");
         b.UseSetting("Realm:AuthRequestsPerMinute", authPerMinute.ToString());
         if (database is not null) b.UseSetting("Realm:Database", database);

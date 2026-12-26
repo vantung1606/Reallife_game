@@ -3,6 +3,8 @@ using Npgsql;
 using Realm.Api.Business;
 using Realm.Api.Characters;
 using Realm.Api.Common;
+using Realm.Domain;
+using Realm.Api.Events;
 using Realm.Api.Jobs;
 using Realm.Api.Realtime;
 
@@ -40,11 +42,12 @@ public sealed class GoodsService(NpgsqlDataSource source)
         if (key.Length is < 8 or > 100) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-100 characters.");
         var lines = Check(r); var all = await CatalogueAsync(); var goods = lines.Select(l => (Good: all.GetValueOrDefault(l.Code ?? "") ?? throw AppException.NotFound("Good"), l.Quantity)).ToArray();
         if (goods.Any(g => !(style == "cafe" && g.Good.InCafe || style == "mall" && g.Good.InShop))) throw AppException.Conflict("not_here", "Hãy đứng trong quán hoặc cửa hàng có bán món này.");
-        var total = goods.Sum(g => g.Good.Price * g.Quantity); if (total != r.ExpectedTotal) throw AppException.Conflict("price_changed", "Giá vừa thay đổi. Hãy xem lại.");
+        var festival = Festival.At(DateTimeOffset.UtcNow); var total = goods.Sum(g => Festival.Sale(g.Good.Price, festival) * g.Quantity); if (total != r.ExpectedTotal) throw AppException.Conflict("price_changed", "Giá vừa thay đổi. Hãy xem lại.");
         await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId); await using var tx = await db.BeginTransactionAsync();
         await db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @characterId FOR UPDATE", new { characterId });
         if (await JobService.TransferAsync(db, userId, characterId, -total, "purchase", key, goods.Length == 1 ? $"{goods[0].Good.Name} × {goods[0].Quantity}" : $"Mua {goods.Length} món") is null) return;
         foreach (var (good, quantity) in goods) await PutAsync(db, characterId, good, quantity);
+        if (festival is { Kind: Festival.Market }) await Festivals.VisitAsync(db, characterId, festival);
         await Audit.WriteAsync(db, userId, "goods.buy", "character", characterId.ToString(), ip, new { total }); await tx.CommitAsync();
     }
 
@@ -84,7 +87,8 @@ public static class GoodsEndpoints
             await using (var db = await source.OpenConnectionAsync()) await CharacterService.EnsureOwnedAsync(db, h.User.UserId(), id); var bag = await goods.BagAsync(id);
             // In a shop of a player its own prices count, and only what is on the shelf; elsewhere there is no stock to speak of.
             var shelves = world.LotOf(id) is { } lot && shops.At(lot) is { } shop ? await service.ShelvesAsync(shop.Id) : null;
-            return Reply.Ok((await goods.CatalogueAsync()).Values.Select(g => new { g.Code, g.Name, g.About, g.Kind, price = shelves is not null && shelves.TryGetValue(g.Code, out var s) ? s.Price : g.Price, stock = shelves is null ? (int?)null : shelves.GetValueOrDefault(g.Code).Stock, g.Satiety, g.Hydration, g.Hygiene, g.Mood, g.Energy, g.Raw, g.InCafe, g.InShop, quantity = bag.GetValueOrDefault(g.Code) }));
+            var festival = Festival.At(DateTimeOffset.UtcNow);
+            return Reply.Ok((await goods.CatalogueAsync()).Values.Select(g => new { g.Code, g.Name, g.About, g.Kind, usual = shelves is null ? g.Price : (long?)null, price = shelves is not null && shelves.TryGetValue(g.Code, out var s) ? s.Price : Festival.Sale(g.Price, festival), stock = shelves is null ? (int?)null : shelves.GetValueOrDefault(g.Code).Stock, g.Satiety, g.Hydration, g.Hygiene, g.Mood, g.Energy, g.Raw, g.InCafe, g.InShop, quantity = bag.GetValueOrDefault(g.Code) }));
         });
         api.MapPost("/characters/{id:guid}/bag", async (Guid id, BasketRequest r, GoodsService goods, ShopService service, Shops shops, WorldServer world, HttpContext h) =>
         {

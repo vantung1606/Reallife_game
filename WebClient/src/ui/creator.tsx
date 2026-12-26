@@ -5,7 +5,7 @@ import type { Api, Parameter } from '../net/api';
 import { HAIR_NAMES, LABELS } from './labels';
 
 const TABS = [['body', 'Cơ thể'], ['face', 'Khuôn mặt'], ['skin', 'Da'], ['hair', 'Tóc'], ['wear', 'Đồ mặc']] as const;
-const SLOTS = [['top', 'Áo'], ['bottom', 'Quần và váy'], ['footwear', 'Giày']] as const;
+const SLOTS = [['top', 'Áo'], ['bottom', 'Quần và váy'], ['footwear', 'Giày'], ['hat', 'Mũ']] as const;
 const DEFAULT: Record<string, string[]> = { female: ['top_blouse', 'bottom_jeans_f', 'shoes_02'], male: ['top_polo', 'bottom_jeans', 'shoes_02'] };
 const near = (p: Parameter, v: number) => Math.min(p.max, Math.max(p.min, +(Math.round(v / p.step) * p.step).toFixed(4)));
 
@@ -32,5 +32,5 @@ export function Creator({ game, api, starters, onDone, onCancel }: { game: Game;
   </section>;
 }
 export function Clothes({ game, owned, items, onChange }: { game: Game; owned: string[]; items: string[]; onChange: (items: string[]) => void }) {
-  const all = game.pack.info.clothes; return <>{SLOTS.map(([slot, title]) => <fieldset key={slot}><legend>{title}</legend><div class="grid">{all.filter(c => c.slot === slot && owned.includes(c.code)).map(c => <button type="button" aria-pressed={items.includes(c.code)} onClick={() => onChange([...items.filter(i => all.find(a => a.code === i)?.slot !== slot), c.code])}>{c.name}</button>)}</div></fieldset>)}</>;
+  const all = game.pack.info.clothes; return <>{SLOTS.filter(([s]) => s !== 'hat' || all.some(c => c.slot === s && owned.includes(c.code))).map(([slot, title]) => <fieldset key={slot}><legend>{title}</legend><div class="grid">{slot === 'hat' && <button type="button" aria-pressed={!items.some(i => all.find(a => a.code === i)?.slot === 'hat')} onClick={() => onChange(items.filter(i => all.find(a => a.code === i)?.slot !== 'hat'))}>Để đầu trần</button>}{all.filter(c => c.slot === slot && owned.includes(c.code)).map(c => <button type="button" aria-pressed={items.includes(c.code)} onClick={() => onChange([...items.filter(i => all.find(a => a.code === i)?.slot !== slot), c.code])}>{c.name}</button>)}</div></fieldset>)}</>;
 }

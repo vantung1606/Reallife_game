@@ -12,7 +12,9 @@ using Realm.Api.Business;
 using Realm.Api.Characters;
 using Realm.Api.City;
 using Realm.Api.Common;
+using Realm.Api.Events;
 using Realm.Api.Goods;
+using Realm.Api.Growth;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
 using Realm.Api.Land;
@@ -36,9 +38,11 @@ if (settings.Redis is { Length: > 0 } redisAddress) builder.Services.AddSingleto
 else builder.Services.AddSingleton<IEphemeralStore, MemoryStore>();
 builder.Services.AddSingleton(services => WorldMap.LoadAsync(services.GetRequiredService<NpgsqlDataSource>()).GetAwaiter().GetResult());   // once, at startup
 builder.Services.AddSingleton(services => HomeRegistry.LoadAsync(services.GetRequiredService<NpgsqlDataSource>(), services.GetRequiredService<WorldMap>()).GetAwaiter().GetResult());
+builder.Services.AddSingleton<Festivals>();
 builder.Services.AddSingleton<WorldServer>().AddHostedService(services => services.GetRequiredService<WorldServer>());
 builder.Services.AddSingleton<CityState>().AddSingleton<Developments>().AddSingleton<Proposals>().AddSingleton<CityOffice>().AddHostedService(services => services.GetRequiredService<CityOffice>());
 builder.Services.AddSingleton<Shops>().AddSingleton<ShopService>().AddSingleton<ShopOffice>().AddHostedService(services => services.GetRequiredService<ShopOffice>());
+builder.Services.AddSingleton<GrowthService>().AddHostedService(services => services.GetRequiredService<GrowthService>());
 builder.Services.AddSingleton<RateLimiter>();
 if (settings.MailDirectory is { Length: > 0 }) builder.Services.AddSingleton<IEmailSender, FileEmailSender>(); else builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<HomeWorks>().AddHostedService(services => services.GetRequiredService<HomeWorks>()).AddSingleton<BankService>().AddSingleton<GoodsService>().AddSingleton<Guests>().AddSingleton<SocialService>().AddSingleton<TutorialService>().AddSingleton<Activities>().AddSingleton<Garage>().AddSingleton<VehicleService>().AddSingleton<Conversations>();
@@ -104,13 +108,14 @@ var api = app.MapGroup("/api/v1");
 api.MapAuth();
 api.MapCharacters();
 api.MapWorld();
-api.MapJobs(); api.MapGoods(); api.MapShops(); api.MapSocial();
+api.MapJobs(); api.MapGoods(); api.MapShops(); api.MapSocial(); api.MapGrowth();
 api.MapHomes();
 api.MapBank();
 api.MapVehicles();
 api.MapCity();
 // Development only: room layouts for the drawing preview page.
 if (app.Environment.IsDevelopment() && app.Configuration.GetValue<double?>("Realm:Hour") is { } hour) CityClock.Shift = (hour * 60 - CityClock.Minute(DateTimeOffset.UtcNow) + 1440) % 1440;
+if (app.Environment.IsDevelopment() && app.Configuration["Realm:Festival"] is { Length: > 0 } feast) Festival.Fixed = Festival.Kinds.Contains(feast) || feast == "none" ? feast : throw new InvalidOperationException($"Unknown festival '{feast}'.");
 if (app.Environment.IsDevelopment() && app.Configuration["Realm:Weather"] is { Length: > 0 } sky) Weather.Fixed = Weather.Of(sky);
 if (app.Environment.IsDevelopment()) api.MapGet("/world/load", (WorldServer world) => { var (usual, worst) = world.Load; world.ResetLoad(); return Reply.Ok(new { residents = world.Residents.All.Count, outdoors = world.Residents.Outdoors.Count(), players = world.Online, usual = Math.Round(usual, 2), worst = Math.Round(worst, 2), memory = Environment.WorkingSet / 1048576 }); });
 if (app.Environment.IsDevelopment()) api.MapGet("/world/interiors/{code}", (string code, WorldMap map) => map.Lots.FirstOrDefault(l => l.Code == code && l.Building is not null) is { } lot ? Reply.Ok(InteriorPlan.For(lot).View()) : throw AppException.NotFound("Building")).AllowAnonymous();

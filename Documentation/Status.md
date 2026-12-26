@@ -13,7 +13,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Xây và sửa nhà mình: 5 cấp nhà (thêm gian sau, tầng hai, mái bằng, biệt thự ba tầng), tường, cửa đi, 21 loại đồ, màu sơn, mái, cửa, hàng rào, sàn | có; tính giá, kiểm tra lối đi, va chạm và quyền sở hữu, trả tiền qua sổ cái; nâng cấp mất 8–36 phút thật | có; bản vẽ kéo thả bằng chuột hoặc ngón tay, hoàn tác, xem trước, xem từ trên và ngang, bản nháp được giữ lại; thợ dựng giàn giáo ngoài nhà. Chưa sửa được cửa sổ và cây trong vườn; chưa thấy công nhân đứng làm |
 | Ngân hàng: gửi, rút, chuyển khoản, lịch sử, thu chi 7 ngày | có | có |
 | Máy quay: theo sau, mắt nhân vật, điện ảnh, bay trên thành phố, bốn góc khi ngồi xe, tùy chỉnh được lưu | không cần | có; thêm máy quay riêng khi xây nhà |
-| Điện thoại trong game | không cần | 14 ứng dụng: Kinh doanh, Bạn bè, Tin nhắn, Nhiệm vụ, Ngân hàng, Việc làm, Túi đồ, Mua sắm, Bản đồ, Nhà đất, Thành phố, Xe, Hồ sơ, Cài đặt |
+| Điện thoại trong game | không cần | 16 ứng dụng: Sự kiện, Thành tựu, Kinh doanh, Bạn bè, Tin nhắn, Nhiệm vụ, Ngân hàng, Việc làm, Túi đồ, Mua sắm, Bản đồ, Nhà đất, Thành phố, Xe, Hồ sơ, Cài đặt |
 | Hướng dẫn người mới | có; 7 bài, 28 bước, tính theo việc người chơi thật sự làm, quà 20 RC cho mỗi bài từ bài 2, mỗi tài khoản một lần | có; thẻ của Hạnh, cột sáng chỉ đường, vòng vàng trên đồ vật, bỏ qua và làm lại. Bài cuối là sửa nhà mình. Hạnh mới chỉ nói qua thẻ, chưa có mặt trong thành phố |
 | Đi lại nhiều người, cử chỉ, chat gần | có | có |
 | Bạn bè, tin nhắn riêng, chặn, báo cáo | có; tìm người theo tên đầy đủ, chỉ bạn bè nhắn được cho nhau, người bị chặn không được báo, quản lý xem và đóng báo cáo qua API | có; thông báo tới ngay, huy hiệu tin chưa đọc. Chưa có màn hình cho quản lý xem báo cáo, chưa có nhóm chat |
@@ -27,7 +27,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Mua đồ ăn uống và mang theo: 11 món | có; chỉ mua được khi đứng trong quán hoặc cửa hàng, mỗi món mang tối đa 20 | có |
 | Ăn và nghỉ hồi thể lực | có; chỉ ngủ được ở nhà mình | có |
 | Ngày đêm: một ngày dài 48 phút thật, đèn đường, cửa sổ sáng đèn, trăng sao | có | có |
-| Âm thanh tổng hợp: bước chân, gió, tiếng phố, chim, dế, nút bấm | không cần | có; chưa có nhạc, chưa nghe thấy bước chân người khác |
+| Âm thanh tổng hợp: bước chân, gió, tiếng phố, chim, dế, nút bấm | không cần | có; nhạc mới có ở đêm nhạc công viên, chưa nghe thấy bước chân người khác |
 | Thời tiết: quang, nhiều mây, gió lớn, sương mù, mưa, mưa dông | có; tính từ thời gian nên mọi người thấy như nhau, đổi sớm nhất sau 5 phút thật. Mưa làm cư dân rời công viên và sân về nhà, đi nhanh hơn; xe thành phố chạy chậm lại 18–32%; phanh xe người chơi kém đi 25–38% | có; mây, ánh sáng, bóng đổ, tầm nhìn, chớp và sấm, mưa rơi, mặt đường ướt có vũng nước và gợn sóng, đường khô dần, cây cỏ nghiêng theo gió, đèn đường bật khi trời tối vì dông, người đi bộ che ô. Mưa vẫn rơi xuyên qua mái hiên |
 | Quy hoạch: 11 loại khu, bản đồ màu theo khu, chủ đất, giá, chất lượng sống, hạ tầng, việc làm | có; mỗi loại khu quy định loại công trình, số tầng, mật độ, giá đất | có; nút "Quy hoạch" (phím N) hoặc ứng dụng Thành phố trong điện thoại |
 | Xây trên đất của mình: 10 loại công trình, đặt, kéo, xoay, chọn kích thước và số tầng | có; kiểm tra ranh giới, mặt đường, mật độ, đường đủ rộng, hạ tầng còn chỗ; tiền qua sổ cái; mất 4–75 phút thật | có; xem trước đúng mẫu nhà sẽ mọc lên, thấy công trường qua ba giai đoạn (hố móng, khung và cần cẩu tháp, hoàn thiện), xong thì nhà thật thay chỗ. Chưa có công nhân đi lại ở công trường, chưa có hoàn tác |
@@ -37,15 +37,17 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Mở đường mới nối hai phố, qua hai lô đất công tựa lưng nhau | có; đề xuất và bỏ phiếu, tháo nhà cũ, người đi bộ dùng đường mới ngay | có; xem trước, công trường, mặt đường, cọc và ghế đá. Đường chỉ cho người đi bộ. Chưa vẽ đường tự do, chưa xóa, mở rộng, đổi một chiều |
 | Bảng giao thông | có; đo tốc độ thật của từng đoạn phố | có; tô màu đoạn kẹt và liệt kê năm đoạn chậm nhất |
 | Kinh doanh: mở quán hoặc cửa hàng ở nhà phố của mình hay mặt bằng thuê của thành phố, tối đa 2 nơi mỗi người | có; giấy phép 150 RC, nhập hàng bằng 55% giá thường, tự đặt giá, tối đa 4 nhân viên. Mỗi giờ trong game cư dân ghé mua theo dân số, chất lượng khu, giờ, số đối thủ, số món và giá. Thiếu tiền lương thì nhân viên nghỉ, thiếu tiền thuê thì mất chỗ. Mọi khoản qua sổ cái | có; kho, giá, sổ sách 7 ngày, biển tên trước cửa. Người chơi khác vào mua trực tiếp theo giá của chủ. Cư dân mua hàng được tính bằng số, chưa thấy họ xếp hàng mua; người đứng quầy là cư dân có sẵn. Ca làm trong quán vẫn do thành phố trả lương, chưa tuyển người chơi khác |
-| Bầu cử, pháp luật, sự kiện | chỉ có bảng | chưa |
+| Sự kiện của thành phố | có; đêm nhạc trong công viên mỗi tối 18:30–22:00, ban ngày luân phiên phiên chợ (cửa hàng của thành phố giảm 20%) và buổi dọn công viên. Mưa thì đêm nhạc và buổi dọn tạm nghỉ | có; sân khấu, đèn, ba người biểu diễn, 15 cư dân tới nghe, nhạc tổng hợp; rác nhặt được; giá cũ gạch ngang. Xe chưa tránh sân khấu |
+| Cấp độ, thành tựu, danh hiệu | có; 28 thành tựu do server tự xét mỗi 8 giây, cấp tính từ bài hướng dẫn, nghề và thành tựu, vài món đồ thưởng | có; vòng cấp độ, báo khi đạt, danh sách kèm tiến độ, danh hiệu hiện dưới tên với mọi người |
+| Bầu cử, pháp luật | chỉ có bảng | chưa |
 | 19 chỉ số nhân vật | thể lực, bốn nhu cầu, kinh nghiệm nghề và kỹ năng liên quan đến nghề thay đổi khi chơi; các chỉ số khác chưa | hiện thể lực, nhu cầu và bậc nghề |
 
 ## Kiểm thử
 
 | Bài | Kết quả |
 |---|---|
-| Unit test server | 102/102 |
-| Integration test, PostgreSQL chạy trực tiếp trên Windows | 96/96 |
+| Unit test server | 110/110 |
+| Integration test, PostgreSQL chạy trực tiếp trên Windows | 101/101 |
 | Test client (hình khối nhà, nội thất, xe và cây, chỗ có cỏ, đèn giao thông, va chạm, dự đoán khi đi và khi lái, ánh sáng trong ngày, luật đất, công trường, đường mới) | 62/62 |
 | Hai người đăng ký, gặp nhau, nói chuyện, tìm địa chỉ, đổi áo, tải lại trang | 10/10 trên Chrome |
 | Những phút đầu của người mới: nhà, đồ đạc, đèn, ngủ, điện thoại, ngân hàng | 16/16 trên Chrome |
@@ -58,6 +60,8 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Vào tạp hóa, làm hai việc, nhận lương, sang quán mua suất ăn | 11/11 trên Chrome, 11/11 ở khung điện thoại |
 | Hai người chơi: gặp nhau, kết bạn, nhắn tin, mời vào nhà, tiễn khách, chặn | Chrome: máy tính 11/11, điện thoại 11/11 |
 | Mưa: ô, mặt đường, ghế công viên trống; sáu kiểu thời tiết; lái xe dưới mưa | Chrome: máy tính 5/5 và 12/12, điện thoại 5/5 |
+| Đêm nhạc, nhặt rác, phiên chợ | Chrome: máy tính 8/8, 7/7, 5/5; điện thoại 8/8, 7/7 (phiên chợ chưa thử ở khung điện thoại) |
+| Đạt thành tựu, lên cấp, đeo danh hiệu, người khác nhìn thấy, mũ thưởng | Chrome: máy tính 10/10, điện thoại 10/10 |
 | Mở quán, nhập hàng, đặt giá, thuê người, có khách, vào mua, đóng cửa | Chrome: máy tính 10/10, điện thoại 10/10 |
 | Mua đồ, uống nước, giao một món hàng tận cửa, tắm, nấu ăn ở nhà | Chrome: máy tính 11/11, điện thoại 11/11 |
 | Xem giao thông, đề xuất đường mới, bỏ phiếu, công trường, đi bộ trên đường mới | Chrome: máy tính 8/8, điện thoại 8/8 |
@@ -85,6 +89,7 @@ Máy i5-1035G1, 8 GB RAM, Intel UHD, cửa sổ 1280×720, mức "Vừa", trình
 | Đường phố ban đêm, vừa vào game | 38 | | |
 | Đường phố có xe chạy | 36 (100%), 27–30 khi nhìn dọc phố dài (77–88%) | 96–135 | 0,43–0,57 triệu |
 | Sau tay lái, khu người mới | 37 (77–85%) | 63–67 | |
+| Đêm nhạc, 18 người quanh sân khấu | 26–27 (53–60%), chậm hơn mức mong muốn | 321 | |
 | Trong bệnh viện | 48–59 qua ba lần đo (97%) | 49–98 | |
 
 Game tự giảm độ phân giải khi dưới 28 hình/giây và tăng lại khi dư sức; tỷ lệ trong ngoặc là mức lúc đo.

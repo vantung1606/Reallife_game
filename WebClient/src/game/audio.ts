@@ -1,4 +1,5 @@
 /** Every sound is synthesised in the browser, so there are no audio files to download or license. */
+import { Music } from './music';
 export const savedVolume = () => { const v = Number(localStorage.getItem('realm.volume') ?? 0.6); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.6; };
 export interface Surroundings { night: number; altitude: number; indoors: boolean; /** 0 to 1 */ rain: number; wind: number }
 const STRIDE = [1, 0.74, 1.15, 1.55];
@@ -26,6 +27,9 @@ export class Sound {
     const engine = bed(this.noise, 'lowpass', 200, 2.2); this.engineTone = engine.f; this.enginePan = c.createStereoPanner(); engine.g.disconnect(); engine.g.connect(this.enginePan).connect(this.master);
     const roof = bed(this.noise, 'lowpass', 420, 0.5); this.beds = { rain: bed(this.noise, 'highpass', 1500, 0.3).g, patter: roof.g, engine: engine.g, hum: bed(this.noise, 'lowpass', 150, 0.4).g, wind: wind.g, crickets: bed(chirps, 'highpass', 2500, 0.3).g, room: bed(this.noise, 'bandpass', 240, 1.2).g };
   }
+  private band: Music | null = null;
+  /** The concert in the park; null when nobody plays. */
+  concert(at: { distance: number; pan: number } | null, muffled: boolean) { if (!this.running || (!at && !this.band)) return; this.band ??= new Music(this.context!, this.master, this.noise); this.band.play(at && at.distance, at?.pan ?? 0, muffled); }
   /** Background sounds follow the time of day, the height of the view and whether the player is inside. */
   surround(now: number, s: Surroundings) {
     const c = this.context; if (!c) return; const high = Math.min(1, s.altitude / 250), out = s.indoors ? 0.12 : 1, set = (g: GainNode, v: number) => g.gain.setTargetAtTime(v, c.currentTime, 0.6);

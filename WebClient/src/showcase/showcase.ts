@@ -14,7 +14,7 @@ const VIEWS: Record<string, View> = {
 const MOTIONS: Record<string, string> = { idle: 'Đứng', walk: 'Đi bộ', stroll: 'Đi dạo', jog: 'Chạy', sprint: 'Chạy nhanh', sit: 'Ngồi', sleep: 'Ngủ', talk: 'Nói chuyện', listen: 'Lắng nghe', wave: 'Vẫy tay', phone: 'Gọi điện', texting: 'Nhắn tin', carry: 'Mang đồ', use: 'Tương tác', openDoor: 'Mở cửa', eat: 'Ăn uống', drive: 'Lái xe', write: 'Làm việc' };
 const MOOD_NAMES: Record<Mood, string> = { calm: 'Bình thường', happy: 'Vui', laugh: 'Cười', sad: 'Buồn', surprised: 'Bất ngờ', angry: 'Tức giận', tired: 'Mệt', shy: 'Ngượng', focused: 'Tập trung', asleep: 'Nhắm mắt' };
 const LIGHTS: Record<string, string> = { studio: 'Trong phòng chụp', noon: 'Nắng trưa', evening: 'Chiều muộn', cloudy: 'Trong bóng râm' };
-const query = new URLSearchParams(location.search), state = { p: '0', v: 'full', m: 'idle', e: 'calm', l: 'studio' };
+const query = new URLSearchParams(location.search), state = { p: '0', v: 'full', m: 'idle', e: 'calm', l: 'studio', /** For tests: one more thing to wear, and another hair style. */ w: '', h: '' };
 
 const canvas = document.querySelector('canvas')!, panel = document.querySelector('#panel')!, stats = document.querySelector('#stats')!;
 const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }); renderer.shadowMap.enabled = true; renderer.toneMapping = NeutralToneMapping;
@@ -26,7 +26,7 @@ scene.add(floor, stool, ...studio, fill); const backdrop = new Color('#aeb8b8'),
 
 const pack = await CharacterPack.load(); let person: Character | null = null, turn = 0, tilt = 0, zoom = 1, shownFor = '';
 async function apply() {
-  const cast = CAST[+state.p] ?? CAST[0]; if (shownFor !== state.p) { shownFor = state.p; const next = new Character(pack, 'high'); await next.setLook(cast); person?.dispose(); person = next; scene.add(next.object); }
+  const base = CAST[+state.p] ?? CAST[0], cast = { ...base, items: state.w ? [...base.items, state.w] : base.items, appearance: state.h ? { ...base.appearance, 'hair.style': +state.h } : base.appearance }, key = [state.p, state.w, state.h].join(); if (shownFor !== key) { shownFor = key; const next = new Character(pack, 'high'); await next.setLook(cast); person?.dispose(); person = next; scene.add(next.object); }
   const c = person!; c.play(pack.loops.has(state.m) ? state.m : 'idle', 0); c.mood = state.e as Mood; c.settleFace(); stool.visible = ['sit', 'sitTalk', 'write', 'drive'].includes(state.m);
   const inside = state.l === 'studio'; studio.forEach(l => { l.visible = inside; }); fill.visible = inside; dome.visible = !inside; scene.background = inside ? backdrop : null; sky.sun.visible = !inside; sky.setTime(state.l === 'evening' ? 17.1 * 60 : 11.2 * 60); if (state.l === 'cloudy') sky.sun.intensity = 0.15; for (const o of scene.children) if (o instanceof HemisphereLight && o !== fill) o.visible = !inside; if (inside) scene.environment = sky.studioLight; scene.environmentIntensity = inside ? 0.45 : 0.75;
   if (!inside) sky.update(new Vector3(0, 0, 0), 2.2, 0, 1); history.replaceState(null, '', `?${new URLSearchParams(state)}`); draw();

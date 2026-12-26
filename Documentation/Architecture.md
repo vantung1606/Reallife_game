@@ -92,6 +92,19 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 - `world/weather.ts` chuyển dần sang trạng thái mới và giữ độ ướt của mặt đường. Độ bám của bánh xe phải giống nhau ở `Weather.cs` và `GRIP` trong `game.ts`.
 - Thử một kiểu thời tiết: `Tools/dev.ps1 start -Weather storm`.
 
+## Sự kiện
+
+- `Realm.Domain/Festival.cs` suy ra sự kiện từ ngày và giờ của thành phố, không lưu lịch trong database. `Events/Festivals.cs` mở, đóng và ghi ai đã tham gia (`event_visits`). `WorldServer.Celebrate` gọi mỗi giây và báo `{t:'festival'}` khi có thay đổi.
+- Sân khấu là vật cản: `FestivalGround.PushOut` ở server và `aroundStage` trong `world/festival.ts` phải giống nhau, tầm với để nhặt rác cũng vậy.
+- Cư dân gần công viên lên đường trước giờ diễn 60 phút trong game. Khi không có người chơi, thành phố ngủ; lúc thức dậy, ai đủ thời gian đi bộ thì đã có mặt.
+- Đèn sân khấu là một uniform chung (`nightLight.stageLight`) mà mọi vật liệu đọc, không phải đèn của Three.js.
+- Thử một sự kiện: `Tools/dev.ps1 start -Festival music -Hour 20 -Weather clear`, rồi `node Tools/tests/events.mjs anh- chrome`. `start` không build; sửa server xong phải chạy `Tools/dev.ps1 build` trước.
+
+## Thành tựu và cấp độ
+
+- `Realm.Domain/Feats.cs` là danh sách thành tựu và cách tính cấp, có unit test. `GrowthService` xét người đang chơi mỗi 8 giây từ dữ liệu có sẵn; client không gửi gì để đạt thành tựu.
+- Mỗi thành tựu chỉ ghi một lần (khóa chính là nhân vật và mã), quà kèm theo được trao trong cùng transaction.
+
 ## NPC
 
 - `npc_profiles.arrival` là thứ tự chuyển đến. Server lấy N người đầu (`Realm:Residents`, mặc định 1.000), nên ai cũng giữ tên, mặt và ký ức khi đổi N.

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Realm.Api.Common;
 using Realm.Api.Business;
+using Realm.Api.Events;
 using Realm.Api.Goods;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
@@ -16,7 +17,7 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, Guests guests, Shops shops, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, Guests guests, Shops shops, Festivals festivals, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     /// <summary>The space of a building is its lot's number plus one; each floor above adds this much.</summary>
@@ -69,7 +70,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         if (c.Activity is not null) return;
         var a = c.Actor;
         if (c.Car is not null) { garage.Leave(c); return; }
-        if (c.Room is not { } room) { if (!Deliver(c) && !garage.TryEnter(c)) Enter(c); return; }
+        if (c.Room is not { } room) { if (!Deliver(c) && !garage.TryEnter(c) && !Tidy(c)) Enter(c); return; }
         if (room.StationAt(a.X, a.Z) is { } s)
         {
             if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { shift.Open ??= WorkTasks.For(shift.Job.Code, Random.Shared, streets); c.Send(new { t = "task", shift.Open.Text, shift.Open.Hint, shift.Open.Options, shift.Open.Ordered, picks = shift.Open.Answer.Length, place = s.Label }); return; }
@@ -91,6 +92,11 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         }
         if (room.AtDoor(a.X, a.Z)) { Leave(c); return; }
     }
+
+    /// <summary>Collects litter while the park is being cleaned.</summary>
+    private bool Tidy(Client c) => festivals.Pick(c, (seconds, done) => Begin(c, new(-1, "tidy", c.Actor.X, c.Actor.Z, c.Actor.Yaw, "Nhặt rác"), seconds, "fix", done), m => Everybody?.Invoke(m));
+    /// <summary>Asks the simulation to tell the whole city.</summary>
+    public event Action<object>? Everybody;
 
     private void SwitchLight(Client c)
     {

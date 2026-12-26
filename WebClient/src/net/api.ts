@@ -5,10 +5,12 @@ export interface CharacterDetail { character: CharacterSummary; appearance: Reco
 export interface Parameter { key: string; category: string; min: number; max: number; default: number; step: number }
 export interface Outfit { id: string; name: string; isEquipped: boolean; items: string[] }
 export interface Parcel { parcelId: string; parcelCode: string; placeName: string | null; kind: string; address: string; position: { x: number; z: number }; areaM2: number; zoningCode: string; referencePrice: number; owner: { type: string; name: string | null; mine: boolean }; listing: { id?: string; listingId?: string; price: number } | null }
+export interface Feat { code: string; group: string; name: string; about: string; goal: number; value: number; xp: number; title: string | null; gifts: string[]; earnedAt: string | null }
+export interface Growth { level: number; xp: number; from: number; next: number | null; title: string | null; feats: Feat[] }
 export interface Work { level: number; xp: number; nextLevelXp: number | null; shiftsToday: number; maxShifts: number; mealPrice: number; taxBps: number; jobs: { code: string; title: string; wage: number; tasks: number; taskSeconds: number; energyCost: number; minLevel: number; about: string }[]; care: number }
 export interface Contact { id: string; name: string; state: 'friend' | 'incoming' | 'outgoing' | 'blocked'; online: boolean; lastText: string | null; lastAt: string | null; lastMine: boolean; unread: number }
 export interface Letter { id: number; mine: boolean; text: string; at: string }
-export interface Good { code: string; name: string; about: string; kind: 'food' | 'drink' | 'care'; price: number; satiety: number; hydration: number; hygiene: number; mood: number; energy: number; raw: boolean; inCafe: boolean; inShop: boolean; quantity: number; /** What is left on the shelf of a player's shop; null elsewhere. */ stock: number | null }
+export interface Good { /** The price without a sale; null in a shop of a player. */ usual: number | null; code: string; name: string; about: string; kind: 'food' | 'drink' | 'care'; price: number; satiety: number; hydration: number; hygiene: number; mood: number; energy: number; raw: boolean; inCafe: boolean; inShop: boolean; quantity: number; /** What is left on the shelf of a player's shop; null elsewhere. */ stock: number | null }
 export interface Premises { parcelId: string; address: string; ward: string; own: boolean; lease: number; /** Expected visitors a day for each trade. */ cafe: number; shop: number; position: { x: number; z: number } }
 export interface ShopView { id: string; name: string; style: 'cafe' | 'shop'; leased: boolean; staff: number; balance: number; parcelId: string; address: string; position: { x: number; z: number }; lease: number; visitors: number; goods: { code: string; name: string; usual: number; wholesale: number; price: number; stock: number }[]; days: { day: number; revenue: number; goods: number; wages: number; lease: number; customers: number; missed: number; profit: number }[] }
 export interface Business { licence: number; wage: number; opens: number; closes: number; maxStaff: number; maxShops: number; shelf: number; perStaff: number; day: number; places: Premises[]; closed: { name: string; reason: string }[]; shops: ShopView[] }
@@ -116,6 +118,8 @@ export class Api {
   async veto(proposal: string) { await this.call('POST', `/city/proposals/${proposal}/veto`, {}); }
   async bag(id: string) { return (await this.call<Good[]>('GET', `/characters/${id}/bag`)).data; }
   async buyGoods(id: string, items: { code: string; quantity: number }[], expectedTotal: number, key: string) { await this.call('POST', `/characters/${id}/bag`, { items, expectedTotal }, { 'Idempotency-Key': key }); }
+  async growth(id: string) { return (await this.call<Growth>('GET', `/characters/${id}/growth`)).data; }
+  async wearTitle(id: string, code: string | null) { await this.call('POST', `/characters/${id}/title`, { code }); }
   async business(id: string) { return (await this.call<Business>('GET', `/characters/${id}/business`)).data; }
   async openShop(id: string, parcelId: string, name: string, style: string, capital: number, expectedCost: number, key: string) { await this.call('POST', `/characters/${id}/business`, { parcelId, name, style, capital, expectedCost }, { 'Idempotency-Key': key }); }
   async shopPrice(shop: string, code: string, price: number) { await this.call('POST', `/business/${shop}/price`, { code, price }); }
