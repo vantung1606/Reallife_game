@@ -1,5 +1,7 @@
 import { CircleGeometry, Color, CylinderGeometry, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, TorusGeometry, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import { Character, type CharacterLook } from '../people/character';
+import { loadChibiBase } from '../people/chibi-base';
+import { saveChibiStyle, type ChibiAnim, type ChibiExpression, type ChibiStyle } from '../people/chibi-style';
 import { People } from '../people/library';
 import type { Api } from '../net/api';
 import { load } from '../net/files';
@@ -70,7 +72,7 @@ export class Game {
   private get cityTime() { return (this.clock.minute + (performance.now() / 1000 - this.clock.at) * CLOCK_RATE) % 1440; }
   get minute() { return this.hour !== null ? this.hour * 60 : this.cityTime; }
   private readonly world = new Scene(); private readonly studio = new Scene(); private sky!: Sky; private city!: City; private actors!: Actors; private view!: FollowCamera; private motion!: Prediction; private readonly input: Input; private readonly studioCamera = new PerspectiveCamera(26, 1, 0.05, 30);
-  private mode: 'title' | 'studio' | 'play' = 'title'; private self: Character | null = null; private model: Character | null = null; private look: CharacterLook | null = null; private modelTurn = 0; private studioZoom = 0; private studioShown = 0; private socket: WorldSocket | null = null; private selfId = 0; private emote = ''; private emoteUntil = 0; private shownView: CameraMode = 'follow';
+  private mode: 'title' | 'studio' | 'play' = 'title'; private self: Character | null = null; private model: Character | null = null; private look: CharacterLook | null = null; private modelTurn = 0.28; private studioPitch = 0.06; private studioZoom = 0; private studioShown = 0; private socket: WorldSocket | null = null; private selfId = 0; private emote = ''; private emoteUntil = 0; private shownView: CameraMode = 'follow';
   private choices = loadGraphics(); private quality = qualityOf(this.choices); private readonly steady = new Steady(1); private corners: Corners | null = null; private last = 0; private frames = 0; private since = 0; private place = ''; private beacon: Mesh | null = null; private settled = false; private readonly ownBubble = document.createElement('div'); private bubbleUntil = 0;
   room: Room | null = null; shift: Shift | null = null; private inside: InteriorView | null = null; private outside!: Collision; private streets!: Obstacles; task: Task | null = null; /** Hunger, thirst, hygiene and mood; 100 is best. */ needs = [80, 80, 85, 70]; private energy = 100; private tired = 20; private prompt = ''; private marker: Mesh | null = null; private traffic!: TrafficView; private near: { id: number; name: string; key?: string } | null = null; private talk: Talk | null = null;
   /** Where the player's own car was last known to stand. */
@@ -113,8 +115,16 @@ export class Game {
     await new Promise(r => setTimeout(r)); this.last = performance.now() / 1000; this.frame(this.last); done(); this.renderer.setAnimationLoop(t => { if (this.pace.take(t / 1000)) this.frame(t / 1000); }); this.emit('progress', 1); this.emit('ready', undefined);
   }
   private buildStudio() {
-    this.studio.background = new Color('#cfd6d6'); const key = new DirectionalLight('#fff0dc', 2.6); key.position.set(1.6, 3.2, 3); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.normalBias = 0.02; const c = key.shadow.camera; c.left = c.bottom = -1.6; c.right = c.top = 2.2; const rim = new DirectionalLight('#a9cdf0', 1.8); rim.position.set(-2.5, 2.6, -2.4);
-    const floor = new Mesh(new CircleGeometry(9, 64), new MeshStandardMaterial({ color: '#bcc4c3', roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; const stand = new Mesh(new CylinderGeometry(0.62, 0.66, 0.05, 64), new MeshStandardMaterial({ color: '#23424a', roughness: 0.5 })); stand.position.y = -0.024; stand.receiveShadow = true; floor.position.y = -0.05; this.studio.add(key, rim, new HemisphereLight('#eaf1f5', '#8d8a80', 0.9), floor, stand);
+    this.studio.background = new Color('#eef4f7');
+    const key = new DirectionalLight('#fff4e2', 2.45); key.position.set(1.8, 3.2, 3.1); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.normalBias = 0.015; key.shadow.radius = 3; const c = key.shadow.camera; c.left = c.bottom = -1.6; c.right = c.top = 2.2;
+    const fill = new DirectionalLight('#ffe8ec', 1.05); fill.position.set(-2.2, 1.8, 2.2);
+    const rim = new DirectionalLight('#b8dcff', 1.55); rim.position.set(-1.6, 2.8, -2.8);
+    const floor = new Mesh(new CircleGeometry(10, 64), new MeshStandardMaterial({ color: '#e6efe5', roughness: 0.96 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.062; floor.receiveShadow = true;
+    const stand = new Mesh(new CylinderGeometry(0.62, 0.68, 0.06, 64), new MeshStandardMaterial({ color: '#fff7eb', roughness: 0.72 })); stand.position.y = -0.03; stand.receiveShadow = true; stand.castShadow = true;
+    const trim = new Mesh(new TorusGeometry(0.65, 0.022, 12, 64), new MeshStandardMaterial({ color: '#c48d59', roughness: 0.65 })); trim.rotation.x = Math.PI / 2; trim.position.y = -0.01;
+    // Soft cozy sunlit backdrop ring
+    const ring = new Mesh(new CircleGeometry(1.15, 64), new MeshBasicMaterial({ color: '#fff9f0', transparent: true, opacity: 0.65 })); ring.rotation.x = -Math.PI / 2; ring.position.y = -0.06;
+    this.studio.add(key, fill, rim, new HemisphereLight('#fffcf5', '#c8b8a4', 0.95), floor, ring, stand, trim);
   }
   get controls() { return this.input.controls; }
   set controls(c: Controls) { this.input.controls = c; saveControls(c); }
@@ -147,7 +157,7 @@ export class Game {
   }
   private bindInput() {
     this.input.controls = loadControls(); this.input.onStick = s => this.emit('stick', s); this.input.onDouble = () => { if (this.mode === 'play' && !this.table) this.quick(); };
-    this.input.onTurn = (dx, dy) => { if (this.mode === 'studio') this.modelTurn += dx * 0.01; else { this.view.turn(dx, dy); if (this.mode === 'play' && (this.turned += Math.abs(dx)) > 250) { this.turned = 0; this.saw('look'); } } }; this.input.onZoom = s => { if (this.mode === 'studio') this.studioZoom = Math.min(1, Math.max(0, this.studioZoom - s * 0.12)); else this.view.zoom(s); };
+    this.input.onTurn = (dx, dy) => { if (this.mode === 'studio') { this.modelTurn += dx * 0.011; this.studioPitch = Math.max(-0.18, Math.min(0.45, this.studioPitch + dy * 0.004)); } else { this.view.turn(dx, dy); if (this.mode === 'play' && (this.turned += Math.abs(dx)) > 250) { this.turned = 0; this.saw('look'); } } }; this.input.onZoom = s => { if (this.mode === 'studio') this.studioZoom = Math.min(1, Math.max(0, this.studioZoom - s * 0.12)); else this.view.zoom(s); };
     this.input.onGrab = (x, y, finger) => this.table?.grab(x, y, finger) ?? false; this.input.onDrag = (x, y) => this.table?.dragTo(x, y); this.input.onDrop = () => this.table?.drop(); this.input.onSlide = (dx, dy) => this.view.slide(dx, dy);
     this.input.onTap = (x, y, finger) => { if (this.table) this.table.tap(x, y); else if (this.mode === 'play' && finger) this.pickUp(this.car ? null : this.choose(x, y)); else if (this.mode === 'play') { const lot = this.pick(x, y); if (lot) this.emit('parcel', lot); } };
     // A finger that rests opens the thing at once; on open ground it means: walk here.
@@ -163,9 +173,27 @@ export class Game {
   }
 
   // --- character studio
-  async showStudio(look: CharacterLook, face: boolean) {
-    this.mode = 'studio'; this.input.enabled = true; this.studioZoom = face ? 1 : Math.min(this.studioZoom, 0.25); this.look = look; if (!this.model) { this.model = new Character(this.pack, 'high'); this.studio.add(this.model.object); this.modelTurn = 0; }
-    await this.updateModel(look);
+  async showStudio(look: CharacterLook, face: boolean, style?: ChibiStyle) {
+    this.mode = 'studio'; this.input.enabled = true; this.studioZoom = face ? 1 : Math.min(this.studioZoom, 0.18); this.look = look;
+    await loadChibiBase().catch(() => {});
+    if (!this.model) {
+      this.model = new Character(this.pack, 'high'); this.studio.add(this.model.object); this.modelTurn = 0.28; this.studioPitch = 0.05;
+      if (style) this.model.updateChibi(look, style);
+      await this.updateModel(look);
+    } else if (style) {
+      this.model.updateChibi(look, style);
+    } else {
+      this.model.updateChibi(look);
+    }
+  }
+  setStudioView(view: 'front' | 'threeQuarter' | 'side' | 'back') {
+    this.modelTurn = view === 'front' ? 0 : view === 'threeQuarter' ? 0.42 : view === 'side' ? Math.PI / 2 : Math.PI;
+    this.studioPitch = 0.05;
+  }
+  setStudioExpression(expr: ChibiExpression | null) { this.model?.setChibiExpression(expr); }
+  setStudioAnim(anim: ChibiAnim | null) { this.model?.setChibiAnim(anim); }
+  persistChibiStyle(characterId: string, gender: string, item: string, style: ChibiStyle) {
+    saveChibiStyle(characterId, style); saveChibiStyle(`${gender}_${item || 'default'}`, style);
   }
   private updating = false; private wanted: CharacterLook | null = null;
   /** Applies the newest look; changes made while one is being applied are merged. */
@@ -175,6 +203,7 @@ export class Game {
 
   // --- playing
   async enter(api: Api, characterId: string, look: CharacterLook) {
+    await loadChibiBase().catch(() => {});
     this.model?.dispose(); this.model = null; this.self?.dispose(); this.self = new Character(this.pack, 'high'); await this.self.setLook(look); this.look = look; this.world.add(this.self.object); this.settled = false; this.mode = 'play'; this.input.enabled = true; this.labels.hidden = false; this.connect(api, characterId);
   }
   private connect(api: Api, characterId: string) { this.socket = new WorldSocket(() => api.ticket(characterId), m => this.receive(m), s => { this.linked = s === 'online'; if (!this.linked) { this.actors.clear(); this.pilot.stop(); } this.emit('state', s); }); }
@@ -356,7 +385,21 @@ export class Game {
     this.portraits?.draw(this.renderer); this.drawFace(); this.drawPhoto(); this.draw();
   }
   private frameStudio(dt: number) {
-    const m = this.model; if (m) { m.update(dt); m.object.rotation.y = this.modelTurn; const h = 1.12; this.studioShown += (this.studioZoom - this.studioShown) * (1 - Math.exp(-dt * 6)); const t = this.studioShown, low = innerHeight <= 500, narrow = innerWidth < 800 && !low, d = (3.4 + (1.25 - 3.4) * t) * (narrow ? 1.65 : 1), side = narrow ? 0 : d * 0.231 * Math.min(416, low ? innerWidth * 0.54 : 416) / innerHeight; this.studioCamera.position.set(side, h * (0.58 + 0.18 * t), d); this.studioCamera.lookAt(side, h * (0.5 + 0.24 * t) - (narrow ? d * 0.08 : 0), 0); }
+    const m = this.model;
+    if (m) {
+      m.update(dt);
+      m.object.rotation.y = this.modelTurn;
+      this.studioShown += (this.studioZoom - this.studioShown) * (1 - Math.exp(-dt * 7));
+      const t = this.studioShown;
+      const low = innerHeight <= 500;
+      const narrow = innerWidth < 800 && !low;
+      const targetY = 0.62 + 0.39 * t;
+      const d = (3.15 + (1.28 - 3.15) * t) * (narrow ? 1.55 : 1);
+      const side = narrow ? 0 : d * 0.22 * Math.min(440, low ? innerWidth * 0.54 : 440) / innerHeight;
+      const pitchY = Math.sin(this.studioPitch) * d * 0.65;
+      this.studioCamera.position.set(side, targetY + 0.1 + pitchY, Math.cos(this.studioPitch) * d);
+      this.studioCamera.lookAt(side, targetY - (narrow ? d * 0.12 : 0), 0);
+    }
     this.renderer.render(this.studio, this.studioCamera);
   }
   /** What the player wants: their own steering, or the way they are being led. */

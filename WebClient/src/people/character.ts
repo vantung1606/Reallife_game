@@ -1,5 +1,6 @@
 import { AnimationAction, AnimationMixer, Bone, type BufferAttribute, Color, Euler, Group, LoopOnce, LoopRepeat, Matrix4, type MeshStandardMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three';
 import { ChibiAvatar } from './chibi';
+import type { ChibiAnim, ChibiExpression, ChibiStyle } from './chibi-style';
 import { Face, type Mood } from './face';
 import { boneName, type Levels, type People } from './library';
 import { faceFor, outfitFor, sizeOf, type CharacterLook } from './look';
@@ -50,12 +51,18 @@ export class Character {
       this.object.add(mesh); this.parts.push({ mesh, levels, material, picture, head: isHead });
     };
     add(body, `${dress.id}_body`, false); add(head, `${who.id}_head`, true);
-    // Replace realistic scanned visuals with our adorable 2.2-head-tall procedural 3D Chibi avatar.
+    // Replace realistic scanned visuals with our GLB-backed 3D Chibi avatar.
     for (const p of this.parts) p.mesh.visible = false;
-    this.chibi = new ChibiAvatar(look); this.chibi.setHeadVisible(!this.hollow); this.object.add(this.chibi.root);
+    this.chibi = new ChibiAvatar(look, this.pendingStyle ?? undefined); this.chibi.previewExpression = this.pendingExpr; this.chibi.previewAnim = this.pendingAnim; this.chibi.setHeadVisible(!this.hollow); this.object.add(this.chibi.root);
     const { mood } = this; this.face = new Face(people.expressions); this.face.mood = mood; this.bones = new Map(bones.map(b => [b.name, b])); this.posed.clear(); this.mixer = new AnimationMixer(this.object);
     const resume = this.current || 'idle'; this.current = ''; this.play(resume, 0); this.lod = -1; this.setLod(0); this.settleFace();
   }
+  private pendingStyle: ChibiStyle | null = null; private pendingExpr: ChibiExpression | null = null; private pendingAnim: ChibiAnim | null = null;
+  /** Instant zero-reload live customization for Character Creator sliders & modular outfits. */
+  updateChibi(look: CharacterLook, style?: ChibiStyle): void { if (style) this.pendingStyle = style; this.chibi?.updateCustomization(look, style); }
+  setChibiExpression(expr: ChibiExpression | null): void { this.pendingExpr = expr; if (this.chibi) this.chibi.previewExpression = expr; }
+  setChibiAnim(anim: ChibiAnim | null): void { this.pendingAnim = anim; if (this.chibi) this.chibi.previewAnim = anim; }
+  get chibiAvatar(): ChibiAvatar | null { return this.chibi; }
 
   private feeling: Mood = 'calm';
   get mood() { return this.feeling; }
