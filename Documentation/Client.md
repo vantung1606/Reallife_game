@@ -26,7 +26,9 @@ Mọi người trong game là chibi 3D cao khoảng 2,8 đầu. Thân người d
 - Vị trí đường, lô đất và chân đế nhà lấy từ `GET /world/map`, cùng dữ liệu server dùng để tính va chạm.
 - Nhà được dựng bằng mã theo kiểu và số ngẫu nhiên cố định của từng thửa (`buildings.ts`, `facade.ts`): cửa sổ có chiều sâu, ban công, điều hòa, mái ngói, cột đá.
 - Mỗi nhà có bản nhẹ luôn hiển thị (một `BatchedMesh` cho cả thành phố, cửa sổ tính trong shader) và bản đầy đủ chỉ dựng quanh người chơi, mỗi khung hình tối đa một nhà, đi xa thì giải phóng.
-- Một vật liệu dùng chung với mảng texture: một tòa nhà là một lệnh vẽ. Cây, đèn, ghế dùng instancing.
+- Một vật liệu dùng chung với mảng texture: một tòa nhà là một lệnh vẽ. 14 bề mặt do `node Tools/art/chibi/surfaces.mjs` vẽ ra; cây do `node Tools/art/chibi/trees.mjs`.
+- `world/story.ts` là bộ đồ nghề chung của kiểu truyện tranh: mái cong, cửa vòm, bồn hoa, bụi cây, tháp chuông. Nhà, đường, đồ đạc đều dựng từ đó.
+- Xe: `cars/pod.ts` là vỏ tròn có cửa sổ bo góc, đèn mắt, lưới tản nhiệt hình nụ cười; `cars/toy.ts` là từng mẫu xe. Cây, đèn, ghế dùng instancing.
 
 ## Sông, cầu và đồng ruộng
 
@@ -67,7 +69,7 @@ Mỗi ứng dụng là một component trong khung điện thoại. Chỉ thêm 
 
 ## Xe cộ
 
-Năm mẫu xe: sedan, hatchback, SUV, xe tải nhỏ, xe buýt. Hình khối do `src/world/cars` dựng, rồi `node Tools/art/build-vehicles.mjs` đóng thành `public/assets/world/vehicles.bin` (2,4 MB). **Sửa hình xe thì phải chạy lại lệnh này.** Kích thước phải khớp `Traffic.Kinds` trên server; sedan và hatchback là cùng một loại với server.
+Năm mẫu xe: sedan, hatchback, SUV, xe tải nhỏ, xe buýt. Hình khối do `src/world/cars` dựng, rồi `node Tools/art/build-vehicles.mjs` đóng thành `public/assets/world/vehicles.bin` (1,8 MB). **Sửa hình xe thì phải chạy lại lệnh này.** Kích thước phải khớp `Traffic.Kinds` trên server; sedan và hatchback là cùng một loại với server.
 
 | Khoảng cách | Vẽ gì |
 |---|---|

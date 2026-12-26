@@ -1,6 +1,6 @@
 # Đồ họa
 
-Kiểm tra ngày 26/12/2026 trên máy phát triển (Intel UHD, i5-1035G1), Chrome, mức Vừa.
+Kiểm tra ngày 27/12/2026 trên máy phát triển (Intel UHD, i5-1035G1), Chrome, mức Vừa.
 
 ## Hướng hình ảnh
 
@@ -9,7 +9,7 @@ Từ 26/12/2026 game đổi từ tả thực sang chibi 3D kiểu truyện tranh
 | Thứ tự | Hạng mục | Tình trạng |
 |---|---|---|
 | 1 | Nhân vật, trang phục, phòng tạo nhân vật | xong |
-| 2 | Cảnh vật: cây, nhà, đường, xe, đồ đạc | đang làm |
+| 2 | Cảnh vật: cây, nhà, đường, xe, đồ đạc | xong |
 | 3 | Câu cá và bộ sưu tập cá | chờ |
 | 4 | Bàn chơi bài | chờ |
 | 5 | Các trò tiêu khiển khác | chờ |
@@ -34,32 +34,27 @@ Bóng đổ là phần đắt nhất đo được. Bảng này đo trước khi 
 
 ## Xe
 
-Tám xe ngay trước mặt tốn thêm khoảng 2–4 ms mỗi khung hình và 220.000 tam giác (1280 × 720, cùng cách đo). Trang xem xe: `/vehicles.html`, chụp hàng loạt bằng `PAGE=vehicles node Tools/tests/showcase.mjs`.
+Năm mẫu xe đồ chơi: thân tròn, đèn pha như mắt, lưới tản nhiệt như nụ cười, bánh to. Người lái và ghế có thật bên trong. Kích thước trên mặt đất giữ nguyên vì server dùng để tính va chạm; xe chỉ cao hơn để đủ chỗ cho đầu nhân vật. Trang xem xe: `/vehicles.html`, chụp hàng loạt bằng `PAGE=vehicles node Tools/tests/showcase.mjs`.
 
 ## Nhà, cây và đường
 
-| Trước | Nay |
-|---|---|
-| Cây có tán hình trái tim, lá to, thân cam | Cành mọc dần về chỗ còn ánh sáng ("space colonization"), thân có gốc loe, lá nhỏ, sáng lên khi ngược nắng, mỗi cây một sắc xanh. Bốn loại, trong đó có cọ ở ven sông. Ba mức chi tiết |
-| Bãi cỏ là một tấm ảnh lặp lại | Cỏ thật mọc trong 10 m quanh người chơi, tránh lối đi, nhà và hồ; xa hơn là mặt cỏ có mảng khô, mảng tươi |
-| Mặt đường một màu xanh đen | Màu nhựa đường, vết mòn, miếng vá, vết nứt, rãnh thoát nước, song chắn rác, nắp cống |
-| Tường sạch đều | Vết bẩn chân tường, vệt nước mưa, chỗ bạc màu |
-| Biển hiệu trống, tủ kính tối | 24 tên cửa hàng tự đặt, sáng vào ban đêm; trong tủ kính có kệ hàng; vài phòng kéo rèm |
-| Cửa và cánh chớp gần như đen, viên gạch quá to, cửa nhà khởi đầu hở ở giữa | Đã sửa |
+- Nhà: mái cong viền kem, cửa sổ vòm có bồn hoa, cửa gỗ tròn, chân tường đá. Mỗi cấp nhà của người chơi một dáng, cấp 5 là lâu đài nhỏ.
+- Đường: 14 bề mặt vẽ tay thay ảnh chụp, nhẹ hơn (0,3 MB thay vì 1,8 MB). Đèn đường hình đèn lồng, ghế gỗ, thùng rác hình nấm.
+- Cây: bốn loại, tán tròn thành cụm, ba mức chi tiết. Phượng nở ba màu.
+- Trong nhà: đồ đạc bo tròn, chân gỗ dày, màu tươi; cửa ra vào có ô kính vòm. Chỗ ngồi và chỗ đứng không đổi.
+- Từ tầng năm trở lên, bồn hoa và khung cửa dùng hình đơn giản hơn vì không ai lại gần.
 
-Trang thử kiến trúc: `/architecture.html` (chín kiểu công trình và cây, năm góc nhìn, ngày, chiều, đêm). Chụp hàng loạt: `PAGE=architecture node Tools/tests/showcase.mjs`.
+Trang thử kiến trúc: `/architecture.html` (các kiểu công trình và cây, năm góc nhìn, ngày, chiều, đêm). Chụp hàng loạt: `PAGE=architecture node Tools/tests/showcase.mjs`.
 
-Chi phí ở sáu góc nhìn cố định, 1280 × 720, tỷ lệ 1,0, đo một lần trước và một lần sau:
+Đo ngày 27/12/2026 trên máy i5-1035G1, Intel UHD, cửa sổ 1280×720, mức Vừa, Chrome chạy ẩn, mỗi cảnh 12 giây:
 
-| Góc | Trước (ms) | Sau (ms) | Tam giác sau |
-|---|---|---|---|
-| Phố hàng quán | 35,3 | 40,4 | 0,70 triệu |
-| Biệt thự | 21,3 | 26,1 | 0,67 triệu |
-| Công viên từ ngoài | 25,3 | 27,3 | 0,67 triệu |
-| Đại lộ buổi chiều | 24,9 | 29,9 | 0,64 triệu |
-| Giữa công viên | 28,6 | 31,5 | 0,76 triệu |
+| Cảnh | Hình/giây (1% chậm nhất) | Độ phân giải tự chọn | Tam giác | Lệnh vẽ |
+|---|---|---|---|---|
+| Trước nhà | 36 (20) | 80% | 551.000 | 45 |
+| Trung tâm ban ngày | 39 (19) | 60% | 844.000 | 66 |
+| Trung tâm ban đêm | 40 (23) | 60% | 845.000 | 64 |
 
-Tức là chậm hơn khoảng 2–5 ms mỗi khung. Khi chơi, game tự hạ độ phân giải để bù.
+Chậm hơn kiểu cũ (45, 44 và 45 hình/giây ở độ phân giải 80%) vì khối bo tròn cần nhiều tam giác hơn: ở trung tâm 844.000 thay vì 468.000.
 
 ## Chọn chất lượng hình
 
@@ -105,7 +100,7 @@ Mức Đẹp và Cao nhất không dành cho máy này. Bộ nhớ JavaScript 12
 ## Còn thiếu
 
 - Tóc là dải lưới, chưa bay theo gió hay chuyển động. Tóc xoăn ngắn nhìn sát vẫn thấy ô lưới.
-- Quần áo chưa có nếp nhăn thay đổi theo tư thế. Chỉ có 22 món.
-- Kệ hàng trong tủ kính là hình vẽ, không phải đồ vật thật. Phần lớn cửa hàng trên phố lớn chỉ để ngắm. Bụi cây và chậu cây vẫn là lá phẳng cỡ to. Tòa công sở còn đơn điệu.
-- Xe: chưa có hành khách, cửa chưa mở được, mẫu xe do dự án tự dựng nên chưa sắc nét như mẫu quét từ xe thật.
+- Quần áo chưa có nếp nhăn thay đổi theo tư thế.
+- Kệ hàng trong tủ kính là hình vẽ, không phải đồ vật thật. Phần lớn cửa hàng trên phố lớn chỉ để ngắm.
+- Xe: chưa có hành khách, cửa chưa mở được.
 - Đổ bóng nhiều tầng, khử răng cưa theo thời gian và hiệu ứng hậu kỳ ngoài bóng góc khuất chưa có.

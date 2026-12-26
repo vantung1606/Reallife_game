@@ -1,9 +1,8 @@
 import { wheel } from './parts';
-import { HATCH, saloon, SEDAN, SUV, type Body } from './saloon';
-import { coach, van } from './tall';
-import { Part } from './shell';
+import { LOOK, Part } from './shell';
+import { bus, car, HATCH, SEDAN, SUV, van, type Body } from './toy';
 
 /** Every vehicle the city has. Tools/art/build-vehicles.mjs turns them into the file the game loads. */
 export const BODIES: Record<string, () => { body: Body; wheel: Part }> = {
-  sedan: () => ({ body: saloon(SEDAN), wheel: wheel() }), suv: () => ({ body: saloon(SUV), wheel: wheel() }), van: () => ({ body: van(), wheel: wheel('steel') }), bus: () => ({ body: coach(), wheel: wheel('steel') }), hatch: () => ({ body: saloon(HATCH), wheel: wheel() })
+  sedan: () => ({ body: car(SEDAN), wheel: wheel() }), suv: () => ({ body: car(SUV), wheel: wheel(LOOK.cocoa) }), van: () => ({ body: van(), wheel: wheel(LOOK.pink) }), bus: () => ({ body: bus(), wheel: wheel() }), hatch: () => ({ body: car(HATCH), wheel: wheel(LOOK.pink) })
 };

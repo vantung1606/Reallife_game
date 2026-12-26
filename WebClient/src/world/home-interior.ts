@@ -1,16 +1,17 @@
 import { between, holds, middle, regions, size, type Region, type Span } from '../build/rooms';
 import { Builder, Frame } from './builder';
-import { DARK, FRAME, WHITE } from './facade';
+import { DARK, WHITE } from './facade';
+import { CREAM } from './story';
 import type { Kit, Room } from './interior';
 import { SURFACE, type Surface } from './material';
 import { mix, rgb, type Rgb } from './types';
 
 /** Floors and wall colours an owner can choose; 0 is how the house was handed over. */
-export const HOME_FLOORS: { name: string; surface: Surface; color: number }[] = [{ name: 'Gỗ sồi', surface: SURFACE.oak, color: 0xc99a6a }, { name: 'Gỗ óc chó', surface: SURFACE.oak, color: 0x8a5a3a }, { name: 'Đá sáng', surface: SURFACE.marble, color: 0xe9e4d8 }, { name: 'Xi măng mài', surface: SURFACE.concrete, color: 0xb9b6ae }];
-export const HOME_PAINTS = [{ name: 'Kem', color: 0xfff4dc }, { name: 'Trắng', color: 0xf6f6f2 }, { name: 'Xanh bạc hà', color: 0xc6dcc9 }, { name: 'Xanh biển nhạt', color: 0xc3d6e4 }, { name: 'Đất nung', color: 0xe3bd9f }, { name: 'Tím khói', color: 0xc4bccf }] as const;
+export const HOME_FLOORS: { name: string; surface: Surface; color: number }[] = [{ name: 'Gỗ sồi', surface: SURFACE.oak, color: 0xdcae7e }, { name: 'Gỗ óc chó', surface: SURFACE.oak, color: 0xa9744e }, { name: 'Đá sáng', surface: SURFACE.marble, color: 0xf3ebdb }, { name: 'Xi măng mài', surface: SURFACE.concrete, color: 0xcfc9bd }];
+export const HOME_PAINTS = [{ name: 'Kem', color: 0xfff4dc }, { name: 'Trắng', color: 0xfbf9f2 }, { name: 'Xanh bạc hà', color: 0xcdebd4 }, { name: 'Xanh biển nhạt', color: 0xcbe4f2 }, { name: 'Đất nung', color: 0xf6cba8 }, { name: 'Tím khói', color: 0xdacfec }] as const;
 /** From one floor to the next; the same height as outside. */
 export const STOREY = 3.1;
-const GROUT = rgb(0x9aa39f), TILES = rgb(0xb5d3cf), WET = ['toilet', 'shower', 'basin'], STEPS = 14;
+const GROUT = rgb(0xe6efe9), TILES = rgb(0xb4e0da), WET = ['toilet', 'shower', 'basin'], STEPS = 14;
 
 /** Glazed wall tiles, 15 cm square. */
 function tiled(b: Builder, f: Frame, from: number, to: number, y: number, height: number, color: Rgb) {
@@ -25,7 +26,7 @@ export function homeShell(room: Room, b: Builder, kit: Kit, Y: number, top: numb
   const turned = ([x0, z0, x1, z1]: Span): Span => (s > 0 ? [cx + x0, cz + z0, cx + x1, cz + z1] : [cx - x1, cz - z1, cx - x0, cz - z0]), stairs = turned([0.6, -5, 3.2, -4]), look = HOME_FLOORS[room.floorStyle ?? 0];
   const ground = ([x0, z0, x1, z1]: Span, y: number, surface: Surface, c: Rgb) => b.face([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], surface, c);
   for (const part of down && !up ? around(all, stairs) : [all]) ground(part, Y, look.surface, rgb(look.color));
-  for (const [x0, z0, x1, z1] of up ? around(all, stairs) : [all]) b.face([[x0, top, z0], [x1, top, z0], [x1, top, z1], [x0, top, z1]], SURFACE.plaster, rgb(0xf6f5f1));
+  for (const [x0, z0, x1, z1] of up ? around(all, stairs) : [all]) b.face([[x0, top, z0], [x1, top, z0], [x1, top, z1], [x0, top, z1]], SURFACE.plain, rgb(0xfffaf0));
   const found = regions(all, walls), has = (r: Region, kinds: string[]) => room.items.some(([k, x, z]) => kinds.includes(k) && holds(r, x, z)), area = (r: Region) => r.reduce((n, q) => n + size(q), 0);
   const wet = found.filter(r => area(r) < 20 && has(r, WET)), cooking = found.filter(r => !wet.includes(r) && area(r) < 24 && has(r, ['kitchen']));
   for (const part of [...wet, ...cooking].flat()) { const [x0, z0, x1, z1] = part; ground(part, Y + 0.004, SURFACE.marble, rgb(0xe9ece6)); for (let x = x0; x < x1; x += 0.4) b.box(x - 0.003, x + 0.003, Y, Y + 0.006, z0, z1, SURFACE.plain, GROUT, 't'); for (let z = z0; z < z1; z += 0.4) b.box(x0, x1, Y, Y + 0.006, z - 0.003, z + 0.003, SURFACE.plain, GROUT, 't'); }
@@ -63,9 +64,9 @@ function outerWalls(room: Room, kit: Kit, wet: Region[], walls: Span[]) {
 
 /** The way up: solid steps, a handrail and the shaft above them. The way down: an opening with a railing round it. */
 function flight(b: Builder, turned: (s: Span) => Span, hole: Span, Y: number, top: number, up: boolean, down: boolean) {
-  const tread = rgb(0xa9744a), white = rgb(0xf3f1ea), run = 2.6 / STEPS, box = (r: Span, y0: number, y1: number, s: Surface, c: Rgb, sides = 'ftblrk') => { const [x0, z0, x1, z1] = turned(r); b.box(x0, x1, y0, y1, z0, z1, s, c, sides); };
+  const tread = rgb(0xc98f62), white = rgb(0xfff6e6), run = 2.6 / STEPS, box = (r: Span, y0: number, y1: number, s: Surface, c: Rgb, sides = 'ftblrk') => { const [x0, z0, x1, z1] = turned(r); b.box(x0, x1, y0, y1, z0, z1, s, c, sides); };
   const steps = (y: number) => { for (let k = 0; k < STEPS; k++) { const x1 = 3.2 - k * run, h = y + (k + 1) * STOREY / STEPS; box([x1 - run, -4.98, x1, -4.02], y, h - 0.03, SURFACE.painted, white); box([x1 - run, -5, x1 + 0.025, -4], h - 0.03, h, SURFACE.oak, tread); } };
-  const rail = (y0: number, y1: number, z: number) => { for (let k = 0; k <= 7; k++) { const x = 3.12 - k * 2.44 / 7, y = y0 + (y1 - y0) * (3.2 - x) / 2.6, [px, pz] = turned([x, z, x, z]); b.tube([[px, y, pz], [px, y + 0.9, pz]], [0.014, 0.014], 6, SURFACE.metal, FRAME); } const at = (x: number) => { const [px, pz] = turned([x, z, x, z]); return [px, y0 + (y1 - y0) * (3.2 - x) / 2.6 + 0.92, pz] as const; }; b.tube([at(3.2), at(0.62)], [0.028, 0.028], 8, SURFACE.oak, tread); };
+  const rail = (y0: number, y1: number, z: number) => { for (let k = 0; k <= 7; k++) { const x = 3.12 - k * 2.44 / 7, y = y0 + (y1 - y0) * (3.2 - x) / 2.6, [px, pz] = turned([x, z, x, z]); b.tube([[px, y, pz], [px, y + 0.9, pz]], [0.026, 0.026], 6, SURFACE.plain, CREAM); } const at = (x: number) => { const [px, pz] = turned([x, z, x, z]); return [px, y0 + (y1 - y0) * (3.2 - x) / 2.6 + 0.92, pz] as const; }; b.tube([at(3.2), at(0.62)], [0.045, 0.045], 8, SURFACE.oak, tread); };
   const [x0, z0, x1, z1] = hole, shaft = (y0: number, y1: number, c: Rgb) => { b.panel(new Frame(x0, z0, 1, 0), 0, x1 - x0, y0, y1, 0, SURFACE.painted, c); b.panel(new Frame(x1, z1, -1, 0), 0, x1 - x0, y0, y1, 0, SURFACE.painted, c); b.panel(new Frame(x0, z1, 0, -1), 0, z1 - z0, y0, y1, 0, SURFACE.painted, c); b.panel(new Frame(x1, z0, 0, 1), 0, z1 - z0, y0, y1, 0, SURFACE.painted, c); };
   if (up) { steps(Y); rail(Y + 0.2, Y + STOREY + 0.1, -4.04); rail(Y + 0.2, Y + STOREY + 0.1, -4.96); shaft(top, top + 2.4, white); b.face([[x0, top + 2.4, z0], [x1, top + 2.4, z0], [x1, top + 2.4, z1], [x0, top + 2.4, z1]], SURFACE.plaster, white); }
   else if (down) { steps(Y - STOREY); shaft(Y - STOREY, Y, white); rail(Y, Y, -4.04); rail(Y, Y, -4.96); const [a, c, e, g] = turned([3.17, -5, 3.2, -4]); b.box(a, e, Y + 0.88, Y + 0.92, c, g, SURFACE.oak, tread, 'ftblrk'); }

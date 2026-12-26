@@ -8,10 +8,9 @@ const linear = (hex: number): V3 => [hex >> 16 & 255, hex >> 8 & 255, hex & 255]
 export const LOOKS: Look[] = [];
 const look = (hex: number, rough: number, metal = 0, lamp = 0): Look => { const l = { id: LOOKS.length, color: linear(hex), rough, metal, lamp }; LOOKS.push(l); return l; };
 export const LOOK = {
-  paint: look(0xffffff, 0.35), black: look(0x0b0c0d, 0.5), gloss: look(0x08090a, 0.12), rubber: look(0x141516, 0.85), tyre: look(0x17181a, 0.88), under: look(0x0a0a0a, 0.95), chrome: look(0xd8dadb, 0.12, 1), alloy: look(0xa9adb0, 0.3, 0.95), dark: look(0x3a3d40, 0.35, 0.9), disc: look(0x8a8d8f, 0.35, 1), caliper: look(0x8f1d18, 0.4),
-  head: look(0xf2f6ff, 0.2, 0, LAMP.head), reflector: look(0xc9ced2, 0.15, 1), tail: look(0x8a0d0b, 0.18, 0, LAMP.tail), smoke: look(0x3a0605, 0.12), left: look(0xc86a10, 0.2, 0, LAMP.left), right: look(0xc86a10, 0.2, 0, LAMP.right), reverse: look(0xe5e5e2, 0.2, 0, LAMP.reverse),
-  sign: look(0xf0a52c, 0.4, 0, LAMP.sign), pole: look(0xd9a520, 0.35), blue: look(0x25466b, 0.9), cream: look(0xe9e5d8, 0.3), box: look(0xe6e8e7, 0.42),
-  cloth: look(0x2b2d30, 0.95), leather: look(0x3b322b, 0.6), pale: look(0x9a958b, 0.9), panel: look(0x1b1d1f, 0.7), screen: look(0x1c3b4a, 0.2, 0, LAMP.dash), glass: look(0x10181a, 0.03), white: look(0xeceeed, 0.45), mirror: look(0xc4cfd6, 0.03, 1)
+  paint: look(0xffffff, 0.35), cream: look(0xfff1d8, 0.4), cocoa: look(0x5b463b, 0.6), tyre: look(0x4c423e, 0.85), under: look(0x3b312d, 0.95), honey: look(0xf5bd4f, 0.4), pink: look(0xf59db0, 0.5), leaf: look(0x8fc07a, 0.6), sky: look(0x9fd4ea, 0.12),
+  head: look(0xe4f3f7, 0.12, 0, LAMP.head), tail: look(0xe8493c, 0.25, 0, LAMP.tail), left: look(0xff9d3a, 0.25, 0, LAMP.left), right: look(0xff9d3a, 0.25, 0, LAMP.right), reverse: look(0xfffdf6, 0.25, 0, LAMP.reverse), sign: look(0xffc558, 0.4, 0, LAMP.sign),
+  cloth: look(0xc98f66, 0.95), blue: look(0x6fa9d6, 0.95), lining: look(0xf3dfc0, 0.9), panel: look(0xa9795a, 0.75), floor: look(0x86604a, 0.95), screen: look(0x5fb0bf, 0.25, 0, LAMP.dash), glass: look(0xffffff, 0.04), mirror: look(0xcfe8f1, 0.05, 0.4)
 } as const;
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -77,13 +76,12 @@ export function curve(knots: readonly (readonly [number, number])[]): (x: number
 }
 export const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** Half of a rounded rectangle seen from above, from the middle of the front (u = 0) along +x to the middle of the back (u = 1). */
+/** Half of a rounded rectangle seen from above, from the middle of the front (u = 0) along +x to the middle of the back (u = 1). rf and rb are the radii of the corners; bow lets every side swell a little. */
 export class Ring {
   private readonly pts: [number, number][] = []; private readonly at: number[] = [0];
-  constructor(half: number, front: number, back: number, nf: number, nb: number) {
-    const steps = 160, one = (z0: number, n: number, g: number): [number, number] => [half * Math.pow(Math.max(0, Math.sin(g)), 2 / n), z0 * Math.pow(Math.max(0, Math.cos(g)), 2 / n)];
-    // Equal steps in angle crowd the corners, so many points are used and then measured by length.
-    for (let i = 0; i <= steps; i++) this.pts.push(one(front, nf, i / steps * Math.PI / 2)); for (let i = steps - 1; i >= 0; i--) this.pts.push(one(back, nb, i / steps * Math.PI / 2));
+  constructor(readonly half: number, readonly front: number, readonly back: number, rf: number, rb: number, bow = 0.06) {
+    const put = (x: number, z: number) => { const e = Math.abs(z / (z > 0 ? front : back)), k = x / half; this.pts.push([x * (1 - bow * 0.5 * e * e), z * (1 - bow / (z > 0 ? front : -back) * k * k)]); }, turn = (z0: number, r: number, from: number) => { for (let i = 0; i <= 40; i++) { const g = (from + i / 40) * Math.PI / 2; put(half - r + Math.sin(g) * r, z0 + Math.cos(g) * r); } };
+    for (let i = 0; i < 20; i++) put((half - rf) * i / 20, front); turn(front - rf, rf, 0); for (let i = 1; i < 60; i++) put(half, front - rf + (back + rb - front + rf) * i / 60); turn(back + rb, rb, 1); for (let i = 1; i <= 20; i++) put((half - rb) * (1 - i / 20), back);
     for (let i = 1; i < this.pts.length; i++) this.at.push(this.at[i - 1] + Math.hypot(this.pts[i][0] - this.pts[i - 1][0], this.pts[i][1] - this.pts[i - 1][1]));
   }
   get length() { return this.at[this.at.length - 1]; }
@@ -95,11 +93,11 @@ export class Ring {
   whereX(x: number, front: boolean) { let a = front ? 0 : 1, b = 0.5; for (let i = 0; i < 40; i++) { const c = (a + b) / 2; if (this.point(c)[0] < x) a = c; else b = c; } return (a + b) / 2; }
 }
 
-/** Covers both sides of the car with the surface at(u, v); whole is the same surface before anything was cut out of it, for the shading. dress chooses the part for every cell; null leaves a hole. */
-export function skin(us: readonly number[], vs: readonly number[], at: (u: number, v: number) => V3, dress: (u: number, v: number) => readonly [Part, Look | ((side: number) => Look)] | null, offset = 0, whole = at) {
+/** Covers both sides of the car with the surface at(u, v); whole is the same surface before anything was cut out of it, for the shading. dress chooses the part for every cell; null leaves a hole. inside turns the skin over, for a lining. */
+export function skin(us: readonly number[], vs: readonly number[], at: (u: number, v: number) => V3, dress: (u: number, v: number) => readonly [Part, Look | ((side: number) => Look)] | null, offset = 0, whole = at, inside = false) {
   const e = 0.0015, normal = (u: number, v: number): V3 => { const n = cross(sub(whole(Math.min(1, u + e), v), whole(Math.max(0, u - e), v)), sub(whole(u, Math.min(2, v + e)), whole(u, Math.max(0, v - e)))); return Math.hypot(...n) < 1e-9 ? [0, 1, 0] : unit(n); };
   const grid = us.map(u => vs.map(v => { const n = normal(u, v), p = at(u, v); return { n, p: [p[0] + n[0] * offset, p[1] + n[1] * offset, p[2] + n[2] * offset] as V3 }; }));
-  for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < vs.length; j++) { const d = dress((us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2); if (!d) continue; const q = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]]; d[0].pair(q.map(c => c.p), d[1], q.map(c => c.n)); }
+  for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < vs.length; j++) { const d = dress((us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2); if (!d) continue; const q = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]]; if (inside) q.reverse(); d[0].pair(q.map(c => c.p), d[1], q.map(c => inside ? [-c.n[0], -c.n[1], -c.n[2]] as V3 : c.n)); }
 }
 /** Sorted values without near doubles. */
 export const grid = (...values: number[]) => values.sort((a, b) => a - b).filter((v, i, all) => !i || v - all[i - 1] > 1e-5);

@@ -1,39 +1,47 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, Group, InstancedMesh, type Material, Matrix4, type PerspectiveCamera, Points, PointsMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
-import { Builder, FLAT, type V3 } from './builder';
+import { Builder, type V3 } from './builder';
 import { driveway } from './cottage';
-import { treeModels } from './trees';
-import { DARK, planter, RAIL, STONE } from './facade';
+import type { TreeModel } from './trees';
+import { DARK, planter } from './facade';
 import { SURFACE } from './material';
 import { nightLight, paintLamps, type Spill } from './night';
-import { parkGate, type StreetPlan } from './streets';
+import { KERB, parkGate, type StreetPlan } from './streets';
 import type { Planting } from './sites';
+import { ball, hatRoof } from './story';
 import { inBay } from './taxis';
 import { inWater } from './water';
 import { MAIN_WIDTH, mix, randomFrom, rgb, type Rect, type WorldMap } from './types';
 
+/** Where the light of a street lamp hangs: how far out and how high. */
+const LAMP_OUT = 0.78, LAMP_HIGH = 4.05;
+/** A curled post with a lantern. */
 function lamp(): Builder {
-  const b = new Builder(), c = rgb(0x4b5258), path: V3[] = [[0, 0.5, 0], [0, 7.2, 0]]; for (let k = 1; k <= 6; k++) { const q = k / 6 * 1.4; path.push([0, 7.2 + Math.sin(q) * 1.1, (1 - Math.cos(q)) * 1.6]); }
-  b.lathe(0, 0, [[0.2, 0], [0.2, 0.08], [0.13, 0.16], [0.12, 0.9], [0.08, 1]], 14, SURFACE.metal, c); b.tube(path, [0.08, 0.06, 0.05, 0.05, 0.045, 0.045, 0.04, 0.04], 10, SURFACE.metal, c);
-  const e = path[path.length - 1]; b.tube([[0, e[1] + 0.02, e[2] - 0.1], [0, e[1] + 0.04, e[2] + 0.1], [0, e[1] + 0.03, e[2] + 0.65], [0, e[1], e[2] + 0.85]], [0.05, 0.13, 0.13, 0.03], 10, SURFACE.metal, c, true); b.box(-0.09, 0.09, e[1] - 0.115, e[1] - 0.1, e[2] + 0.12, e[2] + 0.62, SURFACE.lamp, rgb(0xfff6dc), 'ftblrk');
+  const b = new Builder(), c = rgb(0x4f7f86), pale = rgb(0x7fb0b3), y = LAMP_HIGH, path: V3[] = [[0, 0.6, 0], [0, 4.2, 0]]; for (let k = 1; k <= 7; k++) { const q = k / 7 * 2.6; path.push([0, 4.2 + Math.sin(q) * 0.5, (1 - Math.cos(q)) * 0.42]); }
+  b.lathe(0, 0, [[0.3, 0], [0.32, 0.12], [0.2, 0.3], [0.17, 0.75], [0.22, 0.85], [0.1, 1]], 12, SURFACE.plain, c); b.tube(path, path.map((_, k) => k < 2 ? 0.085 : 0.075 - k * 0.004), 8, SURFACE.plain, c, true); b.lathe(0, 0, [[0.09, 3.3], [0.16, 3.38], [0.09, 3.46]], 10, SURFACE.plain, pale);
+  b.tube([[0, y + 0.52, LAMP_OUT], [0, y + 0.3, LAMP_OUT]], [0.03, 0.03], 6, SURFACE.plain, c); b.lathe(0, LAMP_OUT, [[0.34, y + 0.12], [0.3, y + 0.18], [0.12, y + 0.34], [0.03, y + 0.4]], 10, SURFACE.plain, c); b.lathe(0, LAMP_OUT, [[0.1, y - 0.26], [0.2, y - 0.18], [0.24, y], [0.2, y + 0.13]], 10, SURFACE.lamp, rgb(0xfff0c4)); b.lathe(0, LAMP_OUT, [[0.02, y - 0.38], [0.08, y - 0.32], [0.13, y - 0.25]], 8, SURFACE.plain, c);
   return b;
 }
+/** A bench of fat boards between two rounded ends. */
 function bench(): Builder {
-  const b = new Builder(), wood = rgb(0xc08a58);
-  for (let k = 0; k < 5; k++) b.box(-0.9, 0.9, 0.44, 0.475, -0.2 + k * 0.095, -0.12 + k * 0.095, SURFACE.oak, wood, 'ftblrk');
-  for (let k = 0; k < 4; k++) { const y = 0.56 + k * 0.1, z = -0.24 - k * 0.025; b.box(-0.9, 0.9, y, y + 0.08, z - 0.03, z, SURFACE.oak, wood, 'ftblrk'); }
-  for (const x of [-0.72, 0.72]) { b.tube([[x, 0, 0.22], [x, 0.42, 0.24], [x, 0.43, -0.2], [x, 0.95, -0.35]], [0.024, 0.024, 0.024, 0.02], 8, SURFACE.metal, DARK); b.tube([[x, 0, -0.28], [x, 0.43, -0.18]], [0.024, 0.024], 8, SURFACE.metal, DARK); b.tube([[x, 0.42, 0.22], [x, 0.66, 0.2], [x, 0.68, -0.24]], [0.02, 0.02, 0.02], 8, SURFACE.metal, DARK); }
+  const b = new Builder(), wood = rgb(0xdca06a), end = rgb(0xfff1d8);
+  for (let k = 0; k < 3; k++) b.box(-0.84, 0.84, 0.4, 0.47, -0.2 + k * 0.155, -0.065 + k * 0.155, SURFACE.plain, k % 2 ? mix(wood, end, 0.12) : wood, 'ftblrk'); for (let k = 0; k < 2; k++) { const y = 0.6 + k * 0.17, z = -0.25 - k * 0.035; b.box(-0.84, 0.84, y, y + 0.13, z - 0.05, z, SURFACE.plain, k ? mix(wood, end, 0.12) : wood, 'ftblrk'); }
+  for (const x of [-0.84, 0.84]) { b.tube([[x, 0, 0.2], [x, 0.4, 0.22], [x, 0.62, 0.18], [x, 0.64, -0.2]], [0.065, 0.06, 0.06, 0.06], 8, SURFACE.plain, end); b.tube([[x, 0, -0.24], [x, 0.45, -0.22], [x, 0.98, -0.34]], [0.065, 0.06, 0.055], 8, SURFACE.plain, end, true); ball(b, x, 1.02, -0.345, 0.085, end); }
   return b;
 }
-function bin(): Builder { const b = new Builder(); b.lathe(0, 0, [[0.2, 0], [0.24, 0.06], [0.26, 0.8], [0.28, 0.82], [0.28, 0.88], [0.2, 0.96], [0.05, 1.0]], 18, SURFACE.metal, rgb(0x35624a)); b.lathe(0, 0, [[0.285, 0.52], [0.285, 0.6]], 18, SURFACE.plain, rgb(0xe9ecea)); return b; }
-function pit(): Builder { const b = new Builder(); b.box(-0.75, 0.75, 0, 0.07, -0.75, 0.75, SURFACE.concrete, STONE, 'ftlrk'); b.box(-0.62, 0.62, 0.02, 0.085, -0.62, 0.62, SURFACE.ground, rgb(0xb8a38a), 't'); return b; }
+/** A round bin like a mushroom. */
+function bin(): Builder { const b = new Builder(); b.lathe(0, 0, [[0.22, 0], [0.29, 0.1], [0.27, 0.62], [0.25, 0.68]], 14, SURFACE.plain, rgb(0xfff1d8)); b.lathe(0, 0, [[0.285, 0.3], [0.285, 0.42]], 14, SURFACE.plain, rgb(0x7fb86a)); b.lathe(0, 0, [[0.36, 0.7], [0.36, 0.76], [0.29, 0.9], [0.14, 1.0], [0.02, 1.03]], 14, SURFACE.plain, rgb(0x64a65c)); b.lathe(0, 0, [[0.05, 1.02], [0.07, 1.08], [0.02, 1.13]], 8, SURFACE.plain, rgb(0xfff1d8)); return b; }
+/** A round bed of stones at the foot of a street tree. */
+function pit(): Builder { const b = new Builder(); b.lathe(0, 0, [[0.82, 0], [0.84, 0.08], [0.76, 0.14], [0.64, 0.14], [0.62, 0.09]], 16, SURFACE.sidewalk, rgb(0xfff6e4)); b.lathe(0, 0, [[0.63, 0.06], [0.62, 0.08]], 16, SURFACE.ground, rgb(0xd9b48c)); return b; }
+/** Traffic lights on a round-shouldered post. SignalLights puts the burning lamp in front of these lenses. */
 function signal(): Builder {
-  const b = new Builder(), c = rgb(0x3e464c); b.lathe(0, 0, [[0.16, 0], [0.16, 0.1], [0.08, 0.2], [0.07, 5.6]], 12, SURFACE.metal, c); b.tube([[0, 5.4, 0], [0, 5.6, 2], [0, 5.65, 4.6]], [0.06, 0.05, 0.04], 8, SURFACE.metal, c);
-  for (const [y, z] of [[4.6, 4.3], [2.6, 0.22]]) { b.box(-0.09, 0.09, y, y + 0.95, z - 0.17, z + 0.17, SURFACE.plain, DARK, 'ftblrk'); [0xd8332a, 0xe0a92a, 0x2fae5a].forEach((h, k) => { for (const s of [-1, 1]) b.tube([[s * 0.09, y + 0.79 - k * 0.3, z], [s * 0.12, y + 0.79 - k * 0.3, z]], [0.11, 0.11], 14, SURFACE.plain, mix(rgb(h), DARK, 0.82), true); }); }
+  const b = new Builder(), c = rgb(0x4f7f86); b.lathe(0, 0, [[0.24, 0], [0.25, 0.14], [0.12, 0.34], [0.09, 5.5]], 12, SURFACE.plain, c); b.tube([[0, 5.3, 0], [0, 5.62, 0.7], [0, 5.72, 2.4], [0, 5.68, 4.5]], [0.09, 0.08, 0.07, 0.06], 8, SURFACE.plain, c, true); ball(b, 0, 5.6, 0, 0.14, c);
+  for (const [y, z] of [[4.6, 4.3], [2.6, 0.22]]) { b.box(-0.09, 0.09, y - 0.04, y + 0.99, z - 0.2, z + 0.2, SURFACE.plain, rgb(0x5f4f48), 'ftblrk'); b.box(-0.12, 0.12, y + 0.99, y + 1.06, z - 0.25, z + 0.25, SURFACE.plain, rgb(0xffc857), 'ftblrk'); [0xd8332a, 0xe0a92a, 0x2fae5a].forEach((h, k) => { for (const s of [-1, 1]) b.tube([[s * 0.09, y + 0.79 - k * 0.3, z], [s * 0.12, y + 0.79 - k * 0.3, z]], [0.12, 0.12], 14, SURFACE.plain, mix(rgb(h), DARK, 0.7), true); }); }
   return b;
 }
+/** A shelter with a hat of tiles on four posts. */
 function busStop(): Builder {
-  const b = new Builder(); b.box(-2, 2, 2.45, 2.55, -0.7, 0.9, SURFACE.metal, RAIL, 'ftblrk'); for (const x of [-1.9, 1.9]) { b.column(x, -0.6, 0, 2.45, 0.05, SURFACE.metal, RAIL, 10); b.column(x, 0.7, 0, 2.45, 0.05, SURFACE.metal, RAIL, 10); }
-  b.box(-1.85, 1.85, 0.25, 2.3, -0.62, -0.6, SURFACE.glass, rgb(0x5d7a83), 'fk'); b.box(-1.4, 1.4, 0.44, 0.5, -0.45, -0.05, SURFACE.wood, rgb(0xc08a58), 'ftblrk'); for (const x of [-1.2, 1.2]) b.box(x - 0.03, x + 0.03, 0, 0.44, -0.4, -0.1, SURFACE.metal, DARK); b.block(FLAT, -2, 2, 2.55, 2.85, 0.8, 0.9, SURFACE.plain, rgb(0x1f5f7a), 'ftblrk'); return b;
+  const b = new Builder(), wood = rgb(0xdca06a), cream = rgb(0xfff1d8); hatRoof(b, -2.35, 2.35, -0.95, 1.1, 2.4, 0.85, rgb(0x5f9fa8), cream); for (const x of [-1.85, 1.85]) for (const z of [-0.58, 0.72]) b.lathe(x, z, [[0.12, 0], [0.12, 0.2], [0.075, 0.32], [0.07, 2.15], [0.13, 2.42]], 10, SURFACE.plain, cream);
+  b.box(-1.8, 1.8, 0.3, 0.95, -0.64, -0.56, SURFACE.oak, wood, 'ftblrk'); b.box(-1.8, 1.8, 0.95, 2.1, -0.61, -0.59, SURFACE.glass, rgb(0xb6dfe6), 'fk'); b.box(-1.85, 1.85, 0.93, 1.02, -0.67, -0.53, SURFACE.plain, cream, 'ftblrk'); b.box(-1.4, 1.4, 0.42, 0.52, -0.5, -0.05, SURFACE.plain, wood, 'ftblrk'); for (const x of [-1.15, 1.15]) b.box(x - 0.07, x + 0.07, 0, 0.42, -0.45, -0.1, SURFACE.plain, cream); return b;
 }
 
 /** Room for trees and benches of gardens that are laid out while the game is open. */
@@ -45,13 +53,13 @@ interface Kind { /** Shapes from the closest view to the most distant one, and h
 export class Props {
   readonly object = new Group(); readonly signals: { x: number; z: number; turn: number; node: { x: number; z: number }; eastWest: boolean }[] = [];
   private readonly kinds: (Kind & { meshes: InstancedMesh[][] })[] = [];
-  private readonly time = { value: 0 }; private halo!: Points<BufferGeometry, PointsMaterial>;
+  private halo!: Points<BufferGeometry, PointsMaterial>;
 
-  constructor(map: WorldMap, plan: StreetPlan, city: Material, density: number, wood: number) {
+  constructor(map: WorldMap, plan: StreetPlan, city: Material, density: number, wood: number, models: TreeModel[], private readonly time: { value: number }) {
     this.density = density; this.wood = wood;
     const add = (k: Omit<Kind, 'places'>) => { const kind = { ...k, places: [] as Kind['places'], meshes: [] as InstancedMesh[][] }; this.kinds.push(kind); return kind.places; };
     const simple = (b: Builder, distance: number) => add({ levels: [[[b.build(), city]]], reach: [distance], shadow: true });
-    const trees = treeModels(this.time).map(t => add({ levels: [0, 1, 2].map(i => [[t.bark[i], city], [t.leaves[i], t.material]] as [BufferGeometry, Material][]), reach: [15, 50, 700], shadow: true }));
+    const trees = models.map(t => add({ levels: t.levels.map(g => [[g, t.material]] as [BufferGeometry, Material][]), reach: [15, 50, 700], shadow: true }));
     const pits = simple(pit(), 120), lamps = simple(lamp(), 260), benches = simple(bench(), 90), bins = simple(bin(), 90), signals = simple(signal(), 180), stops = simple(busStop(), 160); const pots = simple((() => { const b = new Builder(); planter(b, 0, 0, 0, 0.42, randomFrom(4)); return b; })(), 90);
     // Nothing stands where cars drive onto a plot.
     const drives = map.lots.filter(l => l.setting && l.building).map(l => ({ x: driveway(l), z: l.building!.facing > 0 ? l.bounds.z1 : l.bounds.z0 })), gates = map.lots.filter(l => l.kind === 'park').map(l => parkGate(map, l)), blocked = (x: number, z: number) => inBay(map.taxiStands, x, z) || inWater(map, x, z, 1.5) || gates.some(g => Math.abs(g.x - x) < 1.6 && z > g.z0 - 2 && z < g.z1 + 6) || drives.some(d => Math.abs(d.x - x) < 2.3 && Math.abs(d.z - z) < 12);
@@ -75,13 +83,13 @@ export class Props {
   }
   /** Light pools on the ground, shop light on the pavement, and a soft halo around every bulb. */
   private light(map: WorldMap, lamps: Kind['places']) {
-    const REACH = 1.7, HEIGHT = 8.15, bulbs = lamps.map(l => ({ x: l.x + Math.sin(l.turn) * REACH, z: l.z + Math.cos(l.turn) * REACH }));
+    const bulbs = lamps.map(l => ({ x: l.x + Math.sin(l.turn) * LAMP_OUT, z: l.z + Math.cos(l.turn) * LAMP_OUT }));
     const POWER: Record<string, number> = { shophouse: 0.55, mall: 0.6, tower: 0.4, apartment: 0.4, hospital: 0.45, civic: 0.2, school: 0.15 }, spills: Spill[] = [];
     for (const l of map.lots) { const b = l.building; if (b && POWER[b.style]) spills.push({ x0: b.footprint.x0, x1: b.footprint.x1, z: b.facing > 0 ? b.footprint.z1 : b.footprint.z0, toward: b.facing, power: POWER[b.style] }); }
-    const area = map.limits; paintLamps({ x0: area.x0 - 36, z0: area.z0 - 36, x1: area.x1 + 36, z1: area.z1 + 36 }, bulbs.map(b => ({ ...b, radius: 23, power: 0.62 })), spills);
+    const area = map.limits; paintLamps({ x0: area.x0 - 36, z0: area.z0 - 36, x1: area.x1 + 36, z1: area.z1 + 36 }, bulbs.map(b => ({ ...b, radius: 20, power: 0.46 })), spills);
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(255,225,170,1)'); f.addColorStop(0.12, 'rgba(255,205,135,.55)'); f.addColorStop(0.4, 'rgba(255,180,95,.13)'); f.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
-    const map2 = new CanvasTexture(c); map2.colorSpace = SRGBColorSpace; const shape = new BufferGeometry(); shape.setAttribute('position', new BufferAttribute(new Float32Array(bulbs.flatMap(b => [b.x, HEIGHT, b.z])), 3));
-    this.halo = new Points(shape, new PointsMaterial({ map: map2, size: 3.4, transparent: true, depthWrite: false, blending: AdditiveBlending })); this.halo.frustumCulled = false; this.object.add(this.halo);
+    const map2 = new CanvasTexture(c); map2.colorSpace = SRGBColorSpace; const shape = new BufferGeometry(); shape.setAttribute('position', new BufferAttribute(new Float32Array(bulbs.flatMap(b => [b.x, LAMP_HIGH + KERB, b.z])), 3));
+    this.halo = new Points(shape, new PointsMaterial({ map: map2, size: 2.4, transparent: true, depthWrite: false, blending: AdditiveBlending })); this.halo.frustumCulled = false; this.object.add(this.halo);
   }
   private readonly trees: Kind['places'][]; private readonly benches: Kind['places']; private readonly lamps: Kind['places'];
   plant(of: string, p: Planting) { for (const t of p.trees) this.trees[t.kind].push({ x: t.x, z: t.z, turn: (t.x * 7 + t.z) % 6, scale: 0.7 + (t.x * 13 + t.z * 7) % 1 * 0.3, of }); for (const q of p.benches) this.benches.push({ ...q, scale: 1, of }); for (const q of p.lamps) this.lamps.push({ ...q, scale: 0.62, of }); }

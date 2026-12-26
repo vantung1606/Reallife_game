@@ -4,11 +4,12 @@ import { Builder } from './builder';
 import { cityMaterial, SURFACE } from './material';
 import { nightLight, underLamps } from './night';
 import { Props } from './props';
-import { lightSigns, signMesh } from './signs';
+import { LETTERS, lightSigns, signMesh } from './signs';
 import { breeze } from './weather';
 import { Grass } from './grass';
-import { StorybookAtmosphereFX } from './storybook';
+import { Petals } from './petals';
 import { footprintAt, HOME_SHAPES } from './homes';
+import { treeModels } from './trees';
 import { KERB, StreetPlan } from './streets';
 import { buildStands } from './taxis';
 import { SignalLights } from './traffic';
@@ -34,7 +35,7 @@ export class City {
   private readonly farIds = new Map<string, number>();
   private readonly near = new Map<string, Near>(); private readonly plans = new Map<number, BuildingInfo>();
   private readonly built: Lot[];
-  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights; private petals!: StorybookAtmosphereFX; private lastTime = 0;
+  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights; private petals!: Petals; private lastTime = 0;
   private material!: Material;
   private readonly last = new Vector3(1e9, 0, 0);
   private queue: Lot[] = []; private hidden = ''; private readonly jibs = new Map<string, Mesh>(); private readonly stages = new Map<string, string>(); private ahead = 0; private checked = 0; private tints: ((l: Lot) => Color | null) | null = null;
@@ -47,7 +48,7 @@ export class City {
     map.lots.forEach((l, i) => { if (l.starter && l.building) { this.plans.set(i, l.building); l.building = null; } }); this.plan = new StreetPlan(map); this.built = map.lots.filter(standing); }
 
   static async create(map: WorldMap, quality: Quality, anisotropy: number, progress: (part: number) => void = () => {}): Promise<City> {
-    const city = new City(map, quality), pause = () => new Promise(r => setTimeout(r)); city.material = await cityMaterial(anisotropy); progress(0.2);
+    const city = new City(map, quality), pause = () => new Promise(r => setTimeout(r)); const time = { value: 0 }, [material, trees] = await Promise.all([cityMaterial(anisotropy), treeModels(time), document.fonts.load(`700 72px ${LETTERS}`, 'Cà phê ở phố')]); city.material = material; progress(0.2);
     for (const b of city.plan.build()) { const m = new Mesh(b.build(), city.material); m.receiveShadow = true; city.object.add(m); await pause(); }
     // Land beyond the built area.
     const land = new Builder(), S = 5000, around = cut({ x0: -S, x1: S, z0: -S, z1: S }, map), earth = (p: readonly (readonly [number, number])[]) => land.face(p.map(([x, z]) => [x, -0.06, z] as const), SURFACE.grass, rgb(0xc4d0b0));
@@ -61,7 +62,7 @@ export class City {
     city.far = new BatchedMesh(shapes.length + spare, vertices, indices, city.material); city.far.receiveShadow = true; city.far.sortObjects = false;
     shapes.forEach((g, i) => city.place(city.built[i], g));
     city.object.add(city.far); progress(0.85); await pause();
-    city.props = new Props(map, city.plan, city.material, quality.props, quality.trees); city.grass = new Grass(city.plan.lawns, quality.grass); city.rice = (['green', 'ripe'] as const).map(k => new Grass(city.plan.rice[k], quality.grass, RICE[k])); for (const r of city.rice) city.object.add(r.object); city.petals = new StorybookAtmosphereFX(90, 28); city.object.add(city.props.object, city.grass.object, city.petals.points); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object, buildStands(map.taxiStands, city.material)); progress(1);
+    city.props = new Props(map, city.plan, city.material, quality.props, quality.trees, trees, time); city.grass = new Grass(city.plan.lawns, quality.grass); city.rice = (['green', 'ripe'] as const).map(k => new Grass(city.plan.rice[k], quality.grass, RICE[k])); for (const r of city.rice) city.object.add(r.object); city.petals = new Petals(90, 28); city.object.add(city.props.object, city.grass.object, city.petals.points); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object, buildStands(map.taxiStands, city.material)); progress(1);
     return city;
   }
   private place(l: Lot, shape: BufferGeometry) {
@@ -152,10 +153,10 @@ const RICE = { green: { cell: 0.31, reach: 13, wide: 3.1, tall: 6.4, color: '#6e
 const front = (l: Lot) => { const f = l.building!.footprint; return (f.z1 - f.z0) / 2; };
 /** Name over the entrance of public places, taken from the address register. */
 function sign(l: Lot): Mesh {
-  const c = document.createElement('canvas'), g = c.getContext('2d')!, font = '600 72px "Segoe UI", Arial, sans-serif'; g.font = font; const width = Math.ceil(g.measureText(placeName(l)!).width) + 60; c.width = width; c.height = 112;
-  g.fillStyle = '#1b2a38'; g.fillRect(0, 0, width, 112); g.font = font; g.fillStyle = '#f7f3e8'; g.textBaseline = 'middle'; g.fillText(placeName(l)!, 30, 58);
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, font = `700 72px ${LETTERS}`; g.font = font; const width = Math.ceil(g.measureText(placeName(l)!).width) + 92; c.width = width; c.height = 112;
+  for (const [color, edge] of [['#fff1d8', 1], ['#9a6240', 8]] as const) { g.fillStyle = color; g.beginPath(); g.roundRect(edge, edge, width - edge * 2, 112 - edge * 2, 52 - edge); g.fill(); } g.font = font; g.fillStyle = '#fff6e2'; g.textBaseline = 'middle'; g.fillText(placeName(l)!, 46, 62);
   const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
-  const h = 0.85, f = l.building!.footprint, mesh = new Mesh(new PlaneGeometry(h * width / 112, h), underLamps(new MeshStandardMaterial({ map, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0, roughness: 0.5 })) as never);
+  const h = 0.85, f = l.building!.footprint, mesh = new Mesh(new PlaneGeometry(h * width / 112, h), underLamps(new MeshStandardMaterial({ map, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0, alphaTest: 0.4, alphaToCoverage: true, roughness: 0.6 })) as never);
   mesh.geometry.computeBoundingBox(); const style = l.building!.style, front = (f.z1 - f.z0) / 2, canopy = ['hospital', 'school', 'mall'].includes(style);
   if (style === 'civic') mesh.position.set(0, 0.9 + Math.min(l.building!.floors, 3) * 4 - 0.25, front + 0.03); else if (canopy) mesh.position.set(0, 4.36, front + 4.02); else mesh.position.set(0, 4.45, front + 0.6); return mesh;
 }

@@ -39,39 +39,19 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
       vec4 packed4 = vec4(0.5, 0.5, 0.8, 1.0); float glassy = 0.0; vec3 glow = vec3(0.0);
       vec3 lampTint(float id) { return id > 0.72 ? vec3(0.78, 0.90, 1.0) : id > 0.3 ? vec3(1.0, 0.74, 0.42) : vec3(1.0, 0.60, 0.28); }`)
       .replace('#include <map_fragment>', `
-      int layer = int(vSurface + 0.5); bool pale = layer == 22; if (pale) layer = 9;   // indoor timber: the plank texture, lighter and less red
+      int layer = int(vSurface + 0.5); bool pale = layer == 22; if (pale) layer = 9;   // painted timber: the planks without their own brown
       vec2 dx = dFdx(vMetres), dy = dFdy(vMetres);
       if (layer < ${LAYERS}) {
         float s = 1.0 / TILE[layer]; vec3 at = vec3(vMetres * s, float(layer));
         vec3 texel = textureGrad(surfaceColor, at, dx * s, dy * s).rgb;
-        // A second, larger sample breaks up visible repetition on wide surfaces.
-        texel *= 0.72 + 0.28 * textureGrad(surfaceColor, vec3(vMetres.yx * s * 0.137, at.z), dx.yx * s * 0.137, dy.yx * s * 0.137).g / max(0.05, textureLod(surfaceColor, at, 8.0).g);
-        if (pale) texel = mix(vec3(dot(texel, vec3(0.3, 0.6, 0.1))), texel, 0.45) * 3.6 + 0.06;
+        if (pale) texel = mix(vec3(dot(texel, vec3(0.3, 0.6, 0.1))), texel, 0.25) * 2.35 + 0.08;
         diffuseColor.rgb *= texel; packed4 = textureGrad(surfaceNormal, at, dx * s, dy * s);
-        // High-Quality Storybook 3D – Cozy Farming World natural sunlit palette.
         if (indoors < 0.5) {
-          vec3 here = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz; float upright = 1.0 - abs((vec4(normalize(vNormal), 0.0) * viewMatrix).y), wide = soft(here.xz * 0.16 + here.y * 0.2);
-          float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          diffuseColor.rgb = mix(vec3(luma), diffuseColor.rgb, 1.24);
-          if (layer == 0) {
-            // Natural warm charcoal-slate country road asphalt.
-            diffuseColor.rgb = mix(vec3(0.26, 0.28, 0.31), vec3(0.34, 0.36, 0.40), 0.45 + 0.55 * wide);
-          } else if (layer == 3) {
-            // Rich sunlit storybook meadow greens (natural, not neon mint).
-            float spot = soft(here.xz * 0.62);
-            diffuseColor.rgb = mix(vec3(0.24, 0.52, 0.18), vec3(0.42, 0.68, 0.24), smoothstep(0.2, 0.85, spot * 0.6 + wide * 0.4));
-          } else if (layer == 1 || layer == 2) {
-            // Warm cobblestone/sandstone village paving.
-            diffuseColor.rgb = mix(vec3(0.76, 0.71, 0.63), vec3(0.89, 0.84, 0.75), 0.35 + 0.55 * wide);
-          } else if (upright > 0.5 && (layer == 4 || layer == 5 || layer == 6 || layer == 13)) {
-            // Warm cream plaster & earthy wood contact shading near ground.
-            float foot = 1.0 - smoothstep(0.0, 1.4, here.y);
-            diffuseColor.rgb = min(vec3(1.0), diffuseColor.rgb * 1.1 + vec3(0.05, 0.04, 0.02));
-            diffuseColor.rgb *= 1.0 - foot * 0.16;
-          } else if (layer == 7) {
-            // Rich sunlit terracotta roof tiles.
-            diffuseColor.rgb = min(vec3(1.0), diffuseColor.rgb * vec3(1.24, 0.96, 0.82) + vec3(0.05, 0.01, 0.0));
-          }
+          // Broad washes of colour, as if the ground had been painted with a big brush, and walls that darken softly towards the earth.
+          vec3 here = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz; float wide = soft(here.xz * 0.13) * 0.65 + soft(here.zx * 0.41 + 9.0) * 0.35;
+          if (layer == 3) diffuseColor.rgb *= mix(vec3(0.80, 0.90, 0.86), vec3(1.16, 1.07, 0.92), smoothstep(0.2, 0.8, wide));
+          else if (layer < 3 || layer == 11) diffuseColor.rgb *= 0.93 + 0.13 * wide;
+          else if (abs((vec4(normalize(vNormal), 0.0) * viewMatrix).y) < 0.5) diffuseColor.rgb *= mix(vec3(0.84, 0.79, 0.78), vec3(1.0), smoothstep(0.1, 1.5, here.y));
         }
         if (wet > 0.0 && indoors < 0.5 && layer != 3) {
           // Rain darkens stone, stands in shallow hollows and draws rings on them.
@@ -96,31 +76,35 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
         // Rooms are wider than one curtain-wall pane, so light covers several panes at once.
         vec2 home = floor(vec2(layer == 18 ? cell.x * 0.45 : cell.x, cell.y)) + fract(vSeed * 0.137) * 61.0; float share = cell.y < 1.2 ? max(lit, 0.75) : lit, id = hash21(home + 5.3);
         glow = mix(lampTint(id) * step(hash21(home), share) * (0.35 + 0.65 * id), vec3(0.40, 0.29, 0.17) * share, smoothstep(0.75, 1.6, max(w.x * 0.45, w.y))) * glassy * 0.8;
-        vec3 pane = mix(layer == 18 ? diffuseColor.rgb * 0.42 : vec3(0.035, 0.055, 0.075), vec3(0.20, 0.21, 0.20), step(0.8, hash21(floor(cell))) * 0.7);
-        diffuseColor.rgb = mix(diffuseColor.rgb * 0.82, pane, glassy);
+        vec3 pane = mix(vec3(0.28, 0.55, 0.68), vec3(0.62, 0.60, 0.48), step(0.8, hash21(floor(cell))) * 0.6) * (0.85 + 0.3 * f.y);
+        // A cream frame round every window, its top rounded.
+        vec2 mid = vec2((shape.y + shape.z) * 0.5, (rise.x + rise.y) * 0.5), reach = vec2(shape.z - shape.y, rise.y - rise.x) * 0.5 + (layer == 17 ? 0.045 : 0.02); float frame = (1.0 - smoothstep(reach.x - w.x, reach.x + w.x, abs(f.x - mid.x))) * (1.0 - smoothstep(reach.y - w.y, reach.y + w.y, abs(f.y - mid.y)));
+        diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(1.0, 0.92, 0.77), frame * (1.0 - blur)), pane, glassy);
       } else if (layer == 15 || layer == 25) {
         // Rooms behind the glass: the view ray is followed to the walls of an imagined room, so windows have depth.
         glassy = 1.0; vec3 e0 = dFdx(-vViewPosition), e1 = dFdy(-vViewPosition), gn = normalize(cross(e0, e1)); vec3 a1 = cross(e1, gn), a0 = cross(gn, e0);
         vec3 T = a1 * dx.x + a0 * dy.x, B = a1 * dx.y + a0 * dy.y; vec3 v = normalize(-vViewPosition); vec3 ray = vec3(dot(v, normalize(T)), dot(v, normalize(B)), max(0.08, abs(dot(v, gn))));
         vec2 size = vec2(3.6, 3.4), cell = floor(vMetres / size), at = vMetres - cell * size; float deep = 3.2, id = hash21(cell);
-        vec3 hit = vec3((ray.x > 0.0 ? size.x - at.x : -at.x) / (abs(ray.x) < 1e-3 ? 1e-3 : ray.x), (ray.y > 0.0 ? size.y - at.y : -at.y) / (abs(ray.y) < 1e-3 ? 1e-3 : ray.y), deep / ray.z); float t = min(hit.x, min(hit.y, hit.z)); vec3 p = vec3(at, 0.0) + ray * t;
-        vec3 wall = mix(vec3(0.62, 0.55, 0.44), vec3(0.42, 0.50, 0.55), id), room = t == hit.z ? wall * (0.75 + 0.35 * step(0.55, hash21(floor(p.xy * 1.3) + cell))) : t == hit.x ? wall * 0.7 : ray.y > 0.0 ? vec3(0.85) + 1.6 * step(0.8, fract(p.x * 0.55)) * step(0.3, id) : vec3(0.30, 0.22, 0.16);
+        vec3 hit = vec3((ray.x > 0.0 ? size.x - at.x : -at.x) / (abs(ray.x) < 1e-3 ? (ray.x > 0.0 ? 1e-3 : -1e-3) : ray.x), (ray.y > 0.0 ? size.y - at.y : -at.y) / (abs(ray.y) < 1e-3 ? (ray.y > 0.0 ? 1e-3 : -1e-3) : ray.y), deep / ray.z); float t = min(hit.x, min(hit.y, hit.z)); vec3 p = vec3(at, 0.0) + ray * t;
+        vec3 wall = mix(vec3(0.92, 0.74, 0.55), vec3(0.62, 0.78, 0.80), id), room = t == hit.z ? wall * (0.75 + 0.35 * step(0.55, hash21(floor(p.xy * 1.3) + cell))) : t == hit.x ? wall * 0.7 : ray.y > 0.0 ? vec3(0.95, 0.88, 0.76) : vec3(0.52, 0.34, 0.21);
         // Shop windows show shelves of goods on the back and side walls.
-        if (layer == 25 && t < 40.0 && ray.y * t + at.y < 2.9 && (t == hit.z || t == hit.x)) { vec2 w = vec2(t == hit.z ? p.x : p.z, p.y) * vec2(4.2, 2.1), g = floor(w), f = fract(w); float full = hash21(g + cell * 7.0); vec3 goods = 0.3 + 0.62 * vec3(hash21(g + 1.7), hash21(g + 4.1), hash21(g + 8.3)); goods = mix(vec3(dot(goods, vec3(0.33))), goods, 0.75); room = f.y < 0.09 ? vec3(0.30, 0.22, 0.15) : f.x > 0.1 && f.x < 0.9 && f.y < 0.35 + 0.5 * full && full > 0.12 ? goods : wall * 0.75; }
+        if (layer == 25 && t < 40.0 && ray.y * t + at.y < 2.9 && (t == hit.z || t == hit.x)) { vec2 w = vec2(t == hit.z ? p.x : p.z, p.y) * vec2(4.2, 2.1), g = floor(w), f = fract(w); float full = hash21(g + cell * 7.0); vec3 goods = 0.42 + 0.56 * vec3(hash21(g + 1.7), hash21(g + 4.1), hash21(g + 8.3)); goods = mix(vec3(dot(goods, vec3(0.33))), goods, 0.9); room = f.y < 0.09 ? vec3(0.55, 0.36, 0.22) : f.x > 0.1 && f.x < 0.9 && f.y < 0.35 + 0.5 * full && full > 0.12 ? goods : wall * 0.75; }
         float near = 1.0 - smoothstep(25.0, 60.0, length(vViewPosition)); 
         vec2 home = floor(vMetres / vec2(3.6, 3.4)) + fract(vSeed * 0.137) * 61.0; float on = step(hash21(home), vMetres.y < 4.0 ? max(lit, layer == 25 ? 0.93 : 0.75) : lit), tone = hash21(home + 5.3);
         // Some rooms have their curtains drawn.
-        bool drawn = vMetres.y > 4.2 && hash21(cell + 9.1) > 0.7; if (drawn) { room = mix(vec3(0.74, 0.70, 0.62), vec3(0.52, 0.60, 0.62), step(0.5, id)) * (0.84 + 0.16 * sin(vMetres.x * 34.0 + 2.0 * sin(vMetres.x * 7.0))); p.z = 0.0; }
+        bool drawn = vMetres.y > 4.2 && hash21(cell + 9.1) > 0.7; if (drawn) { room = mix(vec3(0.98, 0.86, 0.72), vec3(0.95, 0.66, 0.60), step(0.5, id)) * (0.84 + 0.16 * sin(vMetres.x * 34.0 + 2.0 * sin(vMetres.x * 7.0))); p.z = 0.0; }
         glow = lampTint(tone) * on * (0.4 + 0.6 * tone) * mix(vec3(0.55), room * 1.5 * exp(-p.z * 0.1), near);
-        diffuseColor.rgb = mix(diffuseColor.rgb, room * (drawn ? 0.62 : 0.34 + 0.5 * step(0.4, id) + (layer == 25 ? 0.75 : vMetres.y < 4.2 ? 0.2 : 0.0)) * exp(-p.z * 0.14) + diffuseColor.rgb * 0.3, near * 0.85);
+        diffuseColor.rgb = mix(diffuseColor.rgb, room * (drawn ? 0.75 : 0.55) * exp(-p.z * 0.14) + diffuseColor.rgb * (layer == 25 ? 0.35 : 0.62), near * 0.85);
+        // A drawn highlight: two slanting strokes, as in a picture book.
+        float slant = fract((vMetres.x + vMetres.y * 0.6) * 0.42 + id); diffuseColor.rgb += (band(slant, 0.10, 0.22, 0.012) + 0.6 * band(slant, 0.27, 0.31, 0.012)) * vec3(0.20, 0.22, 0.22) * near;
       }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = layer < 14 ? max(clamp(packed4.b, 0.55, 1.0), layer == 3 ? 0.96 : layer == 0 ? 0.86 : 0.62) : layer == 14 ? 0.68 : layer == 16 ? 0.34 : layer == 23 ? 0.18 : layer == 24 ? 0.08 : mix(0.75, 0.05, glassy); roughnessFactor = mix(roughnessFactor, layer == 0 ? 0.34 : 0.42, damp * 0.8); roughnessFactor = mix(roughnessFactor, 0.06, puddle);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = layer < 14 ? packed4.b : layer == 14 ? 0.68 : layer == 16 ? 0.34 : layer == 23 ? 0.18 : layer == 24 ? 0.08 : mix(0.75, 0.05, glassy); roughnessFactor = mix(roughnessFactor, layer == 0 ? 0.34 : 0.42, damp * 0.8); roughnessFactor = mix(roughnessFactor, 0.06, puddle);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = layer == 16 ? 0.42 : layer == 23 ? 0.12 : layer == 24 ? 0.28 : 0.35 * glassy;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow * (layer == 20 ? (indoors > 0.0 ? roomLamp * max(night, 0.65) : night) : night) + (layer == 21 ? diffuseColor.rgb * 0.95 : vec3(0.0));')
       .replace('#include <normal_fragment_maps>', `if (layer < 14) {
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), q1p = cross(q1, normal), q0p = cross(normal, q0);
         vec3 T = q1p * dx.x + q0p * dy.x, B = q1p * dx.y + q0p * dy.y; float det = max(dot(T, T), dot(B, B)), k = det == 0.0 ? 0.0 : inversesqrt(det);
-        vec2 bump = (packed4.rg * 2.0 - 1.0) * 0.28 * (1.0 - 0.94 * puddle) * (1.0 - 0.3 * damp) + ripple * 0.55;
+        vec2 bump = (packed4.rg * 2.0 - 1.0) * 0.8 * (1.0 - 0.94 * puddle) * (1.0 - 0.3 * damp) + ripple * 0.55;
         normal = normalize(T * bump.x * k + B * bump.y * k + normal * sqrt(max(0.05, 1.0 - dot(bump, bump))));
       }`);
   };

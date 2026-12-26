@@ -8,11 +8,11 @@ import { band, middle, turns } from './water';
 import { mix, randomFrom, rgb, type Bridge, type Rect, type Stack, type Waterway, type WorldMap } from './types';
 
 /** Height of the water, and of the ground people walk on at its banks. */
-export const WATER = -1.5; const BANK = 0.15, FAR = 5000, GOLD = rgb(0xe0a72c), DEEP = -3;
+export const WATER = -1.5; const BANK = 0.15, FAR = 5000, GOLD = rgb(0xf7bd45), DEEP = -3;
 
 /** The surface of all running water: flat, with moving ripples, lying below the ground so that the banks cut its edge. */
 export function waterMesh(map: WorldMap): Mesh[] {
-  const material = new MeshStandardMaterial({ color: '#3a5f4e', roughness: 0.2, metalness: 0, envMapIntensity: 0.62 });
+  const material = new MeshStandardMaterial({ color: '#58b7bd', roughness: 0.2, metalness: 0, envMapIntensity: 0.62 });
   material.onBeforeCompile = s => {
     lampLit(s); Object.assign(s.uniforms, { flow: water.flow, wind: breeze.force });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.0)).xz;');
@@ -39,29 +39,29 @@ export function banks(b: Builder, w: Waterway, from: number, to: number, stone: 
     const u = at[i - 1], v = at[i]; if (side > 0 && skip.some(([a, c]) => u >= a - 0.01 && v <= c + 0.01)) continue; const mu = middle(w, u) + side * w.half, mv = middle(w, v) + side * w.half, turned = (side > 0) === w.eastWest;
     const face = (p: V3, q: V3, r: V3, s: V3, surface: Parameters<Builder['face']>[1], color: Parameters<Builder['face']>[2]) => b.face(turned ? [q, p, s, r] : [p, q, r, s], surface, color);
     if (side === stone) {
-      face(put(u, mu, DEEP), put(v, mv, DEEP), put(v, mv, top), put(u, mu, top), SURFACE.concrete, rgb(0xcfc8ba)); const o = -side * 0.12, inner = side * 0.55;   // the coping stands out a little over the water
+      face(put(u, mu, DEEP), put(v, mv, DEEP), put(v, mv, top), put(u, mu, top), SURFACE.sidewalk, rgb(0xf4e2c6)); const o = -side * 0.12, inner = side * 0.55;   // the coping stands out a little over the water
       face(put(u, mu + o, top), put(v, mv + o, top), put(v, mv + o, top + 0.16), put(u, mu + o, top + 0.16), SURFACE.concrete, STONE); face(put(u, mu + o, top + 0.16), put(v, mv + o, top + 0.16), put(v, mv + inner, top + 0.16), put(u, mu + inner, top + 0.16), SURFACE.concrete, STONE); face(put(v, mv + inner, top), put(u, mu + inner, top), put(u, mu + inner, top + 0.16), put(v, mv + inner, top + 0.16), SURFACE.concrete, STONE);
     } else {
-      const wide = w.half > 10 ? 3.4 : 1.5, foot = -side * wide; face(put(u, mu + foot, WATER - 0.3), put(v, mv + foot, WATER - 0.3), put(v, mv + foot * 0.62, WATER + 0.28), put(u, mu + foot * 0.62, WATER + 0.28), SURFACE.ground, rgb(0xa38f70)); face(put(u, mu + foot * 0.62, WATER + 0.28), put(v, mv + foot * 0.62, WATER + 0.28), put(v, mv, top), put(u, mu, top), SURFACE.grass, rgb(0xcfdcae));
+      const wide = w.half > 10 ? 3.4 : 1.5, foot = -side * wide; face(put(u, mu + foot, WATER - 0.3), put(v, mv + foot, WATER - 0.3), put(v, mv + foot * 0.62, WATER + 0.28), put(u, mu + foot * 0.62, WATER + 0.28), SURFACE.ground, rgb(0xf0d6ac)); face(put(u, mu + foot * 0.62, WATER + 0.28), put(v, mv + foot * 0.62, WATER + 0.28), put(v, mv, top), put(u, mu, top), SURFACE.grass, rgb(0xe6f0d8));
     }
   }
 }
 /** Posts and rails from one point to another. */
-export function railing(b: Builder, p: readonly [number, number], q: readonly [number, number], y: number, color = rgb(0xe9ecec)) {
+export function railing(b: Builder, p: readonly [number, number], q: readonly [number, number], y: number, color = rgb(0xfff1d8)) {
   const l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(l / 2)), at = (t: number): readonly [number, number] => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-  for (let k = 0; k <= n; k++) { const [x, z] = at(k / n); b.box(x - 0.05, x + 0.05, y, y + 1.05, z - 0.05, z + 0.05, SURFACE.metal, color); }
-  for (const h of [0.3, 0.62, 1.05]) b.tube([[p[0], y + h, p[1]], [q[0], y + h, q[1]]], [h > 1 ? 0.045 : 0.025, h > 1 ? 0.045 : 0.025], 6, SURFACE.metal, color);
+  for (let k = 0; k <= n; k++) { const [x, z] = at(k / n); b.lathe(x, z, [[0.11, y], [0.1, y + 0.12], [0.075, y + 0.2], [0.075, y + 0.96], [0.12, y + 1.05], [0.02, y + 1.17]], 8, SURFACE.plain, color); }
+  for (const h of [0.35, 0.65, 0.95]) b.tube([[p[0], y + h, p[1]], [q[0], y + h, q[1]]], [h > 0.9 ? 0.065 : 0.04, h > 0.9 ? 0.065 : 0.04], 6, SURFACE.plain, color);
 }
 /** The deck of a bridge under its road: pavements, sides, railings and piers. */
 export function bridge(b: Builder, g: Bridge, road: number) {
-  const { x0, x1, z0, z1 } = g.deck, across = !g.eastWest, middleX = (x0 + x1) / 2, middleZ = (z0 + z1) / 2, half = across ? (x1 - x0) / 2 : (z1 - z0) / 2, end: [number, number] = across ? [z0, z1] : [x0, x1], deep = across ? 1.1 : 0.55, steel = rgb(0xdfe3e3);
+  const { x0, x1, z0, z1 } = g.deck, across = !g.eastWest, middleX = (x0 + x1) / 2, middleZ = (z0 + z1) / 2, half = across ? (x1 - x0) / 2 : (z1 - z0) / 2, end: [number, number] = across ? [z0, z1] : [x0, x1], deep = across ? 1.1 : 0.55, steel = rgb(0xfff1d8);
   const box = (a: number, c: number, u: number, v: number, y0: number, y1: number, surface: Parameters<Builder['box']>[6], color: Parameters<Builder['box']>[7], sides = 'ftblrk') => (across ? b.box(middleX + a, middleX + c, y0, y1, u, v, surface, color, sides) : b.box(u, v, y0, y1, middleZ + a, middleZ + c, surface, color, sides));
   for (const s of [-1, 1]) {
-    const inner = s * road, outer = s * half, a = Math.min(inner, outer), c = Math.max(inner, outer); box(a, c, end[0], end[1], 0, BANK, SURFACE.sidewalk, rgb(0xf0f0f0), 'ftlrk'); box(Math.min(outer, outer - s * 0.3), Math.max(outer, outer - s * 0.3), end[0], end[1], -deep, BANK + 0.02, SURFACE.concrete, steel);
-    const e = s * (half - 0.15); railing(b, across ? [middleX + e, end[0]] : [end[0], middleZ + e], across ? [middleX + e, end[1]] : [end[1], middleZ + e], BANK, g.dragon ? GOLD : rgb(0xe9ecec));
+    const inner = s * road, outer = s * half, a = Math.min(inner, outer), c = Math.max(inner, outer); box(a, c, end[0], end[1], 0, BANK, SURFACE.sidewalk, rgb(0xffffff), 'ftlrk'); box(Math.min(outer, outer - s * 0.3), Math.max(outer, outer - s * 0.3), end[0], end[1], -deep, BANK + 0.02, SURFACE.concrete, steel);
+    const e = s * (half - 0.15); railing(b, across ? [middleX + e, end[0]] : [end[0], middleZ + e], across ? [middleX + e, end[1]] : [end[1], middleZ + e], BANK, g.dragon ? GOLD : rgb(0xfff1d8));
   }
-  box(-half + 0.3, half - 0.3, end[0], end[1], -deep, -0.02, SURFACE.concrete, rgb(0xbdbab2), 'bflrk');
-  if (across) for (let z = z0 + 14; z < z1 - 8; z += 14) { b.box(middleX - half + 1.5, middleX + half - 1.5, -1.7, -deep, z - 0.9, z + 0.9, SURFACE.concrete, rgb(0xc9c5bb), 'ftblrk'); for (const x of [-half + 4, 0, half - 4]) b.column(middleX + x, z, DEEP, -1.6, 0.8, SURFACE.concrete, rgb(0xc9c5bb), 14); }
+  box(-half + 0.3, half - 0.3, end[0], end[1], -deep, -0.02, SURFACE.concrete, rgb(0xe9d6b8), 'bflrk');
+  if (across) for (let z = z0 + 14; z < z1 - 8; z += 14) { b.box(middleX - half + 1.5, middleX + half - 1.5, -1.7, -deep, z - 0.9, z + 0.9, SURFACE.concrete, rgb(0xf0dfc4), 'ftblrk'); for (const x of [-half + 4, 0, half - 4]) b.column(middleX + x, z, DEEP, -1.6, 0.8, SURFACE.concrete, rgb(0xf0dfc4), 14); }
   if (g.dragon) dragon(b, middleX, z0 - 16, z1 + 16);
 }
 /** A golden dragon of steel that swims over the middle of the road, carried by arches on both sides of it. */
@@ -78,7 +78,7 @@ function dragon(b: Builder, x: number, north: number, south: number) {
     b.tube([[hx + s * 0.5, hy + 0.1, hz + 3.7], [hx + s * 1.6, hy + 0.5, hz + 4.6], [hx + s * 2.3, hy - 0.3, hz + 5.2]], [0.09, 0.07, 0.02], 6, SURFACE.metal, GOLD); for (let k = 0; k < 4; k++) b.tube([[hx + s * (0.9 + k * 0.05), hy + 0.9 - k * 0.5, hz + 0.2 - k * 0.1], [hx + s * (1.9 - k * 0.1), hy + 1.3 - k * 0.6, hz - 1.4]], [0.2, 0.03], 6, SURFACE.metal, rgb(0xc24a22));
   }
 }
-const PAINT = [0x2f6f9f, 0xb5422e, 0x3d7a4d, 0xd08a2a, 0x7d868c, 0x274b74, 0x8f2f3a].map(rgb);
+const PAINT = [0x6aa9cf, 0xe98068, 0x86c07c, 0xf3b95a, 0xf3e2c6, 0x7f93cf, 0xe28aa5].map(rgb);
 /** Containers on a yard, as the server blocks them. */
 export function containers(b: Builder, stacks: readonly Stack[], y: number) {
   for (const { ground: g, layers, seed } of stacks) { const random = randomFrom(seed); for (let k = 0; k < layers; k++) {
@@ -89,7 +89,7 @@ export function containers(b: Builder, stacks: readonly Stack[], y: number) {
 }
 /** A crane on rails that spans a yard from one long side to the other. */
 export function gantry(b: Builder, r: Rect, y: number) {
-  const x = r.x0 + (r.x1 - r.x0) * 0.62, z0 = r.z0 + 3, z1 = r.z1 - 3, blue = rgb(0x2b6ea3), h = y + 15;
+  const x = r.x0 + (r.x1 - r.x0) * 0.62, z0 = r.z0 + 3, z1 = r.z1 - 3, blue = rgb(0x5f9fc4), h = y + 15;
   for (const z of [z0, z1]) { for (const dx of [-3.4, 3.4]) b.tube([[x + dx, y, z], [x + dx * 0.55, h, z]], [0.34, 0.26], 8, SURFACE.metal, blue); b.box(x - 4.2, x + 4.2, y + 0.3, y + 1, z - 0.35, z + 0.35, SURFACE.metal, blue, 'ftblrk'); b.box(r.x0 + 4, r.x1 - 4, y, y + 0.08, z - 0.08, z + 0.08, SURFACE.metal, rgb(0x6d7174), 'ftlrk'); }
   for (const dx of [-1.7, 1.7]) b.box(x + dx - 0.4, x + dx + 0.4, h - 0.2, h + 1.4, z0 - 2, z1 + 2, SURFACE.metal, blue, 'ftblrk'); const m = z0 + (z1 - z0) * 0.4; b.box(x - 2.2, x + 2.2, h + 1.4, h + 2.6, m - 1.6, m + 1.6, SURFACE.metal, rgb(0xe0a72c), 'ftblrk'); b.box(x - 1.1, x + 1.1, h - 2.6, h - 0.2, m + 1.8, m + 3.6, SURFACE.glass, rgb(0x3b4a50), 'ftblrk');
   for (const [dx, dz] of [[-1, -0.9], [1, -0.9], [-1, 0.9], [1, 0.9]]) b.tube([[x + dx, h + 1.4, m + dz], [x + dx, y + 9, m + dz]], [0.03, 0.03], 5, SURFACE.metal, DARK); b.box(x - 6.1, x + 6.1, y + 8.7, y + 9, m - 1.2, m + 1.2, SURFACE.metal, rgb(0xe0a72c), 'ftblrk');

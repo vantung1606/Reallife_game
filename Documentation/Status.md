@@ -1,4 +1,4 @@
-# Trạng thái (26/12/2026)
+# Trạng thái (27/12/2026)
 
 Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi lại trong thành phố 3D, nhận một mảnh đất và căn nhà đầu tiên, gặp và trò chuyện với người khác, dùng điện thoại, gửi và chuyển tiền ngân hàng, tìm địa chỉ, mua và bán đất, đổi trang phục, vào trong nhà, tự xây và sửa nhà mình, đi làm nhận lương, qua đường có xe chạy, hỏi chuyện cư dân.
 
@@ -105,11 +105,11 @@ Máy i5-1035G1, 8 GB RAM, Intel UHD, cửa sổ 1280×720, mức Vừa, Chrome c
 
 | Cảnh | Hình/giây | 1% chậm nhất | Độ phân giải tự chọn |
 |---|---|---|---|
-| Trước nhà | 45 | 29 | 80% |
-| Trung tâm ban ngày | 44 | 20 | 80% |
-| Phố ban đêm | 45 | 27 | 80% |
-| Đám đông xem nhạc | 31 | 20 | 70% |
-| Nhìn từ trên cao | 44 | 29 | 80% |
+| Trước nhà | 36 | 20 | 80% |
+| Trung tâm ban ngày | 39 | 19 | 60% |
+| Phố ban đêm | 40 | 23 | 60% |
+
+Đám đông xem nhạc và nhìn từ trên cao chưa đo lại sau khi đổi sang kiểu truyện tranh.
 
 Chưa đạt 60 hình/giây trên máy này ở mức Vừa. Chưa đo trên máy có card rời hay điện thoại thật.
 
@@ -143,12 +143,10 @@ Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này.
 
 ## Còn tồn tại
 
-- Khi ngủ, nhân vật ngồi bên giường vì chưa có động tác nằm.
 - Hàng rào chặn người và xe; cột, bồn hoa và bụi cây trong sân thì chưa.
 - Trong một công viên hoặc ở cửa ra vào, hai cư dân đôi lúc vẫn đứng sát hơn 0,3 m (dưới 1% số lần đo).
 - Xe đi xuyên qua cây, cột đèn và ghế ngoài phố; chỉ nhà, nước, người và xe khác là vật cản.
 - Xe người chơi để trên lòng đường quá 45 giây thì bị kéo về nhà (150 giây nếu có người lái), để không làm kẹt phố.
-- Mặt nhân vật chưa có biểu cảm và chưa mấp máy khi nói.
 - Tóc và quần áo không chuyển động riêng.
 - Phím chạy bộ mặc định có dáng khá gấp so với tốc độ.
 - Rủi ro bảo mật còn mở: xem Security.md. Chưa nên mở ra Internet.

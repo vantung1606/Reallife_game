@@ -8,7 +8,7 @@ import { randomFrom } from './types';
 const CELL = 0.3, REACH = 10, MOST = 1.4;
 /** How the blades of one kind of plant look. */
 export interface Blades { cell: number; reach: number; /** Factors of width and height of a tuft of lawn. */ wide: number; tall: number; color: string }
-const LAWN: Blades = { cell: CELL, reach: REACH, wide: 1, tall: 1, color: '#7c8f4c' };
+const LAWN: Blades = { cell: CELL, reach: REACH, wide: 1, tall: 1, color: '#b4cb74' };
 /** Blades of grass around the viewer. Farther away the painted ground takes over. */
 export class Grass {
   readonly object: InstancedMesh; private readonly time = { value: 0 }; private readonly focus = { value: new Vector3(1e9, 0, 0) }; private readonly reach = { value: 0 }; private x = 1e9; private z = 1e9;
@@ -17,7 +17,7 @@ export class Grass {
     material.onBeforeCompile = s => {
       lampLit(s); Object.assign(s.uniforms, { time: this.time, force: breeze.force, focus: this.focus, reach: this.reach });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float time, reach, force; uniform vec3 focus;')
-        .replace('#include <color_vertex>', '#include <color_vertex>\n{ float k = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453); vColor.rgb *= mix(vec3(0.72, 0.86, 0.62), vec3(1.18, 1.08, 0.86), k); }')
+        .replace('#include <color_vertex>', '#include <color_vertex>\n{ float k = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453); vColor.rgb *= mix(vec3(0.82, 0.92, 0.78), vec3(1.12, 1.06, 0.9), k); }')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec2 at = instanceMatrix[3].xz; float away = distance(at, focus.xz); transformed.y *= 1.0 - smoothstep(reach * 0.55, reach, away); transformed.xz += vec2(sin(time * 1.7 + at.x * 0.8), cos(time * 1.3 + at.y * 0.7)) * (0.16 + 0.34 * force) * position.y; transformed.x += 0.4 * force * position.y; }');
       s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal; float faceDirection = 1.0;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.1; reflectedLight.indirectSpecular *= 0.05;');
     };
@@ -43,7 +43,7 @@ function tuft(): BufferGeometry {
   const random = randomFrom(19), p: number[] = [], n: number[] = [], c: number[] = [], index: number[] = [];
   for (let k = 0; k < 8; k++) {
     const q = random() * 6.283, r = Math.sqrt(random()) * 0.17, x = Math.cos(q) * r, z = Math.sin(q) * r, turn = random() * 6.283, w = 0.005 + random() * 0.004, h = 0.05 + random() * 0.05, bend = 0.015 + random() * 0.035, cx = Math.cos(turn), cz = Math.sin(turn), first = p.length / 3;
-    for (const [side, y, out] of [[-1, 0, 0], [1, 0, 0], [-0.7, 0.55, 0.3], [0.7, 0.55, 0.3], [0, 1, 1]]) { p.push(x + cz * w * side + cx * bend * out, y * h, z - cx * w * side + cz * bend * out); n.push(cx * 0.12, 1, cz * 0.12); const v = 0.42 + 0.66 * y; c.push(v, v, v * 0.92); }
+    for (const [side, y, out] of [[-1, 0, 0], [1, 0, 0], [-0.7, 0.55, 0.3], [0.7, 0.55, 0.3], [0, 1, 1]]) { p.push(x + cz * w * side + cx * bend * out, y * h, z - cx * w * side + cz * bend * out); n.push(cx * 0.12, 1, cz * 0.12); const v = 0.72 + 0.42 * y; c.push(v, v, v * 0.92); }
     index.push(first, first + 1, first + 3, first, first + 3, first + 2, first + 2, first + 3, first + 4);
   }
   const g = new BufferGeometry(); for (const [name, list] of [['position', p], ['normal', n], ['color', c]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(list), 3)); g.setIndex(index); return g;

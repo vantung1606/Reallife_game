@@ -5,7 +5,7 @@ import { mix, randomFrom, rgb, type BuildingInfo, type Lot, type Rect, type Rgb,
 
 /** How far the fence stands from the new building: WorldMap.SiteFence on the server. */
 export const SITE_FENCE = 1.5;
-const FIRST = 4.2, STEEL = rgb(0x9aa3a8), YELLOW = rgb(0xe9b02c), EARTH = rgb(0xcbb08c), CONCRETE = rgb(0xc9c7c1), RUST = rgb(0x8a5a40), PLANK = rgb(0xc49a62), BOARD = rgb(0x2f7d6b);
+const FIRST = 4.2, STEEL = rgb(0xd9b184), YELLOW = rgb(0xffc857), EARTH = rgb(0xf0dcc0), CONCRETE = rgb(0xf3e6d0), RUST = rgb(0xc98a68), PLANK = rgb(0xe0b27c), BOARD = rgb(0x6fb8a8);
 /** What the work has come to. dig: earth is moved. frame: floors go up one by one. shell: the house stands and is finished behind scaffolding. */
 export interface Stage { phase: 'dig' | 'frame' | 'shell'; /** Floors that already stand. */ floors: number }
 export function stageOf(site: SiteInfo, now: number): Stage {
@@ -32,7 +32,7 @@ export function localBounds(lot: Lot, i: BuildingInfo): Rect { const f = i.footp
 export function buildSite(b: Builder, i: BuildingInfo, stage: Stage, near: boolean, shell: () => void) {
   const f = i.footprint, x = (f.x1 - f.x0) / 2, z = (f.z1 - f.z0) / 2, random = randomFrom(i.seed + 5), top = heightOf(stage.floors);
   const e = SITE_FENCE; b.face([[-x - e, 0.11, z + e], [x + e, 0.11, z + e], [x + e, 0.11, -z - e], [-x - e, 0.11, -z - e]], SURFACE.ground, EARTH); hoarding(b, x + e, z + e, near);
-  if (stage.phase === 'dig') { heaps(b, x, z, random, near); if (near) { excavator(b, x * 0.15, z * 0.1, 0.5); container(b, -x + 3.6, -z + 2); } else b.box(-x + 0.6, -x + 6.6, 0.12, 2.7, -z + 0.8, -z + 3.2, SURFACE.metal, rgb(0x3f7fa3)); return; }
+  if (stage.phase === 'dig') { heaps(b, x, z, random, near); if (near) { excavator(b, x * 0.15, z * 0.1, 0.5); container(b, -x + 3.6, -z + 2); } else b.box(-x + 0.6, -x + 6.6, 0.12, 2.7, -z + 0.8, -z + 3.2, SURFACE.metal, rgb(0x6aa9cf)); return; }
   if (stage.phase === 'shell') { shell(); scaffolding(b, x, z, top + (i.style === 'industrial' ? 2.6 : 0), near, random); } else frame(b, x, z, stage.floors, i.floors, near, random);
   const c = craneOf(i); if (c && stage.phase === 'frame') mast(b, c.x, c.z, c.y, near);
 }
@@ -57,7 +57,7 @@ function heaps(b: Builder, x: number, z: number, random: Random, near: boolean) 
   for (let k = 0; k < 3; k++) { const pz = -z * 0.7 + k * z * 0.7; b.box(-x * 0.9, x * 0.9, 0.1, 0.3, pz - 0.35, pz + 0.35, SURFACE.concrete, CONCRETE); }
 }
 function container(b: Builder, cx: number, cz: number) {
-  const c = rgb(0x3f7fa3); b.box(cx - 3, cx + 3, 0.2, 2.75, cz - 1.2, cz + 1.2, SURFACE.metal, c, 'ftlrkb'); for (let u = cx - 2.9; u < cx + 3; u += 0.3) for (const s of [-1, 1]) b.box(u, u + 0.12, 0.3, 2.65, s > 0 ? cz + 1.2 : cz - 1.25, s > 0 ? cz + 1.25 : cz - 1.2, SURFACE.metal, mix(c, DARK, 0.15), 'flrk');
+  const c = rgb(0x6aa9cf); b.box(cx - 3, cx + 3, 0.2, 2.75, cz - 1.2, cz + 1.2, SURFACE.metal, c, 'ftlrkb'); for (let u = cx - 2.9; u < cx + 3; u += 0.3) for (const s of [-1, 1]) b.box(u, u + 0.12, 0.3, 2.65, s > 0 ? cz + 1.2 : cz - 1.25, s > 0 ? cz + 1.25 : cz - 1.2, SURFACE.metal, mix(c, DARK, 0.15), 'flrk');
   b.block(FLAT, cx - 0.5, cx + 0.45, 0.25, 2.3, cz + 1.2, cz + 1.27, SURFACE.plain, WHITE, 'flrt'); b.block(FLAT, cx + 1, cx + 2.2, 1.2, 2.1, cz + 1.2, cz + 1.27, SURFACE.glass, rgb(0x5d7a83), 'flrtb');
 }
 /** Tracks, turning body with cab, boom, stick and bucket. */
@@ -86,7 +86,7 @@ function frame(b: Builder, x: number, z: number, floors: number, all: number, ne
   b.lathe(x * 0.4, z * 0.4, [[1.3, 0.1], [0.9, 0.45], [0.4, 0.8], [0.02, 0.95]], 16, SURFACE.ground, rgb(0xd9c08a)); for (let k = 0; k < 8; k++) b.tube([[x * 0.1 + k * 0.05, 0.16 + (k % 3) * 0.05, -z * 0.7], [x * 0.1 + k * 0.05, 0.16 + (k % 3) * 0.05, -z * 0.7 + 6]], [0.02, 0.02], 5, SURFACE.metal, RUST);
 }
 function scaffolding(b: Builder, x: number, z: number, high: number, near: boolean, random: Random) {
-  const net = rgb(0x8fb9a0), top = high + 1;
+  const net = rgb(0xbfe0b4), top = high + 1;
   for (const { frame: f, length } of edges(rectangle(-x, -z, x, z))) {
     const n = Math.max(2, Math.round(length / 2.4)), u = length / n;
     if (near) for (let k = 0; k <= n; k++) for (const d of [0.35, 1.1]) b.tube([f.at(k * u, 0, d), f.at(k * u, top, d)], [0.025, 0.025], 5, SURFACE.metal, STEEL);
@@ -127,12 +127,12 @@ export function garden(b: Builder, i: BuildingInfo, front: number, near: boolean
   way(-1.4, 1.4, -z, front, 0.115); way(-x, x, -1.2, 1.2, 0.12); slab(b, Array.from({ length: 36 }, (_, k) => { const q = k / 36 * Math.PI * 2; return [Math.sin(q) * r, Math.cos(q) * r] as const; }), 0.13, SURFACE.plaza, rgb(0xffffff));
   if (near) { const n = 48; for (let k = 0; k < n; k++) { const q0 = k / n * 6.2832, q1 = (k + 1) / n * 6.2832, m = (q0 + q1) / 2; if (Math.abs(Math.sin(m) * r) < 1.6 || Math.abs(Math.cos(m) * r) < 1.4) continue; const p = (q: number, d: number, y: number): V3 => [Math.sin(q) * (r + d), y, Math.cos(q) * (r + d)]; b.face([p(q0, 0.14, 0.1), p(q1, 0.14, 0.1), p(q1, 0.14, 0.24), p(q0, 0.14, 0.24)], SURFACE.concrete, STONE); b.face([p(q0, 0, 0.24), p(q0, 0.14, 0.24), p(q1, 0.14, 0.24), p(q1, 0, 0.24)], SURFACE.concrete, STONE); } }
   // A raised bed in the middle, and a pavilion when there is room at the back.
-  const bed = Math.min(2.2, r * 0.32), ring = (d: number, y: number) => rounded(-d, -d, d, d, d * 0.999, 8).map(p => [p[0], y, p[1]] as V3); b.lathe(0, 0, [[bed, 0.12], [bed, 0.55], [bed - 0.22, 0.55]], 28, SURFACE.marble, STONE); b.face(ring(bed - 0.2, 0.5), SURFACE.ground, rgb(0x9a7d5c));
-  for (let k = 0; k < (near ? 13 : 5); k++) { const q = k * 2.4, d = Math.sqrt(k / 13) * (bed - 0.5); shrub(b, Math.sin(q) * d, Math.cos(q) * d, 0.45, 0.42, random, near ? 34 : 14); } if (near) blooms(b, 0, 0, bed - 0.35, 0.95, random, 60);
-  const hedge = (x0: number, x1: number, z0: number, z1: number) => { b.box(x0, x1, 0.1, 0.62, z0, z1, SURFACE.grass, rgb(0x6f8f4c)); if (!near) return; const l = Math.max(x1 - x0, z1 - z0), wide = x1 - x0 > z1 - z0; for (let u = 0.3; u < l; u += 0.62) shrub(b, wide ? x0 + u : (x0 + x1) / 2, wide ? (z0 + z1) / 2 : z0 + u, 0.18, 0.36, random, 26); };
+  const bed = Math.min(2.2, r * 0.32), ring = (d: number, y: number) => rounded(-d, -d, d, d, d * 0.999, 8).map(p => [p[0], y, p[1]] as V3); b.lathe(0, 0, [[bed, 0.12], [bed, 0.55], [bed - 0.22, 0.55]], 28, SURFACE.sidewalk, WHITE); b.face(ring(bed - 0.2, 0.5), SURFACE.ground, rgb(0x9a7d5c));
+  for (let k = 0; k < (near ? 13 : 5); k++) { const q = k * 2.4, d = Math.sqrt(k / 13) * (bed - 0.5); shrub(b, Math.sin(q) * d, Math.cos(q) * d, 0.45, 0.42, random, near ? 7 : 0); } if (near) blooms(b, 0, 0, bed - 0.35, 0.95, random, 60);
+  const hedge = (x0: number, x1: number, z0: number, z1: number) => { b.box(x0, x1, 0.1, 0.62, z0, z1, SURFACE.plain, rgb(0x86bd62)); if (!near) return; const l = Math.max(x1 - x0, z1 - z0), wide = x1 - x0 > z1 - z0; for (let u = 0.3; u < l; u += 0.62) shrub(b, wide ? x0 + u : (x0 + x1) / 2, wide ? (z0 + z1) / 2 : z0 + u, 0.18, 0.36, random, 4); };
   for (const [a, c] of [[-x, -1.9], [1.9, x]]) { hedge(a, c, z - 0.6, z); hedge(a, c, -z, -z + 0.6); } for (const s of [-1, 1]) for (const [a, c] of [[-z + 0.6, -1.7], [1.7, z - 0.6]]) hedge(s > 0 ? x - 0.6 : -x, s > 0 ? x : -x + 0.6, a, c);
   if (near) for (const s of [-1, 1]) for (const u of [-1, 1]) planter(b, s * 2.1, u * (r + 0.9), 0.1, 0.36, random);
-  if (z - r > 7 && x > 11) { const px = x * 0.55, pz = -z + 4.4; b.box(px - 2.6, px + 2.6, 0.1, 0.4, pz - 2.1, pz + 2.1, SURFACE.tile, STONE); for (const u of [-2.3, 2.3]) for (const v of [-1.8, 1.8]) { b.column(px + u, pz + v, 0.4, 2.9, 0.11, SURFACE.oak, rgb(0x9b6a45), 10); } b.box(px - 2.5, px + 2.5, 2.9, 3.05, pz - 2, pz + 2, SURFACE.oak, rgb(0x9b6a45), 'ftblrk'); hipRoof(b, px - 3, px + 3, pz - 2.5, pz + 2.5, 3.05, 1.35, rgb(0xa14e35)); if (near) b.box(px - 1.9, px + 1.9, 0.75, 0.82, pz - 1.6, pz - 1.1, SURFACE.oak, rgb(0xc08a58), 'ftblrk'); }
+  if (z - r > 7 && x > 11) { const px = x * 0.55, pz = -z + 4.4; b.box(px - 2.6, px + 2.6, 0.1, 0.4, pz - 2.1, pz + 2.1, SURFACE.tile, STONE); for (const u of [-2.3, 2.3]) for (const v of [-1.8, 1.8]) { b.column(px + u, pz + v, 0.4, 2.9, 0.11, SURFACE.oak, rgb(0xdca06a), 10); } b.box(px - 2.5, px + 2.5, 2.9, 3.05, pz - 2, pz + 2, SURFACE.oak, rgb(0xdca06a), 'ftblrk'); hipRoof(b, px - 3, px + 3, pz - 2.5, pz + 2.5, 3.05, 1.7, rgb(0xe0704c), near); if (near) b.box(px - 1.9, px + 1.9, 0.75, 0.82, pz - 1.6, pz - 1.1, SURFACE.oak, rgb(0xdca06a), 'ftblrk'); }
 }
 /** Half of the width of a lane: roadway, gutter, pavement. */
 const LANE = { road: 3.7, gutter: 4, walk: 5.9 };
@@ -148,16 +148,16 @@ export function avenue(i: BuildingInfo): Planting {
 export function lane(b: Builder, i: BuildingInfo, mouth: number, near: boolean) {
   const z = (i.footprint.z1 - i.footprint.z0) / 2, Y = 0.1, low = 0.02, end = z + mouth, { road, gutter, walk } = LANE;
   const strip = (x0: number, x1: number, up: number, surface: 'asphalt' | 'concrete' | 'sidewalk' | 'plaza', color: Rgb, from = -z, to = z) => { for (let a = from; a < to - 0.01; a += 12) { const c = Math.min(to, a + 12); b.face([[x0, Y + up, c], [x1, Y + up, c], [x1, Y + up, a], [x0, Y + up, a]], SURFACE[surface], color); } if (to === z && mouth > 0) b.face([[x0, low + up, end], [x1, low + up, end], [x1, Y + up, z], [x0, Y + up, z]], SURFACE[surface], color); };
-  const grey = rgb(0xdedede), light = rgb(0xf5efe4); strip(-road, road, 0.012, 'asphalt', grey); for (const s of [-1, 1]) { const [g0, g1] = s > 0 ? [road, gutter] : [-gutter, -road], [w0, w1] = s > 0 ? [gutter, walk] : [-walk, -gutter]; strip(g0, g1, 0.014, 'concrete', STONE); strip(w0, w1, 0.014, 'sidewalk', light); }
+  const grey = rgb(0xffffff), light = rgb(0xf5efe4); strip(-road, road, 0.012, 'asphalt', grey); for (const s of [-1, 1]) { const [g0, g1] = s > 0 ? [road, gutter] : [-gutter, -road], [w0, w1] = s > 0 ? [gutter, walk] : [-walk, -gutter]; strip(g0, g1, 0.014, 'concrete', STONE); strip(w0, w1, 0.014, 'sidewalk', light); }
   // The edges, so that the paving does not float over the lawn, and the ramp over the kerb.
   for (const s of [-1, 1]) { const x = s * walk, a = s > 0 ? z : -z, c = -a; b.face([[x, 0, a], [x, 0, c], [x, Y + 0.014, c], [x, Y + 0.014, a]], SURFACE.concrete, STONE); } if (mouth > 0) b.face([[-road, -0.14, end + 0.8], [road, -0.14, end + 0.8], [road, low + 0.012, end], [-road, low + 0.012, end]], SURFACE.concrete, STONE);
   // Where the lane begins: a band of setts, and a table that slows cars down in the middle.
-  strip(-road, road, 0.02, 'plaza', rgb(0xd9b99a), z - 2.6, z - 0.01); strip(-road, road, 0.02, 'plaza', rgb(0xd9b99a), -2.2, 2.2);
+  strip(-road, road, 0.02, 'plaza', rgb(0xf6dcbc), z - 2.6, z - 0.01); strip(-road, road, 0.02, 'plaza', rgb(0xf6dcbc), -2.2, 2.2);
   if (!near) return; for (let u = -z + 3; u < z - 1; u += 5) for (const s of [-1, 1]) { const x = s * (gutter + 0.22); b.column(x, u, Y, Y + 0.82, 0.075, SURFACE.metal, DARK, 10); b.lathe(x, u, [[0.09, Y + 0.7], [0.09, Y + 0.76], [0.05, Y + 0.86], [0.001, Y + 0.88]], 10, SURFACE.metal, STEEL); }
   // The sign at the entrance: a shared street, 20 km/h.
-  const sx = walk - 0.25; b.column(sx, z - 1, Y, 2.9, 0.04, SURFACE.metal, STEEL, 10); b.box(sx - 0.36, sx + 0.36, 2, 2.75, z - 0.96, z - 0.93, SURFACE.plain, rgb(0x2867b2), 'ftblr'); b.box(sx - 0.3, sx + 0.3, 2.06, 2.69, z - 0.93, z - 0.925, SURFACE.plain, WHITE, 'f'); b.box(sx - 0.27, sx + 0.27, 2.09, 2.66, z - 0.925, z - 0.92, SURFACE.plain, rgb(0x2867b2), 'f'); b.box(sx - 0.17, sx - 0.09, 2.17, 2.45, z - 0.92, z - 0.915, SURFACE.plain, WHITE, 'f'); b.box(sx - 0.16, sx - 0.1, 2.48, 2.55, z - 0.92, z - 0.915, SURFACE.plain, WHITE, 'f'); b.box(sx - 0.02, sx + 0.22, 2.17, 2.3, z - 0.92, z - 0.915, SURFACE.plain, WHITE, 'f'); b.box(sx + 0.03, sx + 0.16, 2.3, 2.39, z - 0.92, z - 0.915, SURFACE.plain, WHITE, 'f');
+  const sx = walk - 0.25; b.column(sx, z - 1, Y, 2.9, 0.04, SURFACE.metal, STEEL, 10); b.box(sx - 0.36, sx + 0.36, 2, 2.75, z - 0.96, z - 0.93, SURFACE.plain, rgb(0x5b8fd0), 'ftblr'); b.box(sx - 0.3, sx + 0.3, 2.06, 2.69, z - 0.93, z - 0.925, SURFACE.plain, WHITE, 'f'); b.box(sx - 0.27, sx + 0.27, 2.09, 2.66, z - 0.925, z - 0.92, SURFACE.plain, rgb(0x5b8fd0), 'f'); b.box(sx - 0.17, sx - 0.09, 2.17, 2.45, z - 0.92, z - 0.915, SURFACE.plain, WHITE, 'f'); b.box(sx - 0.16, sx - 0.1, 2.48, 2.55, z - 0.92, z - 0.915, SURFACE.plain, WHITE, 'f'); b.box(sx - 0.02, sx + 0.22, 2.17, 2.3, z - 0.92, z - 0.915, SURFACE.plain, WHITE, 'f'); b.box(sx + 0.03, sx + 0.16, 2.3, 2.39, z - 0.92, z - 0.915, SURFACE.plain, WHITE, 'f');
 }
 /** Small flowers of one colour family over a bed. */
 function blooms(b: Builder, x: number, z: number, r: number, y: number, random: Random, count: number) {
-  const tone = [0xe8536b, 0xf4c13d, 0xf6f0e4, 0xc95fb0].map(rgb); for (let k = 0; k < count; k++) { const q = random() * 6.283, d = Math.sqrt(random()) * r, px = x + Math.sin(q) * d, pz = z + Math.cos(q) * d, h = y + random() * 0.14, c = tone[k % 4], turn = random() * 6; b.face(Array.from({ length: 6 }, (_, i) => { const a = turn + i / 6 * 6.283; return [px + Math.sin(a) * 0.055, h + (i % 2) * 0.012, pz + Math.cos(a) * 0.055] as const; }), SURFACE.plain, c); }
+  const tone = [0xff8fa8, 0xffc857, 0xfffaf0, 0xc9a0ec].map(rgb); for (let k = 0; k < count; k++) { const q = random() * 6.283, d = Math.sqrt(random()) * r, px = x + Math.sin(q) * d, pz = z + Math.cos(q) * d, h = y + random() * 0.14, c = tone[k % 4], turn = random() * 6; b.face(Array.from({ length: 6 }, (_, i) => { const a = turn + i / 6 * 6.283; return [px + Math.sin(a) * 0.055, h + (i % 2) * 0.012, pz + Math.cos(a) * 0.055] as const; }), SURFACE.plain, c); }
 }

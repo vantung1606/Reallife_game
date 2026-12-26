@@ -9,9 +9,9 @@ const CROPS: Crop[] = ['green', 'green', 'ripe', 'young', 'green', 'ripe', 'bare
 /** The same field always has the same crop. */
 export const cropOf = (l: Lot): Crop => CROPS[numberOf(l.code) % CROPS.length];
 const numberOf = (code: string) => { let h = 7; for (const c of code) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h >>> 3; };
-const BUND = 0.55, STRAW = rgb(0xd2b25e);
+const BUND = 0.55, STRAW = rgb(0xf2cd74);
 /** Height of the painted canopy above the ground, and its colour, for a field seen from afar. */
-const CANOPY: Record<Crop, { y: number; color: ReturnType<typeof rgb> }> = { young: { y: 0.035, color: rgb(0x9fb97a) }, green: { y: 0.3, color: rgb(0xb8dc6c) }, ripe: { y: 0.34, color: rgb(0xf0cf62) }, bare: { y: 0.03, color: rgb(0x9b8a70) } };
+const CANOPY: Record<Crop, { y: number; color: ReturnType<typeof rgb> }> = { young: { y: 0.035, color: rgb(0xc9e29a) }, green: { y: 0.3, color: rgb(0xb8dc6c) }, ripe: { y: 0.34, color: rgb(0xffdc7a) }, bare: { y: 0.03, color: rgb(0xc9ab84) } };
 /** The part of a field where rice stands, inside its earth walls. */
 export const paddy = (r: Rect): Rect => ({ x0: r.x0 + BUND * 2, x1: r.x1 - BUND * 2, z0: r.z0 + BUND * 2, z1: r.z1 - BUND * 2 });
 

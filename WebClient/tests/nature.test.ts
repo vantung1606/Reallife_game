@@ -1,15 +1,20 @@
-import { expect, test } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { expect, test, vi } from 'vitest';
 import { Lawns } from '../src/world/streets';
-import { growTree, SPECIES } from '../src/world/trees';
+import { TREES, treeModels } from '../src/world/trees';
 
-test('trees: every kind has a trunk, a full crown and cheaper distant shapes', () => {
-  for (const s of SPECIES) {
-    const t = growTree(s), g = t.near.build(), p = g.attributes.position.array; let sum = 0; for (let i = 0; i < p.length; i++) sum += p[i];
-    expect(Number.isFinite(sum)).toBe(true); expect(g.boundingBox!.min.y).toBeLessThan(0);
-    // People walk under the crown, and leaves surround the trunk on all sides.
-    expect(Math.min(...t.twigs.map(l => l.at[1]))).toBeGreaterThan(2); const quarters = new Set(t.twigs.map(l => (l.at[0] > 0 ? 1 : 0) + (l.at[2] > 0 ? 2 : 0))); expect(quarters.size).toBe(4); expect(t.twigs.length).toBeGreaterThan(120);
-    expect(t.near.triangles).toBeLessThan(12_000); expect(t.mid.triangles).toBeLessThan(t.near.triangles / 3); expect(t.far.triangles).toBeLessThan(60);
-  }
+test('trees: every kind has a trunk, a full crown and cheaper distant shapes', async () => {
+  vi.stubGlobal('fetch', async (url: string) => new Response(readFileSync(`public${url}`))); const models = await treeModels({ value: 0 }); vi.unstubAllGlobals(); expect(models).toHaveLength(TREES.length);
+  models.forEach(({ levels }, kind) => {
+    const name = TREES[kind], count = levels.map(g => g.index!.count / 3);
+    for (const g of levels) {
+      const p = g.attributes.position, leafy = g.attributes.leafy, quarters = new Set<number>(); let lowest = Infinity;
+      for (let i = 0; i < p.count; i++) { expect(Number.isFinite(p.getX(i) + p.getY(i) + p.getZ(i)), name).toBe(true); if (leafy.getX(i) > 0) { lowest = Math.min(lowest, p.getY(i)); quarters.add((p.getX(i) > 0 ? 1 : 0) + (p.getZ(i) > 0 ? 2 : 0)); } }
+      // The trunk stands in the ground, people walk under the crown, and leaves surround the trunk on all sides.
+      expect(g.boundingBox!.min.y, name).toBeLessThan(0.01); expect(lowest, name).toBeGreaterThan(1.9); expect(quarters.size, name).toBe(4); expect(g.boundingBox!.max.y, name).toBeLessThan(14);
+    }
+    expect(count[0], name).toBeLessThan(8000); expect(count[1], name).toBeLessThan(count[0] / 2); expect(count[2], name).toBeLessThan(count[1] / 2);
+  });
 });
 
 test('lawns: later areas lie on top, and round ponds stay clear', () => {

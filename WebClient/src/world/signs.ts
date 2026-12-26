@@ -4,8 +4,9 @@ import { underLamps } from './night';
 
 /** Names over the shops. All are invented; most of these shops can only be looked at. */
 const NAMES = ['Phở Bếp Lửa', 'Cà Phê Sương Sớm', 'Bánh Mì Góc Phố', 'Tiệm Hoa Mây', 'Nhà Thuốc An Tâm', 'Tạp Hóa Cô Ba', 'Cơm Tấm Đầu Ngõ', 'Hiệu Sách Trang', 'May Đo Kim Chỉ', 'Bún Chả Sông Xanh', 'Cắt Tóc Anh Tư', 'Trà Sữa Mưa Hè', 'Điện Máy Bình Minh', 'Giày Dép Bước Vui', 'Quang Học Sáng', 'Gốm Sứ Lò Cũ', 'Chè Bốn Mùa', 'Xe Đạp Vòng Quay', 'Áo Dài Lụa Tơ', 'Mì Quảng Nhà Làm', 'Nội Thất Gỗ Ấm', 'Hải Sản Bến Thuyền', 'Ảnh Viện Khoảnh Khắc', 'Giấy Bút Học Trò'];
-export const SHOP_NAMES = NAMES.length;
-const W = 512, H = 72, COLUMNS = 2, ROWS = Math.ceil(NAMES.length / COLUMNS), FONTS = ['700 46px "Segoe UI", sans-serif', '700 48px "Times New Roman", serif', 'italic 700 44px "Segoe UI", sans-serif'];
+/** The round letters of the game, on every board in the city. City.create waits for them. */
+export const LETTERS = '"Baloo 2 Variable", "Be Vietnam Pro", sans-serif';
+const W = 512, H = 72, COLUMNS = 2, ROWS = Math.ceil(NAMES.length / COLUMNS), FONTS = [`700 50px ${LETTERS}`, '600 42px "Be Vietnam Pro", sans-serif', `600 50px ${LETTERS}`];
 let shared: MeshStandardMaterial | null = null; const widths: number[] = [];
 function material(): MeshStandardMaterial {
   if (shared) return shared;
