@@ -52,6 +52,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void Handle(Client c, string command)
     {
         if (command.StartsWith("answer:")) { Answer(c, command[7..]); return; } if (command.StartsWith("take:")) { Take(c, command[5..]); return; }
+        if (command.StartsWith("floor:")) { Ride(c, int.Parse(command[6..])); return; }
         switch (command)
         {
             case "use": Use(c); break;
@@ -82,6 +83,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
             if (s.Action == "cook") { Begin(c, s, 7, "fix", () => Run(c, async () => { var (skill, energy) = await goods.CookAsync(c.CharacterId); return () => { SetEnergy(c, energy); Feel(c, c.Needs.Plus(satiety: 55 + skill * 0.3, hydration: 10, mood: 8 + skill * 0.1)); c.Send(new { t = "bag" }); }; })); return; }
             if (s.Action == "sit") { var seat = room.Seat(s); (a.X, a.Z, a.Yaw) = seat; c.Rise = (s.X, s.Z); c.Emote = "sit"; c.Inputs.Clear(); c.Send(new { t = "seat", x = seat.X, z = seat.Z, yaw = seat.Yaw, rise = new[] { s.X, s.Z } }); tutorial.Note(c, "sit"); return; }
             if (s.Action is "up" or "down") { Climb(c, s.Action == "up" ? 1 : -1); return; }
+            if (s.Action == "lift") { c.Send(new { t = "open", panel = "lift" }); return; }
             if (s.Action == "wardrobe" && c.OwnsRoom) { c.Send(new { t = "open", panel = "wardrobe" }); return; }
             if (s.Action == "light") { SwitchLight(c); tutorial.Note(c, "light"); return; }
             if (s.Action == "rest")
@@ -137,6 +139,18 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     {
         var a = c.Actor; var space = a.Space + by * Storey; var room = Room(space); (a.X, a.Z) = by > 0 ? room.World(HomePlan.Head.X, HomePlan.Head.Z) : room.World(HomePlan.Foot.X, HomePlan.Foot.Z); a.Space = space; a.Yaw = (by > 0 ? -Math.PI / 2 : Math.PI / 2) + (room.Front > 0 ? 0 : Math.PI);
         c.Room = room; c.Rise = null; c.Inputs.Clear(); Show(c, room, false);
+    }
+    /// <summary>Somebody walked far enough on the stairs to belong to the next floor. The same place on the same steps, so nothing jumps.</summary>
+    public void Pass(Client c, int by)
+    {
+        var a = c.Actor; var room = Room(a.Space + by * Storey); if (!room.Flights.Any(f => f.By == -by && f.At(a.X, a.Z) is not null)) { Climb(c, by); return; }
+        a.Space += by * Storey; c.Room = room; Show(c, room, true);
+    }
+    /// <summary>Takes the lift to another floor.</summary>
+    private void Ride(Client c, int floor)
+    {
+        if (c.Activity is not null || c.Room is not { } room || room.StationAt(c.Actor.X, c.Actor.Z) is not { Action: "lift" } s || floor == room.Floor || floor < 0 || floor >= room.Storeys.Count) return;
+        Begin(c, s, 1.6, "idle", () => { var a = c.Actor; a.Space += (floor - room.Floor) * Storey; var next = c.Room = Room(a.Space); (a.X, a.Z) = next.Inside; a.Yaw = -Math.PI / 2 * next.Front; c.Rise = null; c.Inputs.Clear(); Show(c, next, false); });
     }
     private void Show(Client c, Interior room, bool again) => c.Send(new { t = "room", x = c.Actor.X, z = c.Actor.Z, yaw = c.Actor.Yaw, mine = c.OwnsRoom, again, lights = !(darkened.TryGetValue(c.Actor.Space, out var dark) && dark), room = room.View() });
     /// <summary>The owner changed the house. Call on the simulation loop.</summary>

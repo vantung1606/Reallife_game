@@ -299,6 +299,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             var pace = c.Energy < ShiftPay.Tired ? Math.Min(i.Pace, 2) : i.Pace; var speed = Speeds[pace] * Step / length; double x = c.Actor.X + i.Dx * speed, z = c.Actor.Z + i.Dz * speed;
             if (c.Room is null) { (x, z) = traffic.PushOut(x, z); (x, z) = FestivalGround.PushOut(x, z, festivals.Stage); }
             var (fromX, fromZ) = (c.Actor.X, c.Actor.Z); (c.Actor.X, c.Actor.Z) = c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z);
+            if (c.Room?.Passing(c.Actor.X, c.Actor.Z) is { } by and not 0) activities.Pass(c, by);
             tutorial.Note(c, pace == 3 ? "run" : "walk", Math.Sqrt(Math.Pow(c.Actor.X - fromX, 2) + Math.Pow(c.Actor.Z - fromZ, 2)));
             c.Actor.Yaw = Math.Atan2(i.Dx, i.Dz);
             c.Actor.Motion = pace switch { 1 => "walk", 2 => "jog", _ => "sprint" };

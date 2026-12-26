@@ -182,7 +182,7 @@ public sealed partial class Conversations
     }
     private async Task<Answer> ColleagueAsync(Ask q)
     {
-        if (q.R.Life.Work < 0) return await WorkAsync(q.R, q.X, q.Z); var lot = map.Lots[q.R.Life.Work]; if (lot.Building is null || InteriorPlan.For(lot).Job is not { } code) return await WorkAsync(q.R, q.X, q.Z);
+        if (q.R.Life.Work < 0) return await WorkAsync(q.R, q.X, q.Z); var lot = map.Lots[q.R.Life.Work]; if (lot.Building is null || InteriorPlan.JobAt(lot) is not { } code) return await WorkAsync(q.R, q.X, q.Z);
         await using var db = await source.OpenConnectionAsync(); var job = await db.QueryFirstOrDefaultAsync<JobRow>("SELECT code, title, hourly_wage FROM job_types WHERE code = @code", new { code }); if (job is null) return await WorkAsync(q.R, q.X, q.Z);
         return new($"Tôi làm ở {Place(lot)}. Bên đó vẫn cần {job.Title.ToLowerInvariant()}, {job.HourlyWage / 100} RC một ca. {Way(lot, Distance(lot, q.X, q.Z))}", Target(lot));
     }

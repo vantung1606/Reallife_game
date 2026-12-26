@@ -22,7 +22,7 @@ export function lampLit(shader: WebGLProgramParametersWithUniforms, share = 1) {
         vec2 wall = min(spot.xz - room.xy, room.zw - spot.xz); float level = spot.y - 0.25, flatness = abs(facing.y), corner = mix(smoothstep(-0.25, 0.8, min(level, roomShape.x - spot.y)), smoothstep(-0.35, 1.0, min(wall.x, wall.y)), flatness);
         float window = exp(-abs(spot.z - roomShape.y) * 0.33) * (1.0 - night);
         reflectedLight.indirectDiffuse *= 0.30; reflectedLight.indirectSpecular *= 0.45;
-        reflectedLight.indirectDiffuse += material.diffuseContribution * (vec3(1.0, 0.93, 0.82) * (0.54 + 0.16 * max(facing.y, 0.0) + 0.10 * max(-facing.y, 0.0)) * mix(0.13 + 0.22 * (1.0 - night), 1.0, roomLamp) + vec3(0.75, 0.88, 1.0) * window * 0.45) * mix(0.55, 1.0, corner);
+        reflectedLight.indirectDiffuse += material.diffuseContribution * (vec3(1.0, 0.95, 0.87) * (0.70 + 0.16 * max(facing.y, 0.0) + 0.16 * max(-facing.y, 0.0)) * mix(0.13 + 0.22 * (1.0 - night), 1.0, roomLamp) + vec3(0.75, 0.88, 1.0) * window * 0.45) * mix(0.55, 1.0, corner);
       } else if (indoors > 0.0) reflectedLight.directDiffuse *= 1.0 - 0.93 * night;
       if (night > 0.0 && !within) {
         float pool = texture2D(lampMap, (spot.xz - lampArea.xy) / lampArea.zw).r; pool *= pool;

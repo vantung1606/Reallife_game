@@ -47,6 +47,7 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 ## Bên trong nhà và việc làm
 
 - `Interior.cs` sinh đồ đạc, vật cản và chỗ làm việc của từng phòng; client chỉ dựng hình theo danh sách đó. Phòng nằm đúng trong chân đế công trình.
+- `InteriorFloors.cs` lo các tầng trên (văn phòng, phòng họp, căng tin, thư viện, phòng bệnh, lớp học, phòng ngủ, sân thượng), hai vế cầu thang song song và thang máy. Mỗi lúc người chơi ở đúng một tầng. Cầu thang là `Flight`: độ cao tính từ x, z bằng cùng một công thức ở server (`Interior.At`) và client (`riseAt` trong `floors.ts`); đi quá nửa vế thì server gửi tầng kế tiếp (`Interior.Passing`), vị trí giữ nguyên nên không bị giật.
 - Người trong phòng và người ngoài phố là hai không gian: ngoài không thấy và không nghe được trong. Nhà của người chơi khác thì khóa cửa.
 - Ca làm nằm trong bộ nhớ server. Server kiểm tra người chơi đứng đúng chỗ và tự tính giờ từng việc. Tiền chỉ trả cho việc đã xong, một lần cho mỗi ca (mã ca là khóa chống lặp của sổ cái).
 - `WorkTasks.cs` ra đề cho từng nghề và giữ đáp án. Client chỉ nhận câu hỏi và các lựa chọn (`{t:'task'}`), gửi số thứ tự đã chọn (`{t:'answer'}`); trả lời sai thì server cho biết phần nào đúng.

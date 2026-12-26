@@ -2,12 +2,12 @@ import { Builder, FLAT, Frame } from './builder';
 import { DARK, edges, FRAME, planter, rectangle, shrub, wall, WHITE, type Random } from './facade';
 import { SURFACE } from './material';
 import { archDoor, blossoms, chimney, COCOA, gable, HONEY, PETALS, saddleRoof } from './story';
-import { mix, rgb, type BuildingInfo, type Lot, type Rect, type Rgb } from './types';
+import { mix, rgb, type Lot, type Rect, type Rgb } from './types';
 
 /** The paints a house can have; the server stores the number. */
 export const WALL_HEX = [0xfff0cc, 0xffdc94, 0xcfecd6, 0xfffaf0, 0xc3e2f0, 0xffcfb4, 0xe4d5f3, 0xd9e9ab], ROOF_HEX = [0xd9643f, 0xa84f47, 0x5f89a6, 0x4f9a84], DOOR_HEX = [0xa5683f, 0xfff0d6, 0x4a9384, 0x4f7fb8, 0x5f4c48, 0xdc5a48];
 export const HOME_WALLS = WALL_HEX.map(rgb), HOME_ROOFS = ROOF_HEX.map(rgb);
-const EAVES = 3.05, PORCH = 1.75;
+export const EAVES = 3.05, PORCH = 1.75;
 export const HOME_DOORS = DOOR_HEX.map(rgb);
 
 /** The cross-section of the roof from the front eave over the ridge to the rear one: steep like a hat, running on gently over the veranda. */
@@ -19,20 +19,30 @@ export function entrance(b: Builder, f: Frame, c: number, random: Random, DOOR: 
   b.block(f, c - 0.5, c + 0.5, 0.12, 0.145, 0.16, 0.72, SURFACE.plain, rgb(0xd9a066)); b.block(f, c - 0.4, c + 0.4, 0.145, 0.15, 0.24, 0.64, SURFACE.plain, rgb(0xefc48a), 't'); for (const u of [0.66, 0.8]) b.block(f, c + u, c + u + 0.11, 0.12, 0.2, 0.14, 0.38 + random() * 0.03, SURFACE.plain, rgb(0x5f9fc4));
 }
 
-/** A one-storey house with a hat of tiles and a veranda: the first home of every newcomer. */
-export function cottage(b: Builder, i: BuildingInfo, near: boolean, random: Random) {
-  const f = i.footprint, x = (f.x1 - f.x0) / 2, z = (f.z1 - f.z0) / 2, any = [random(), random()], color = HOME_WALLS[i.wall ?? Math.floor(any[0] * 8)], tiles = HOME_ROOFS[i.roof ?? Math.floor(any[1] * 4)], sides = edges(rectangle(-x, -z, x, z)), stone = mix(color, rgb(0xb98a68), 0.6), DOOR = HOME_DOORS[i.door ?? 0], timber = mix(HONEY, COCOA, 0.25), front = frontLine(z), rear = rearLine(z);
-  saddleRoof(b, -x - 0.55, x + 0.55, front, rear, tiles, WHITE, near, 0.22); chimney(b, x * 0.55, -z * 0.45, EAVES + 0.6, EAVES + 3.1, mix(stone, WHITE, 0.2), near);
-  for (const k of [1, 3]) gable(b, sides[k].frame, EAVES, [...front.slice(2), ...rear.slice(0, -1).reverse()].filter(p => Math.abs(p[0]) <= z).concat([[z, EAVES], [-z, EAVES]]).sort((p, q) => q[0] - p[0]).map(([d, y]) => [k === 1 ? z - d : d + z, y + 0.12] as const), SURFACE.painted, color);
+/** One small house: half its width and depth, and its colours. */
+export interface Cottage { b: Builder; x: number; z: number; near: boolean; random: Random; color: Rgb; tiles: Rgb; door: Rgb; timber: Rgb; stone: Rgb }
+
+/** Four walls with arched windows, field stones at the foot, white corners, the front door in the middle and the paving before it. top: height of the walls. */
+export function body(h: Cottage, top = EAVES + 0.1, boxes = 1) {
+  const { b, x, z, near, random, color, tiles, stone, door: DOOR } = h, sides = edges(rectangle(-x, -z, x, z));
   b.box(-x - 0.12, x + 0.12, 0, 0.12, z, z + PORCH, SURFACE.plaza, WHITE); b.box(-1.15, 1.15, 0, 0.06, z + PORCH, z + PORCH + 0.4, SURFACE.plaza, WHITE);
-  if (!near) { sides.forEach(({ frame, length }) => { b.panel(frame, 0, length, 0, EAVES + 0.1, 0, SURFACE.farPunched, color); }); for (const p of [-x + 0.2, x - 0.2]) b.box(p - 0.13, p + 0.13, 0.12, EAVES - 0.4, z + PORCH - 0.35, z + PORCH - 0.09, SURFACE.painted, WHITE); return; }
-  const shutter = mix(DOOR, WHITE, DOOR[0] > 0.9 ? 0 : 0.15), style = { surface: SURFACE.painted, color, bay: 3.4, width: 1.3, sill: 1.0, head: 2.4, trim: WHITE, flowers: 0.35 }, wide = { ...style, width: 1.45, sill: 0.95, head: 2.45, flowers: 1, shutters: DOOR[0] > 0.9 ? tiles : shutter }, face = sides[0].frame, door = x, gap = 0.9, side = x - gap;
-  wall(b, face, side, 0, 1, wide, random, EAVES + 0.1); wall(b, new Frame(gap, z, 1, 0), side, 0, 1, wide, random, EAVES + 0.1); b.panel(face, door - gap, door + gap, 0, EAVES + 0.1, -0.13, SURFACE.painted, color); b.panel(face, door - gap, door - 0.84, 0, EAVES + 0.1, 0, SURFACE.painted, color); b.panel(face, door + 0.84, door + gap, 0, EAVES + 0.1, 0, SURFACE.painted, color); b.panel(face, door - 0.84, door + 0.84, 2.45, EAVES + 0.1, 0, SURFACE.painted, color);
-  for (const k of [1, 2, 3]) wall(b, sides[k].frame, sides[k].length, 0, 1, style, random, EAVES + 0.1);
+  if (!near) { sides.forEach(({ frame, length }) => b.panel(frame, 0, length, 0, top, 0, SURFACE.farPunched, color)); return; }
+  const shutter = mix(DOOR, WHITE, DOOR[0] > 0.9 ? 0 : 0.15), style = { surface: SURFACE.painted, color, bay: 3.4, width: 1.3, sill: 1.0, head: 2.4, trim: WHITE, flowers: 0.35 }, wide = { ...style, width: 1.45, sill: 0.95, head: 2.45, flowers: boxes, shutters: DOOR[0] > 0.9 ? tiles : shutter }, face = sides[0].frame, door = x, gap = 0.9, side = x - gap;
+  wall(b, face, side, 0, 1, wide, random, top); wall(b, new Frame(gap, z, 1, 0), side, 0, 1, wide, random, top); b.panel(face, door - gap, door + gap, 0, top, -0.13, SURFACE.painted, color); b.panel(face, door - gap, door - 0.84, 0, top, 0, SURFACE.painted, color); b.panel(face, door + 0.84, door + gap, 0, top, 0, SURFACE.painted, color); b.panel(face, door - 0.84, door + 0.84, 2.45, top, 0, SURFACE.painted, color);
+  for (const k of [1, 2, 3]) wall(b, sides[k].frame, sides[k].length, 0, 1, style, random, top);
   // Round field stones at the foot of the walls.
   sides.forEach(({ frame, length }, k) => { for (const [a, c] of k ? [[-0.06, length + 0.06]] : [[-0.06, door - gap], [door + gap, length + 0.06]]) { b.block(frame, a, c, 0, 0.5, 0, 0.08, SURFACE.sidewalk, mix(stone, WHITE, 0.6), 'ftlr'); b.block(frame, a - 0.02, c + 0.02, 0.5, 0.6, 0, 0.11, SURFACE.plain, WHITE, 'ftblr'); } });
-  for (const [px, pz] of [[-x, z], [x, z], [-x, -z], [x, -z]]) b.box(px - 0.13, px + 0.13, 0.5, EAVES + 0.05, pz - 0.13, pz + 0.13, SURFACE.plain, WHITE);
+  for (const [px, pz] of [[-x, z], [x, z], [-x, -z], [x, -z]]) b.box(px - 0.13, px + 0.13, 0.5, top - 0.05, pz - 0.13, pz + 0.13, SURFACE.plain, WHITE);
   entrance(b, face, door, random, DOOR);
+}
+
+/** A one-storey house with a hat of tiles and a veranda along the whole front. */
+export function veranda(h: Cottage) {
+  const { b, x, z, near, random, color, tiles, stone, timber } = h, sides = edges(rectangle(-x, -z, x, z)), front = frontLine(z), rear = rearLine(z);
+  saddleRoof(b, -x - 0.55, x + 0.55, front, rear, tiles, WHITE, near, 0.22); chimney(b, x * 0.55, -z * 0.45, EAVES + 0.6, EAVES + 3.1, mix(stone, WHITE, 0.2), near);
+  for (const k of [1, 3]) gable(b, sides[k].frame, EAVES, [...front.slice(2), ...rear.slice(0, -1).reverse()].filter(p => Math.abs(p[0]) <= z).concat([[z, EAVES], [-z, EAVES]]).sort((p, q) => q[0] - p[0]).map(([d, y]) => [k === 1 ? z - d : d + z, y + 0.12] as const), SURFACE.painted, color);
+  body(h);
+  if (!near) { for (const p of [-x + 0.2, x - 0.2]) b.box(p - 0.13, p + 0.13, 0.12, EAVES - 0.4, z + PORCH - 0.35, z + PORCH - 0.09, SURFACE.painted, WHITE); return; }
   // Beams and a round window in the gables.
   for (const k of [1, 3]) { const g = sides[k].frame, R = 0.42, y = EAVES + 1.15, disc = (r: number, d: number) => Array.from({ length: 16 }, (_, j) => { const q = j / 16 * 6.283; return g.at(z + Math.cos(q) * r, y + Math.sin(q) * r, d); }); b.block(g, 0.05, z * 2 - 0.05, EAVES + 0.02, EAVES + 0.2, 0, 0.09, SURFACE.plain, timber); b.tube([...disc(R, 0.05), disc(R, 0.05)[0]], Array(17).fill(0.09), 6, SURFACE.plain, WHITE); b.face(disc(R, 0.03), SURFACE.glass, rgb(0x9fd3e2)); b.block(g, z - 0.03, z + 0.03, y - R, y + R, 0.03, 0.08, SURFACE.plain, WHITE, 'flr'); b.block(g, z - R, z + R, y - 0.03, y + 0.03, 0.03, 0.08, SURFACE.plain, WHITE, 'ftb'); }
   // Veranda: plump posts on stone feet, a low rail and a bench.

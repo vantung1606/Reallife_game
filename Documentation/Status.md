@@ -8,7 +8,8 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 |---|---|---|
 | Tài khoản, phiên, khôi phục mật khẩu | có | có; chưa có đổi mật khẩu trong game |
 | Tạo nhân vật chibi 3D: 29 kiểu tóc, 85 món đồ với 259 màu, 10 kiểu mắt, 8 dáng mặt, thanh chỉnh khuôn mặt và vóc dáng, ngẫu nhiên, hoàn tác, làm lại, sáu chỗ lưu kiểu | có; server kiểm tra giới hạn và đồ sở hữu. Nhân vật cũ giữ tên, tiền, nhà, giới tính, chiều cao, màu da, màu tóc; đồ đã mua đổi sang món tương đương trở lên | có; mở lại phòng này ở tủ quần áo trong nhà để đổi ngoại hình |
-| Thành phố: 1.214 lô đất; khu Bắc Nova dành cho người mới có 691 lô nhỏ, trong đó 460 lô trống để cấp | có | có; vào được một phòng ở tầng trệt của mỗi công trình. Tầng trên chỉ có ở nhà của người chơi |
+| Thành phố: 1.214 lô đất; khu Bắc Nova dành cho người mới có 691 lô nhỏ, trong đó 460 lô trống để cấp | có | có; vào được mọi tầng của công trình đủ rộng: cầu thang đi bộ, thang máy khi hơn hai tầng, sân thượng ở cao ốc. Nhà nhỏ dưới 9,5 m mỗi chiều chỉ có tầng trệt. Mỗi lúc chỉ dựng tầng đang đứng |
+| Kiểu nhà: 9 dáng nhà nhỏ (hiên dài, đầu hồi, mái chóp, tháp tròn, nấm, mái bằng, chữ A, hai đầu hồi, mặt tiền cong) và 6 dáng nhà lớn | mỗi lô một dáng theo số của lô, mọi người thấy như nhau | nhìn gần và nhìn xa cùng một dáng |
 | Sông Nova, Suối Trong, 7 cây cầu (có Cầu Rồng) | có; nước chặn người và xe, chỉ qua được trên cầu | có; bờ kè phía thành phố, bờ đất phía nam, mặt nước gợn theo gió. Chưa có thuyền để lái, chưa bơi được |
 | Biển phía nam: bãi cát, đảo, hải đăng, bến câu; hồ, sông, suối, ao đều có cầu câu | có; bờ biển và mặt cầu do server kiểm tra | có; sóng, đảo và thuyền ở xa chỉ để ngắm |
 | Câu cá: 5 bến, 24 loài, cần, mồi, giằng cá, sổ cá, bán ở quầy, xếp hạng, khoe cá | có; server quyết định cá nào cắn, cân nặng, có dính hay không, tiền bán, giới hạn mỗi ngày | có; mỗi loài có mô hình riêng, giữ và thả để kéo, điện thoại và máy tính |

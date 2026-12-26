@@ -21,12 +21,13 @@ import { CityMap, type Target } from './map';
 import { Places, type Favourites } from './favourites';
 import { Owned } from './property';
 import { JourneyPage, rewards, type JourneyState, type JourneyTab } from './journey';
+import { Lift } from './lift';
 import { QuickTravel, Taxi } from './travel';
 import { Friends, Letters, Messages, type useContacts } from './social';
 import type { Quest } from '../net/socket';
 import { FishingPage, type FishingTab } from './fishing/page';
 
-export type AppName = 'fishing' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are in the menu, sorted by what a player wants to do. */
 const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; color: string; icon: string }[]][] = [
   ['Đi lại', [
@@ -51,6 +52,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; colo
     { id: 'profile', name: 'Hồ sơ', color: '#5b4a78', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20c.6-4 3.6-6 7.5-6s6.900 2 7.500 6' }
   ]],
   ['Vui chơi', [
+    { id: 'fun', name: 'Đi chơi', color: '#d9772e', icon: 'M12 21s-6.500-5.500-6.500-11a6.500 6.500 0 0 1 13 0C18.500 15.500 12 21 12 21M12 7.200l1 2 2.200.300-1.600 1.500.400 2.200-2-1-2 1 .400-2.200-1.600-1.500 2.200-.300z' },
     { id: 'fishing', name: 'Câu cá', color: '#2b8fa3', icon: 'M4 20 15 4M15 4c3.500.5 5 3 5 6.500M20 10.500v3M20 13.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8.300 13.800l2 1.400' }
   ]],
   ['Mọi người', [
@@ -69,7 +71,7 @@ const APPS = GROUPS.flatMap(g => g[1]);
 interface Props { /** The page about fishing that is open first. */ fishing?: FishingTab; journey: JourneyState; /** Where the page of the tasks begins. */ chapter: JourneyTab; favourites: Favourites; /** Moves the buttons of the touch screen. */ onArrange?: () => void; /** On a touch screen: the phone itself, or one of its pages as a panel of its own. */ touch?: 'phone' | 'panel'; onCover?: (bottom: number, right: number) => void; notices: ReturnType<typeof useNotices>; contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** Opens the drawing board of the own house. */ onBuild: () => void; onLeave: () => void }
 
 export function Phone(p: Props) {
-  const { app, onApp } = p, here = APPS.find(a => a.id === app), chat = app === 'messages' && p.person?.chat ? p.person : null, social = { game: p.game, api: p.api, id: p.me.character.id, contacts: p.contacts };
+  const { app, onApp } = p, here = app === 'lift' ? { name: 'Thang máy' } : APPS.find(a => a.id === app), chat = app === 'messages' && p.person?.chat ? p.person : null, social = { game: p.game, api: p.api, id: p.me.character.id, contacts: p.contacts };
   const first = useRef(app), back = chat ? () => p.onPerson(null) : p.touch === 'panel' ? (app === first.current ? undefined : () => onApp(first.current)) : here ? () => onApp('home') : undefined;
   const [trouble, setTrouble] = useState(''), open = (a: (typeof APPS)[number]['id']) => { if (a === 'city') p.onCity(); else if (a === 'clothes') p.onWardrobe(); else if (a === 'go-home') p.api.goHome(p.me.character.id).then(p.onClose, e => setTrouble((e as Error).message)); else onApp(a); };
   const page = <div class={here ? 'page' : 'launcher'} key={app}>
@@ -83,6 +85,8 @@ export function Phone(p: Props) {
       {app === 'shop' && <Shop game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'business' && <Business game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'fishing' && <FishingPage game={p.game} api={p.api} id={p.me.character.id} name={p.me.character.name} start={p.fishing} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
+      {app === 'lift' && <Lift game={p.game} onClose={p.onClose} />}
+      {app === 'fun' && <Taxi fun game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={null} onClose={p.onClose} onChange={p.onChange} />}
       {app === 'taxi' && <Taxi game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={p.target} onClose={p.onClose} onChange={p.onChange} />}
       {app === 'sos' && <EmergencyPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'work' && <Jobs {...p} />}

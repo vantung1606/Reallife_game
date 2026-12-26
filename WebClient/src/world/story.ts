@@ -23,7 +23,7 @@ export function blossoms(b: Builder, x: number, z: number, y: number, r: number,
 }
 
 /** The curve over an opening from its right shoulder to its left one, both included. */
-const arch = (l: number, r: number, spring: number, rise: number, n: number): [number, number][] => Array.from({ length: n + 1 }, (_, k) => { const q = k / n * Math.PI; return [(l + r) / 2 + Math.cos(q) * (r - l) / 2, spring + Math.sin(q) * rise]; });
+export const arch = (l: number, r: number, spring: number, rise: number, n: number): [number, number][] => Array.from({ length: n + 1 }, (_, k) => { const q = k / n * Math.PI; return [(l + r) / 2 + Math.cos(q) * (r - l) / 2, spring + Math.sin(q) * rise]; });
 /** Closes the corners between a square opening and the arch inside it. */
 export function archCorners(b: Builder, f: Frame, l: number, r: number, top: number, rise: number, d: number, surface: Surface, color: Rgb, n = 6) {
   const line = arch(l, r, top - rise, rise, n), half = n / 2, at = ([u, y]: readonly [number, number]) => f.at(u, y, d);

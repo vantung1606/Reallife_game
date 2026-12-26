@@ -124,7 +124,7 @@ if (app.Environment.IsDevelopment() && app.Configuration.GetValue<double?>("Real
 if (app.Environment.IsDevelopment() && app.Configuration["Realm:Festival"] is { Length: > 0 } feast) Festival.Fixed = Festival.Kinds.Contains(feast) || feast == "none" ? feast : throw new InvalidOperationException($"Unknown festival '{feast}'.");
 if (app.Environment.IsDevelopment() && app.Configuration["Realm:Weather"] is { Length: > 0 } sky) Weather.Fixed = Weather.Of(sky);
 if (app.Environment.IsDevelopment()) api.MapGet("/world/load", (WorldServer world) => { var (usual, worst) = world.Load; world.ResetLoad(); return Reply.Ok(new { residents = world.Residents.All.Count, outdoors = world.Residents.Outdoors.Count(), players = world.Online, usual = Math.Round(usual, 2), worst = Math.Round(worst, 2), memory = Environment.WorkingSet / 1048576 }); });
-if (app.Environment.IsDevelopment()) api.MapGet("/world/interiors/{code}", (string code, WorldMap map) => map.Lots.FirstOrDefault(l => l.Code == code && l.Building is not null) is { } lot ? Reply.Ok(InteriorPlan.For(lot).View()) : throw AppException.NotFound("Building")).AllowAnonymous();
+if (app.Environment.IsDevelopment()) api.MapGet("/world/interiors/{code}", (string code, int? floor, WorldMap map) => map.Lots.FirstOrDefault(l => l.Code == code && l.Building is not null) is { } lot ? Reply.Ok(InteriorPlan.For(lot, null, floor ?? 0).View()) : throw AppException.NotFound("Building")).AllowAnonymous();
 api.MapProperty();
 app.MapRealtime(api);
 app.MapWorldSocket();

@@ -53,6 +53,29 @@ public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITe
         Assert.True(problems.Count == 0, $"{problems.Count} problems\n" + string.Join('\n', problems.Take(15)));
     }
 
+    [Fact]
+    public void Every_floor_can_be_walked_to_and_its_stairs_and_lift_can_be_reached()
+    {
+        var problems = new List<string>(); var floors = 0; var kinds = new HashSet<string>();
+        // One building of every size and use stands for all that look the same inside.
+        foreach (var lot in Map.Lots.Where(l => l.Building is not null).DistinctBy(l => { var r = InteriorPlan.For(l); return (r.Style, Math.Round(r.Bounds.Width, 1), Math.Round(r.Bounds.Depth, 1), r.Storeys?.Count ?? 1); }))
+        {
+            var count = InteriorPlan.For(lot).Storeys?.Count ?? 1;
+            for (var floor = 0; floor < count; floor++)
+            {
+                var room = InteriorPlan.For(lot, null, floor); var b = room.Bounds; var (x, z) = room.Inside; var name = $"{lot.Code} {room.Style} {b.Width:0.0}x{b.Depth:0.0} floor {floor}/{count}"; floors++; kinds.Add(room.Style);
+                if (room.Resolve(x, z) != (x, z)) { problems.Add($"{name}: the landing is blocked"); continue; }
+                if (room.Passing(x, z) != 0) problems.Add($"{name}: the landing is on the stairs");
+                foreach (var i in room.Items) if (i.X < b.X0 || i.X > b.X1 || i.Z < b.Z0 || i.Z > b.Z1) problems.Add($"{name}: {i.Kind} is in the wall");
+                var reached = Walk.Explore(room, x, z).Keys.Select(c => (X: x + c.Item1 * 0.15, Z: z + c.Item2 * 0.15)).ToArray();
+                foreach (var st in room.Stations) if (!reached.Any(c => room.StationAt(c.X, c.Z) == st)) problems.Add($"{name}: cannot reach {st.Label}");
+                if (floor + 1 < count && !reached.Any(c => room.Passing(c.X, c.Z) > 0)) problems.Add($"{name}: no way up");
+                if (floor > 0 && !reached.Any(c => room.Passing(c.X, c.Z) < 0)) problems.Add($"{name}: no way down");
+            }
+        }
+        output.WriteLine($"{floors} floors, {kinds.Count} kinds"); Assert.True(problems.Count == 0, $"{problems.Count} problems\n" + string.Join('\n', problems.GroupBy(q => q.Split(' ')[1] + q[q.IndexOf(':')..]).Select(g => $"{g.Count()} x {g.First()}").Take(40))); Assert.True(floors > 60 && kinds.Count > 14, $"{floors} floors, {kinds.Count} kinds");
+    }
+
     private sealed class Bot(WebSocket socket, WorldMap map) : IDisposable
     {
         public double X, Z; public Interior? Room; private int seq; private readonly byte[] buffer = new byte[256 * 1024];

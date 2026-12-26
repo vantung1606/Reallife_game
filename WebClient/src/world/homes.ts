@@ -1,5 +1,6 @@
 import { Builder, FLAT, Frame } from './builder';
-import { cottage, entrance, HOME_DOORS, HOME_ROOFS, HOME_WALLS } from './cottage';
+import { entrance, HOME_DOORS, HOME_ROOFS, HOME_WALLS } from './cottage';
+import { cottage } from './cottages';
 import { DARK, edges, flatRoof, pane, planter, rectangle, shrub, wall, WHITE, type Random, type WallStyle } from './facade';
 import { archCorners, archDoor, archFrame, ball, blossoms, bush, chimney, COCOA, dome, dormer, gableRoof, hatRoof, HONEY } from './story';
 import { SURFACE } from './material';

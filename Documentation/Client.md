@@ -65,7 +65,7 @@ Mỗi ứng dụng là một component trong khung điện thoại. Chỉ thêm 
 
 ## Nội thất
 
-`furniture.ts` chứa mẫu đồ vật, `interior.ts` dựng tường, cửa sổ và va chạm của phòng. `RoomCollision` phải giống `Interior.Resolve` trên server. Xem nhanh một phòng khi phát triển: trang preview với `?room=<mã lô>&side=-1&hour=21`.
+`furniture.ts` chứa mẫu đồ vật, `interior.ts` dựng tường, cửa sổ và va chạm của phòng. `RoomCollision` phải giống `Interior.Resolve` trên server. `floors.ts` vẽ cầu thang, lỗ sàn, thang máy và sân thượng; `ui/lift.tsx` là bảng chọn tầng. Xem nhanh một phòng khi phát triển: trang preview với `?room=<mã lô>&side=-1&hour=21`.
 
 ## Xe cộ
 

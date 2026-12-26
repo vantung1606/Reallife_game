@@ -1,18 +1,19 @@
 import { Builder, FLAT, Frame } from './builder';
 import { cottageYard } from './cottage';
 import { home } from './homes';
+import { house } from './houses';
 import { SURFACE, type Surface } from './material';
-import { curtain, DARK, edges, flatRoof, pane, pick, planter, rectangle, roofPlant, rounded, shopfront, shrub, STONE, STOREY, wall, WHITE, type Point, type Random, type WallStyle } from './facade';
+import { curtain, DARK, edges, flatRoof, pane, pick, rectangle, roofPlant, rounded, shopfront, shrub, STONE, STOREY, wall, WHITE, type Point, type Random, type WallStyle } from './facade';
 import { archCorners, archDoor, archFrame, ball, bellGable, chimney, clock, COCOA, dome, dormer, gableRoof, hatRoof, HONEY } from './story';
 import { buildSite, garden, lane, localBounds, yard, type Stage } from './sites';
 import { mix, randomFrom, rgb, standing, type Lot, type Rgb } from './types';
 
 /** near = full detail, built only around the player; far = the same shape with windows computed in the shader. */
-interface Site { b: Builder; w: number; d: number; floors: number; random: Random; near: boolean }
+export interface Site { b: Builder; w: number; d: number; floors: number; random: Random; near: boolean }
 export const GROUND_STOREY = 4.2;
-const PAINT = [0xffeec4, 0xffd9ba, 0xd3edd0, 0xfff7e6, 0xc8e5f0, 0xfbcfc6, 0xe2d5f0, 0xe0ecb8, 0xffe0a6].map(rgb), ACCENT = [0xe2604a, 0x3f9d9d, 0x64a65c, 0xf0a63c, 0x5b86c7, 0xc75f86, 0x9a6a45].map(rgb), ROOF = [0xe0704c, 0xc9584a, 0x5d9aa8, 0xe8964c, 0x8f79b0].map(rgb);
+export const PAINT = [0xffeec4, 0xffd9ba, 0xd3edd0, 0xfff7e6, 0xc8e5f0, 0xfbcfc6, 0xe2d5f0, 0xe0ecb8, 0xffe0a6].map(rgb), ACCENT = [0xe2604a, 0x3f9d9d, 0x64a65c, 0xf0a63c, 0x5b86c7, 0xc75f86, 0x9a6a45].map(rgb), ROOF = [0xe0704c, 0xc9584a, 0x5d9aa8, 0xe8964c, 0x8f79b0].map(rgb);
 
-const farWall = (s: Site, plan: readonly Point[], y0: number, y1: number, surface: Surface, color: Rgb) => { for (const { frame, length } of edges(plan)) s.b.panel(frame, 0, length, y0, y1, 0, surface, color); };
+export const farWall = (s: Site, plan: readonly Point[], y0: number, y1: number, surface: Surface, color: Rgb) => { for (const { frame, length } of edges(plan)) s.b.panel(frame, 0, length, y0, y1, 0, surface, color); };
 
 /** A tall pastel house in two or three steps, crowned by a dome or a hat with turrets. */
 function tower(s: Site) {
@@ -70,26 +71,6 @@ function shophouses(s: Site) {
     else { hatRoof(b, x0 + 0.08, x1 - 0.08, -z - 0.3, depth + 0.4, top, 2.6, tiles, WHITE, near, 0.45); if (near) for (const u of [unit * 0.28, unit * 0.72]) dormer(b, new Frame(x0, depth - 0.1, 1, 0), u, top + 0.3, 1.3, body, tiles); }
     if (near && kind !== 2 && detail() < 0.6) chimney(b, x0 + unit * 0.5, -z + (depth + z) * 0.25, top + 0.5, top + 3.4, rgb(0xeeb193), true);
   }
-}
-
-
-function house(s: Site) {
-  const { b, random, near } = s, w = s.w * 0.86, d = s.d * 0.72, x = w / 2, z = d / 2, floors = Math.min(3, s.floors), color = pick(PAINT, random), roof = pick(ROOF, random), top = 0.45 + floors * STOREY, wing = random() < 0.5 ? -1 : 1, plan = rectangle(-x, -z, x, z), accent = pick(ACCENT, random);
-  const style: WallStyle = { surface: random() < 0.25 ? SURFACE.brick : SURFACE.painted, color, bay: 3.6, width: 1.6, sill: 0.85, head: 2.65, trim: WHITE, balcony: 0.12, shutters: random() < 0.6 ? accent : undefined, flowers: 0.45 };
-  if (style.surface === SURFACE.brick) style.color = rgb(0xf0bfa2);
-  // Forward wing under its own gable gives the plan an L shape.
-  const wx = wing * x * 0.52, hw = x * 0.42, fz = Math.min(s.d / 2, z + s.d * 0.13), wingPlan = rectangle(wx - hw, z - 0.5, wx + hw, fz), wingFloors = Math.max(1, floors - 1), wingTop = 0.45 + wingFloors * STOREY;
-  for (const [p, n, t] of [[plan, floors, top], [wingPlan, wingFloors, wingTop]] as const) {
-    if (near) edges(p).forEach(({ frame, length }) => { b.block(frame, -0.1, length + 0.1, 0, 0.5, 0, 0.12, SURFACE.sidewalk, WHITE); b.block(frame, -0.12, length + 0.12, 0.5, 0.6, 0, 0.15, SURFACE.plain, WHITE, 'ftb'); wall(b, frame, length, 0.45, n, style, random); for (let k = 1; k < n; k++) b.block(frame, 0, length, 0.45 + k * STOREY - 0.12, 0.45 + k * STOREY + 0.08, 0, 0.11, SURFACE.plain, WHITE); });
-    else farWall(s, p, 0, t, SURFACE.farPunched, style.color);
-  }
-  const rise = Math.min(4.4, z * 0.8); hatRoof(b, -x - 0.8, x + 0.8, -z - 0.8, z + 0.8, top, rise, roof, WHITE, near); gableRoof(b, wx - hw, wx + hw, z - 2.2, fz, wingTop, hw * 0.95, roof, style.surface, style.color, near); chimney(b, -wing * x * 0.45, -z * 0.3, top + 0.8, top + rise + 0.7, rgb(0xf0bfa2), near);
-  if (near) { dormer(b, new Frame(-x, z - 0.1, 1, 0), x - wing * x * 0.4, top + 0.35, 2.4, style.color, roof); const f = new Frame(wx - hw, fz, 1, 0), eye = wingTop + hw * 0.36, ring = (r: number, k: number) => Array.from({ length: 16 }, (_, j) => { const q = j / 16 * 6.283; return f.at(hw + Math.cos(q) * r, eye + Math.sin(q) * r, k); }); b.face(ring(0.4, 0.03), SURFACE.glass, rgb(0x9fd3e2)); b.tube([...ring(0.4, 0.05), ring(0.4, 0.05)[0]], Array(17).fill(0.09), 6, SURFACE.plain, WHITE); }
-  // Porch with steps, plump posts and a round-topped door.
-  const px = -wing * x * 0.4, pw = 2.1, f = new Frame(px, z, 1, 0);
-  b.box(px - pw, px + pw, 0, 0.45, z, z + 2.1, SURFACE.plaza, WHITE); for (let k = 0; k < 2; k++) b.box(px - 1.3, px + 1.3, 0, 0.3 - k * 0.15, z + 2.1 + k * 0.32, z + 2.42 + k * 0.32, SURFACE.plaza, WHITE);
-  for (const c of [px - pw + 0.3, px + pw - 0.3]) b.lathe(c, z + 1.75, [[0.26, 0.45], [0.28, 0.7], [0.16, 0.95], [0.14, 2.9], [0.24, 3.4]], near ? 12 : 6, SURFACE.plain, WHITE); hatRoof(b, px - pw - 0.3, px + pw + 0.3, z - 0.8, z + 2.4, 3.4, 1.35, roof, WHITE, near);
-  if (near) { archDoor(b, new Frame(px, z + 0.13, 1, 0), 0, 0.45, 0.72, 2.95, accent); for (const k of [-1.55, 1.55]) planter(b, px + k, z + 0.75, 0.45, 0.24, random); b.panel(f, -0.9, 0.9, 0.45, 3, 0.005, style.surface, style.color); }
 }
 
 /** A long house of many flats that reads as a row of coloured fronts under one tiled roof with dormers. */

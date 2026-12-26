@@ -68,7 +68,7 @@ public sealed partial class Conversations(Realm.Api.Tutorials.TutorialService tu
     {
         await using var db = await source.OpenConnectionAsync(); var jobs = (await db.QueryAsync<JobRow>("SELECT code, title, hourly_wage FROM job_types")).ToDictionary(j => j.Code);
         // Among the nearest places of each kind, the best pay within a walk.
-        var best = map.Lots.Where(l => l.Building is not null).Select(l => (Lot: l, Away: Distance(l, x, z))).OrderBy(p => p.Away).Take(60).Select(p => (p.Lot, p.Away, Job: InteriorPlan.For(p.Lot).Job)).Where(p => p.Job is not null && jobs.ContainsKey(p.Job)).DistinctBy(p => p.Job).Take(3).OrderByDescending(p => jobs[p.Job!].HourlyWage).FirstOrDefault();
+        var best = map.Lots.Where(l => l.Building is not null).Select(l => (Lot: l, Away: Distance(l, x, z))).OrderBy(p => p.Away).Take(60).Select(p => (p.Lot, p.Away, Job: InteriorPlan.JobAt(p.Lot))).Where(p => p.Job is not null && jobs.ContainsKey(p.Job)).DistinctBy(p => p.Job).Take(3).OrderByDescending(p => jobs[p.Job!].HourlyWage).FirstOrDefault();
         if (best.Lot is null) return new("Quanh đây thì không. Bạn thử vào khu trung tâm xem.");
         var job = jobs[best.Job!]; if (best.Lot == r.Post) return new($"Ngay ở đây này! Chỗ tôi đang cần {job.Title.ToLowerInvariant()}, {job.HourlyWage / 100} RC một ca. Bạn bấm \"Vào ca\" là làm được luôn.");
         return new($"{Capital(Place(best.Lot))} đang cần {job.Title.ToLowerInvariant()}, {job.HourlyWage / 100} RC một ca. {Way(best.Lot, best.Away)}", Target(best.Lot));

@@ -84,6 +84,7 @@ public static class WorldSocket
                 case "u" when c.Commands.Count < 4: c.Commands.Enqueue("use"); break;
                 case "w" when c.Commands.Count < 4 && m.TryGetProperty("a", out var a) && a.ValueKind == JsonValueKind.String && a.GetString() is "start" or "stop" or "courier": c.Commands.Enqueue(a.GetString()!); break;
                 case "answer" when c.Commands.Count < 4 && m.TryGetProperty("picks", out var picks) && picks.ValueKind == JsonValueKind.Array && picks.GetArrayLength() <= 12 && picks.EnumerateArray().All(p => p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out _)): c.Commands.Enqueue("answer:" + string.Join(',', picks.EnumerateArray().Select(p => p.GetInt32()))); break;
+                case "floor" when c.Commands.Count < 4 && Number(m, "n") is >= 0 and < 100 and var floor: c.Commands.Enqueue("floor:" + (int)floor); break;
                 case "take" when c.Commands.Count < 4 && m.TryGetProperty("code", out var good) && good.ValueKind == JsonValueKind.String && good.GetString()!.Length <= 40: c.Commands.Enqueue("take:" + good.GetString()); break;
                 case "v" when c.Commands.Count < 4 && m.TryGetProperty("a", out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is "lock" or "horn": c.Commands.Enqueue(v.GetString()!); break;
                 case "t" when c.Talks.Count < 4 && Number(m, "id") is { } who && m.TryGetProperty("topic", out var topic) && topic.ValueKind == JsonValueKind.String: c.Talks.Enqueue(((int)Math.Clamp(who, 0, int.MaxValue), topic.GetString()!)); break;
