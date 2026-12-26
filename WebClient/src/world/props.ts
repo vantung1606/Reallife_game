@@ -1,6 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, Group, InstancedMesh, type Material, Matrix4, type PerspectiveCamera, Points, PointsMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 import { Builder, type V3 } from './builder';
-import { driveway } from './cottage';
+import { driveway } from './yard';
 import type { TreeModel } from './trees';
 import { DARK, planter } from './facade';
 import { SURFACE } from './material';

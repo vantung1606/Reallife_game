@@ -1,6 +1,7 @@
 import { Builder, FLAT, Frame } from './builder';
-import { cottageYard } from './cottage';
+import { HOME_ROOFS } from './cottage';
 import { home } from './homes';
+import { cottageYard } from './yard';
 import { house } from './houses';
 import { SURFACE, type Surface } from './material';
 import { curtain, DARK, edges, flatRoof, pane, pick, rectangle, roofPlant, rounded, shopfront, shrub, STONE, STOREY, wall, WHITE, type Point, type Random, type WallStyle } from './facade';
@@ -168,7 +169,7 @@ export function buildLot(lot: Lot, near: boolean, stage?: Stage): Builder {
   switch (i.style) {
     case 'tower': tower(s); break; case 'shophouse': shophouses(s); break; case 'house': house(s); break; case 'apartment': apartment(s); break; case 'civic': civic(s); break; case 'industrial': industrial(s); break;
     case 'hospital': ribbon(s, { color: rgb(0xf3fbf2), accent: rgb(0x55aeb0), glazed: false, canopy: 'cross' }); break; case 'school': ribbon(s, { color: rgb(0xffe6a0), accent: rgb(0xdd6a4c), glazed: false, canopy: 'flag' }); break; case 'mall': ribbon(s, { color: rgb(0xfff0dc), accent: rgb(0xdf7f95), glazed: true, canopy: '' }); break;
-    case 'cottage': home(b, i, near, s.random); if (near) cottageYard(b, lot, randomFrom(i.seed + 9)); return b;
+    case 'cottage': home(b, i, near, s.random); if (near) cottageYard(b, lot, HOME_ROOFS[i.roof ?? 0], randomFrom(i.seed + 9)); return b;
     case 'garden': { const whole = localBounds(lot, i); yard(b, whole, i.style, d); garden(b, i, whole.z1, near, s.random); return b; }
     case 'lane': yard(b, { ...localBounds(lot, i) }, i.style, d); lane(b, i, lot.mouth ?? 0, near); return b;
     default: throw new Error(`Unknown building style ${i.style}`);

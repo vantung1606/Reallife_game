@@ -23,6 +23,13 @@ export function nameBoard(text: string, h: number): Mesh {
   for (const [color, edge] of [['#fff1d8', 1], ['#9a6240', 8]] as const) { g.fillStyle = color; g.beginPath(); g.roundRect(edge, edge, width - edge * 2, 112 - edge * 2, 52 - edge); g.fill(); } g.font = font; g.fillStyle = '#fff6e2'; g.textBaseline = 'middle'; g.fillText(text, 46, 62);
   const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4; const mesh = new Mesh(new PlaneGeometry(h * width / 112, h), underLamps(new MeshStandardMaterial({ map, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0, alphaTest: 0.4, alphaToCoverage: true, roughness: 0.6 }))); mesh.geometry.computeBoundingBox(); return mesh;
 }
+/** The board over the gate of a player's house: the address in small letters, the name of the owner in large ones. */
+export function ownerBoard(owner: string, address: string, wide: number, high: number): Mesh {
+  const W1 = 896, H1 = Math.round(W1 * high / wide), c = document.createElement('canvas'); c.width = W1; c.height = H1; const g = c.getContext('2d')!; const fit = (text: string, size: number, room: number) => { do g.font = `700 ${size}px ${LETTERS}`; while (g.measureText(text).width > room && --size > 30); return text; };
+  for (const [color, edge] of [['#fff1d8', 2], ['#b9794a', 14], ['#fff8e8', 22]] as const) { g.fillStyle = color; g.beginPath(); g.roundRect(edge, edge, W1 - edge * 2, H1 - edge * 2, 54 - edge); g.fill(); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#9a6240'; g.fillText(fit(address, 58, W1 - 120), W1 / 2, H1 * 0.27); g.fillStyle = '#5a3a26'; g.font = `700 104px ${LETTERS}`; const whole = `Nhà của ${owner}`; g.fillText(fit(g.measureText(whole).width > (W1 - 84) * 1.35 ? owner : whole, 104, W1 - 84), W1 / 2, H1 * 0.65);
+  const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4; const mesh = new Mesh(new PlaneGeometry(wide, high), underLamps(new MeshStandardMaterial({ map, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0, alphaTest: 0.4, alphaToCoverage: true, roughness: 0.6 }))); mesh.geometry.computeBoundingBox(); return mesh;
+}
 export function signMesh(boards: readonly Board[]): Mesh {
   const m = material(), p: number[] = [], n: number[] = [], uv: number[] = [], index: number[] = [];
   // Steps of five visit every name once before any repeats.

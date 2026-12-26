@@ -72,7 +72,7 @@ public sealed class WorldMap
     {
         for (var z = -lake.Rz; z < lake.Rz; z += 4) { var half = lake.Rx * Math.Sqrt(Math.Max(0, 1 - Math.Pow((z + 2) / lake.Rz, 2))); yield return new(lake.X - half, lake.Z + z, lake.X + half, lake.Z + z + 4); }
     }
-    /// <summary>The fence along the street side of a cottage's plot, with openings for the gate and the drive. The same rule as fences in cottage.ts, which draws it.</summary>
+    /// <summary>The fence round the whole plot of a cottage: along the street with openings for the gate and the drive, then both sides and the back. The same rule as fences in cottage.ts, which draws it.</summary>
     public static IEnumerable<Rect> Fence(Lot lot)
     {
         if (lot.Building is not { Style: "cottage" } house) yield break; var (b, f) = (lot.Bounds, house.Footprint); double gate = (f.X0 + f.X1) / 2, drive = DriveX(lot), z = house.Facing > 0 ? b.Z1 - 0.51 : b.Z0 + 0.35;
@@ -80,6 +80,8 @@ public sealed class WorldMap
         {
             var cut = drive > from && drive < to; if ((cut ? drive - DriveHalf : to) - from > 0.12) yield return new(from, z, cut ? drive - DriveHalf : to, z + 0.16); if (cut && to - (drive + DriveHalf) > 0.12) yield return new(drive + DriveHalf, z, to, z + 0.16);
         }
+        double back = house.Facing > 0 ? b.Z0 + 0.19 : b.Z1 - 0.35, near = house.Facing > 0 ? back : b.Z0 + 0.35, far = house.Facing > 0 ? b.Z1 - 0.35 : back + 0.16;
+        yield return new(b.X0 + 0.19, near, b.X0 + 0.35, far); yield return new(b.X1 - 0.35, near, b.X1 - 0.19, far); yield return new(b.X0 + 0.19, back, b.X1 - 0.19, back + 0.16);
     }
     private const double DriveHalf = 1.55;
     /// <summary>The middle of the free strip beside a cottage, where its car stands.</summary>

@@ -1,8 +1,8 @@
-import { Builder, FLAT, Frame } from './builder';
-import { DARK, edges, FRAME, planter, rectangle, shrub, wall, WHITE, type Random } from './facade';
+import { Builder, Frame } from './builder';
+import { DARK, edges, planter, rectangle, wall, WHITE, type Random } from './facade';
 import { SURFACE } from './material';
-import { archDoor, blossoms, chimney, COCOA, gable, HONEY, PETALS, saddleRoof } from './story';
-import { mix, rgb, type Lot, type Rect, type Rgb } from './types';
+import { archDoor, chimney, COCOA, gable, PETALS, saddleRoof } from './story';
+import { mix, rgb, type Rgb } from './types';
 
 /** The paints a house can have; the server stores the number. */
 export const WALL_HEX = [0xfff0cc, 0xffdc94, 0xcfecd6, 0xfffaf0, 0xc3e2f0, 0xffcfb4, 0xe4d5f3, 0xd9e9ab], ROOF_HEX = [0xd9643f, 0xa84f47, 0x5f89a6, 0x4f9a84], DOOR_HEX = [0xa5683f, 0xfff0d6, 0x4a9384, 0x4f7fb8, 0x5f4c48, 0xdc5a48];
@@ -51,37 +51,4 @@ export function veranda(h: Cottage) {
   for (const [a, c] of [[-x + 0.4, -1.7], [1.7, x - 0.4]]) { b.box(a, c, 0.8, 0.9, z + PORCH - 0.33, z + PORCH - 0.17, SURFACE.plain, WHITE, 'ftbk'); for (let u = a + 0.12; u < c - 0.08; u += 0.27) b.box(u, u + 0.1, 0.12, 0.8, z + PORCH - 0.29, z + PORCH - 0.21, SURFACE.plain, WHITE, 'flrk'); }
   const bench = random() < 0.5 ? -1 : 1, bx = bench * 2.75; b.box(bx - 0.68, bx + 0.68, 0.46, 0.56, z + 0.2, z + 0.62, SURFACE.plain, timber, 'ftblrk'); for (const u of [-0.52, 0.52]) b.box(bx + u - 0.08, bx + u + 0.08, 0.12, 0.46, z + 0.24, z + 0.58, SURFACE.plain, mix(timber, COCOA, 0.3)); b.box(bx - 0.3, bx + 0.12, 0.56, 0.7, z + 0.22, z + 0.56, SURFACE.plain, PETALS[Math.floor(random() * 5)], 'ftblr');
   planter(b, -bench * 3.9, z + 0.45, 0.12, 0.21, random); planter(b, -bench * 3.3, z + 0.38, 0.12, 0.15, random); planter(b, bench * 1.28, z + 0.4, 0.12, 0.17, random);
-}
-
-/** Where a car drives onto a small plot: the middle of the free strip beside the house. */
-export function driveway(lot: Lot) { const f = lot.building!.footprint, left = f.x0 - lot.bounds.x0, right = lot.bounds.x1 - f.x1; return right > left ? f.x1 + right / 2 : f.x0 - left / 2; }
-const OPEN = 1.55;
-/** The fence along the street side of a plot, with openings for the gate and the drive. The same rule as WorldMap.Fence on the server. */
-export function fences(lot: Lot): Rect[] {
-  const f = lot.building!.footprint, b = lot.bounds, gate = (f.x0 + f.x1) / 2, drive = driveway(lot), z0 = lot.building!.facing > 0 ? b.z1 - 0.51 : b.z0 + 0.35;
-  return [[b.x0 + 0.35, gate - 0.95], [gate + 0.95, b.x1 - 0.35]].flatMap(([a, c]) => drive > a && drive < c ? [[a, drive - OPEN], [drive + OPEN, c]] : [[a, c]]).filter(([a, c]) => c - a > 0.12).map(([x0, x1]) => ({ x0, x1, z0, z1: z0 + 0.16 }));
-}
-/** Low fence, path and garden. left and right are the plot's edges as seen from the house; street is the plot's front. */
-export function cottageYard(b: Builder, lot: Lot, random: Random) {
-  const i = lot.building!, f = i.footprint, cx = (f.x0 + f.x1) / 2, up = i.facing > 0, left = (up ? lot.bounds.x0 - cx : cx - lot.bounds.x1) + 0.35, right = (up ? lot.bounds.x1 - cx : cx - lot.bounds.x0) - 0.35, z = (f.z1 - f.z0) / 2, street = z + (up ? lot.bounds.z1 - f.z1 : f.z0 - lot.bounds.z0) - 0.35, x = (f.x1 - f.x0) / 2, by = random() < 0.5, wood = i.fence ? i.fence === 1 : by, hedge = i.fence === 3, paint = wood ? WHITE : FRAME, stone = rgb(0xf0d9ba);
-  // The wider side of the plot is the drive: an opening in the fence and two strips of paving, where Garage.Yard on the server parks the car.
-  const drive = driveway(lot), at = up ? drive - cx : cx - drive, open = OPEN, runs = fences(lot).map(r => up ? [r.x0 - cx, r.x1 - cx] : [cx - r.x1, cx - r.x0]);
-  for (const s of [-1, 1]) for (let p = street + 0.2; p > street - 7.6; p -= 0.86) b.block(FLAT, at + s * 0.72 - 0.27, at + s * 0.72 + 0.27, 0.05, 0.066, p - 0.8, p, SURFACE.plain, mix(stone, rgb(0xd9bd98), random() * 0.6));
-  const post = (u: number, h: number, w: number) => { b.box(u - w, u + w, 0, h, street - 0.08 - w, street - 0.08 + w, SURFACE.sidewalk, stone); b.box(u - w - 0.05, u + w + 0.05, h, h + 0.09, street - 0.13 - w, street - 0.03 + w, SURFACE.plain, WHITE); b.lathe(u, street - 0.08, [[w * 0.5, h + 0.09], [w * 0.85, h + 0.2], [w * 0.5, h + 0.32], [0.01, h + 0.36]], 8, SURFACE.plain, WHITE); };
-  for (const s of [-1, 1]) { const u = at + s * (open + 0.1); if (u > left - 0.1 && u < right + 0.1) post(u, 0.95, 0.13); }
-  for (const [a, c] of runs) {
-    b.box(a, c, 0, 0.3, street - 0.16, street, SURFACE.sidewalk, stone); b.box(a - 0.02, c + 0.02, 0.3, 0.37, street - 0.2, street + 0.04, SURFACE.plain, WHITE);
-    if (hedge) { for (let u = a + 0.2; u < c - 0.1; u += 0.36) shrub(b, u, street - 0.08, 0.32, 0.31 + random() * 0.05, random, 3); continue; }
-    // Pickets with round tops, or slim rails with little balls.
-    const step = wood ? 0.23 : 0.2; for (let u = a + 0.1; u < c - 0.06; u += step) { const w = wood ? 0.075 : 0.022, top = 0.9 + (wood ? 0.05 * Math.sin((u - a) * 5) : 0); b.box(u - w, u + w, 0.37, top, street - 0.105, street - 0.055, SURFACE.plain, paint, 'flrk'); if (wood) for (const d of [street - 0.055, street - 0.105]) { const cap = Array.from({ length: 5 }, (_, k) => { const q = k / 4 * Math.PI; return [u + Math.cos(q) * w, top + Math.sin(q) * w, d] as const; }); b.face(d > street - 0.08 ? cap : [...cap].reverse(), SURFACE.plain, paint); } else b.lathe(u, street - 0.08, [[0.02, top], [0.045, top + 0.04], [0.01, top + 0.08]], 6, SURFACE.plain, rgb(0xf0bf4c)); }
-    for (const y of [0.48, 0.74]) b.box(a, c, y, y + 0.07, street - 0.13, street - 0.1, SURFACE.plain, wood ? mix(paint, HONEY, 0.18) : paint, 'ftbk');
-  }
-  for (const u of [-0.95, 0.95]) post(u, 1.12, 0.15);
-  // A letterbox like a little house.
-  b.box(0.8, 1.1, 0.78, 1.0, street + 0.07, street + 0.27, SURFACE.plain, rgb(0xe2604a), 'ftblr'); b.lathe(0.95, street + 0.17, [[0.2, 1.0], [0.02, 1.14]], 4, SURFACE.plain, WHITE);
-  for (let p = z + PORCH + 0.6; p < street - 0.4; p += 0.62) { const w = 0.5 - random() * 0.08, o = (random() - 0.5) * 0.1; b.face(Array.from({ length: 12 }, (_, k) => { const q = -k / 12 * 6.283; return [o + Math.cos(q) * w, 0.068, p + Math.sin(q) * 0.25] as const; }), SURFACE.plain, mix(stone, rgb(0xd9bd98), random() * 0.6)); }
-  for (const [a, c] of [[left + 0.4, -1.45], [1.45, right - 0.4]]) for (let u = a; u < c; u += 0.62) if (Math.abs(u - at) > open + 0.4) shrub(b, u, street - 0.68 + random() * 0.12, 0.03, 0.3 + random() * 0.1, random, random() < 0.6 ? 6 : 0);
-  // Flower bed along the veranda and a round water jar at the corner.
-  for (const s of [-1, 1]) for (let u = 1.6; u < x; u += 0.55) { const px = s * u, pz = z + PORCH + 0.42, r = 0.24 + random() * 0.05; shrub(b, px, pz, 0.02, r, random); blossoms(b, px, pz, 0.03, r, 6, random, 0.062); }
-  const jar = right - left > x * 2 + 3 && Math.abs(right) > Math.abs(left) ? x + 0.75 : -x - 0.75; b.lathe(jar, z - 1, [[0.24, 0], [0.42, 0.22], [0.46, 0.46], [0.34, 0.74], [0.38, 0.82], [0.3, 0.83]], 14, SURFACE.plain, rgb(0xc97a52)); b.lathe(jar, z - 1, [[0.38, 0.84], [0.33, 0.92], [0.06, 0.96], [0.08, 1.03], [0.01, 1.06]], 14, SURFACE.plain, HONEY);
 }

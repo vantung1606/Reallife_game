@@ -8,7 +8,7 @@ import type { BuildStage, Picked } from './stage';
 export type Tool = 'select' | 'wall' | 'door';
 export type Side = 'inside' | 'outside';
 /** What the session needs from the game around it. */
-export interface Surroundings { camera: Camera; /** Shows the house from outside like this, or as it is. */ preview: (home: HomeState | null) => void; /** Looks at the inside or the outside. */ look: (side: Side) => void; /** The spot the camera looks at, in the drawing. */ centre: () => [number, number] }
+export interface Surroundings { camera: Camera; /** Shows the house from outside like this, or as it is. */ preview: (home: HomeState | null) => void; /** The name on the board over the gate. */ owner: string; /** Looks at the inside or the outside. */ look: (side: Side) => void; /** The spot the camera looks at, in the drawing. */ centre: () => [number, number] }
 
 /** One visit to the drawing board: the drawing with its history, what is selected, and the meaning of every touch. Nothing here is final; the server decides when the drawing is sent. */
 export class BuildSession {
@@ -34,7 +34,7 @@ export class BuildSession {
 
   private refresh() {
     this.stage.object.visible = this.side === 'inside'; if (this.side === 'inside') this.stage.show(this.level, this.floor, this.plan, this.draft.look, this.picked, !!this.trouble, !!this.live);
-    else { const l = this.draft.look; this.around.preview([this.lot, this.showing || this.level, l.wall, l.roof, l.door, l.fence, this.showing ? 0 : this.home.work?.level ?? 0]); }
+    else { const l = this.draft.look; this.around.preview([this.lot, this.showing || this.level, l.wall, l.roof, l.door, l.fence, this.showing ? 0 : this.home.work?.level ?? 0, this.around.owner]); }
     this.onChange();
   }
   private commit(d: Draft) { this.live = null; this.steps = step(this.steps, d); keepDraft(this.home.parcelId, this.base, d); this.refresh(); }

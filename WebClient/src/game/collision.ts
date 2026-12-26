@@ -1,4 +1,4 @@
-import { fences } from '../world/cottage';
+import { fences } from '../world/yard';
 import { SITE_FENCE } from '../world/sites';
 import type { Lot, Rect, WorldMap } from '../world/types';
 const CELL = 32;

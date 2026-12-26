@@ -4,7 +4,7 @@ import { Builder } from './builder';
 import { cityMaterial, SURFACE } from './material';
 import { nightLight } from './night';
 import { Props } from './props';
-import { LETTERS, lightSigns, nameBoard, signMesh } from './signs';
+import { LETTERS, lightSigns, nameBoard, ownerBoard, signMesh } from './signs';
 import { breeze } from './weather';
 import { Grass } from './grass';
 import { Petals } from './petals';
@@ -16,6 +16,7 @@ import { SignalLights } from './traffic';
 import { avenue, buildJib, craneOf, laneArea, PAVED, planting, stageOf } from './sites';
 import { banks, water, waterMesh } from './river';
 import { cut } from './water';
+import { NAME_BOARD, yardOf } from './yard';
 import { beach, seaMesh } from './coast';
 import { Offing } from './offing';
 import { Piers } from './piers';
@@ -107,9 +108,9 @@ export class City {
   tint(of: ((l: Lot) => Color | null) | null) { this.tints = of; if (of) for (const [code, n] of [...this.near]) this.drop(code, n); if (of || this.coloured) for (const l of this.built) this.far.setColorAt(this.farIds.get(l.code)!, of?.(l) ?? PLAIN); this.coloured = !!of; this.last.set(1e9, 0, 0); }
   private coloured = false;
   /** Draws a house as its owner has it now, or as it would look. Returns the lot when a house is new there. */
-  showHome([index, level, wall, roof, door, fence, target]: HomeState): Lot | null {
-    const l = this.map.lots[index], plan = this.plans.get(index), now = l.building; if (!plan) return null; const next = { ...plan, level, wall, roof, door, fence, target, floors: HOME_SHAPES[level - 1].floors, footprint: footprintAt(plan, level) };
-    if (now) { if ((['level', 'wall', 'roof', 'door', 'fence', 'target'] as const).some(k => now[k] !== next[k])) { l.building = next; this.redraw(l); } return null; }
+  showHome([index, level, wall, roof, door, fence, target, owner]: HomeState): Lot | null {
+    const l = this.map.lots[index], plan = this.plans.get(index), now = l.building; if (!plan) return null; const next = { ...plan, level, wall, roof, door, fence, target, owner, floors: HOME_SHAPES[level - 1].floors, footprint: footprintAt(plan, level) };
+    if (now) { if ((['level', 'wall', 'roof', 'door', 'fence', 'target', 'owner'] as const).some(k => now[k] !== next[k])) { l.building = next; this.redraw(l); } return null; }
     l.building = next; this.built.push(l); this.place(l, buildLot(l, false).build()); const f = l.building.footprint, middle = (f.x0 + f.x1) / 2; this.plan.lawns.cover({ ...f, z0: f.z0 - 2.2, z1: f.z1 + 2.2 }); this.plan.lawns.cover({ x0: middle - 0.6, x1: middle + 0.6, z0: l.bounds.z0, z1: l.bounds.z1 }); this.grass.renew(); this.last.set(1e9, 0, 0); return l;
   }
   private redraw(l: Lot) {
@@ -145,6 +146,7 @@ export class City {
     const entry: Near = { mesh }, middle = l.shop && shape.boards.length ? shape.boards.reduce((a, b) => Math.hypot(b.at[0], b.at[2] - front(l)) < Math.hypot(a.at[0], a.at[2] - front(l)) ? b : a) : null, boards = shape.boards.filter(b => b !== middle);
     // The shop of a player hangs its own board over the door, in place of the painted one.
     if (boards.length) { entry.shops = signMesh(boards); mesh.add(entry.shops); } if (placeName(l) && l.building) { entry.sign = sign(l); if (middle) { const k = Math.min(1.35, middle.width / entry.sign.geometry.boundingBox!.max.x / 2); entry.sign.position.set(middle.at[0], middle.at[1], middle.at[2] + 0.02); entry.sign.scale.set(k, k, 1); } mesh.add(entry.sign); }
+    if (l.building?.owner) { entry.sign = ownerBoard(l.building.owner, `Số ${l.number} · ${l.street}`, NAME_BOARD.wide, NAME_BOARD.high); entry.sign.position.set(0, NAME_BOARD.y, yardOf(l).front - 0.08 + NAME_BOARD.out); mesh.add(entry.sign); }
     mesh.visible = l.code !== this.hidden; this.near.set(l.code, entry); this.far.setVisibleAt(this.farIds.get(l.code)!, false);
   }
   private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); n.shops?.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, code !== this.hidden); }
