@@ -53,8 +53,11 @@ export interface Home { parcelId: string; parcelCode: string; address: string; a
 export interface Catalogue { levels: { level: number; name: string; description: string; price: number; minutes: number }[]; items: { code: string; name: string; description: string; price: number; category: string }[]; resalePercent: number; prices: { wall: number; doorway: number; wallPaint: number; roofPaint: number; doorPaint: number; fence: number; floorCover: number; roomPaint: number } }
 export interface DesignBody { floor: number; items: { id?: string; code?: string; x: number; z: number; turn: number; color: number }[]; walls: number[][]; doors: number[][]; sell: string[]; wall: number; roof: number; door: number; fence: number; floorStyle: number; roomColor: number; expectedCost: number }
 export interface Bank { accountNumber: string; balance: number; status: string; entries: { id: number; kind: string; description: string; amount: number; balanceAfter: number; createdAt: string }[]; week: { income: number; spending: number } }
-/** Cars for sale and the one the player owns. */
-export interface Garage { models: { code: string; name: string; description: string; price: number; topKmh: number; length: number }[]; deliveryFee: number; car: { number: number; model: string; name: string; color: number; acquiredAt: string; resale: number; position: { x: number; z: number } | null; locked: boolean; inUse: boolean } | null }
+/** Vehicles for sale (bicycles, motorbikes, cars) and what the player owns. */
+export type VehicleCategory = 'bicycle' | 'motorbike' | 'car';
+export interface VehicleModelInfo { code: string; name: string; description: string; category: VehicleCategory; available: boolean; price: number; topKmh: number; length: number }
+export interface OwnedBikeInfo { number: number; model: string; name: string; color: number; acquiredAt: string; resale: number; position: { x: number; z: number } | null; inUse: boolean }
+export interface Garage { models: VehicleModelInfo[]; deliveryFee: number; bikeDeliveryFee?: number; car: { number: number; model: string; name: string; color: number; acquiredAt: string; resale: number; position: { x: number; z: number } | null; locked: boolean; inUse: boolean } | null; bike?: OwnedBikeInfo | null }
 /** One plot in the order of the map: owner (0 city, 1 private, 2 the player, 3 kept for newcomers), land value, asking price. */
 export type LotRow = [owner: number, value: number, price: number | null];
 export interface WardView { name: string; district: string; population: number; housing: number; jobs: number; quality: number; occupancy: number; value: number; coverage: Record<string, number>; levels: Record<string, number>; capacity: number; users: number }
@@ -139,8 +142,8 @@ export class Api {
   async garage(id: string) { return (await this.call<Garage>('GET', `/characters/${id}/vehicle`)).data; }
   private async order(id: string, what: string, body: object, key: string) { return (await this.call<Garage>('POST', `/characters/${id}/vehicle/${what}`, body, { 'Idempotency-Key': key })).data; }
   buyCar(id: string, model: string, color: number, key: string) { return this.order(id, 'buy', { model, color }, key); }
-  sellCar(id: string, key: string) { return this.order(id, 'sell', {}, key); }
-  fetchCar(id: string, to: 'here' | 'home', key: string) { return this.order(id, 'fetch', { to }, key); }
+  sellCar(id: string, key: string, category: VehicleCategory = 'car') { return this.call<Garage>('POST', `/characters/${id}/vehicle/sell?category=${category}`, {}, { 'Idempotency-Key': key }).then(r => r.data); }
+  fetchCar(id: string, to: 'here' | 'home', key: string, category: VehicleCategory = 'car') { return this.order(id, 'fetch', { to, category }, key); }
   async travel() { return (await this.call<Travel>('GET', '/travel')).data; }
   async garden(id: string) { return (await this.call<GardenInfo>('GET', `/characters/${id}/garden`)).data; }
   async sellProduce(id: string, code: string, quantity: number, key: string) { return (await this.call<{ paid: number }>('POST', `/characters/${id}/garden/sales`, { code, quantity }, { 'Idempotency-Key': key })).data.paid; }

@@ -1,5 +1,11 @@
 namespace Realm.Domain;
 
+public sealed record BikeModel(string Code, double Top, double Pull)
+{
+    public static readonly BikeModel[] All = [new("bike_urban", 7.6, 2.9), new("bike_sport", 8.2, 3.2)];
+    public static BikeModel Of(string code) => All.FirstOrDefault(m => m.Code == code) ?? All[0];
+}
+
 /// <summary>Urban sport bicycle physics matched byte-for-byte with WebClient/src/game/bicycle.ts.</summary>
 public sealed class Bicycle
 {
@@ -21,13 +27,14 @@ public sealed class Bicycle
 
     public int Id { get; }
     public int Color { get; }
+    public BikeModel Model { get; }
     public double X, Z, Yaw, Speed, Steer;
     public double Lean, Pitch, WheelAngle, CrankAngle;
     public bool Braking;
 
-    public Bicycle(int id, int color, double x, double z, double yaw)
+    public Bicycle(int id, int color, double x, double z, double yaw, BikeModel? model = null)
     {
-        Id = id; Color = color; X = x; Z = z; Yaw = yaw;
+        Id = id; Color = color; X = x; Z = z; Yaw = yaw; Model = model ?? BikeModel.All[0];
     }
 
     /// <param name="steer">-1 left to 1 right.</param>
@@ -46,7 +53,7 @@ public sealed class Bicycle
         else if (pedal > 0)
         {
             if (v < -0.05) slow = Brake * grip * pedal;
-            else { push = Pull * pedal * (1 - Math.Pow(v / Top, 2)); pedaling = true; }
+            else { push = Model.Pull * pedal * (1 - Math.Pow(v / Model.Top, 2)); pedaling = true; }
         }
         else if (pedal < 0)
         {

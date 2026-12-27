@@ -53,7 +53,7 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
     public async Task LoadAsync()
     {
         await using var db = await source.OpenConnectionAsync();
-        foreach (var r in await db.QueryAsync<Row>("SELECT v.id, v.number, v.character_id, v.model_code, v.color::int, v.x, v.z, v.yaw, v.is_locked, g.parcel_id AS home_parcel FROM vehicles v JOIN characters c ON c.id = v.character_id LEFT JOIN starter_grants g ON g.user_id = c.user_id WHERE v.sold_at IS NULL AND c.deleted_at IS NULL")) Put(Make(r.Number, r.Id, r.CharacterId, r.HomeParcel is { } p && map.Find(p) is { } i ? map.Lots[i] : null, r.ModelCode, r.Color, new(r.X, r.Z, r.Yaw), r.IsLocked));
+        foreach (var r in await db.QueryAsync<Row>("SELECT v.id, v.number, v.character_id, v.model_code, v.color::int, v.x, v.z, v.yaw, v.is_locked, g.parcel_id AS home_parcel FROM vehicles v JOIN characters c ON c.id = v.character_id LEFT JOIN starter_grants g ON g.user_id = c.user_id WHERE v.category = 'car' AND v.sold_at IS NULL AND c.deleted_at IS NULL")) Put(Make(r.Number, r.Id, r.CharacterId, r.HomeParcel is { } p && map.Find(p) is { } i ? map.Lots[i] : null, r.ModelCode, r.Color, new(r.X, r.Z, r.Yaw), r.IsLocked));
         Refresh();
     }
     private static OwnedCar Make(int number, Guid id, Guid owner, Lot? home, string model, int color, Spot at, bool locked) { var c = new OwnedCar(number, id, owner, home, CarModel.Of(model), color) { Locked = locked }; (c.Body.X, c.Body.Z, c.Body.Yaw) = (at.X, at.Z, at.Yaw); return c; }
