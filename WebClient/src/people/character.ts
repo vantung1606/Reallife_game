@@ -22,9 +22,10 @@ export class Character {
   private build = 0; private lod = 0; private shadow = true; private hollow = { value: 0 }; private current = 'idle'; private time = Math.random() * 20; private phase = 0; private rate = 1; private fading = 0; private fade = 0.2; private feeling: Mood = 'calm'; private fetching = false;
   private readonly sway = { x: 0, z: 0, vx: 0, vz: 0 }; private readonly last = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, known: false }; private readonly id: { neck: number; head: number; tail: number; tail2: number; hand: number; left: number };
 
+  /** Hips and one leg: the right, the left. */ private readonly legs: number[][];
   constructor(private readonly people: People, private readonly detail: 'high' | 'low' = 'low') {
     const { rig } = people, { root, bones, skeleton } = rig.skeleton(); this.bones = bones; this.skeleton = skeleton; this.figure.add(root); this.object.add(this.figure); this.puppet = new Puppet(rig); this.shown = new Pose(bones.length); this.wanted = new Pose(bones.length); this.from = new Pose(bones.length);
-    this.id = { neck: rig.index('neck'), head: rig.index('head'), tail: rig.index('tail'), tail2: rig.index('tail2'), hand: rig.index('handR'), left: rig.index('handL') }; if (detail === 'low') this.lod = 1;
+    this.id = { neck: rig.index('neck'), head: rig.index('head'), tail: rig.index('tail'), tail2: rig.index('tail2'), hand: rig.index('handR'), left: rig.index('handL') }; this.legs = ['R', 'L'].map(s => ['hips', 'thigh' + s, 'shin' + s, 'foot' + s].map(n => rig.index(n))); if (detail === 'low') this.lod = 1;
   }
 
   /** Dresses and shapes the person. The old look stays until the new one is there. */
@@ -70,10 +71,17 @@ export class Character {
   /** Where the hips are, in the space of the object. */
   hips(out: Vector3) { return out.copy(this.bones[0].position).multiply(this.figure.scale); }
 
+  /** Seconds into the movement to show instead of letting it run, for one that has to meet something at a moment. */ pin: number | null = null;
+  /** A foot on its way to something: the ankle in metres before the body, w how far it is led there. */ readonly foot = { side: 1 as 1 | -1, x: 0, y: 0, z: 0, w: 0, pitch: 0, yaw: 0 };
+  /** How far through a step the legs are: 0 the left foot is in front, 0.5 the right one. */ get cycle() { return this.phase % 1; }
+  /** Height and width of the person against the common skeleton. */ get size() { return this.figure.scale; }
+  /** Where a foot is in the world: the ankle and the ball of the foot. */ ankle(side: 1 | -1, out: Vector3, toes = false) { return this.bones[this.people.rig.index((toes ? 'toes' : 'foot') + (side > 0 ? 'L' : 'R'))].getWorldPosition(out); }
+
   update(dt: number) {
-    if (!this.mesh) return; const m = MOTIONS[this.current], p = this.puppet.begin(this.wanted); this.time += dt; this.phase += dt * this.rate / m.long; const u = m.loop ? this.phase % 1 : Math.min(1, this.phase); m.play(p, u, m.loop ? this.time : this.phase * m.long);
+    if (!this.mesh) return; const m = MOTIONS[this.current], p = this.puppet.begin(this.wanted); this.time += dt; if (this.pin !== null) this.phase = this.pin / m.long; else this.phase += dt * this.rate / m.long; const u = m.loop ? this.phase % 1 : Math.min(1, this.phase); m.play(p, u, m.loop ? this.time : this.phase * m.long);
     this.grip = still(this.grip, this.hold ? 1 : 0, dt, 7); if (this.grip > 0.02) p.hand(-1, 0.15, 0.8, 0.17, { elbow: [0.6, -1, -0.5], fingers: [-0.5, 0.1, 0.85], palm: [-0.85, 0, -0.5], curl: 0.9 });
-    if (this.fading > 0) { this.fading -= dt; const k = 1 - Math.max(0, this.fading) / this.fade; this.shown.copy(this.from); this.shown.mix(this.wanted, k * k * (3 - 2 * k)); } else this.shown.copy(this.wanted);
+    const f = this.foot, sc = this.figure.scale; if (f.w > 0.001) p.meet(f.side, f.x / sc.x, f.y / sc.y, f.z / sc.z, f.w, f.pitch, f.yaw);
+    if (this.fading > 0) { this.fading -= dt; const k = 1 - Math.max(0, this.fading) / this.fade; this.shown.copy(this.from); this.shown.mix(this.wanted, k * k * (3 - 2 * k)); if (f.w > 0.001) this.shown.mixSome(this.wanted, this.legs[f.side > 0 ? 1 : 0], f.w); /* a foot that meets something does not wait for the change of movements */ } else this.shown.copy(this.wanted);
     this.glance(dt); this.trail(dt); this.shown.show(this.bones, this.people.rig.at[0]); if (this.lod < 2 && this.face) { this.face.mood = this.felt(); this.face.talking = !!m.talks; this.face.update(dt); }
   }
   /** Turns the head, and the eyes a little further, towards something. */

@@ -16,8 +16,10 @@ export interface RoomView { pitch: number; mode: CourtMode; host: string; minute
 export interface Listed { team: 0 | 1; role: number; name: string; key: string | null; number: number; look: CharacterLook; bench: string[] }
 export interface LineUp { p: number; show: boolean; mode: CourtMode | 'show'; free: boolean; level: number; minutes: number; ball: string; hues: [number, number]; k: Listed[] | null }
 /** One moment of a match. k: five numbers for each player: x and z in centimetres, direction in hundredths, act and side of a dive, whether a player steers it. */
-export interface Frame { p: number; k: number[]; b: [number, number, number, number, number, number]; c: number; h: 0 | 1; l: number; g: number; n: number; d: number; w: number; s: [number, number]; o: [number, number, number, number] | null }
-export interface OwnState { q: number; s: [x: number, z: number, vx: number, vz: number, yaw: number, breath: number]; a: number; r: number; free: boolean }
+export interface Frame { p: number; k: number[]; b: [number, number, number, number, number, number]; c: number; h: 0 | 1; l: number; g: number; n: number; d: number; w: number; s: [number, number]; o: [number, number, number, number] | null; /** The last touch: how many so far, who, which foot (1 left, -1 right), for what. */ u?: [number, number, number, number]; /** The next one: who, in hundredths of a second, which foot, for what, and the way of a kick. */ v?: [number, number, number, number, number, number] | null }
+/** The ball near the own footballer, as exactly as the feet need it. b: place, speed, spin; c: 1 ours, 0 nobody's, -1 somebody else's; f: next touch, last touch, foot, way of running, last kick; w: a kick that has begun. */
+export interface NearBall { b: number[]; c: number; f: number[]; w: { k: number; p: number; v: number[] } | null }
+export interface OwnState { b?: NearBall | null; q: number; s: [x: number, z: number, vx: number, vz: number, yaw: number, breath: number]; a: number; r: number; free: boolean }
 export type Happening = [what: string, team: number, who: number, by: number];
 export type Strike = [touch: number, force: number, x: number, y: number, z: number];
 export type FootballMessage =

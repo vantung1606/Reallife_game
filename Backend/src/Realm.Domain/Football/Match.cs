@@ -12,7 +12,7 @@ public sealed record Setup(int Minutes = 5, int Level = 1, bool Decide = true, b
 /// <summary>One five-a-side match. Knows nothing of networks or money: orders go in, positions and happenings come out. Only this class counts goals.</summary>
 public sealed partial class Match
 {
-    private const float Reach = 0.72f, KickInOff = 3, Ready = 1.1f, GiveUp = 6, Party = 4.2f;
+    private const float KickInOff = 3, Ready = 1.1f, GiveUp = 6, Party = 4.2f;
     private readonly Random dice; private readonly Setup setup; private readonly Kicker[] all;
     public IReadOnlyList<Kicker> Kickers => all; public Ball Ball { get; } = new(); public Setup Setup => setup;
     public Phase Phase { get; private set; } = Phase.Ready;
@@ -28,7 +28,10 @@ public sealed partial class Match
     public List<(float At, int Team, int Who, int By, bool Own)> Goals { get; } = [];
     public int[] Possession { get; } = [0, 0];
 
-    private Vector2 spot; private Vector3 carriedFrom; private int last = -1, before = -1, passer = -1, shooter = -1; private float passAge = 99, shotAge = 99, sinceKick = 99, holdAge, danger; private bool indirect; private (Order What, float Power, Vector2 Aim, float Curl, float In)? pending; private bool shotSeen;
+    /// <summary>The kick that somebody is about to make.</summary>
+    public Swing? Kick => Phase == Phase.Play ? pending : null; public float SinceKick => sinceKick;
+
+    private Vector2 spot; private Vector3 carriedFrom; private int last = -1, before = -1, passer = -1, shooter = -1; private float passAge = 99, shotAge = 99, sinceKick = 99, holdAge, danger; private bool indirect; private Swing? pending; private bool shotSeen;
 
     public Match(IReadOnlyList<Kicker> kickers, Setup setup, Random dice)
     {
@@ -85,7 +88,7 @@ public sealed partial class Match
             case Act.Fallen: k.Speed *= Math.Max(0, 1 - 9 * dt); k.At += k.Speed * dt; break;
             case Act.Cheer: k.Run(dt, 0.75f); break;
             case Act.Sad: k.Aim = default; k.Run(dt); break;
-            default: if (Held && Carrier == k.Index) { k.Run(dt, 0.55f); Keep(k); } else k.Run(dt, Pace(k), Carrier == k.Index); break;
+            default: if (Held && Carrier == k.Index) { k.Run(dt, 0.55f); Keep(k); } else { Stance(k); k.Run(dt, Pace(k), Carrier == k.Index); if (Swinging(k) is { } s) { k.Aim = s.Keep; k.Face(k.At + s.Aim, dt); } } break;
         }
         k.At = Vector2.Clamp(k.At, new(-Pitch.FenceX + 0.45f, -Pitch.FenceZ + 0.45f), new(Pitch.FenceX - 0.45f, Pitch.FenceZ - 0.45f)); Frames(k);
     }
@@ -135,16 +138,18 @@ public sealed partial class Match
         if (Since < 0.45f) { Ball.Step(dt); return; } if (carriedFrom == default) carriedFrom = Ball.At;
         var keeperHas = Next == Restart.Clearance; var to = keeperHas ? Hands(all[Taker]) : spot.Up(Ball.Radius); var u = Math.Clamp((Since - 0.45f) / Math.Max(0.65f, Vector3.Distance(carriedFrom, to) / 20), 0, 1); Ball.Speed = Ball.Spin = default; Ball.At = Vector3.Lerp(carriedFrom, to, u) + new Vector3(0, MathF.Sin(u * MathF.PI) * Math.Min(1.6f, Vector3.Distance(carriedFrom, to) * 0.2f), 0);
         if (keeperHas && u >= 1) { if (Since > Ready && Vector2.Distance(all[Taker].At, spot) < 3 || Since > 6) { Carrier = Taker; Held = true; holdAge = 0; Phase = Phase.Play; last = Taker; Since = 0; News.Add(new("play", Side)); } return; }
-        var t = all[Taker]; var there = Vector2.Distance(t.At, spot) < 0.95f; var everybody = Next is not (Restart.KickOff or Restart.Shootout or Restart.Penalty) || all.All(k => Vector2.Distance(k.At, Station(k)) < 1.2f) || Since > 5.5f;
+        var t = all[Taker]; var there = Vector2.Distance(t.At, spot) < 0.85f; var everybody = Next is not (Restart.KickOff or Restart.Shootout or Restart.Penalty) || all.All(k => Vector2.Distance(k.At, Station(k)) < 1.2f) || Since > 5.5f;
         if (Since < Ready || u < 1 || !there || !everybody) { if (Since > 8) t.At = Station(t); return; }
         if (t.Driver is null) { if (Since > Ready + 0.6f) Take(t, null); } else if (pending is not null) Take(t, pending); else if ((holdAge += dt) > GiveUp) Take(t, null);
     }
-    private void Take(Kicker t, (Order What, float Power, Vector2 Aim, float Curl, float In)? how)
+    private void Take(Kicker t, Swing? how)
     {
         var kind = Next; Phase = Phase.Play; Since = 0; Carrier = t.Index; Held = false; last = t.Index; holdAge = 0; pending = null; danger = 0;
-        if (kind is Restart.Shootout or Restart.Penalty) { if (kind == Restart.Shootout) Taken[Side]++; var goal = Math.Sign(spot.X); t.Yaw = new Vector2(goal, 0).Yaw(); var aim = how is { } h ? h.Aim : new(goal, (dice.Next(2) * 2 - 1) * (0.35f + 0.5f * dice.NextSingle())); Release(t, (Order.Shoot, how?.Power ?? 0.35f + 0.35f * dice.NextSingle(), aim, how?.Curl ?? 0, 0)); }
-        else if (how is { } own) Release(t, own); else { var to = Choose(t, true); Release(t, (kind == Restart.Corner && dice.Next(3) > 0 ? Order.Long : Order.Pass, 0.5f, to is null ? -t.At.Unit() : to.At - t.At, 0, 0)); }
-        indirect = kind is Restart.KickIn or Restart.KickOff; News.Add(new("play", Side));
+        // Whoever takes it swings the leg first; the ball lies still until the foot is there.
+        var kicks = kind is Restart.KickIn or Restart.KickOff; t.Mind.Goal = t.At; t.Mind.Next = 0.5f; if (t.Driver is null) t.Aim = default;
+        if (kind is Restart.Shootout or Restart.Penalty) { if (kind == Restart.Shootout) Taken[Side]++; var goal = Math.Sign(spot.X); t.Yaw = new Vector2(goal, 0).Yaw(); var aim = how is { } h ? h.Aim : new(goal, (dice.Next(2) * 2 - 1) * (0.35f + 0.5f * dice.NextSingle())); Begin(t, Order.Shoot, how?.Power ?? 0.35f + 0.35f * dice.NextSingle(), aim, how?.Curl ?? 0); }
+        else if (how is { } own) Begin(t, own.What, own.Power, own.Aim, own.Curl, kicks); else { var to = Choose(t, true); Begin(t, kind == Restart.Corner && dice.Next(3) > 0 ? Order.Long : Order.Pass, 0.5f, to is null ? -t.At.Unit() : (to.At - t.At).Unit(), 0, kicks); }
+        News.Add(new("play", Side));
     }
 
     // ---- The lines ----------------------------------------------------------------------------------------------------
@@ -186,8 +191,8 @@ public sealed partial class Match
     /// <summary>A shoot-out ends when the shot is over; free balls in corners come back into play.</summary>
     private void Stuck(float dt)
     {
-        if (Shootout && Phase == Phase.Play && Since > 0.4f && (Held || Since > 4 || Ball.Speed.Length() < 0.6f || Carrier >= 0)) { Tried(false); return; }
-        if (setup.Free) return; if (Carrier < 0 && Ball.Speed.Length() < 0.2f && Math.Abs(Ball.At.Y) > 1) Out(Ball.At);
+        if (Shootout && Phase == Phase.Play && Since > 0.4f && (pending is null || sinceKick < Since) && (Held || Since > 4 || Ball.Speed.Length() < 0.6f || Carrier >= 0)) { Tried(false); return; }
+        if (setup.Free || pending is not null) return; if (Carrier < 0 && Ball.Speed.Length() < 0.2f && Math.Abs(Ball.At.Y) > 1) Out(Ball.At);
     }
 
     private void Foul(Kicker by, Kicker on)

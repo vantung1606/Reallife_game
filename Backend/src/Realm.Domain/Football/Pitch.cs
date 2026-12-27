@@ -18,7 +18,8 @@ public static class Pitch
     public static Vector2 Unit(this Vector2 v) { var l = v.Length(); return l < 1e-4f ? Vector2.Zero : v / l; }
     public static Vector2 Heading(float yaw) => new(MathF.Sin(yaw), MathF.Cos(yaw));
     public static float Yaw(this Vector2 v) => MathF.Atan2(v.X, v.Y);
-    public static float Turn(float from, float to) => MathF.IEEERemainder(to - from, MathF.Tau);
+    /// <summary>The shorter way round. Straight about is always to the left, so that the page and the server turn the same way.</summary>
+    public static float Turn(float from, float to) { var t = MathF.IEEERemainder(to - from, MathF.Tau); return t < -3.09f ? t + MathF.Tau : t; }
     /// <summary>How far a point is from a stretch.</summary>
     public static float FromLane(Vector2 p, Vector2 a, Vector2 b) { var ab = b - a; var t = Math.Clamp(Vector2.Dot(p - a, ab) / Math.Max(1e-4f, ab.LengthSquared()), 0, 1); return (p - a - ab * t).Length(); }
 }

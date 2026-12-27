@@ -5,33 +5,54 @@ namespace Realm.Domain.Football;
 // What feet, heads and hands do with the ball.
 public sealed partial class Match
 {
-    private const float Windup = 0.1f;
     private static Vector3 Hands(Kicker k) => (k.At + Pitch.Heading(k.Yaw) * 0.34f).Up(0.72f);
-    private Vector2 Feet(Kicker k) => k.At + Pitch.Heading(k.Yaw) * (0.46f + 0.03f * k.Speed.Length());
 
     /// <summary>Somebody at the controls wants something. power 0..1; aim in pitch metres or zero for straight ahead; curl -1..1.</summary>
     public void Command(int index, Order what, float power, Vector2 aim, float curl)
     {
         if (index < 0 || index >= all.Length || Phase is Phase.Over or Phase.Goal || !float.IsFinite(power + aim.X + aim.Y + curl)) return; var k = all[index]; if (!k.Free) return;
         power = Math.Clamp(power, 0, 1); curl = Math.Clamp(curl, -1, 1); if (aim.LengthSquared() > 1) aim = aim.Unit();
-        if (Phase == Phase.Ready) { if (index == Taker && what is Order.Pass or Order.Long or Order.Shoot) pending = (what, power, aim.LengthSquared() < 0.04f ? Pitch.Heading(k.Yaw) : aim, curl, 0); return; }
-        if (Carrier == index) { if (what == Order.Skill) Feint(k, aim); else if (what != Order.Switch && pending is null) { pending = (what, power, aim, curl, Held ? 0.18f : Windup); k.Do(Held ? Act.Throw : what == Order.Shoot ? Act.Shoot : Act.Pass, 0.38f); } return; }
+        if (Phase == Phase.Ready) { if (index == Taker && what is Order.Pass or Order.Long or Order.Shoot) pending = new(index, what, power, aim.LengthSquared() < 0.04f ? Pitch.Heading(k.Yaw) : aim, curl); return; }
+        if (Carrier == index) { if (what == Order.Skill) Feint(k, aim); else if (what != Order.Switch && pending is null) Begin(k, what, power, aim, curl); return; }
         if (what == Order.Skill) { if (k.Keeper && Pitch.InArea(k.Team, k.At)) Dive(k, aim.LengthSquared() < 0.04f ? Math.Sign(Ball.At.Z - k.At.Y) : Math.Sign(aim.Y)); else Slide(k, aim); return; }
-        if (Reachable(k)) { Volley(k, what, power, aim, curl); return; }
+        if (pending is null && Reachable(k)) { Volley(k, what, power, aim, curl); return; } if (pending?.Who == index) return;
         if (what is Order.Pass or Order.Long && Carrier >= 0 && all[Carrier].Team == k.Team) { k.Mind.Asked = 1.6f; return; }
         Tackle(k);
     }
 
+    /// <summary>The last time a foot or a head was at the ball: how many times so far, who, which foot, and for what (0 leading or stopping it, 1 a pass, 2 a shot, 3 a header).</summary>
+    public (int Count, int Who, int Foot, int What) Contact { get; private set; } = (0, -1, -1, 0);
+    private void Note(Kicker k, int foot, int what) => Contact = (Contact.Count + 1, k.Index, foot, what);
+
+    /// <summary>Somebody decides to kick: from now on the leg swings. The ball knows nothing of it yet.</summary>
+    private void Begin(Kicker k, Order what, float power, Vector2 aim, float curl, bool indirect = false, float? meets = null)
+    {
+        var s = pending = new(k.Index, what, power, aim, curl) { Indirect = indirect, In = Held ? Swing.ForHands : meets ?? (what == Order.Shoot ? Swing.ForShot : Swing.ForPass) }; if (Held) { k.Do(Act.Throw, s.In + 0.2f); return; }
+        s.Head = Ball.Soon(s.In).Y > 0.75f; s.Foot = Feet.Side(k.At, Ball.Soon(s.In).Flat(), Aimed(k, s), k.Feet.Foot); k.DiveSide = s.Foot; k.Do(s.Head ? Act.Header : what == Order.Shoot ? Act.Shoot : Act.Pass, s.In + 0.34f);
+    }
+    private static Vector2 Aimed(Kicker k, Swing s) => s.Aim.LengthSquared() < 0.04f ? Pitch.Heading(k.Yaw) : s.Aim.Unit();
+    private Vector2 kept;
+    /// <summary>Whoever is about to kick a ball that is out of reach steps up to it; everybody else runs as they like.</summary>
+    private void Stance(Kicker k)
+    {
+        kept = k.Aim; if (Kick is not { } s || s.Who != k.Index || Held) return; var d = Ball.At.Flat() - k.At; if (d.Length() <= Feet.Reach - 0.04f || Carrier != k.Index && Ball.Speed.Length() > 3) return; k.Aim = Feet.StepUp(k.At, Ball, Aimed(k, s)); k.Fast |= d.Length() > Feet.Reach && Ball.Speed.Length() > 3;
+    }
+    private (Vector2 Keep, Vector2 Aim)? Swinging(Kicker k) => Kick is { } s && s.Who == k.Index && !Held ? (kept, Aimed(k, s)) : null;
+
     private void Kicking(float dt)
     {
-        if (pending is not { } p) return; if (Carrier < 0) { pending = null; return; } if ((p.In -= dt) > 0) { pending = p; return; } pending = null; Release(all[Carrier], p);
+        if (pending is not { } p) return; var k = all[p.Who]; if (Carrier >= 0 && Carrier != p.Who || !k.Free) { pending = null; return; }
+        if (Held) { if ((p.In -= dt) <= 1e-4f) { pending = null; Release(k, p); } return; }
+        if (Feet.Strike(p, k.At - k.Speed * dt, Ball.At, Aimed(k, p), dt)) { pending = null; if (Carrier < 0) Touched(k); Release(k, p); return; }
+        k.ActTime = Math.Max(k.ActTime, p.In + 0.3f); if (p.Waited > Swing.Longest) { pending = null; k.Do(Act.Run, 0); }
     }
 
-    private void Release(Kicker k, (Order What, float Power, Vector2 Aim, float Curl, float In) p)
+    /// <summary>The foot, the head or the hands are at the ball: it leaves from where it is.</summary>
+    private void Release(Kicker k, Swing p)
     {
-        var thrown = Held; Carrier = -1; Held = false; sinceKick = 0; passer = -1; before = last == k.Index ? before : last; last = k.Index; indirect = false; if (!thrown) k.Do(p.What == Order.Shoot ? Act.Shoot : Act.Pass, 0.3f); else k.Do(Act.Throw, 0.35f);
-        var aim = p.Aim.LengthSquared() < 0.04f ? Pitch.Heading(k.Yaw) : p.Aim.Unit(); if (thrown) Ball.At = Hands(k); else if (Vector2.Distance(Ball.At.Flat(), k.At) > 1.2f) Ball.At = Feet(k).Up(Ball.Radius);
-        if (p.What == Order.Shoot) Shoot(k, aim, p.Aim, p.Power, p.Curl); else Pass(k, aim, p.Power, p.What == Order.Long, thrown); Ball.Strikes.Add(new(Touch.Kick, Ball.Speed.Length(), Ball.At));
+        var thrown = Held; var head = !thrown && Ball.At.Y > 0.75f; Carrier = -1; Held = false; sinceKick = 0; passer = -1; before = last == k.Index ? before : last; last = k.Index; indirect = p.Indirect; k.Do(thrown ? Act.Throw : head ? Act.Header : p.What == Order.Shoot ? Act.Shoot : Act.Pass, 0.34f);
+        var aim = Aimed(k, p); if (thrown) Ball.At = Hands(k); if (!thrown) Note(k, p.Foot, head ? 3 : p.What == Order.Shoot ? 2 : 1); var power = head ? p.Power * 0.55f : p.Power;
+        if (p.What == Order.Shoot) Shoot(k, aim, p.Aim, power, head ? 0 : p.Curl); else Pass(k, aim, power, p.What == Order.Long, thrown); Ball.Strikes.Add(new(head ? Touch.Header : Touch.Kick, Ball.Speed.Length(), Ball.At));
     }
 
     private float Skill(Kicker k) => k.Driver is not null ? 0.5f : setup.Level switch { 0 => 1.9f, 1 => 1.15f, _ => 0.65f };
@@ -55,27 +76,27 @@ public sealed partial class Match
         var side = stick.LengthSquared() < 0.04f ? Wobble(0.9f) : Math.Clamp((aim.Y - there.Unit().Y) * 2.6f + Math.Sign(stick.Y) * Math.Min(0.75f, Math.Abs(stick.Y)), -0.92f, 0.92f); var speed = 12.5f + 13.5f * power; var far = there.Length(); var pressed = all.Any(o => o.Team != k.Team && Vector2.Distance(o.At, k.At) < 1.3f) ? 1.35f : 1;
         var wild = Skill(k) * pressed * (0.35f + 0.028f * far + 0.35f * power * power); var z = side * (Pitch.Goal - 0.2f) + Wobble(wild); var y = 0.25f + 2.05f * MathF.Pow(power, 2.1f) + Math.Max(0, Wobble(wild * 0.55f));
         var target = new Vector2(goal.X, z); var way = target - from; far = way.Length(); var t = far / speed * (1 + far * 0.0068f); var spin = curl * 42; var bend = 0.5f * 0.0055f * spin * speed * t * t; way = way.Unit(); way = (way * far - new Vector2(way.Y, -way.X) * bend).Unit();
-        Ball.Hit((way * speed).Up((y - Ball.At.Y) / t + Ball.Gravity / 2 * t), new Vector3(-way.Y * -6, spin, way.X * -6)); k.Tally.Shots++; shooter = k.Index; shotAge = 0; shotSeen = false; News.Add(new("shot", k.Team, k.Index)); foreach (var g in all) if (g.Keeper && g.Team != k.Team) { g.Mind.Seen = 0; g.Mind.Mark = Shootout && dice.NextSingle() > 0.45f ? 0 : 1; } // from the spot a keeper has to guess
+        Ball.Hit((way * speed).Up((y - Ball.At.Y) / t + Ball.Gravity / 2 * t), new Vector3(-way.Y * -6, spin, way.X * -6)); k.Tally.Shots++; shooter = k.Index; shotAge = 0; shotSeen = false; News.Add(new("shot", k.Team, k.Index)); foreach (var g in all) if (g.Keeper && g.Team != k.Team) { g.Mind.Seen = Shootout ? 0.05f : 0; g.Mind.Mark = Shootout && dice.NextSingle() > 0.45f ? 0 : 1; } // from the spot a keeper has to guess
     }
 
     private bool Reachable(Kicker k) => Carrier < 0 && k.Free && sinceKick > 0.25f && (Vector2.Distance(Ball.At.Flat(), k.At) < (Ball.At.Y > 0.7f ? 0.85f : 1.05f)) && Ball.At.Y < 2;
-    /// <summary>Straight from the air or the ground, without stopping the ball: a header when it is high.</summary>
+    /// <summary>Straight from the air or the ground, without stopping the ball: a header when it is high. The leg swings so that it meets the ball.</summary>
     private void Volley(Kicker k, Order what, float power, Vector2 aim, float curl)
     {
-        Touched(k); var head = Ball.At.Y > 0.75f; Carrier = k.Index; Release(k, (what, head ? power * 0.55f : power, aim, head ? 0 : curl, 0)); if (head) { k.Do(Act.Header, 0.5f); Ball.Strikes[^1] = new(Touch.Header, Ball.Speed.Length(), Ball.At); }
+        var slow = Ball.Speed.Length() < 3; if (Feet.Meets(k.At, k.Speed, Ball.At, Ball.Speed) is not { } t && !slow) return; Begin(k, what, power, aim, curl, false, slow ? null : Math.Clamp((Feet.Meets(k.At, k.Speed, Ball.At, Ball.Speed) ?? 0.1f), 0.1f, 0.3f));
     }
 
-    /// <summary>The ball goes along with whoever has it: little pushes, no glue.</summary>
+    /// <summary>Whoever has the ball drives it with one foot and the other. Between two touches it rolls on its own.</summary>
     private void Lead(float dt)
     {
-        if (Carrier < 0) return; var k = all[Carrier]; if (Held) { Ball.At = Hands(k); Ball.Speed = Ball.Spin = default; if (holdAge > 6) Release(k, (Order.Pass, 0.5f, Pitch.Heading(k.Yaw), 0, 0)); return; }
-        if (!k.Free) { Carrier = -1; pending = null; return; }
-        var to = Feet(k) + Pitch.Heading(k.Yaw) * (k.Speed.Length() > 1 ? 0.1f + 0.1f * MathF.Sin(holdAge * 8) : 0); if (!setup.Free) to = Vector2.Clamp(to, new(-Pitch.Length, -Pitch.Width), new(Pitch.Length, Pitch.Width)); var d = to - Ball.At.Flat(); var v = k.Speed + d * 9; if (v.Length() > 11) v = v.Unit() * 11;
-        if (d.Length() > 1.7f) { Carrier = -1; pending = null; return; } Ball.Speed = v.Up(Math.Min(0, Ball.Speed.Y)); Ball.Spin = new(v.Y / Ball.Radius, 0, -v.X / Ball.Radius);
-        foreach (var o in all) if (o.Team != k.Team && o.Free && o.Rest <= 0 && Vector2.Distance(o.At + Pitch.Heading(o.Yaw) * 0.25f, Ball.At.Flat()) < 0.42f && dice.NextSingle() < 0.07f) { Win(o, k); break; }
+        if (Carrier < 0) return; var k = all[Carrier]; if (Held) { Ball.At = Hands(k); Ball.Speed = Ball.Spin = default; if (holdAge > 6) { pending = null; Release(k, new(k.Index, Order.Pass, 0.5f, Pitch.Heading(k.Yaw), 0)); } return; }
+        if (!k.Free || Vector2.Distance(k.At, Ball.At.Flat()) > 1.9f) { Carrier = -1; pending = null; return; }
+        // During a swing the ball is left alone, unless it lies where it cannot be struck from or is about to roll away.
+        var touched = false; if (pending is not { } s) touched = k.Feet.Lead(k, Ball, k.Want.LengthSquared() > 0.09f ? k.Want.Unit() : Pitch.Heading(k.Yaw), setup.Free, dt); else if (!Feet.Set(k.At - k.Speed * dt, Ball.At, Aimed(k, s), s.Waited) || Feet.Leaves(k, Ball, dt)) { k.Feet.Due = Math.Min(k.Feet.Due, Feet.React); touched = k.Feet.Lead(k, Ball, Aimed(k, s), setup.Free, dt); } if (touched) Note(k, -k.Feet.Foot, 0);
+        foreach (var o in all) if (o.Team != k.Team && o.Free && o.Rest <= 0 && Vector2.Distance(o.At + Pitch.Heading(o.Yaw) * 0.25f, Ball.At.Flat()) < 0.42f && dice.NextSingle() < 0.03f) { Win(o, k); break; }
     }
     private void Win(Kicker o, Kicker from) { o.Tally.Tackles++; o.Rest = 0.4f; from.Rest = 0.7f; Take(o); News.Add(new("tackle", o.Team, o.Index, from.Index)); }
-    private void Take(Kicker k) { Touched(k); Carrier = k.Index; holdAge = 0; pending = null; k.Mind.Held = 0; }
+    private void Take(Kicker k) { Touched(k); Carrier = k.Index; holdAge = 0; pending = null; k.Mind.Held = 0; k.Feet.Foot = Feet.Side(k.At, Ball.At.Flat(), Pitch.Heading(k.Yaw), k.Feet.Foot); k.Feet.Touch(k, k.At, Ball, k.Want.LengthSquared() > 0.09f ? k.Want.Unit() : Pitch.Heading(k.Yaw), setup.Free); Note(k, -k.Feet.Foot, 0); }
     /// <summary>Somebody touched the ball: a pass has arrived or was lost.</summary>
     private void Touched(Kicker k)
     {
@@ -86,9 +107,9 @@ public sealed partial class Match
     private void Tackle(Kicker k)
     {
         if (k.Rest > 0 || !k.Free) return; k.Rest = 0.65f; k.Do(Act.Tackle, 0.35f); if (Carrier < 0 || Held) return; var o = all[Carrier]; if (o.Team == k.Team) return;
-        var d = Ball.At.Flat() - k.At; if (d.Length() > 1.15f || Vector2.Dot(d.Unit(), Pitch.Heading(k.Yaw)) < 0.1f) return;
+        var d = Ball.At.Flat() - k.At; if (d.Length() > 0.85f || Vector2.Dot(d.Unit(), Pitch.Heading(k.Yaw)) < 0.1f) return;
         // Whoever keeps the body between the ball and the other loses it less often.
-        var covered = Vector2.Dot((o.At - k.At).Unit(), d.Unit()) > 0.75f && Vector2.Distance(o.At, k.At) < d.Length(); var chance = (covered ? 0.32f : 0.68f) * (k.Driver is not null ? 1.1f : setup.Level switch { 0 => 0.55f, 1 => 0.8f, _ => 1.05f }); if (o.Act == Act.Feint) chance *= 0.25f; if (dice.NextSingle() < chance) Win(k, o);
+        var covered = Vector2.Dot((o.At - k.At).Unit(), d.Unit()) > 0.75f && Vector2.Distance(o.At, k.At) < d.Length(); var chance = (covered ? 0.3f : 0.6f) * (k.Driver is not null ? 1.1f : setup.Level switch { 0 => 0.55f, 1 => 0.8f, _ => 1.05f }); if (o.Act == Act.Feint) chance *= 0.25f; if (dice.NextSingle() < chance) Win(k, o);
     }
     private void Slide(Kicker k, Vector2 aim)
     {
@@ -97,7 +118,7 @@ public sealed partial class Match
     /// <summary>A quick step past somebody, with the ball.</summary>
     private void Feint(Kicker k, Vector2 aim)
     {
-        if (k.Rest > 0 || Held) return; k.Rest = 1.6f; k.Do(Act.Feint, 0.45f); var way = aim.LengthSquared() < 0.04f ? Pitch.Heading(k.Yaw) : aim.Unit(); k.Yaw = way.Yaw(); k.Speed = way * 7.4f; News.Add(new("feint", k.Team, k.Index));
+        if (k.Rest > 0 || Held) return; k.Rest = 1.6f; k.Do(Act.Feint, 0.45f); var way = aim.LengthSquared() < 0.04f ? Pitch.Heading(k.Yaw) : aim.Unit(); k.Yaw = way.Yaw(); k.Speed = way * 7.4f; k.Want = way * Kicker.Sprint; if (Vector2.Distance(k.At, Ball.At.Flat()) <= Feet.Reach) { k.Feet.Touch(k, k.At, Ball, way, setup.Free); Note(k, -k.Feet.Foot, 0); } News.Add(new("feint", k.Team, k.Index));
         foreach (var o in all) if (o.Team != k.Team && Vector2.Distance(o.At, k.At) < 1.6f) o.Rest = Math.Max(o.Rest, 0.55f);
     }
     private void Dive(Kicker k, int side)
@@ -111,11 +132,11 @@ public sealed partial class Match
         if (Carrier >= 0) return Sliding(); var at = Ball.At; var flat = at.Flat(); var speed = Ball.Speed.Length();
         foreach (var k in all)
         {
-            if (k.Index == last && sinceKick < 0.4f) continue; var d = flat - k.At; if (Math.Abs(d.X) > 1.6f || Math.Abs(d.Y) > 1.6f) continue; var l = d.Length();
+            if (k.Index == last && sinceKick < 0.4f || pending?.Who == k.Index) continue; var d = flat - k.At; if (Math.Abs(d.X) > 1.6f || Math.Abs(d.Y) > 1.6f) continue; var l = d.Length();
             if (k.Keeper && Pitch.InArea(k.Team, k.At) && at.Y < 2.05f && Hand(k, l)) return Carrier >= 0;
             if (k.Act == Act.Slide) { if (at.Y < 0.6f && Vector2.Distance(flat, k.At + Pitch.Heading(k.Yaw) * 0.55f) < 0.6f) { Clear(k); return false; } continue; }
             if (!k.Free) continue;
-            if (at.Y < 0.75f && Vector2.Distance(flat, k.At + Pitch.Heading(k.Yaw) * 0.25f) < (last >= 0 && all[last].Team != k.Team && k.Driver is null ? 0.5f : Reach) && k.Rest <= 0.9f)
+            if (at.Y < 0.75f && l < (last >= 0 && all[last].Team != k.Team && k.Driver is null ? Feet.Reach - 0.06f : Feet.Reach) && k.Rest <= 0.9f)
             {
                 var close = (Ball.Speed.Flat() - k.Speed).Length(); var able = k.Driver is not null ? 15.5f : setup.Level switch { 0 => 10f, 1 => 12.5f, _ => 15f }; var opponent = last >= 0 && all[last].Team != k.Team; if (opponent) able -= 2.5f;
                 if (close < able) { var shot = shooter >= 0 && all[shooter].Team != k.Team && shotAge < 1.5f; Take(k); if (shot) { k.Tally.Blocks++; shooter = -1; } if (close > 3.5f) k.Do(Act.Trap, 0.25f); return true; }

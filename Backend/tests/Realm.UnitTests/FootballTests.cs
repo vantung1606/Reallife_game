@@ -60,13 +60,68 @@ public sealed class FootballTests(ITestOutputHelper output)
     {
         var goals = 0; for (var seed = 0; seed < 30; seed++)
         {
-            var m = New(seed, 0); var me = m.Kickers[4]; me.Driver = Guid.NewGuid(); var before = 0; for (var i = 0; i < 20 * 40 && m.Goals.Count == 0; i++)
+            var m = New(seed, 0); var me = m.Kickers[4]; me.Driver = Guid.NewGuid(); var before = 0; for (var i = 0; i < 20 * 60 && m.Goals.Count == 0; i++)
             {
                 var goal = new Vector2(Pitch.Length, 0) - me.At; if (m.Carrier == 4) { me.Aim = goal.Unit(); if (goal.Length() < 9) m.Command(4, Order.Shoot, 0.4f, new Vector2(goal.X, seed % 2 == 0 ? 1.4f : -1.4f).Unit(), 0); } else { me.Aim = (m.Ball.At.Flat() - me.At).Unit(); if (m.Phase == Phase.Ready) m.Command(4, Order.Pass, 0.3f, default, 0); } me.Fast = true; m.Step(Dt);
             }
-            before = m.Score[0] + m.Score[1]; for (var i = 0; i < 60; i++) m.Step(Dt); Assert.Equal(before, m.Score[0] + m.Score[1]); if (me.Tally.Goals > 0) goals++;
+            if (m.Goals.Count == 0) continue; before = m.Score[0] + m.Score[1]; for (var i = 0; i < 60; i++) m.Step(Dt); Assert.Equal(before, m.Score[0] + m.Score[1]); if (me.Tally.Goals > 0) goals++;
         }
         output.WriteLine($"{goals} of 30"); Assert.InRange(goals, 6, 30);
+    }
+
+    /// <summary>One player alone with the ball: what every tick looks like. steer: the way to run at a moment, 1 long when running; a kick may be ordered on the way.</summary>
+    private static List<(float T, Vector2 Me, Vector2 Speed, Vector3 Ball, Vector3 Roll, bool Touched, int Foot, bool Has)> Solo(float seconds, Func<float, (Vector2 Aim, bool Fast)> steer, Action<Match, float>? order = null)
+    {
+        var m = new Match([new Kicker(0, 0, Role.Front, "K") { Driver = Guid.NewGuid() }], new(5, 1, false, true), new Random(1)); var k = m.Kickers[0]; k.At = new(-12, 0); m.Ball.Put(new(-11.5f, 0)); var list = new List<(float, Vector2, Vector2, Vector3, Vector3, bool, int, bool)>();
+        for (var t = 0f; t < seconds; t += Dt) { (k.Aim, k.Fast) = steer(t); k.Breath = 1; order?.Invoke(m, t); m.Step(Dt); list.Add((t, k.At, k.Speed, m.Ball.At, m.Ball.Speed, k.Feet.Since == 0 && m.Carrier == 0, -k.Feet.Foot, m.Carrier == 0)); }
+        return list;
+    }
+    private static Vector2 Along(float a) => new(MathF.Cos(a), MathF.Sin(a));
+
+    [Theory, InlineData("walk"), InlineData("jog"), InlineData("sprint"), InlineData("zigzag"), InlineData("circle"), InlineData("back"), InlineData("stop"), InlineData("jitter")]
+    public void The_ball_rolls_by_itself_between_touches_of_both_feet(string way)
+    {
+        var s = Solo(5, t => way switch { "walk" => (Along(0) * 0.35f, false), "jog" => (Along(0), false), "sprint" => (t < 2.6f ? Along(0) : Along(MathF.PI), true), "zigzag" => (Along((int)(t / 0.6f) % 2 == 0 ? 0.8f : -0.8f), true), "circle" => (Along(t * 2.5f), true), "back" => (Along((int)(t / 0.9f) % 2 * MathF.PI), true), "stop" => (t % 1.6f < 1 ? Along(t < 2 ? 0 : MathF.PI) : default, true), _ => (Along((int)(t / 0.1f) * 2.4f), false) });
+        var touches = s.Count(x => x.Touched); var both = s.Where(x => x.Touched).GroupBy(x => x.Foot).ToDictionary(g => g.Key, g => g.Count()); var far = s.Skip(6).Max(x => Vector2.Distance(x.Me, x.Ball.Flat())); var near = s.Skip(1).Min(x => Vector2.Distance(x.Me, x.Ball.Flat()));
+        output.WriteLine($"dribble {way}: {touches} touches, left {both.GetValueOrDefault(1)} right {both.GetValueOrDefault(-1)}, {near:0.00}-{far:0.00} m");
+        Assert.All(s.Skip(4), x => Assert.True(x.Has, $"lost it after {x.T:0.00}")); Assert.InRange(near, way == "jitter" ? 0.14f : 0.2f, 0.62f); Assert.InRange(far, 0.4f, 0.8f); Assert.True(touches >= 5); if (way is not ("walk" or "circle")) Assert.True(both.Count == 2 && both.Values.Min() >= touches / 5, "the feet take turns");
+        for (var i = 1; i < s.Count; i++)
+        {
+            var (a, b) = (s[i - 1], s[i]); Assert.True(Vector3.Distance(a.Ball, b.Ball) < 0.6f, "the ball never jumps");
+            // Without a touch it only slows down; the legs may stop it, but nothing drags it along.
+            if (!b.Touched && Vector2.Distance(b.Me, b.Ball.Flat()) > Feet.Legs + 0.08f && Vector2.Distance(a.Me, a.Ball.Flat()) > Feet.Legs + 0.08f) Assert.True(Vector3.Distance(a.Roll, b.Roll) < 0.35f, $"{b.T:0.00}: {a.Roll} became {b.Roll} without a touch");
+            if (b.Touched) Assert.True(Vector2.Distance(b.Me, a.Ball.Flat()) <= Feet.Reach + 0.01f, "touched from too far away");
+        }
+        Assert.Contains(s, x => x.Has && Math.Abs((x.Roll.Flat() - x.Speed).Length()) > 0.3f);
+    }
+
+    [Theory, InlineData(0, 0f), InlineData(1, 0f), InlineData(1, 0.7f), InlineData(1, -0.7f), InlineData(2, 0f), InlineData(2, 1.2f), InlineData(0, 3f)]
+    public void The_ball_leaves_only_when_the_swinging_foot_is_there(int run, float aside)
+    {
+        foreach (var what in new[] { Order.Shoot, Order.Pass })
+        {
+            Match? seen = null; var ordered = -1f; var left = -1f; var before = 0f; Vector3 was = default; var foot = 0; var s = Solo(2.4f, t => (run == 0 ? default : Along(0), run == 2), (m, t) => { seen = m; if (ordered < 0 && t > 1.3f && m.Carrier == 0) { m.Command(0, what, 0.6f, Along(aside), 0); Assert.NotNull(m.Kick); ordered = t; } else if (ordered >= 0 && left < 0) { if (m.Carrier == 0) { Assert.NotNull(m.Kick); Assert.Equal(what == Order.Shoot ? Act.Shoot : Act.Pass, m.Kickers[0].Act); before = Vector2.Distance(m.Kickers[0].At, m.Ball.At.Flat()); was = m.Ball.At; foot = m.Kick!.Foot; } else left = t - Dt; } });
+            Assert.True(left > 0, "kicked"); output.WriteLine($"dribble kick {what} run {run} aside {aside}: {left - ordered:0.00} s, {before:0.00} m, foot {foot}"); Assert.InRange(left - ordered, 0.09f, Math.Abs(aside) < 1 ? 0.31f : 0.7f); Assert.InRange(before, 0.2f, Feet.Reach + 0.1f); Assert.Contains(foot, new[] { 1, -1 });
+            var i = s.FindIndex(x => x.T >= left - 0.001f); Assert.True(Vector3.Distance(was, s[i].Ball) < 1.4f); Assert.True(s[i].Roll.Length() > 5); Assert.True(Vector2.Dot(s[i].Roll.Flat().Unit(), Along(aside)) > (what == Order.Pass ? 0.9f : 0.3f), "goes where it was aimed");
+        }
+    }
+
+    /// <summary>Slowing down, turning or getting tired just when the leg swings must not leave the ball behind.</summary>
+    [Fact]
+    public void A_kick_is_made_whatever_the_player_does_meanwhile()
+    {
+        var made = 0; var tries = 0; for (var start = 0; start < 30; start++) foreach (var after in new[] { default, Along(0) * 0.4f, Along(0), Along(1.5f), Along(MathF.PI) })
+        {
+            tries++; var kicked = false; Solo(3, t => t < 1 + start * Dt ? (Along(0), true) : (after, false), (m, t) => { if (Math.Abs(t - 1 - start * Dt) < 0.01f) m.Command(0, start % 2 == 0 ? Order.Shoot : Order.Pass, 0.5f, Along(0), 0); kicked |= m.Contact.What > 0; }); if (kicked) made++;
+        }
+        output.WriteLine($"dribble {made} of {tries} kicks"); Assert.True(made >= tries * 0.97, $"{made} of {tries}");
+    }
+
+    [Fact]
+    public void A_ball_that_runs_away_is_caught_again()
+    {
+        var m = new Match([new Kicker(0, 0, Role.Front, "K") { Driver = Guid.NewGuid() }], new(5, 1, false, true), new Random(1)); var k = m.Kickers[0]; k.At = new(-8, 0); m.Ball.Put(new(-6, 0)); m.Ball.Hit(new(6, 0, 0)); var had = false;
+        for (var i = 0; i < 120; i++) { k.Aim = (m.Ball.At.Flat() - k.At).Unit(); k.Fast = true; k.Breath = 1; var free = m.Ball.Speed; m.Step(Dt); if (m.Carrier < 0) Assert.True(m.Ball.Speed.Length() <= free.Length() + 0.01f); had |= m.Carrier == 0; if (had) Assert.True(Vector2.Distance(k.At, m.Ball.At.Flat()) < 0.9f); } Assert.True(had);
     }
 
     [Fact]
@@ -84,6 +139,19 @@ public sealed class FootballTests(ITestOutputHelper output)
         foreach (var p in j.GetProperty("pitch").EnumerateObject()) Assert.Equal((float)typeof(Pitch).GetField(p.Name)!.GetRawConstantValue()!, N("pitch", p.Name));
         foreach (var p in j.GetProperty("run").EnumerateObject()) Assert.Equal((float)typeof(Kicker).GetField(p.Name)!.GetRawConstantValue()!, N("run", p.Name));
         Assert.Equal(Ball.Radius, j.GetProperty("ball").GetSingle()); Assert.Equal(Enum.GetNames<Act>(), W("act")); Assert.Equal(Enum.GetNames<Touch>(), W("touch")); Assert.Equal(Enum.GetNames<Phase>(), W("phase")); Assert.Equal(Enum.GetNames<Restart>(), W("restart"));
+        foreach (var p in j.GetProperty("feet").EnumerateObject()) Assert.Equal((float)typeof(Feet).GetField(p.Name)!.GetRawConstantValue()!, N("feet", p.Name)); foreach (var p in j.GetProperty("swing").EnumerateObject()) Assert.Equal((float)typeof(Swing).GetField(p.Name)!.GetRawConstantValue()!, N("swing", p.Name));
+        var n = 0; foreach (var d in j.GetProperty("drills").EnumerateArray())
+        {
+            float[] F(System.Text.Json.JsonElement e) => [.. e.EnumerateArray().Select(v => v.GetSingle())]; var runs = d.GetProperty("runs").EnumerateArray().Select(F).ToArray(); var order = F(d.GetProperty("order")); var seen = d.GetProperty("seen").EnumerateArray().Select(F).ToArray(); var left = F(d.GetProperty("left")); n++;
+            var m = new Match([new Kicker(0, 0, Role.Front, "K") { Driver = Guid.NewGuid() }], new(5, 1, false, true), new Random(1)); var k = m.Kickers[0]; k.At = new(-6, 0); k.Yaw = MathF.PI / 2; m.Ball.Put(new(-5.4f, 0.1f)); var gone = -1;
+            for (var i = 0; i < runs.Length * 5 && gone < 0; i++)
+            {
+                if (i == (int)order[0]) m.Command(0, (Order)(int)order[1], 0.5f, new(order[2], order[3]), 0); var run = runs[i / 5]; k.Aim = new(run[0], run[1]); k.Fast = run[2] > 0; m.Step(Dt); if (m.Contact.What > 0) { gone = i; break; } if (i % 5 != 4) continue;
+                float[] got = [k.At.X, k.At.Y, m.Ball.At.X, m.Ball.At.Z, m.Contact.Count]; for (var c = 0; c < 5; c++) Assert.True(Math.Abs(got[c] - seen[i / 5][c]) < 0.02f, $"drill {n}, tick {i}: {string.Join(' ', got)} instead of {string.Join(' ', seen[i / 5])}");
+            }
+            Assert.True((int)left[0] == gone, $"drill {n}: left in tick {gone} instead of {left[0]}, ordered in {order[0]}"); Assert.Equal((int)left[1], m.Contact.Foot);
+        }
+        Assert.Equal(24, n);
         foreach (var w in j.GetProperty("ways").EnumerateArray())
         {
             float[] F(int i) => [.. w[i].EnumerateArray().Select(e => e.GetSingle())]; var (s, a, end) = (F(0), F(1), F(5)); var k = new Kicker(0, 0, Role.Back, "") { At = new(s[0], s[1]), Speed = new(s[2], s[3]), Yaw = s[4], Breath = s[5], Aim = new(a[0], a[1]), Fast = w[2].GetBoolean() };

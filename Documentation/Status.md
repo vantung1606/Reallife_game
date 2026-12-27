@@ -172,3 +172,10 @@ Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này.
 - Test client: 136/136. Trình duyệt: câu cá 17/17, âm thanh 16/16 trên cỡ điện thoại và trên máy tính.
 - Lỗi "âm thanh lúc có lúc không": game xin bật tiếng lúc ngón tay chạm xuống, trình duyệt điện thoại chỉ cho phép lúc nhấc tay lên, nên tiếng có thể tắt cả buổi. Giờ mỗi lần chạm đều xin lại khi còn thiếu. Tiếng nền cũng từng to hơn bước chân và nút bấm; đã đo và cân lại.
 - Chưa thử trên iPhone thật. Trang web trên iPhone im khi máy gạt sang im lặng; Cài đặt có ô để vẫn có tiếng.
+
+## Chân và bóng (27/12/2026)
+
+- Bóng ở chân từng bị kéo theo cầu thủ bằng một lò xo, còn trên màn hình của mình thì được đặt cứng trước mặt; cú sút rời đi theo giờ của server, không theo cái chân. Giờ bóng tự lăn, chỉ đổi vận tốc khi chân chạm tới, và cú sút chỉ đi đúng lúc bàn chân ở quả bóng.
+- Đo trên bộ xương thật (`feet.test.ts`, cao 150, 168, 195 cm): lúc chạm, chân cách bóng thường dưới 5 cm, tệ nhất dưới 14 cm (quay ngược khi đang chạy hết sức).
+- Trong Chrome chạy ẩn (`touches.mjs`): dẫn, chạy nhanh, đổi hướng, dừng gấp, sút đứng, sút chạy, chuyền, sút liên tiếp. Máy đo không có card đồ họa nên bài này chỉ vẽ sân cỏ; **chưa đo tốc độ hình cả thành phố** và **chưa thử trên điện thoại thật**.
+- Máy đá vẫn cân như trước: số bàn, cú sút, đường chuyền, cướp bóng mỗi trận gần với bản cũ; tỉ lệ vào khi đá luân lưu 81% (trước 79%).

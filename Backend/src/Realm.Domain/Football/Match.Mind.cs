@@ -28,7 +28,7 @@ public sealed partial class Match
             if (k.Act == Act.Cheer) { Party_(k); continue; }
             if (k.Driver is not null) continue; if (setup.Free) { if (k.Keeper) Guard(k, dt); else { k.Aim = default; } continue; }
             if (k.Keeper) { Guard(k, dt); continue; } if ((m.Next -= dt) <= 0) { m.Next = ThinkEvery * (0.85f + 0.3f * dice.NextSingle()); Decide(k); }
-            if (Phase == Phase.Play && !Shootout) Go(k, m.Goal, m.Hurry); else k.Aim = default; if (k.Aim == default) k.Face(Ball.At.Flat(), dt);
+            if (Phase == Phase.Play && !Shootout) { var far = Carrier == k.Index && Vector2.Distance(k.At, Ball.At.Flat()) > 0.85f; Go(k, far ? Ball.Soon(0.25f).Flat() : m.Goal, m.Hurry); if (far) k.Fast = true; } else k.Aim = default; if (k.Aim == default) k.Face(Ball.At.Flat(), dt);
         }
     }
     /// <summary>People at the controls may run, but not stand on the ball of the others.</summary>
@@ -56,12 +56,12 @@ public sealed partial class Match
     private void Chase(Kicker k)
     {
         var t = Math.Min(2.5f, Time(k)); var at = Ball.Soon(t).Flat(); at = Vector2.Clamp(at, new(-Pitch.Length, -Pitch.Width), new(Pitch.Length, Pitch.Width)); k.Mind.Goal = at; k.Mind.Hurry = t > 0.5f;
-        if (!Reachable(k)) return; var goal = -Pitch.GoalOf(k.Team); if (Ball.At.Y > 0.8f || Vector2.Distance(k.At, goal) < 6 && dice.Next(3) == 0) Volley(k, Vector2.Distance(k.At, goal) < 10 ? Order.Shoot : Order.Pass, 0.3f + 0.3f * dice.NextSingle(), goal - k.At, 0);
+        if (pending is not null || !Reachable(k)) return; var goal = -Pitch.GoalOf(k.Team); if (Ball.At.Y > 0.8f || Vector2.Distance(k.At, goal) < 6 && dice.Next(3) == 0) Volley(k, Vector2.Distance(k.At, goal) < 10 ? Order.Shoot : Order.Pass, 0.3f + 0.3f * dice.NextSingle(), goal - k.At, 0);
     }
 
     private void WithBall(Kicker k)
     {
-        var m = k.Mind; if (pending is not null) return; var way = Pitch.Way(k.Team); var goal = new Vector2(way * Pitch.Length, 0); var d = goal - k.At; var far = d.Length(); var free = Open(k.At, k.Team); var pressed = free < 1.7f; var level = setup.Level;
+        var m = k.Mind; if (pending is not null || Vector2.Distance(k.At, Ball.At.Flat()) > 0.8f) return; var way = Pitch.Way(k.Team); var goal = new Vector2(way * Pitch.Length, 0); var d = goal - k.At; var far = d.Length(); var free = Open(k.At, k.Team); var pressed = free < 1.7f; var level = setup.Level;
         // A shot: near enough, not too much to the side, and somebody in the way counts.
         var wide = Math.Abs(d.X) / Math.Max(0.1f, far); var lane = Lane(Ball.At.Flat(), goal, k.Team); var keeperOnly = all.Where(o => o.Team != k.Team && !o.Keeper).All(o => Pitch.FromLane(o.At, k.At, goal) > 0.55f); var shot = (1.12f - far / 15.5f) * wide * (keeperOnly ? 1 : 0.45f) + (pressed ? 0.05f : 0);
         if (m.Held > 0.15f && shot > 0.42f + 0.3f * dice.NextSingle()) { var side = dice.Next(2) * 2 - 1; Order_(k, Order.Shoot, Math.Clamp(0.32f + far * 0.022f + Wobble(0.22f), 0.15f, 0.85f), new Vector2(d.X, side * (1.1f + 0.5f * dice.NextSingle()) - k.At.Y).Unit() + new Vector2(0, side * 0.3f), far > 7 && dice.Next(3) == 0 ? -side * way * 0.8f : 0); return; }
@@ -69,7 +69,7 @@ public sealed partial class Match
         if (pressed && k.Rest <= 0 && level > 0 && dice.NextSingle() < 0.03f * level) { Command(k.Index, Order.Skill, 0, Way(k, way), 0); return; }
         m.Goal = k.At + Way(k, way) * 3; m.Hurry = !pressed && free > 3;
     }
-    private void Order_(Kicker k, Order what, float power, Vector2 aim, float curl) { pending = (what, power, aim.Unit(), curl, Windup); k.Do(what == Order.Shoot ? Act.Shoot : Act.Pass, 0.38f); }
+    private void Order_(Kicker k, Order what, float power, Vector2 aim, float curl) => Begin(k, what, power, aim.Unit(), curl);
     /// <summary>The best direction to run with the ball: forward, away from others, not over a line.</summary>
     private Vector2 Way(Kicker k, int way)
     {
@@ -98,7 +98,7 @@ public sealed partial class Match
     private void Press(Kicker k)
     {
         var o = all[Math.Max(0, Carrier)]; var own = Pitch.GoalOf(k.Team); var ball = Ball.At.Flat(); var d = Vector2.Distance(k.At, ball); var side = (own - ball).Unit(); k.Mind.Goal = d > 2.2f ? ball + side * 1.1f + o.Speed * 0.25f : ball + side * 0.15f; k.Mind.Hurry = d > 1.6f; if (Held) { k.Mind.Goal = Home(k, ball, 1 - k.Team); return; }
-        if (d < 1.1f && dice.NextSingle() < setup.Level switch { 0 => 0.22f, 1 => 0.36f, _ => 0.55f }) Tackle(k); else if (d is > 1 and < 1.9f && k.Speed.Length() > 5 && Vector2.Distance(k.At, own) > Vector2.Distance(ball, own) && dice.NextSingle() < 0.03f * setup.Level && !Pitch.InArea(k.Team, ball)) Slide(k, ball + o.Speed * 0.2f - k.At);
+        if (d < 0.85f && dice.NextSingle() < setup.Level switch { 0 => 0.22f, 1 => 0.36f, _ => 0.55f }) Tackle(k); else if (d is > 1 and < 1.9f && k.Speed.Length() > 5 && Vector2.Distance(k.At, own) > Vector2.Distance(ball, own) && dice.NextSingle() < 0.03f * setup.Level && !Pitch.InArea(k.Team, ball)) Slide(k, ball + o.Speed * 0.2f - k.At);
     }
     /// <summary>Between the own goal and an opponent nobody else is looking after, a little towards the ball; or straight in the way of a pass.</summary>
     private void Mark(Kicker k, Vector2 ball)
@@ -114,7 +114,7 @@ public sealed partial class Match
         if (Carrier == k.Index)
         {
             k.Aim = default; k.Yaw += Math.Clamp(Pitch.Turn(k.Yaw, new Vector2(way, 0).Yaw()), -6 * dt, 6 * dt); if (holdAge < 1 + 0.5f * (k.Index % 3) || pending is not null || setup.Free && holdAge < 0.8f) return;
-            var to = setup.Free ? null : Choose(k, false, out _, out _); if (setup.Free) { pending = (Order.Pass, 0.6f, new Vector2(way, Wobble(1.2f)).Unit(), 0, 0.18f); k.Do(Act.Throw, 0.38f); return; } if (to is null && holdAge < 3) return; pending = (to is null || Vector2.Distance(to.At, k.At) > 13 ? Order.Long : Order.Pass, 0.6f, to is null ? new(way, 0.2f) : to.At - k.At, 0, 0.18f); k.Do(Act.Throw, 0.38f); return;
+            var to = setup.Free ? null : Choose(k, false, out _, out _); if (setup.Free) { Begin(k, Order.Pass, 0.6f, new Vector2(way, Wobble(1.2f)).Unit(), 0); return; } if (to is null && holdAge < 3) return; Begin(k, to is null || Vector2.Distance(to.At, k.At) > 13 ? Order.Long : Order.Pass, 0.6f, to is null ? new(way, 0.2f) : to.At - k.At, 0); return;
         }
         var v = Ball.Speed; var coming = -v.X * way; var line = k.At.X; var alert = setup.Level switch { 0 => 0.3f, 1 => 0.2f, _ => 0.17f };
         if (Carrier < 0 && coming > 5 && !(Next is Restart.Shootout && Phase == Phase.Ready))

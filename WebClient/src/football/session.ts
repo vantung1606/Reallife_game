@@ -8,7 +8,8 @@ import { TEAM_HUES, teamColor } from './kit';
 import { type LensMode, MatchLens } from './lens';
 import type { Court, CourtMode, SportsPlace } from './place';
 import { ACT, type FootballMessage, type Frame, type Happening, type LineUp, type Order, PHASE, RESTART, type RoomView, type Strike, TOUCH } from './protocol';
-import { OwnRunner, turnTo } from './running';
+import type { Rolling, Swing } from './feet';
+import { OwnRunner, type Runner, turnTo } from './running';
 import { MatchView, type Steered } from './view';
 
 /** Seconds a button is held for the hardest kick, and up to which a pass stays short. */
@@ -34,7 +35,7 @@ export class Football {
   courts: Court[] = []; room: RoomView | null = null; invite: Invite | null = null; me: { pitch: number; index: number } | null = null; shout: Shout | null = null; ended: Ended | null = null; readonly lens = new MatchLens();
   private readonly views: (MatchView | null)[] = [null, null]; private readonly effects: (Effects | null)[] = [null, null]; private readonly runner = new OwnRunner(); private due: Due[] = []; private told = 0; private charge: { what: 'shoot' | 'pass'; at: number; yaw: number | null } | null = null; private wish = { x: 0, z: 0, pace: 0 }; private deed: { act: number; until: number } | null = null; private goalAt: number[] = [0, 0]; private roar = 0; private readonly at = new Vector3(); private now = 0;
   private readonly folk: Folk;
-  constructor(private readonly links: Links) { this.folk = new Folk(links.people, links.place.sports, links.place.base); links.place.object.parent?.add(this.folk.object); }
+  constructor(private readonly links: Links) { this.folk = new Folk(links.people, links.place.sports, links.place.base); links.place.object.parent?.add(this.folk.object); this.runner.launch = (s, aim, ball, r) => this.launch(s, aim, ball, r); }
 
   // ---- What the server tells -------------------------------------------------------------------------------------------
   receive(m: FootballMessage, now: number) {
@@ -45,7 +46,7 @@ export class Football {
       case 'fin': this.seat(m.p, m.i); break;
       case 'fl': this.lineUp(m); return;
       case 'f': { const v = this.views[m.p]; if (!v) return; const was = v.last; v.receive(m, now, this.me?.pitch === m.p); if (m.g === PHASE.Goal && was && was.g !== PHASE.Goal) this.goalAt[m.p] = now; return; }
-      case 'fm': if (this.me) { const f = this.views[this.me.pitch]?.last; this.runner.carrying = f?.c === this.me.index && !f.h; this.runner.held = f?.c === this.me.index && !!f.h; this.runner.confirm(m.q, m.s, m.a, m.r, m.free); } return;
+      case 'fm': if (this.me) { const v = this.views[this.me.pitch], f = v?.last; this.runner.open = !!v?.line?.free; this.runner.carrying = f?.c === this.me.index && !f.h; this.runner.held = f?.c === this.me.index && !!f.h; this.runner.confirm(m.q, m.s, m.a, m.r, m.free, m.b); } return;
       case 'fe': this.due.push({ at: now + (this.views[m.p]?.delay(this.me?.pitch === m.p) ?? 0.1), pitch: m.p, news: m.e, strikes: m.h }); return;
       case 'fend': this.ended = { match: m.match, xp: m.xp }; break;
     }
@@ -64,7 +65,7 @@ export class Football {
   clear() { for (const k of [0, 1]) { this.views[k]?.dispose(); this.effects[k]?.dispose(); this.views[k] = this.effects[k] = null; } const played = !!this.me; this.me = null; this.room = null; this.invite = null; this.shout = null; this.charge = null; this.due = []; this.links.place.playing = false; this.links.sound.crowd(0); if (played) { this.links.hud(null); this.links.left(); } this.links.changed(); }
 
   // ---- What the player wants -------------------------------------------------------------------------------------------
-  private send(m: { a: string; n?: number; text?: string; power?: number; x?: number; z?: number; curl?: number }) { this.links.send({ t: 'fb', ...m }); }
+  private send(m: { a: string; n?: number; text?: string; power?: number; x?: number; z?: number; curl?: number; q?: number }) { this.links.send({ t: 'fb', ...m }); }
   open(pitch: number, mode: CourtMode) { this.send({ a: 'open', n: pitch, text: mode }); }
   join(pitch: number) { this.send({ a: 'join', n: pitch }); this.invite = null; this.links.changed(); }
   decline() { this.invite = null; this.links.changed(); }
@@ -94,9 +95,22 @@ export class Football {
     this.kick(b === 'pass' ? held < SHORT ? 'pass' : 'long' : 'shoot', power, b === 'shoot' && Math.abs(bend) > 0.2 ? Math.max(-1, Math.min(1, bend)) : 0);
   }
   private kick(what: Order, power: number, curl: number) {
-    const w = this.wish, on = w.pace ? 1 : 0, f = this.view?.last, mine = f?.c === this.me?.index; this.send({ a: what, power: Math.round(power * 100) / 100, x: Math.round(w.x * on * 100) / 100, z: Math.round(w.z * on * 100) / 100, curl: Math.round(curl * 100) / 100 });
-    // The leg swings at once; what becomes of it, the server says.
-    if (mine && f && this.runner.rest <= 0 && what !== 'skill') this.deed = { act: f.h ? ACT.Throw : what === 'shoot' ? ACT.Shoot : ACT.Pass, until: this.now + 0.3 };
+    const w = this.wish, on = w.pace ? 1 : 0, f = this.view?.last, mine = f?.c === this.me?.index; this.send({ a: what, power: Math.round(power * 100) / 100, x: Math.round(w.x * on * 100) / 100, z: Math.round(w.z * on * 100) / 100, curl: Math.round(curl * 100) / 100, q: this.runner.next });
+    // The leg swings at once, and the ball leaves when the foot is there; how exactly, the server says.
+    if (what === 'skill') return; if (mine && f?.h) { this.deed = { act: ACT.Throw, until: this.now + 0.3 }; return; } if (f?.g === PHASE.Play) this.runner.kick({ what: what === 'shoot' ? 2 : what === 'long' ? 1 : 0, power, aim: [w.x * on, w.z * on], curl });
+  }
+  /** How a kick sends the ball, as Match.Pass and Match.Shoot do it, only without the small mistakes that the server adds. */
+  private launch(s: Swing, aim: readonly [number, number], b: Rolling, r: Runner): { v: [number, number, number]; spin: [number, number, number] } {
+    const v = this.view, me = v?.men[this.me?.index ?? -1], team = me?.of.team ?? 0, keep = (n: number, m: number) => Math.min(m, Math.max(-m, n));
+    if (s.what === 2) {
+      const gx = (team ? -1 : 1) * PITCH.Length, dx = gx - b.x, dz = -b.z, l = Math.hypot(dx, dz) || 1, uz = dz / l; if ((aim[0] * dx + aim[1] * dz) / l < 0.35 || l > 26) { const p = 9 + 15 * s.power, up = 0.12 + 0.4 * s.power; return { v: [aim[0] * p * Math.cos(up), p * Math.sin(up), aim[1] * p * Math.cos(up)], spin: [0, 0, 0] }; }
+      const stick = Math.hypot(...s.aim) < 0.2 ? 0 : s.aim[1], z = Math.max(-0.92, Math.min(0.92, stick ? (aim[1] - uz) * 2.6 + Math.sign(stick) * Math.min(0.75, Math.abs(stick)) : 0)) * (PITCH.Goal - 0.2), y = 0.25 + 2.05 * s.power ** 2.1, wz = z - b.z, far = Math.hypot(dx, wz), speed = 12.5 + 13.5 * s.power, t = far / speed * (1 + far * 0.0068), spin = s.curl * 42, bend = 0.5 * 0.0055 * spin * speed * t * t, nx = dx / far, nz = wz / far, ax = dx - nz * bend, az = wz + nx * bend, k = Math.hypot(ax, az);
+      return { v: [ax / k * speed, (y - b.y) / t + 9.81 / 2 * t, az / k * speed], spin: [az / k * 6, spin, -ax / k * 6] };
+    }
+    const high = s.what === 1; let to: { x: number; z: number; vx: number; vz: number } | null = null, best = 9; v?.men.forEach((m, i) => { if (i === this.me!.index || m.of.team !== team) return; const dx = m.x - r.x, dz = m.z - r.z, l = Math.hypot(dx, dz); if (l < 1.2) return; const angle = Math.acos(Math.max(-1, Math.min(1, (dx * aim[0] + dz * aim[1]) / l))), q = angle + (high ? Math.max(0, 9 - l) * 0.05 : l * 0.012); if (angle < 0.75 && q < best) { best = q; to = m; } });
+    const mate = to as { x: number; z: number; vx: number; vz: number } | null, reach = high ? 10 + 14 * s.power : 5 + 11 * s.power; let gx = mate ? mate.x : b.x + aim[0] * reach, gz = mate ? mate.z : b.z + aim[1] * reach; if (mate) for (let i = 0; i < 2; i++) { const t = Math.min(1.1, Math.hypot(gx - b.x, gz - b.z) / (high ? 9 : 9.5)); gx = mate.x + mate.vx * t; gz = mate.z + mate.vz * t; }
+    gx = keep(gx, PITCH.Length - 0.6) - b.x; gz = keep(gz, PITCH.Width - 0.6) - b.z; const l = Math.hypot(gx, gz) || 1, far = Math.max(1.5, l), nx = gx / l, nz = gz / l; if (high) { const up = 0.72, p = Math.sqrt(far * 9.81 / Math.sin(2 * up)) * (1 + far * 0.0042); return { v: [nx * p * Math.cos(up), p * Math.sin(up), nz * p * Math.cos(up)], spin: [nz * -9, 0, nx * 9] }; }
+    const p = Math.sqrt(30 + 6.5 * far) + 2.2 * s.power, q = p / BALL * 0.6; return { v: [nx * p, 0.35, nz * p], spin: [nz * q, 0, -nx * q] };
   }
 
   // ---- Every frame -----------------------------------------------------------------------------------------------------
@@ -107,7 +121,7 @@ export class Football {
     if (this.charge && !this.onBall) this.charge = null; if (this.deed && now > this.deed.until) this.deed = null; if (this.shout && now - this.shout.at > (this.shout.big ? 3.2 : 1.6)) { this.shout = null; this.links.changed(); } let busy = 0;
     // The nearer pitch comes last, for the soft shadows on the turf belong to one of them.
     const order = [0, 1].sort((a, b) => this.away(b, camera) - this.away(a, camera)); for (const p of order) {
-      const v = this.views[p], e = this.effects[p]; if (!v || !e || v.empty) continue; const plays = this.me?.pitch === p, since = v.phase === PHASE.Goal ? now - this.goalAt[p] : 0, replay = plays && since > REPLAY.from, r = this.runner.view, own: Steered | null = plays && this.runner.ready && !replay ? { index: this.me!.index, x: r.x, z: r.z, yaw: r.yaw, vx: r.vx, vz: r.vz, act: this.deed?.act ?? this.runner.act, carrying: this.runner.carrying && !this.deed } : null;
+      const v = this.views[p], e = this.effects[p]; if (!v || !e || v.empty) continue; const plays = this.me?.pitch === p, since = v.phase === PHASE.Goal ? now - this.goalAt[p] : 0, replay = plays && since > REPLAY.from, r = this.runner.view, own: Steered | null = plays && this.runner.ready && !replay ? { index: this.me!.index, x: r.x, z: r.z, yaw: r.yaw, vx: r.vx, vz: r.vz, act: this.deed?.act ?? this.runner.act, steps: this.runner.steps, ball: this.runner.ball } : null;
       const at = replay ? Math.min(this.goalAt[p] - REPLAY.before + (since - REPLAY.from) * 0.95, this.goalAt[p] + REPLAY.after) : now - v.delay(plays); v.update(at, dt, camera, own, big, replay); e.update(dt, v.ball.position, v.ballSpeed); busy = Math.max(busy, plays ? 1 : Math.max(0, 1 - this.away(p, camera) / 60));
       if (plays) { this.signs(v, e, own, now); this.film(v, camera, dt, replay); this.links.place.lookInto(p, camera.position); if (now - this.told > 0.095) { this.told = now; this.links.hud(this.hud(v, now, replay)); } } else e.signs(null, null, null, '#fff', now);
     }

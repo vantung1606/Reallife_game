@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BALLS } from '../src/football/ball';
+import { cycle, FEET, type Launch, type Play, step as together, SWING, TOUCHED } from '../src/football/feet';
 import { BALL, PITCH } from '../src/football/field';
 import { thing } from '../src/football/goods';
 import { dressedFor, KIT, kitItem, TEAM_HUES } from '../src/football/kit';
@@ -14,14 +15,24 @@ const file = new URL('./football.json', import.meta.url), order = (o: Record<str
 const numbers = { pitch: { ...PITCH }, ball: BALL, run: { Body: RUN.Body, Jog: RUN.Jog, Sprint: RUN.Sprint, Gain: RUN.Gain, Brake: RUN.Brake }, act: order(ACT), touch: order(TOUCH), phase: order(PHASE), restart: [...RESTART] };
 const end = ([[x, z, vx, vz, yaw, breath], [ax, az], fast, pace, ball]: Way): number[] => { let r: Runner = { x, z, vx, vz, yaw, breath }; for (let k = 0; k < 30; k++) r = run(r, STEP, { x: ax, z: az }, fast, pace, ball); return [r.x, r.z, r.vx, r.vz, turnTo(0, r.yaw), r.breath].map(v => Math.round(v * 1e4) / 1e4); };
 const ways = (): Way[] => Array.from({ length: 48 }, (_, k): Way => { const a = k * 1.7, s = k % 4 * 1.6, w: Way = [[k % 9 - 4, k % 7 - 3, Math.sin(k * 2.3) * s, Math.cos(k * 2.3) * s, turnTo(0, k * 0.9), [1, 0.5, 0.06, 0][k % 4]], k % 8 === 7 ? [0, 0] : [Math.sin(a) * (k % 3 ? 1 : 0.5), Math.cos(a) * (k % 3 ? 1 : 0.5)], k % 2 === 1, k % 5 === 4 ? 0.55 : 1, k % 3 === 2, []]; w[5] = end(w); return w; });
-if (process.env.WRITE_FOOTBALL) writeFileSync(file, JSON.stringify({ ...numbers, ways: ways() }));
-const kept = JSON.parse(readFileSync(file, 'utf8')) as typeof numbers & { ways: Way[] }, seed = readFileSync(new URL('../../Database/Seeds/0021_football.sql', import.meta.url), 'utf8');
+/** The ball at the feet: a way to run for every quarter of a second (x z, 1 when fast), the tick and the kick that is ordered (0 a pass, 2 a shot; its direction), and what is seen every five ticks: player x z, ball x z, touches. Ends with the tick in which the ball leaves, and the foot. */
+type Drill = { runs: [number, number, number][]; order: [number, number, number, number]; seen: number[][]; left: [number, number] };
+const plain: Launch = (s, a) => ({ v: [a[0] * 9, 0.35, a[1] * 9], spin: [0, 0, 0] });
+const drill = (runs: Drill['runs'], order: Drill['order'], each?: (r: Runner, p: Play, was: Play, k: number) => void): Drill => {
+  let r: Runner = { x: -6, z: 0, vx: 0, vz: 0, yaw: Math.PI / 2, breath: 1 }, p: Play = { ball: { x: -5.4, y: BALL, z: 0.1, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0 }, has: 0, due: 0, since: 9, foot: -1, want: [0, 0], kicked: 99, swing: null, n: 0, touch: { foot: -1, what: 0 } }; const seen: number[][] = []; let left: [number, number] = [-1, 0];
+  for (let k = 0; k < runs.length * 5 && left[0] < 0; k++) { const [x, z, fast] = runs[Math.floor(k / 5)], was = p; [r, p] = together(r, p, { x, z, pace: x || z ? (fast ? 3 : 2) : 0, order: k === order[0] ? { what: order[1], power: 0.5, aim: [order[2], order[3]], curl: 0 } : undefined }, true, plain); each?.(r, p, was, k); if (p.touch.what && p.n !== was.n) left = [k, p.touch.foot]; else if (k % 5 === 4) seen.push([r.x, r.z, p.ball.x, p.ball.z, p.n].map(v => Math.round(v * 1e4) / 1e4)); }
+  return { runs, order, seen, left };
+};
+const drills = () => Array.from({ length: 24 }, (_, k) => { const turn = [0, 0.5, 0.9, 1.6, 2.4, 3.1][k % 6], runs = Array.from({ length: 12 }, (_, i): [number, number, number] => { const a = k % 2 ? Math.floor(i / 3) * turn : Math.sin(i * 0.8) * turn, stop = k % 5 === 3 && i % 4 === 3, much = k % 7 === 5 ? 0.4 : 1; return stop ? [0, 0, 0] : [Math.round(Math.cos(a) * much * 1e3) / 1e3, Math.round(Math.sin(a) * much * 1e3) / 1e3, k % 3 ? 1 : 0]; }), a = k * 0.7; return drill(runs, [33 + k % 5, k % 2 ? 2 : 0, Math.round(Math.cos(a) * 1e3) / 1e3, Math.round(Math.sin(a) * 1e3) / 1e3]); });
+if (process.env.WRITE_FOOTBALL) writeFileSync(file, JSON.stringify({ ...numbers, ways: ways(), feet: { Reach: FEET.Reach, Legs: FEET.Legs, Most: FEET.Most, React: FEET.React, Apart: FEET.Apart, Wide: FEET.Wide }, swing: { ...SWING }, drills: drills() }));
+const kept = JSON.parse(readFileSync(file, 'utf8')) as typeof numbers & { ways: Way[]; feet: object; swing: object; drills: Drill[] }, seed = readFileSync(new URL('../../Database/Seeds/0021_football.sql', import.meta.url), 'utf8');
 const goods = [...seed.matchAll(/^\('([a-z_]+)','([a-z]+)'/gm)].map(m => ({ code: m[1], kind: m[2] }));
 
 // FootballTests.cs on the server reads the same file.
 describe('what the server and the page share', () => {
-  it('has the same measures and words', () => { const { ways: _, ...rest } = kept; expect(rest).toEqual(numbers); });
+  it('has the same measures and words', () => { const { ways: _, drills: __, feet, swing, ...rest } = kept; expect(rest).toEqual(numbers); expect(feet).toEqual({ ...FEET }); expect(swing).toEqual({ ...SWING }); });
   it('runs the same way', () => { expect(kept.ways.length).toBeGreaterThan(40); for (const w of kept.ways) end(w).forEach((v, i) => expect(v).toBeCloseTo(w[5][i], 3)); });
+  it('leads and kicks the ball the same way', () => { expect(kept.drills).toHaveLength(24); for (const d of kept.drills) { const now = drill(d.runs, d.order); expect(now.left).toEqual(d.left); expect(d.left[0]).toBeGreaterThanOrEqual(d.order[0] + 2); now.seen.forEach((row, i) => row.forEach((v, j) => expect(v).toBeCloseTo(d.seen[i][j], 2))); } });
   it('can show everything the shop sells', () => { expect(goods).toHaveLength(20); for (const { code, kind } of goods) expect(kind === 'ball' ? code in BALLS : KIT.has(code) || !!thing(code), code).toBe(true); for (const code of [...KIT.keys(), ...Object.keys(BALLS)]) expect(goods.some(g => g.code === code), code).toBe(true); });
 });
 describe('kit', () => {

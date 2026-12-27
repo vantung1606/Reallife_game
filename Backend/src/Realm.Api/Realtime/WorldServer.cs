@@ -85,7 +85,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public ConcurrentQueue<AnglerMove> Angler { get; } = new();
     /// <summary>What the player wants to sow in the bed in front of them.</summary>
     public ConcurrentQueue<string> Seeds { get; } = new();
-    public ConcurrentQueue<PitchMove> Moves { get; } = new();
+    public ConcurrentQueue<PitchMove> Moves { get; } = new(); internal int Waits;
     /// <summary>The pitch this player is on and the footballer they steer; and whether the controls go to whoever gets the ball.</summary>
     public (Court Court, int Index)? Pitch; public bool Follows;
     public ConcurrentQueue<Action> Results { get; } = new();

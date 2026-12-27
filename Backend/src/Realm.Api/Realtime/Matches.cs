@@ -8,7 +8,7 @@ using Realm.Domain.Football;
 namespace Realm.Api.Realtime;
 
 /// <summary>What a player wants at the football ground. What: open, join, place, set, ready, start, leave, invite, out, again, switch, auto or a kick (pass, long, shoot, skill).</summary>
-public sealed record PitchMove(string What, int A = 0, string Text = "", double Power = 0, double X = 0, double Z = 0, double Curl = 0);
+public sealed record PitchMove(string What, int A = 0, string Text = "", double Power = 0, double X = 0, double Z = 0, double Curl = 0, int Seq = 0);
 /// <summary>Somebody in a room. Place: 0 to 9, five for each team, the keeper first.</summary>
 public sealed record Seat(Guid Who, string Name, int Place, bool Ready, Kit Kit);
 
@@ -81,7 +81,10 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
     public void Tick(IReadOnlyCollection<Client> clients, double dt, Func<string, string, string[]?, Actor> cast)
     {
         around = clients; if ((refresh -= dt) <= 0) { refresh = 20; _ = Task.Run(async () => { try { await football.RefreshAsync(); } catch (Exception e) { logger.LogError(e, "Bookings could not be read"); } }); }
-        foreach (var c in clients) { if (c.Gone) continue; while (c.Moves.TryDequeue(out var move)) Handle(c, move, cast); }
+        foreach (var c in clients) { if (c.Gone) continue; 
+            // A kick belongs to one step of running and waits for it, so that both sides see the foot at the ball in the same step.
+            while (c.Moves.TryPeek(out var move)) { if (c.Pitch is not null && move.Seq > c.LastSeq && move.Seq <= c.LastSeq + 6 && c.Waits++ < 5) break; c.Waits = 0; if (c.Moves.TryDequeue(out move)) Handle(c, move, cast); }
+        }
         frames += dt; var tell = frames >= 0.095; if (tell) frames = 0;
         foreach (var court in courts) { Keep(court, clients, dt, cast); if (court.Match is not null) Play(court, clients, dt, tell); if ($"{State(court)}{football.Now(court.Id, DateTimeOffset.UtcNow)?.Id}" is var state && state != court.State) { court.State = state; changed = true; } }
         if (changed) { changed = false; var all = Overview(); foreach (var c in clients) c.Send(all); }
@@ -221,7 +224,7 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
     /// <summary>To the team-mate nearest to the ball whom nobody steers.</summary>
     private static void Switch(Client c, int? to = null)
     {
-        if (c.Pitch is not { Court: { Match: { } m } q } p || m.Phase == Phase.Over || m.Setup.Free) return; var mine = m.Kickers[p.Index]; if (to is null && m.Carrier == p.Index) return; var ball = m.Ball.At.Flat();
+        if (c.Pitch is not { Court: { Match: { } m } q } p || m.Phase == Phase.Over || m.Setup.Free) return; var mine = m.Kickers[p.Index]; if (to is null && m.Carrier == p.Index && m.Kick?.Who != p.Index) return; var ball = m.Ball.At.Flat();
         var next = to is { } t ? m.Kickers[t] : m.Kickers.Where(k => k.Team == mine.Team && k != mine && k.Driver is null && !k.Keeper).OrderBy(k => Vector2.Distance(k.At, ball)).FirstOrDefault(); if (next is null || next.Driver is not null) return;
         mine.Driver = null; next.Driver = c.CharacterId; c.Pitch = (q, next.Index); c.Inputs.Clear(); c.Send(new { t = "fin", p = q.Id, i = next.Index });
     }
@@ -258,9 +261,15 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
         foreach (var c in clients)
         {
             if (!Watches(c, q.Id)) { q.Known.Remove(c.CharacterId); continue; } if (q.Known.Add(c.CharacterId)) c.Send(line ??= WorldServer.Pack(Lineup(q))); if (events is not null) c.Send(events); var plays = c.Pitch is { } p && p.Court == q; if (!plays && !tell) continue; c.Send(frame ??= WorldServer.Pack(Frame(q)));
-            if (plays) { var k = m.Kickers[c.Pitch!.Value.Index]; c.Send(new { t = "fm", q = c.LastSeq, s = new[] { Round(k.At.X, 4), Round(k.At.Y, 4), Round(k.Speed.X, 4), Round(k.Speed.Y, 4), Round(k.Yaw, 4), Round(k.Breath, 4) }, a = (int)k.Act, r = Round(k.Rest, 2), free = k.Free && m.Phase != Phase.Goal && !(m.Phase == Phase.Ready && (k.Index == m.Taker || m.Next is Restart.KickOff or Restart.Shootout or Restart.Penalty)) }); }
+            if (plays) { var k = m.Kickers[c.Pitch!.Value.Index]; c.Send(new { t = "fm", q = c.LastSeq, s = new[] { Round(k.At.X, 4), Round(k.At.Y, 4), Round(k.Speed.X, 4), Round(k.Speed.Y, 4), Round(k.Yaw, 4), Round(k.Breath, 4) }, a = (int)k.Act, r = Round(k.Rest, 2), free = k.Free && m.Phase != Phase.Goal && !(m.Phase == Phase.Ready && (k.Index == m.Taker || m.Next is Restart.KickOff or Restart.Shootout or Restart.Penalty)), b = Near(m, k) }); }
         }
         if (m.Phase != Phase.Over) return; if (!q.Recorded) { q.Recorded = true; Record(q); } if ((q.OverFor += dt) < (q.Show ? 6 : After)) return; if (q.Show) { Clear(q); return; } foreach (var c in clients.Where(c => c.Pitch?.Court == q).ToArray()) StepOut(c); Clear(q); if (q.Room is { } room) { foreach (var s in room.Seats.Values.ToArray()) room.Seats[s.Who] = s with { Ready = s.Who == room.Host }; Tell(room); }
+    }
+    /// <summary>The ball as exactly as the own footballer needs it to go on with it before the server answers: place, speed and spin, what the feet are about to do, and a kick that has begun. Null while it is far away or in somebody's hands.</summary>
+    private static object? Near(Match m, Kicker k)
+    {
+        var b = m.Ball; var f = k.Feet; if (m.Phase != Phase.Play || m.Held || Vector2.Distance(b.At.Flat(), k.At) > 7 && !(m.Contact.Who == k.Index && m.SinceKick < 1.2f)) return null; double[] R(params float[] v) => [.. v.Select(n => Round(n, 4))]; var s = m.Kick is { } w && w.Who == k.Index ? w : null;
+        return new { b = R(b.At.X, b.At.Y, b.At.Z, b.Speed.X, b.Speed.Y, b.Speed.Z, b.Spin.X, b.Spin.Y, b.Spin.Z), c = m.Carrier == k.Index ? 1 : m.Carrier < 0 ? 0 : -1, f = R(f.Due, f.Since, f.Foot, f.Want.X, f.Want.Y, m.Contact.Who == k.Index ? m.SinceKick : 9), w = s is null ? null : new { k = (int)s.What, p = Round(s.Power, 3), v = R(s.Aim.X, s.Aim.Y, s.Curl, s.In, s.Waited, s.Foot) } };
     }
     private static double Round(float v, int n) => Math.Round(v, n);
     private static object Lineup(Court q) => new { t = "fl", p = q.Id, show = q.Show, mode = q.Room?.Mode ?? "show", free = q.Match!.Setup.Free, level = q.Match.Setup.Level, minutes = q.Match.Setup.Minutes, ball = q.Room?.Ball ?? FootballService.PitchBall, hues = q.Room?.Hues ?? [0, 1], k = q.Match.Kickers.Select(k => new { team = k.Team, role = (int)k.Role, name = k.Name, key = k.Owner, number = q.Kits[k.Index].Number, look = q.Looks[k.Index], bench = q.Kits[k.Index].Items.Where(i => i is "binh_nuoc" or "tui_the_thao") }) };
@@ -268,7 +277,14 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
     private static object Frame(Court q)
     {
         var m = q.Match!; var k = new int[m.Kickers.Count * 5]; for (var i = 0; i < m.Kickers.Count; i++) { var p = m.Kickers[i]; k[i * 5] = (int)MathF.Round(p.At.X * 100); k[i * 5 + 1] = (int)MathF.Round(p.At.Y * 100); k[i * 5 + 2] = (int)MathF.Round(MathF.IEEERemainder(p.Yaw, MathF.Tau) * 100); k[i * 5 + 3] = (int)p.Act * 2 + (p.DiveSide > 0 ? 1 : 0); k[i * 5 + 4] = p.Driver is null ? 0 : 1; }
-        int C(float v) => (int)MathF.Round(v * 100); var b = m.Ball; return new { t = "f", p = q.Id, k, b = new[] { C(b.At.X), C(b.At.Y), C(b.At.Z), C(b.Spin.X) / 10, C(b.Spin.Y) / 10, C(b.Spin.Z) / 10 }, c = m.Carrier, h = m.Held ? 1 : 0, l = Math.Round(m.Left, 1), g = (int)m.Phase, n = (int)m.Next, d = m.Side, w = m.Taker, s = m.Score, o = m.Shootout ? new[] { m.Spots[0], m.Taken[0], m.Spots[1], m.Taken[1] } : null };
+        int C(float v) => (int)MathF.Round(v * 100); var b = m.Ball; return new { t = "f", p = q.Id, k, b = new[] { C(b.At.X), C(b.At.Y), C(b.At.Z), C(b.Spin.X) / 10, C(b.Spin.Y) / 10, C(b.Spin.Z) / 10 }, c = m.Carrier, h = m.Held ? 1 : 0, l = Math.Round(m.Left, 1), g = (int)m.Phase, n = (int)m.Next, d = m.Side, w = m.Taker, s = m.Score, u = new[] { m.Contact.Count % 1000, m.Contact.Who, m.Contact.Foot, m.Contact.What }, v = Coming(m), o = m.Shootout ? new[] { m.Spots[0], m.Taken[0], m.Spots[1], m.Taken[1] } : null };
+    }
+    /// <summary>What a foot is about to do: who, in how many hundredths of a second from this moment, which foot, for what, and the way it kicks.</summary>
+    private static int[]? Coming(Match m)
+    {
+        static int C(float v) => (int)MathF.Round(v * 100); const float tick = (float)WorldServer.Step; if (m.Held || m.Phase != Phase.Play) return null;
+        if (m.Kick is { } s) { var a = s.Aim.LengthSquared() < 0.04f ? Pitch.Heading(m.Kickers[s.Who].Yaw) : s.Aim.Unit(); return [s.Who, C(Math.Max(0, s.In - tick)), s.Foot, s.Head ? 3 : s.What == Order.Shoot ? 2 : 1, C(a.X), C(a.Y)]; }
+        if (m.Carrier < 0) return null; var f = m.Kickers[m.Carrier].Feet; return [m.Carrier, C(Math.Max(0, f.Due - tick)), f.Foot, 0, 0, 0];
     }
     private void Record(Court q)
     {
