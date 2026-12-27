@@ -2,45 +2,445 @@ import type { CameraMode } from '../game/camera';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Game } from '../game/game';
 import type { Going } from '../game/autopilot';
+import { routeLength, type Spot } from '../game/route';
 import { drawCity, GRASS } from './cityplan';
 import { SIGHTS, spotsOf } from './sights';
 
 /** A place the player is being shown the way to. */
 export interface Target { label: string; position: { x: number; z: number } }
-/** The city from above, for finding places. A tap chooses the plot under the finger, or the pier. */
-export function CityMap({ game, target, onPick, onSpot }: { game: Game; target: Target | null; onPick: (parcelId: string) => void; onSpot: (t: Target) => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null), view = useRef({ x: 0, z: 0, scale: 0.6 }), [zoom, setZoom] = useState(0.6), [only, setOnly] = useState(''), shown = useRef(only); shown.current = only; useEffect(() => { view.current.x = game.player.x; view.current.z = game.player.z; }, []); view.current.scale = zoom;
+
+const MIN_ZOOM = 0.2, MAX_ZOOM = 3.2, ROUTE_COLOR = '#e2571c';
+
+/** Tracks the real walking polyline from the player to the chosen destination. */
+function useRoute(game: Game, target: Target | null) {
+  const way = useRef<Spot[] | null>(null);
+  const start = useRef<Spot | null>(null);
+  const [meters, setMeters] = useState<number | null>(null);
+
   useEffect(() => {
-    const c = canvas.current!, o = c.getContext('2d')!, S = 0.8, { base, px, pz } = drawCity(game, S), home = game.map.lots.find(l => l.parcelId === game.home);
-    const sights = SIGHTS.flatMap(s => spotsOf(game.map, s).map(q => ({ ...q, s }))), shapes = new Map(SIGHTS.map(s => [s.id, new Path2D(s.icon)]));
-    /** Signs of the places people look for. When the whole city is in view only the chosen kind is shown. */
-    const signs = () => { const v = view.current, want = shown.current; for (const { s, x, z } of sights) { if (want ? s.id !== want : v.scale < 0.5) continue; const r = want ? 13 : 10, cx = (x - v.x) * v.scale, cy = (z - v.z) * v.scale; if (Math.abs(cx) > c.width / 2 + r || Math.abs(cy) > c.height / 2 + r) continue; o.beginPath(); o.roundRect(cx - r, cy - r, r * 2, r * 2, r * 0.45); o.fillStyle = s.color; o.fill(); o.lineWidth = 1.5; o.strokeStyle = '#fff'; o.stroke(); o.save(); o.translate(cx - r * 0.8, cy - r * 0.8); o.scale(r * 1.6 / 24, r * 1.6 / 24); o.lineWidth = 2.4; o.lineCap = o.lineJoin = 'round'; o.stroke(shapes.get(s.id)!); o.restore(); } };
-    const pin = (x: number, z: number, color: string, r: number) => { const v = view.current; o.beginPath(); o.arc((x - v.x) * v.scale, (z - v.z) * v.scale, r, 0, 7); o.fillStyle = color; o.fill(); o.lineWidth = 2.5; o.strokeStyle = '#fff'; o.stroke(); };
-    const { limits } = game.map, keep = (p: number, a: number, b: number, half: number) => (b - a < half * 2 ? (a + b) / 2 : Math.min(b - half, Math.max(a + half, p)));
-    const draw = () => { const v = view.current, k = v.scale / S; v.x = keep(v.x, limits.x0 - 40, limits.x1 + 40, c.width / 2 / v.scale); v.z = keep(v.z, limits.z0 - 40, limits.z1 + 40, c.height / 2 / v.scale); o.setTransform(1, 0, 0, 1, 0, 0); o.fillStyle = GRASS; o.fillRect(0, 0, c.width, c.height); o.translate(c.width / 2, c.height / 2); o.drawImage(base, -px(v.x) * k, -pz(v.z) * k, base.width * k, base.height * k); signs(); if (home) pin((home.bounds.x0 + home.bounds.x1) / 2, (home.bounds.z0 + home.bounds.z1) / 2, '#2c6b4f', 8); if (game.parked && !game.car) pin(game.parked.x, game.parked.z, '#1f7f92', 7); if (target) pin(target.position.x, target.position.z, '#e2571c', 8); pin(game.player.x, game.player.z, '#573a26', 9); };
-    draw(); const timer = setInterval(draw, 100); return () => clearInterval(timer);
-  }, [target]);
-  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null), ratio = () => canvas.current!.width / canvas.current!.getBoundingClientRect().width;
-  /** Shows one kind of place, and takes the view to the nearest. */
-  const look = (id: string) => { const next = only === id ? '' : id; setOnly(next); const s = SIGHTS.find(q => q.id === next), me = game.player; if (!s) return; let best: { x: number; z: number } | null = null, far = Infinity; for (const { x, z } of spotsOf(game.map, s)) { const d = Math.hypot(x - me.x, z - me.z); if (d < far) { far = d; best = { x, z }; } } if (best) { view.current.x = (best.x + me.x) / 2; view.current.z = (best.z + me.z) / 2; setZoom(Math.min(1.2, Math.max(0.2, 420 / Math.max(far, 1)))); } };
-  return <div class="city-map"><div class="sights" role="group" aria-label="Tìm nơi cần đến">{SIGHTS.filter(s => spotsOf(game.map, s).length).map(s => <button key={s.id} aria-pressed={only === s.id} style={{ '--sight': s.color }} onClick={() => look(s.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={s.icon} /></svg>{s.name}</button>)}</div><div class="ground"><canvas ref={canvas} width={600} height={560} aria-label="Bản đồ thành phố" onPointerDown={e => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { const d = drag.current; if (!d) return; const q = ratio() / view.current.scale, dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 5) return; view.current.x -= dx * q; view.current.z -= dy * q; drag.current = { x: e.clientX, y: e.clientY, moved: true }; }}
-    onPointerUp={e => { const d = drag.current; drag.current = null; if (!d || d.moved) return; const r = e.currentTarget.getBoundingClientRect(), q = ratio() / view.current.scale, x = view.current.x + (e.clientX - r.left - r.width / 2) * q, z = view.current.z + (e.clientY - r.top - r.height / 2) * q, pier = game.map.piers?.find(b => Math.hypot(b.x - x, b.z - z) < 18 * q); if (pier) { onSpot({ label: pier.name, position: { x: pier.x, z: pier.z } }); return; } const lot = game.map.lots.find(l => x >= l.bounds.x0 && x < l.bounds.x1 && z >= l.bounds.z0 && z < l.bounds.z1); if (lot) onPick(lot.parcelId); }} />
-    <div class="zoom"><button aria-label="Phóng to" onClick={() => setZoom(Math.min(3, zoom * 1.6))}>+</button><button aria-label="Thu nhỏ" onClick={() => setZoom(Math.max(0.2, zoom / 1.6))}>−</button></div></div><p class="legend"><i class="me" />Bạn {game.home && <><i class="home" />Nhà bạn</>}{game.parked && <><i class="car" />Xe</>}{target && <><i class="goal" />{target.label}</>}</p></div>;
+    way.current = null;
+    start.current = null;
+    setMeters(null);
+    if (!target) return;
+    let live = true, run = 0;
+
+    const solve = async () => {
+      const id = ++run;
+      const from = { x: game.player.x, z: game.player.z };
+      start.current = from;
+      const next = await game.routeTo(target.position);
+      if (!live || id !== run) return;
+      way.current = next && next.length > 1 ? next : [from, { x: target.position.x, z: target.position.z }];
+      setMeters(Math.round(routeLength(way.current)));
+    };
+
+    void solve();
+    const timer = setInterval(() => {
+      const s = start.current;
+      if (!s) return;
+      const moved = Math.hypot(game.player.x - s.x, game.player.z - s.z);
+      if (moved > 14) void solve();
+      else if (way.current && way.current.length > 1) {
+        setMeters(Math.round(routeLength([{ x: game.player.x, z: game.player.z }, ...way.current.slice(1)])));
+      }
+    }, 1200);
+    return () => { live = false; clearInterval(timer); };
+  }, [game, target?.position.x, target?.position.z, target?.label]);
+
+  return { way, meters };
+}
+
+/** Draws a solid Google-Maps-style route line with white casing and directional chevrons. */
+function drawRouteLine(
+  o: CanvasRenderingContext2D,
+  way: readonly Spot[],
+  toX: (x: number) => number,
+  toZ: (z: number) => number,
+  width: number,
+  arrowGap: number
+) {
+  if (way.length < 2) return;
+  const trace = () => {
+    o.beginPath();
+    o.moveTo(toX(way[0].x), toZ(way[0].z));
+    for (let i = 1; i < way.length; i++) o.lineTo(toX(way[i].x), toZ(way[i].z));
+  };
+  o.save();
+  o.lineCap = 'round';
+  o.lineJoin = 'round';
+  // Crisp white outline so the path pops on both grass and cream roads
+  trace();
+  o.strokeStyle = '#ffffff';
+  o.lineWidth = width + 4;
+  o.stroke();
+  // Solid vivid navigation line (no dots)
+  trace();
+  o.strokeStyle = ROUTE_COLOR;
+  o.lineWidth = width;
+  o.stroke();
+
+  // White directional chevrons evenly spaced along the solid line
+  if (arrowGap > 0) {
+    o.strokeStyle = 'rgba(255,255,255,0.92)';
+    o.lineWidth = Math.max(1.8, width * 0.3);
+    let carry = arrowGap * 0.55;
+    for (let i = 1; i < way.length; i++) {
+      const x0 = toX(way[i - 1].x), z0 = toZ(way[i - 1].z);
+      const x1 = toX(way[i].x), z1 = toZ(way[i].z);
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 1) continue;
+      const ux = (x1 - x0) / len, uz = (z1 - z0) / len;
+      let d = carry;
+      while (d < len - arrowGap * 0.25) {
+        const ax = x0 + ux * d, az = z0 + uz * d;
+        const size = Math.max(3.6, width * 0.62);
+        o.beginPath();
+        o.moveTo(ax - ux * size - uz * size * 0.85, az - uz * size + ux * size * 0.85);
+        o.lineTo(ax + ux * size * 0.55, az + uz * size * 0.55);
+        o.lineTo(ax - ux * size + uz * size * 0.85, az - uz * size - ux * size * 0.85);
+        o.stroke();
+        d += arrowGap;
+      }
+      carry = Math.max(0, d - len);
+    }
+  }
+  o.restore();
+}
+
+/** Draws a clear teardrop destination pin at the end of the route. */
+function drawGoalPin(o: CanvasRenderingContext2D, x: number, z: number, r: number) {
+  o.save();
+  o.translate(x, z);
+  o.beginPath();
+  o.moveTo(0, 0);
+  o.bezierCurveTo(-r * 1.1, -r * 0.9, -r * 1.1, -r * 2.1, 0, -r * 2.2);
+  o.bezierCurveTo(r * 1.1, -r * 2.1, r * 1.1, -r * 0.9, 0, 0);
+  o.closePath();
+  o.fillStyle = ROUTE_COLOR;
+  o.fill();
+  o.lineWidth = 2.2;
+  o.strokeStyle = '#ffffff';
+  o.stroke();
+  o.beginPath();
+  o.arc(0, -r * 1.35, r * 0.4, 0, Math.PI * 2);
+  o.fillStyle = '#ffffff';
+  o.fill();
+  o.restore();
+}
+
+/** The city from above, for finding places. Pinch/wheel to zoom smoothly, drag to pan, tap a plot or pier to choose it. */
+export function CityMap({ game, target, onPick, onSpot }: { game: Game; target: Target | null; onPick: (parcelId: string) => void; onSpot: (t: Target) => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const view = useRef({ x: 0, z: 0, scale: 0.6 });
+  const [only, setOnly] = useState('');
+  const shown = useRef(only);
+  shown.current = only;
+  const { way, meters } = useRoute(game, target);
+  const targetRef = useRef(target);
+  targetRef.current = target;
+
+  // Center on the player on open, or frame player + target nicely when a destination is active.
+  useEffect(() => {
+    if (target) {
+      view.current.x = (game.player.x + target.position.x) / 2;
+      view.current.z = (game.player.z + target.position.z) / 2;
+      const dist = Math.hypot(target.position.x - game.player.x, target.position.z - game.player.z);
+      view.current.scale = Math.min(1.6, Math.max(MIN_ZOOM, 380 / Math.max(dist, 80)));
+    } else {
+      view.current.x = game.player.x;
+      view.current.z = game.player.z;
+    }
+  }, [target?.position.x, target?.position.z]);
+
+  useEffect(() => {
+    const c = canvas.current!, o = c.getContext('2d')!, S = 0.8;
+    const { base, px, pz } = drawCity(game, S);
+    const home = game.map.lots.find(l => l.parcelId === game.home);
+    const sights = SIGHTS.flatMap(s => spotsOf(game.map, s).map(q => ({ ...q, s })));
+    const shapes = new Map(SIGHTS.map(s => [s.id, new Path2D(s.icon)]));
+
+    const signs = () => {
+      const v = view.current, want = shown.current;
+      for (const { s, x, z } of sights) {
+        if (want ? s.id !== want : v.scale < 0.5) continue;
+        const r = want ? 13 : 10, cx = (x - v.x) * v.scale, cy = (z - v.z) * v.scale;
+        if (Math.abs(cx) > c.width / 2 + r || Math.abs(cy) > c.height / 2 + r) continue;
+        o.beginPath(); o.roundRect(cx - r, cy - r, r * 2, r * 2, r * 0.45);
+        o.fillStyle = s.color; o.fill(); o.lineWidth = 1.5; o.strokeStyle = '#fff'; o.stroke();
+        o.save(); o.translate(cx - r * 0.8, cy - r * 0.8); o.scale(r * 1.6 / 24, r * 1.6 / 24);
+        o.lineWidth = 2.4; o.lineCap = o.lineJoin = 'round'; o.stroke(shapes.get(s.id)!); o.restore();
+      }
+    };
+
+    const pin = (x: number, z: number, color: string, r: number) => {
+      const v = view.current;
+      o.beginPath(); o.arc((x - v.x) * v.scale, (z - v.z) * v.scale, r, 0, Math.PI * 2);
+      o.fillStyle = color; o.fill(); o.lineWidth = 2.5; o.strokeStyle = '#fff'; o.stroke();
+    };
+
+    const { limits } = game.map;
+    const keep = (p: number, a: number, b: number, half: number) => (b - a < half * 2 ? (a + b) / 2 : Math.min(b - half, Math.max(a + half, p)));
+
+    const draw = () => {
+      const v = view.current, k = v.scale / S;
+      v.x = keep(v.x, limits.x0 - 40, limits.x1 + 40, c.width / 2 / v.scale);
+      v.z = keep(v.z, limits.z0 - 40, limits.z1 + 40, c.height / 2 / v.scale);
+      o.setTransform(1, 0, 0, 1, 0, 0);
+      o.fillStyle = GRASS;
+      o.fillRect(0, 0, c.width, c.height);
+      o.translate(c.width / 2, c.height / 2);
+      o.drawImage(base, -px(v.x) * k, -pz(v.z) * k, base.width * k, base.height * k);
+      signs();
+
+      const t = targetRef.current;
+      if (t) {
+        const pts = way.current && way.current.length > 1
+          ? [{ x: game.player.x, z: game.player.z }, ...way.current.slice(1)]
+          : [{ x: game.player.x, z: game.player.z }, t.position];
+        drawRouteLine(o, pts, x => (x - v.x) * v.scale, z => (z - v.z) * v.scale, 6.5, 34);
+      }
+
+      if (home) pin((home.bounds.x0 + home.bounds.x1) / 2, (home.bounds.z0 + home.bounds.z1) / 2, '#2c6b4f', 8);
+      if (game.parked && !game.car) pin(game.parked.x, game.parked.z, '#1f7f92', 7);
+      if (t) drawGoalPin(o, (t.position.x - v.x) * v.scale, (t.position.z - v.z) * v.scale, 10.5);
+      pin(game.player.x, game.player.z, '#573a26', 9);
+    };
+    draw();
+    const timer = setInterval(draw, 80);
+    return () => clearInterval(timer);
+  }, [game]);
+
+  // Multi-pointer pan + pinch-to-zoom + wheel zoom (no +/- buttons!)
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ moved: boolean; pinched: boolean; startX: number; startY: number; lastDist: number; lastMidX: number; lastMidY: number }>({
+    moved: false, pinched: false, startX: 0, startY: 0, lastDist: 0, lastMidX: 0, lastMidY: 0
+  });
+  const lastTap = useRef(0);
+  const ratio = () => canvas.current!.width / Math.max(1, canvas.current!.getBoundingClientRect().width);
+
+  const zoomAt = (clientX: number, clientY: number, factor: number) => {
+    const c = canvas.current!;
+    const r = c.getBoundingClientRect();
+    const qOld = ratio() / view.current.scale;
+    const worldX = view.current.x + (clientX - r.left - r.width / 2) * qOld;
+    const worldZ = view.current.z + (clientY - r.top - r.height / 2) * qOld;
+    const nextScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.current.scale * factor));
+    const qNew = ratio() / nextScale;
+    view.current.scale = nextScale;
+    view.current.x = worldX - (clientX - r.left - r.width / 2) * qNew;
+    view.current.z = worldZ - (clientY - r.top - r.height / 2) * qNew;
+  };
+
+  /** Shows one kind of place, and frames both the player and the nearest spot. */
+  const look = (id: string) => {
+    const next = only === id ? '' : id;
+    setOnly(next);
+    const s = SIGHTS.find(q => q.id === next), me = game.player;
+    if (!s) return;
+    let best: { x: number; z: number } | null = null, far = Infinity;
+    for (const { x, z } of spotsOf(game.map, s)) {
+      const d = Math.hypot(x - me.x, z - me.z);
+      if (d < far) { far = d; best = { x, z }; }
+    }
+    if (best) {
+      view.current.x = (best.x + me.x) / 2;
+      view.current.z = (best.z + me.z) / 2;
+      view.current.scale = Math.min(1.4, Math.max(MIN_ZOOM, 420 / Math.max(far, 1)));
+    }
+  };
+
+  return (
+    <div class="city-map">
+      <div class="sights" role="group" aria-label="Tìm nơi cần đến">
+        {SIGHTS.filter(s => spotsOf(game.map, s).length).map(s => (
+          <button key={s.id} aria-pressed={only === s.id} style={{ '--sight': s.color }} onClick={() => look(s.id)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={s.icon} /></svg>
+            {s.name}
+          </button>
+        ))}
+      </div>
+      <div class="ground">
+        <canvas
+          ref={canvas}
+          width={600}
+          height={560}
+          aria-label="Bản đồ thành phố — kéo để di chuyển, chụm hoặc lăn chuột để phóng to/thu nhỏ"
+          onWheel={e => {
+            e.preventDefault();
+            zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0016));
+          }}
+          onDblClick={e => {
+            zoomAt(e.clientX, e.clientY, view.current.scale >= 2.2 ? 0.45 : 1.7);
+          }}
+          onPointerDown={e => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            const pts = [...pointers.current.values()];
+            if (pts.length === 1) {
+              gesture.current = { moved: false, pinched: false, startX: e.clientX, startY: e.clientY, lastDist: 0, lastMidX: e.clientX, lastMidY: e.clientY };
+            } else if (pts.length === 2) {
+              gesture.current.pinched = true;
+              gesture.current.moved = true;
+              gesture.current.lastDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+              gesture.current.lastMidX = (pts[0].x + pts[1].x) / 2;
+              gesture.current.lastMidY = (pts[0].y + pts[1].y) / 2;
+            }
+          }}
+          onPointerMove={e => {
+            if (!pointers.current.has(e.pointerId)) return;
+            const prev = pointers.current.get(e.pointerId)!;
+            pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            const pts = [...pointers.current.values()];
+            if (pts.length >= 2) {
+              const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+              const midX = (pts[0].x + pts[1].x) / 2;
+              const midY = (pts[0].y + pts[1].y) / 2;
+              const g = gesture.current;
+              const q = ratio() / view.current.scale;
+              view.current.x -= (midX - g.lastMidX) * q;
+              view.current.z -= (midY - g.lastMidY) * q;
+              if (g.lastDist > 6 && dist > 6) zoomAt(midX, midY, dist / g.lastDist);
+              g.lastDist = dist; g.lastMidX = midX; g.lastMidY = midY; g.pinched = true; g.moved = true;
+              return;
+            }
+            const g = gesture.current;
+            if (g.pinched) return;
+            if (!g.moved && Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < 5) return;
+            const q = ratio() / view.current.scale;
+            view.current.x -= (e.clientX - prev.x) * q;
+            view.current.z -= (e.clientY - prev.y) * q;
+            g.moved = true;
+          }}
+          onPointerUp={e => {
+            const wasSingleTap = pointers.current.size === 1 && !gesture.current.moved && !gesture.current.pinched;
+            pointers.current.delete(e.pointerId);
+            if (pointers.current.size === 1) {
+              const left = [...pointers.current.values()][0];
+              gesture.current.lastMidX = left.x; gesture.current.lastMidY = left.y;
+              gesture.current.lastDist = 0;
+            }
+            if (!wasSingleTap) return;
+            const now = performance.now();
+            if (e.pointerType === 'touch' && now - lastTap.current < 280) {
+              zoomAt(e.clientX, e.clientY, view.current.scale >= 2.2 ? 0.45 : 1.7);
+              lastTap.current = 0;
+              return;
+            }
+            lastTap.current = now;
+            const r = e.currentTarget.getBoundingClientRect();
+            const q = ratio() / view.current.scale;
+            const x = view.current.x + (e.clientX - r.left - r.width / 2) * q;
+            const z = view.current.z + (e.clientY - r.top - r.height / 2) * q;
+            const pier = game.map.piers?.find(b => Math.hypot(b.x - x, b.z - z) < 18 * q);
+            if (pier) { onSpot({ label: pier.name, position: { x: pier.x, z: pier.z } }); return; }
+            const lot = game.map.lots.find(l => x >= l.bounds.x0 && x < l.bounds.x1 && z >= l.bounds.z0 && z < l.bounds.z1);
+            if (lot) onPick(lot.parcelId);
+          }}
+          onPointerCancel={e => { pointers.current.delete(e.pointerId); }}
+        />
+      </div>
+      <p class="legend">
+        <i class="me" />Bạn{' '}
+        {game.home && <><i class="home" />Nhà bạn</>}
+        {game.parked && <><i class="car" />Xe</>}
+        {target && <><i class="goal" />{target.label}{meters !== null ? ` (${meters} m)` : ''}</>}
+      </p>
+    </div>
+  );
 }
 
 /** Walking there without steering: to be started, or to be stopped. */
 export function Walk({ game, target }: { game: Game; target: Target | null }) {
-  const [going, setGoing] = useState<Going | null>(null), [blocked, setBlocked] = useState(!!game.room || !!game.car); useEffect(() => { const look = () => setBlocked(!!game.room || !!game.car), off = [game.on('going', setGoing), game.on('room', look), game.on('car', look)]; return () => off.forEach(f => f()); }, []);
-  if (going) return <button class="auto" aria-pressed="true" onClick={() => game.stopWalking()}>Dừng ({going.left} m)</button>; return target && !blocked ? <button class="auto" onClick={() => game.walkTo(target.position, target.label)}>Tự đi</button> : null;
+  const [going, setGoing] = useState<Going | null>(null), [blocked, setBlocked] = useState(!!game.room || !!game.car);
+  useEffect(() => { const look = () => setBlocked(!!game.room || !!game.car), off = [game.on('going', setGoing), game.on('room', look), game.on('car', look)]; return () => off.forEach(f => f()); }, []);
+  if (going) return <button class="auto" aria-pressed="true" onClick={() => game.stopWalking()}>Dừng ({going.left} m)</button>;
+  return target && !blocked ? <button class="auto" onClick={() => game.walkTo(target.position, target.label)}>Tự đi</button> : null;
 }
+
 export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** A touch opens the large map; the choices of view are elsewhere then. */ onOpen?: () => void; homes: number; game: Game; target: Target | null; online: number; onClear: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null), [away, setAway] = useState(0), [view, setView] = useState<CameraMode>('follow'); useEffect(() => game.on('view', setView), []);
+  const canvas = useRef<HTMLCanvasElement>(null), [away, setAway] = useState(0), [view, setView] = useState<CameraMode>('follow');
+  const { way, meters } = useRoute(game, target);
+  useEffect(() => game.on('view', setView), []);
   useEffect(() => {
     const S = 1, { base, px, pz } = drawCity(game, S);
-    const draw = () => { const c = canvas.current; if (!c) return; const o = c.getContext('2d')!, W = c.width, p = game.player, k = 0.85 / S; o.setTransform(1, 0, 0, 1, 0, 0); o.fillStyle = GRASS; o.fillRect(0, 0, W, W); o.translate(W / 2, W / 2); o.rotate(game.heading); o.scale(k, k); o.translate(-px(p.x), -pz(p.z)); o.drawImage(base, 0, 0);
-      o.setTransform(1, 0, 0, 1, W / 2, W / 2); o.rotate(game.heading); const car = game.car ? null : game.parked; if (car) { o.fillStyle = '#1f7f92'; o.strokeStyle = '#fff'; o.lineWidth = 2; o.beginPath(); o.roundRect((car.x - p.x) * 0.85 - 5, (car.z - p.z) * 0.85 - 5, 10, 10, 3); o.fill(); o.stroke(); } if (target) { let dx = (target.position.x - p.x) * 0.85, dz = (target.position.z - p.z) * 0.85; const l = Math.hypot(dx, dz), m = W / 2 - 12; if (l > m) { dx *= m / l; dz *= m / l; } o.fillStyle = '#e2571c'; o.beginPath(); o.arc(dx, dz, 7, 0, 7); o.fill(); o.lineWidth = 2; o.strokeStyle = '#fff'; o.stroke(); setAway(Math.round(Math.hypot(target.position.x - p.x, target.position.z - p.z))); }
-      o.rotate(-p.yaw + Math.PI); o.fillStyle = '#573a26'; o.strokeStyle = '#fff'; o.lineWidth = 2; o.beginPath(); o.moveTo(0, -11); o.lineTo(7, 8); o.lineTo(0, 4); o.lineTo(-7, 8); o.closePath(); o.stroke(); o.fill(); }; const timer = setInterval(draw, 66); return () => clearInterval(timer);
+    const draw = () => {
+      const c = canvas.current; if (!c) return;
+      const o = c.getContext('2d')!, W = c.width, p = game.player, k = 0.85 / S;
+      o.setTransform(1, 0, 0, 1, 0, 0);
+      o.fillStyle = GRASS;
+      o.fillRect(0, 0, W, W);
+      o.save();
+      o.beginPath(); o.arc(W / 2, W / 2, W / 2, 0, Math.PI * 2); o.clip();
+      o.translate(W / 2, W / 2);
+      o.rotate(game.heading);
+      o.scale(k, k);
+      o.translate(-px(p.x), -pz(p.z));
+      o.drawImage(base, 0, 0);
+      o.restore();
+
+      o.save();
+      o.beginPath(); o.arc(W / 2, W / 2, W / 2, 0, Math.PI * 2); o.clip();
+      o.setTransform(1, 0, 0, 1, W / 2, W / 2);
+      o.rotate(game.heading);
+
+      if (target) {
+        const pts = way.current && way.current.length > 1
+          ? [{ x: p.x, z: p.z }, ...way.current.slice(1)]
+          : [{ x: p.x, z: p.z }, target.position];
+        drawRouteLine(o, pts, x => (x - p.x) * 0.85, z => (z - p.z) * 0.85, 5.5, 28);
+      }
+
+      const car = game.car ? null : game.parked;
+      if (car) {
+        o.fillStyle = '#1f7f92'; o.strokeStyle = '#fff'; o.lineWidth = 2;
+        o.beginPath(); o.roundRect((car.x - p.x) * 0.85 - 5, (car.z - p.z) * 0.85 - 5, 10, 10, 3); o.fill(); o.stroke();
+      }
+      o.restore();
+
+      o.setTransform(1, 0, 0, 1, W / 2, W / 2);
+      o.rotate(game.heading);
+      if (target) {
+        const dx = (target.position.x - p.x) * 0.85, dz = (target.position.z - p.z) * 0.85;
+        const l = Math.hypot(dx, dz), m = W / 2 - 12;
+        if (l > m) {
+          // Crisp directional arrow on the radar edge pointing along the target direction
+          const ang = Math.atan2(dz, dx);
+          o.save();
+          o.translate(Math.cos(ang) * m, Math.sin(ang) * m);
+          o.rotate(ang);
+          o.beginPath(); o.moveTo(8, 0); o.lineTo(-6, -6); o.lineTo(-3, 0); o.lineTo(-6, 6); o.closePath();
+          o.fillStyle = ROUTE_COLOR; o.fill(); o.lineWidth = 2; o.strokeStyle = '#fff'; o.stroke();
+          o.restore();
+        } else {
+          drawGoalPin(o, dx, dz, 7.5);
+        }
+        setAway(Math.round(Math.hypot(target.position.x - p.x, target.position.z - p.z)));
+      }
+      o.rotate(-p.yaw + Math.PI);
+      o.fillStyle = '#573a26'; o.strokeStyle = '#fff'; o.lineWidth = 2;
+      o.beginPath(); o.moveTo(0, -11); o.lineTo(7, 8); o.lineTo(0, 4); o.lineTo(-7, 8); o.closePath(); o.stroke(); o.fill();
+    };
+    const timer = setInterval(draw, 66);
+    return () => clearInterval(timer);
   }, [target, homes]);
-  if (onOpen) return <div class="map"><button class="radar" aria-label="Mở bản đồ lớn" onClick={onOpen}><canvas ref={canvas} width={208} height={208} /></button>{target && <p><span>{target.label}</span>: còn {away} m <Walk game={game} target={target} /><button aria-label="Bỏ chỉ đường" onClick={onClear}>×</button></p>}{!target && <Walk game={game} target={null} />}</div>;
-  return <div class="map"><canvas ref={canvas} width={208} height={208} aria-label="Bản đồ quanh bạn" /><div class="views"><button onClick={() => game.zoomTo(0.75)}>Mặt</button><button onClick={() => game.zoomTo(4.2)}>Người</button><button onClick={() => game.zoomTo(45)}>Phố</button><button onClick={() => game.zoomTo(1500)}>Toàn cảnh</button></div><div class="views modes">{([['eyes', 'Mắt nhìn', 'V'], ['cinema', 'Điện ảnh', 'K'], ['sky', 'Bay', 'G']] as const).map(([m, n, k]) => <button key={m} title={`Phím ${k}`} aria-pressed={view === m} onClick={() => game.watch(view === m ? 'follow' : m)}>{n}</button>)}</div>{target && <p>{target.label}: còn {away} m <Walk game={game} target={target} /><button onClick={onClear}>Bỏ</button></p>}<small>{online} người đang chơi</small></div>;
+
+  const dist = meters ?? away;
+  if (onOpen) {
+    return (
+      <div class="map">
+        <button class="radar" aria-label="Mở bản đồ lớn" onClick={onOpen}><canvas ref={canvas} width={208} height={208} /></button>
+        {target && <p><span>{target.label}</span>: còn {dist} m <Walk game={game} target={target} /><button aria-label="Bỏ chỉ đường" onClick={onClear}>×</button></p>}
+        {!target && <Walk game={game} target={null} />}
+      </div>
+    );
+  }
+  return (
+    <div class="map">
+      <canvas ref={canvas} width={208} height={208} aria-label="Bản đồ quanh bạn" />
+      <div class="views"><button onClick={() => game.zoomTo(0.75)}>Mặt</button><button onClick={() => game.zoomTo(4.2)}>Người</button><button onClick={() => game.zoomTo(45)}>Phố</button><button onClick={() => game.zoomTo(1500)}>Toàn cảnh</button></div>
+      <div class="views modes">{([['eyes', 'Mắt nhìn', 'V'], ['cinema', 'Điện ảnh', 'K'], ['sky', 'Bay', 'G']] as const).map(([m, n, k]) => <button key={m} title={`Phím ${k}`} aria-pressed={view === m} onClick={() => game.watch(view === m ? 'follow' : m)}>{n}</button>)}</div>
+      {target && <p>{target.label}: còn {dist} m <Walk game={game} target={target} /><button onClick={onClear}>Bỏ</button></p>}
+      <small>{online} người đang chơi</small>
+    </div>
+  );
 }

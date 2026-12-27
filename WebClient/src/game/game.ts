@@ -374,6 +374,8 @@ export class Game {
   /** Walks there without the player steering. Touching the stick or a movement key takes over again. */
   walkTo(to: { x: number; z: number }, label: string, near = 0.8, then: (() => void) | null = null) { if (this.car || this.room || this.table || this.angler.busy || !this.settled) return; if (this.view.mode === 'sky') this.watch('follow'); this.stopEmote(); this.toward = null; void this.pilot.go({ x: this.player.x, z: this.player.z }, to, label, near, then); }
   stopWalking() { this.pilot?.stop(); }
+  /** Computes the real walking path to draw on the map. */
+  routeTo(to: { x: number; z: number }) { return this.pilot ? this.pilot.preview({ x: this.player.x, z: this.player.z }, to) : Promise.resolve(null); }
   /** Goes to a chosen person, car or place; people walk on meanwhile, so it looks again on arrival. */
   private toward: Picked | null = null;
   approach(p: Picked, then: (() => void) | null = null, again = 4) { const near = p.kind === 'person' ? 1.9 : p.kind === 'car' ? 2.4 : 0.8; this.walkTo({ x: p.x, z: p.z }, p.name, near, () => { if (p.kind === 'person' && again && Math.hypot(p.x - this.player.x, p.z - this.player.z) > 3) { this.approach(p, then, again - 1); return; } this.player.yaw = Math.atan2(p.x - this.player.x, p.z - this.player.z); then?.(); }); this.toward = p; }
