@@ -94,6 +94,9 @@ public sealed class Interior(string style, string name, string? job, bool isPriv
     public (double X, double Z, double Yaw) Seat(Station s) => seats[s.Id];
     /// <param name="look">Direction to face, in quarter turns from +z.</param>
     internal void Spot(string action, double x, double z, int look, string label) { var (wx, wz) = World(x, z); stations.Add(new(stations.Count + Floor * 1000, action, Math.Round(wx, 3), Math.Round(wz, 3), (look + (Front > 0 ? 0 : 2)) * Math.PI / 2, label)); }
+    /// <summary>People of the hospital who stand at their own places: the stop they serve, and where.</summary>
+    public IReadOnlyList<(string Role, double X, double Z, double Yaw)> Medics => medics; private readonly List<(string, double, double, double)> medics = [];
+    internal void Medic(string role, double x, double z) { var (wx, wz) = World(x, z); medics.Add((role, wx, wz, Front > 0 ? 0 : Math.PI)); }
     internal void Clerk(double x, double z) { var (wx, wz) = World(x, z); Staff = (wx, wz, Front > 0 ? 0 : Math.PI); }
 
     /// <summary>The same rules as in the browser: slide out of furniture, then stay within the walls.</summary>
@@ -200,7 +203,8 @@ public static partial class InteriorPlan
                 {
                     var at = -z + 1 + k * 2.6; r.Put("hospitalbed", s * (x - 1.15), at, s > 0 ? 3 : 1); r.Put("cabinet", s * (x - 0.3), at + 1.25, s > 0 ? 3 : 1); r.Spot("work", s * (x - 2.75), at, s > 0 ? 1 : 3, "Chăm sóc giường bệnh");
                 }
-                r.Put("counter", -1, -0.5); r.Put("counter", 1, -0.5); r.Clerk(0, -1.4); r.Put("shelf", 0, -z + 0.3); r.Spot("work", 0, -z + 1.1, 2, "Soạn thuốc");
+                r.Put("counter", -1, -0.5); r.Put("counter", 1, -0.5); r.Clerk(0, -1.4); r.Spot("register", 0, 0.45, 2, "Đăng ký khám"); r.Put("shelf", 0, -z + 0.3);
+                r.Put("desk", -3.4, 3.6); r.Medic("measure", -3.4, 2.75); r.Spot("measure", -3.4, 4.55, 2, "Đo mạch và huyết áp"); r.Put("desk", 3.4, 3.6); r.Medic("doctor", 3.4, 2.75); r.Spot("doctor", 3.4, 4.55, 2, "Gặp bác sĩ"); r.Spot("work", 0, -z + 1.1, 2, "Soạn thuốc");
                 foreach (var s in new[] { -1, 1 }) { r.Put("bench", s * 3.2, z - 0.5, 2); r.Put("plant", s * (x - 0.4), z - 0.5); }
                 break;
             case "school":

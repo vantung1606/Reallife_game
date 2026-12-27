@@ -45,6 +45,7 @@ export interface Work { level: number; xp: number; nextLevelXp: number | null; s
 export interface Contact { id: string; name: string; state: 'friend' | 'incoming' | 'outgoing' | 'blocked'; online: boolean; lastText: string | null; lastAt: string | null; lastMine: boolean; unread: number }
 /** What a player told the managers about another. total: how many reports there are about that person. */
 export interface Complaint { id: string; category: string; reason: string; at: string; reporter: string; reported: string; total: number }
+export interface HealthView { value: number; state: string; pay: number; signs: { code: string; name: string; advice: string }[]; /** The city pays for a checkup now. */ free: boolean; due: string | null; everyDays: number; price: number; past: { at: string; periodic: boolean; price: number; before: number; after: number; pulse: number; systolic: number; diastolic: number; findings: string[] }[] }
 export interface Letter { id: number; mine: boolean; text: string; at: string }
 export interface Good { /** The price without a sale; null in a shop of a player. */ usual: number | null; code: string; name: string; about: string; kind: 'food' | 'drink' | 'care'; price: number; satiety: number; hydration: number; hygiene: number; mood: number; energy: number; raw: boolean; inCafe: boolean; inShop: boolean; quantity: number; /** What is left on the shelf of a player's shop; null elsewhere. */ stock: number | null }
 export interface Premises { parcelId: string; address: string; ward: string; own: boolean; lease: number; /** Expected visitors a day for each trade. */ cafe: number; shop: number; position: { x: number; z: number } }
@@ -132,6 +133,7 @@ export class Api {
   async wardrobe(id: string) { return (await this.call<{ items: string[]; outfits: Outfit[] }>('GET', `/characters/${id}/wardrobe`)).data; }
   async favourites(id: string) { return (await this.call<string[]>('GET', `/characters/${id}/favourites`)).data; }
   async favour(id: string, parcel: string, on: boolean) { await this.call(on ? 'PUT' : 'DELETE', `/characters/${id}/favourites/${parcel}`); }
+  async health(id: string) { return (await this.call<HealthView>('GET', `/characters/${id}/health`)).data; }
   async wallet(id: string) { return (await this.call<Wallet>('GET', `/characters/${id}/wallet`)).data; }
   async search(query: string, page: number, limit = 8) { return this.call<Parcel[]>('GET', `/addresses/search?q=${encodeURIComponent(query)}&page=${page}&limit=${limit}`); }
   async parcel(id: string) { return (await this.call<Parcel>('GET', `/parcels/${id}`)).data; }

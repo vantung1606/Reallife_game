@@ -1,0 +1,36 @@
+// Trees, benches and hedges stand in the way; a bench gives a seat; the hospital examines in three stops with a nurse and a doctor.
+// Tools\dev.ps1 start, then: node Tools/tests/clinic.mjs <screenshot-prefix> [chrome|msedge] [desktop|phone]
+import { place, play, record } from './player.mjs';
+const screen = process.argv[4] ?? 'desktop', t = await play(process.argv[2], process.argv[3], screen, screen === 'desktop'), { p, check, shot, leave, enter, walk } = t;
+await t.run(async name => {
+  // Straight at every kind of thing near the way, as the keyboard would do it.
+  const run = await p.evaluate(() => {
+    const g = window.realm, s = g.standing, out = {}, kinds = new Map(g.city.props.solid.map(([k]) => [k, []])); for (const [k, list] of g.city.props.solid) kinds.get(k).push(...list);
+    for (const [k, list] of kinds) { let inside = 0, tried = 0; for (const q of list.filter((_, i) => i % Math.ceil(list.length / 40) === 0)) for (let a = 0; a < 6; a++) { const w = a * 1.047 + 0.13, dir = { x: -Math.sin(w), z: -Math.cos(w), pace: 3 }, at = { x: q.x + Math.sin(w) * 3, z: q.z + Math.cos(w) * 3 }; if (s.hits(at.x, at.z)) continue; tried++; for (let n = 0; n < 40; n++) { const go = s.bend(at, dir, 0.32), l = Math.hypot(go.x, go.z); if (!go.pace) break; at.x += go.x / l * 0.29; at.z += go.z / l * 0.29; if (s.hits(at.x, at.z, 0.2)) { inside++; break; } } } out[k] = [tried, inside]; }
+    return out;
+  }); check('nobody walks through trees, lamps, benches or bins', Object.values(run).every(([, inside]) => inside === 0) && run.tree[0] > 50, JSON.stringify(run));
+
+  const fence = await p.evaluate(() => { const g = window.realm; let gaps = 0, seen = 0; for (const l of g.map.lots) { const b = l.building; if (b?.style !== 'cottage' || l.site) continue; const q = l.bounds, m = (q.z0 + q.z1) / 2; for (const [x, z] of [[q.x0 + 0.27, m], [q.x1 - 0.27, m], [(q.x0 + q.x1) / 2, b.facing > 0 ? q.z0 + 0.27 : q.z1 - 0.27]]) { seen++; const [u, v] = g.outside.resolve(x, z); if (u === x && v === z) gaps++; } } return [seen, gaps]; }); check('every fence of every cottage stops people', fence[0] > 100 && fence[1] === 0, fence.join(' sides, open: '));
+  // The real keys: towards the trunk of a street tree, then the bench beside it.
+  const spot = await p.evaluate(() => { const g = window.realm, benches = g.city.props.seats.filter(b => Math.abs(b.z - 115) < 40 && b.x > 60 && b.x < 500), b = benches[0], trees = g.city.props.trees.flat().filter(q => !g.city.props.bare(q) && Math.abs(q.z - b.z) < 3).sort((m, n) => Math.abs(m.x - b.x) - Math.abs(n.x - b.x)); return { bench: { x: b.x, z: b.z, turn: b.turn }, tree: { x: trees[0].x, z: trees[0].z } }; });
+  const side = Math.cos(spot.bench.turn); await leave(); place(name, spot.tree.x + 0.05, spot.tree.z + side * 2.6); await enter(); await p.waitForTimeout(700);
+  const least = p.evaluate(({ x, z }) => new Promise(done => { let n = 99; const g = window.realm, q = setInterval(() => { n = Math.min(n, Math.hypot(g.player.x - x, g.player.z - z)); }, 20); setTimeout(() => { clearInterval(q); done(n); }, 3500); }), spot.tree); await p.evaluate(yaw => { window.realm.view.yaw = yaw; }, side > 0 ? 0 : Math.PI); await p.keyboard.down('KeyW'); await p.waitForTimeout(2600); await p.keyboard.up('KeyW'); const near = await least; check('the keys do not lead into the trunk', near > 0.45 && near < 1.4, near.toFixed(2) + ' m'); await shot('tree');
+  await leave(); place(name, spot.bench.x + 0.4, spot.bench.z + side * 0.85); await enter(); await p.locator('.prompt', { hasText: 'Ngồi nghỉ' }).waitFor({ timeout: 15000 }); await p.keyboard.press('KeyE'); await p.waitForFunction(() => window.realm.emote === 'sit' && window.realm.motion.seated); await p.waitForTimeout(900); await shot('bench');
+  const sat = await p.evaluate(() => [window.realm.player.x, window.realm.player.z]); check('sits on the bench', Math.hypot(sat[0] - spot.bench.x, sat[1] - spot.bench.z) < 0.6); await p.keyboard.press('KeyE'); await p.waitForFunction(() => !window.realm.motion.seated); check('and gets up again', true);
+
+  // Ill, in front of the hospital.
+  const door = await p.evaluate(() => { const l = window.realm.map.lots.find(l => l.kind === 'hospital'), f = l.building.footprint; return { x: (f.x0 + f.x1) / 2, z: l.building.facing > 0 ? f.z1 + 1.5 : f.z0 - 1.5 }; }); await leave();
+  record(name, "UPDATE character_stats SET value = CASE stat_key WHEN 'health' THEN 35 ELSE 15 END FROM characters c WHERE c.id = character_id AND c.name = :'who' AND stat_key IN ('health', 'satiety');"); place(name, door.x, door.z); await enter(); await p.waitForTimeout(500);
+  const page = async () => { if (screen === 'desktop') await p.keyboard.press('KeyP'); else await p.getByRole('button', { name: 'Menu' }).click(); await p.locator('.app', { hasText: 'Sức khỏe' }).click(); await p.getByText('Khám định kỳ').waitFor(); };
+  await page(); check('the health page says she is ill', (await p.locator('.health').first().textContent()).includes('Đang ốm') && await p.getByText('Đau dạ dày').count() > 0); await shot('page'); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  await p.locator('.prompt', { hasText: 'Vào' }).waitFor({ timeout: 15000 }); await p.keyboard.press('KeyE'); await p.waitForFunction(() => window.realm.room?.style === 'hospital'); await p.waitForTimeout(3500);
+  const staff = await p.evaluate(() => [...window.realm.actors.all.values()].filter(a => a.npc && /^(Y tá|Bác sĩ)/.test(a.name)).map(a => a.name).sort()); check('a nurse and a doctor are there', staff.join() === 'Bác sĩ Minh,Y tá Lan', staff.join()); check('three stops are shown', await p.locator('.stops li').count() === 3); await shot('hall');
+  const stop = async action => { const s = await p.evaluate(a => window.realm.room.stations.find(s => s.action === a), action); check('walks to ' + action, await walk(s.x, s.z, 0.5)); await p.keyboard.press('KeyE'); }, now = () => p.evaluate(() => window.realm.exam?.step);
+  await stop('doctor'); await p.waitForTimeout(700); check('the doctor waits for the desk and the nurse', await now() === 0);
+  await stop('register'); await p.waitForFunction(() => window.realm.exam?.step === 1, null, { timeout: 15000 }); check('the first checkup is free', await p.evaluate(() => window.realm.exam.periodic));
+  await stop('measure'); await p.waitForTimeout(2500); await shot('nurse'); await p.waitForFunction(() => window.realm.exam?.step === 2, null, { timeout: 15000 }); await stop('doctor'); await p.waitForTimeout(3000); await shot('doctor'); await p.locator('.exam h3', { hasText: 'Kết quả khám' }).waitFor({ timeout: 15000 }); await shot('result');
+  const text = await p.locator('.exam').textContent(), health = await p.evaluate(() => window.realm.health); check('the result names the illness and she feels better', text.includes('Đau dạ dày') && health >= 78, `${health} | ${text}`); await p.getByRole('button', { name: 'Đóng' }).click();
+  // Once more: not free this time.
+  await stop('register'); await p.waitForFunction(() => window.realm.exam?.step === 1, null, { timeout: 15000 }); check('the next one costs money', await p.evaluate(() => window.realm.exam.periodic) === false);
+  await page(); check('the last checkup is on the page', await p.getByText('Những lần khám trước').count() === 1); await shot('after');
+});

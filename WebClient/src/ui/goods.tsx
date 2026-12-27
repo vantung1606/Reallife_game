@@ -3,6 +3,7 @@ import type { Game } from '../game/game';
 import { money, type Api, type Good, type Wallet } from '../net/api';
 import { placeName } from '../world/types';
 import type { Target } from './map';
+import { HealthLine } from './health';
 
 const NEEDS = [
   { name: 'No bụng', low: 'Bạn đang đói, lương ca giảm 15%.', icon: 'M7 3v7a2 2 0 0 0 4 0V3M9 12v9M16 3c-2 2-2.500 5-2.500 8H16v10' }, { name: 'Đủ nước', low: 'Bạn đang khát, lương ca giảm 15%.', icon: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z' },
@@ -28,7 +29,7 @@ export function Feel({ game }: { game: Game }) {
 }
 export function Bag({ game, api, id, onShop }: { game: Game; api: Api; id: string; onShop: () => void }) {
   const { goods, error } = useBag(game, api, id), mine = goods?.filter(g => g.quantity) ?? [];
-  return <><Feel game={game} />
+  return <><HealthLine game={game} /><Feel game={game} />
     {error && <p class="error">{error}</p>}{goods && (mine.length ? <ul class="rows">{mine.map(g => <li key={g.code}><span>{g.name} <b>× {g.quantity}</b><small>{gains(g)}</small></span>{!g.raw && <button class="use" onClick={() => game.take(g.code)}>{g.kind === 'food' ? 'Ăn' : g.kind === 'drink' ? 'Uống' : 'Dùng'}</button>}</li>)}</ul> : <p>Túi đang trống.</p>)}
     <button class="primary" onClick={onShop}>Mua thêm đồ</button><small>Các chỉ số này chỉ giảm khi bạn đang chơi. Ở nhà có thể tắm, uống nước, nấu ăn, xem tivi và đọc sách.</small></>;
 }

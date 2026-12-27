@@ -71,7 +71,7 @@ export class City {
     city.far = new BatchedMesh(shapes.length + SPARE, Math.ceil(vertices * 1.3) + 4000, Math.ceil(indices * 1.3) + 12000, city.material); city.far.receiveShadow = true; city.far.sortObjects = false;
     shapes.forEach((g, i) => { city.waiting.delete(first[i]); city.built.push(first[i]); city.place(first[i], g); });
     city.object.add(city.far); progress(0.85); await pause();
-    city.props = new Props(map, city.plan, city.material, quality.props, quality.trees, trees, time); city.grass = new Grass(city.plan.lawns, quality.grass); city.rice = (['green', 'ripe'] as const).map(k => new Grass(city.plan.rice[k], quality.grass, RICE[k])); for (const r of city.rice) city.object.add(r.object); city.petals = new Petals(90, 28); city.object.add(city.props.object, city.grass.object, city.petals.points); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object, buildStands(map.taxiStands, city.material)); progress(1);
+    city.props = new Props(map, city.plan, city.material, quality.props, quality.trees, trees, time, city.plans); city.grass = new Grass(city.plan.lawns, quality.grass); city.rice = (['green', 'ripe'] as const).map(k => new Grass(city.plan.rice[k], quality.grass, RICE[k])); for (const r of city.rice) city.object.add(r.object); city.petals = new Petals(90, 28); city.object.add(city.props.object, city.grass.object, city.petals.points); city.signals = new SignalLights(city.props.signals); city.object.add(city.signals.object, buildStands(map.taxiStands, city.material)); progress(1);
     return city;
   }
   private place(l: Lot, shape: BufferGeometry) {
@@ -131,6 +131,8 @@ export class City {
     if (l.building) { const f = l.building.footprint; this.plan.lawns.cover({ ...f, z0: f.z0 - 2.2, z1: f.z1 + 2.2 }); this.grass.renew(); } if (n) { this.drop(l.code, n); this.raise(l); }
   }
   private matrix(l: Lot) { const i = standing(l)!, f = i.footprint, m = new Matrix4(); if (i.facing < 0) m.makeRotationY(Math.PI); return m.setPosition((f.x0 + f.x1) / 2, KERB, (f.z0 + f.z1) / 2); }
+  /** Trees, lamps and benches: what stands in the way, and where one can sit. */
+  get things() { return { posts: this.props.posts, seats: this.props.seats }; }
   /** The nearest roofs, with their eaves. */
   roofs(x: number, z: number) { return this.built.filter(l => l.building && !l.site).map(l => ({ l, far: this.away(l, x, z) })).filter(q => q.far < 20).sort((a, b) => a.far - b.far).map(({ l }) => { const f = l.building!.footprint, e = 0.45; return { x0: f.x0 - e, z0: f.z0 - e, x1: f.x1 + e, z1: f.z1 + e, top: l.building!.floors * 3 + 0.4 }; }); }
   /** Traffic lights follow the server's clock, not the shown hour. */

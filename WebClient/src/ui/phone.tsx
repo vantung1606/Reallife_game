@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { HealthLine, HealthPage } from './health';
 import { Complaints, Password } from './account';
 import { CAMERA_RANGE, DEFAULT_CAMERA } from '../game/camera-settings';
 import type { Game, Person } from '../game/game';
@@ -30,7 +31,7 @@ import { FishingPage, type FishingTab } from './fishing/page';
 import { GardenPage } from './garden';
 import { FootballPage, type FootballTab } from './football/page';
 
-export type AppName = 'reports' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'health' | 'reports' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are in the menu, sorted by what a player wants to do. */
 const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; color: string; icon: string }[]][] = [
   ['Đi lại', [
@@ -47,6 +48,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; colo
     { id: 'bank', name: 'Ngân hàng', color: '#2c6b4f', icon: 'M4 10 12 5l8 5M5 10h14M6.5 10v7M10 10v7M14 10v7M17.5 10v7M4 19h16' }
   ]],
   ['Của tôi', [
+    { id: 'health', name: 'Sức khỏe', color: '#c2414b', icon: 'M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.200 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10M7.500 12.500h2.300l1.200-2.500 2 4.500 1.200-2h2.300' },
     { id: 'bag', name: 'Túi đồ', color: '#a4572c', icon: 'M5 9h14l-1 11H6zM9 9V7a3 3 0 0 1 6 0v2' },
     { id: 'shop', name: 'Mua sắm', color: '#2d7d74', icon: 'M4 5h2l2 10h9l2-7H7M9.500 19h.01M16 19h.01' },
     { id: 'clothes', name: 'Tủ đồ', color: '#6b4a78', icon: 'M9 4 4 7l1.500 4L8 10v10h8V10l2.500 1L20 7l-5-3a3 3 0 0 1-6 0' },
@@ -92,6 +94,7 @@ export function Phone(p: Props) {
       {app === 'garden' && <GardenPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'football' && <FootballPage game={p.game} api={p.api} id={p.me.character.id} start={p.football?.tab} pitch={p.football?.pitch} contacts={p.contacts.list} onGuide={p.onGuide} onTaxi={() => onApp('fun')} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'fishing' && <FishingPage game={p.game} api={p.api} id={p.me.character.id} name={p.me.character.name} start={p.fishing} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
+      {app === 'health' && <HealthPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'lift' && <Lift game={p.game} onClose={p.onClose} />}
       {app === 'fun' && <Taxi fun game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={null} onClose={p.onClose} onChange={p.onChange} />}
       {app === 'taxi' && <Taxi game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={p.target} onClose={p.onClose} onChange={p.onChange} />}
@@ -133,10 +136,10 @@ function Property({ api, me, home, onGuide, onParcel, onBuild }: Props) {
   const things = home ? [...home.furniture.reduce((m, f) => m.set(f.name, (m.get(f.name) ?? 0) + 1), new Map<string, number>())] : [];
   return <>{home ? <><h3>Nhà của bạn</h3><HomeCard home={home} /><p>Nhà cấp {home.level}. Đất còn trống {Math.round(home.expansion.freeM2)} m², quy hoạch cho xây tối đa {home.expansion.maxFloors} tầng.{home.work && ` Thợ đang xây lên cấp ${home.work.level}.`}</p><button class="primary" onClick={onBuild}>Xây và sửa nhà</button><div class="row"><button onClick={() => onGuide({ label: 'Nhà của bạn', position: home.gate })}>Chỉ đường về nhà</button><button onClick={() => onParcel(home.parcelId)}>Giấy tờ đất</button></div><h3>Đồ đạc trong nhà</h3><ul class="rows">{things.map(([name, n]) => <li key={name}><span>{name}</span><b>{n}</b></li>)}</ul></> : <p>Bạn chưa có nhà.</p>}<Owned api={api} id={me.character.id} onPick={p => onParcel(p.parcelId)} /></>;
 }
-function Profile({ api, me, wallet, home, onWardrobe, onApp }: Props) {
+function Profile({ game, api, me, wallet, home, onWardrobe, onApp }: Props) {
   const id = me.character.id, [work, setWork] = useState<Work | null>(null), [bank, setBank] = useState<number | null>(null), [land, setLand] = useState<Parcel[]>([]); useEffect(() => { api.work(id).then(setWork, () => {}); api.bank(id).then(b => setBank(b.balance), () => {}); api.properties(id).then(setLand, () => {}); }, []);
   const ground = land.reduce((s, l) => s + l.referencePrice, 0), things = home?.furniture.reduce((s, f) => s + f.referencePrice, 0) ?? 0, ready = wallet && bank !== null;
-  return <><h3 class="name">{me.character.name}</h3><p>{me.character.age} tuổi{work && `, bậc nghề ${work.level}`}</p><dl><dt>Tiền mặt</dt><dd>{wallet ? money(wallet.balance) : '…'}</dd><dt>Trong ngân hàng</dt><dd>{bank === null ? '…' : money(bank)}</dd><dt>Đất</dt><dd>{money(ground)}</dd><dt>Đồ đạc</dt><dd>{money(things)}</dd><dt>Tổng tài sản</dt><dd><b>{ready ? money(wallet.balance + bank + ground + things) : '…'}</b></dd></dl><small>Đất và đồ đạc tính theo giá tham khảo.</small><div class="row"><button onClick={onWardrobe}>Tủ quần áo</button><button onClick={() => onApp('feats')}>Thành tựu và danh hiệu</button></div></>;
+  return <><h3 class="name">{me.character.name}</h3><p>{me.character.age} tuổi{work && `, bậc nghề ${work.level}`}</p><HealthLine game={game} onOpen={() => onApp('health')} /><dl><dt>Tiền mặt</dt><dd>{wallet ? money(wallet.balance) : '…'}</dd><dt>Trong ngân hàng</dt><dd>{bank === null ? '…' : money(bank)}</dd><dt>Đất</dt><dd>{money(ground)}</dd><dt>Đồ đạc</dt><dd>{money(things)}</dd><dt>Tổng tài sản</dt><dd><b>{ready ? money(wallet.balance + bank + ground + things) : '…'}</b></dd></dl><small>Đất và đồ đạc tính theo giá tham khảo.</small><div class="row"><button onClick={onWardrobe}>Tủ quần áo</button><button onClick={() => onApp('feats')}>Thành tựu và danh hiệu</button></div></>;
 }
 function Search({ api, onPick }: { api: Api; onPick: (p: Parcel) => void }) {
   const [query, setQuery] = useState(''), [page, setPage] = useState(1), [found, setFound] = useState<{ data: Parcel[]; total: number } | null>(null), [error, setError] = useState('');

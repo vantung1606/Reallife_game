@@ -4,9 +4,9 @@ import { Icon } from './mobile/icons';
 import type { AppName } from './phone';
 import type { Talk } from '../net/socket';
 
-export type Page = Extract<AppName, 'bank' | 'shop' | 'work' | 'sos' | 'events' | 'bag' | 'business' | 'property' | 'map' | 'friends' | 'messages' | 'taxi'> | 'city' | 'path' | 'home';
+export type Page = Extract<AppName, 'health' | 'bank' | 'shop' | 'work' | 'sos' | 'events' | 'bag' | 'business' | 'property' | 'map' | 'friends' | 'messages' | 'taxi'> | 'city' | 'path' | 'home';
 /** The pages people speak of, with the words on the button. */
-const PAGES: Record<Page, string> = { bank: 'Mở ngân hàng', shop: 'Xem hàng', work: 'Xem việc làm', sos: 'Mở Khẩn cấp', events: 'Xem lịch sự kiện', bag: 'Mở túi đồ', business: 'Mở Kinh doanh', property: 'Xem nhà đất', map: 'Mở bản đồ', friends: 'Mở danh bạ', messages: 'Đọc tin nhắn', taxi: 'Gọi taxi', city: 'Mở Thành phố', path: 'Xem lộ trình', home: 'Xem nhà của bạn' };
+const PAGES: Record<Page, string> = { health: 'Xem sức khỏe', bank: 'Mở ngân hàng', shop: 'Xem hàng', work: 'Xem việc làm', sos: 'Mở Khẩn cấp', events: 'Xem lịch sự kiện', bag: 'Mở túi đồ', business: 'Mở Kinh doanh', property: 'Xem nhà đất', map: 'Mở bản đồ', friends: 'Mở danh bạ', messages: 'Đọc tin nhắn', taxi: 'Gọi taxi', city: 'Mở Thành phố', path: 'Xem lộ trình', home: 'Xem nhà của bạn' };
 
 /** Someone to talk to, and the talk itself. */
 export function Conversation({ game, onOpen }: { game: Game; onOpen: (page: Page) => void }) {

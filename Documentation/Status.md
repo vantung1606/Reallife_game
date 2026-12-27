@@ -147,7 +147,7 @@ Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này.
 
 ## Còn tồn tại
 
-- Hàng rào chặn người và xe; cột, bồn hoa và bụi cây trong sân thì chưa.
+- Hàng rào, cây, cột đèn, ghế, bụi cây trong sân chặn người và xe của người chơi. Cư dân đi theo lối của họ, không xét những thứ này.
 - Trong một công viên hoặc ở cửa ra vào, hai cư dân đôi lúc vẫn đứng sát hơn 0,3 m (dưới 1% số lần đo).
 - Xe đi xuyên qua cây, cột đèn và ghế ngoài phố; chỉ nhà, nước, người và xe khác là vật cản.
 - Xe người chơi để trên lòng đường quá 45 giây thì bị kéo về nhà (150 giây nếu có người lái), để không làm kẹt phố.
@@ -203,4 +203,14 @@ Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này.
 ## Việc còn sót (27/12/2026)
 
 - Đổi mật khẩu, trang báo cáo cho quản lý, tự đi chờ đèn, bước chân người khác, mưa không rơi xuyên mái hiên: `account.mjs` 11/11 trên khung máy tính; phần tài khoản đã thử thêm trên khung điện thoại. Test client 180/180. Tiếng bước chân mới chỉ kiểm tra bằng số, chưa ai nghe thử.
-- Còn lại: xe đi xuyên cây và cột đèn trên vỉa hè, nhóm chat, thuyền, bơi, xe máy, lên xe buýt, bầu cử.
+- Còn lại: nhóm chat, thuyền, bơi, xe máy, lên xe buýt, bầu cử.
+
+## Vật cản, ghế công cộng, sức khỏe (27/12/2026)
+
+- Cây, cột đèn, đèn giao thông, thùng rác, chậu cây, ghế, mái chờ và bụi cây do trình duyệt đặt, nên trình duyệt bẻ hướng từng bước đi trước khi gửi (`standing.ts`); server chỉ thấy người đi vòng. Xe tự phanh theo đúng đường cong đang lái. Ai sửa trình duyệt thì vẫn đi xuyên được, không lợi gì.
+- Cây và cột đèn mọc trước cổng để xe của 20 nhà đã được dọn.
+- Ghế ngoài phố ngồi được, mỗi ghế hai chỗ.
+- Sức khỏe 0 đến 100: mỗi nhu cầu dưới 20 hay thể lực dưới 20 làm giảm 12 mỗi giờ chơi, sống đủ thì tăng 6 mỗi giờ, không xuống dưới 20. Dưới 40 là ốm, lương ca giảm 10%.
+- Khám ở bệnh viện ba bước: đăng ký ở quầy, y tá đo mạch và huyết áp, bác sĩ khám. Khám xong tăng 45. Cứ 3 ngày thật được một lần miễn phí, ngoài kỳ 40 RC, trả khi khám xong. Bảng `checkups`.
+- Phím L cạnh xe mình giờ chỉ khóa xe, trước đây mở luôn trang Đi chơi. Đứng dậy khỏi ghế khi máy chậm không còn làm mất nút bấm.
+- Kiểm tra: `clinic.mjs` 19/19 trên khung máy tính và điện thoại, `drive.mjs` 12/12, client 185/185, unit test 171/171, integration test 153/153.

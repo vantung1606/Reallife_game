@@ -42,9 +42,9 @@ export class Driving {
   constructor(public state: CarState, readonly build: CarBuild, private readonly resolve: Resolve, private readonly people: () => { x: number; z: number }[]) { this.before = state; }
   private next(s: CarState, i: Pedals) { return step(s, this.build, i, roomFor(s, this.build, this.people(), s.speed < 0 || (s.speed === 0 && i.pedal < 0)), this.resolve); }
   /** Number is the running number of inputs, shared with walking. */
-  update(dt: number, p: Pedals, number: () => number, send: (i: { q: number; x: number; z: number; p: number }) => void) {
+  update(dt: number, wish: (s: CarState) => Pedals, number: () => number, send: (i: { q: number; x: number; z: number; p: number }) => void) {
     this.acc = Math.min(this.acc + dt, 0.25); const round = (n: number) => Math.round(clamp(n, -1, 1) * 1e3) / 1e3;
-    while (this.acc >= STEP) { this.acc -= STEP; const i = { q: number(), steer: round(p.steer), pedal: round(p.pedal), hand: p.hand }; this.pending.push(i); if (this.pending.length > 100) this.pending.shift(); send({ q: i.q, x: i.steer, z: i.pedal, p: i.hand ? 2 : 1 }); this.before = this.state; this.state = this.next(this.state, i); }
+    while (this.acc >= STEP) { this.acc -= STEP; const p = wish(this.state), i = { q: number(), steer: round(p.steer), pedal: round(p.pedal), hand: p.hand }; this.pending.push(i); if (this.pending.length > 100) this.pending.shift(); send({ q: i.q, x: i.steer, z: i.pedal, p: i.hand ? 2 : 1 }); this.before = this.state; this.state = this.next(this.state, i); }
     const fade = Math.exp(-dt * 8); this.off = { x: this.off.x * fade, z: this.off.z * fade, yaw: this.off.yaw * fade };
   }
   confirm(q: number, s: CarState) {

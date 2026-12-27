@@ -17,9 +17,10 @@ export class Prediction {
   sit(x: number, z: number, rise: [number, number]) { this.jump(x, z, this.collision); this.rise = rise; this.rose = 0; }
   place(x: number, z: number, speeds = this.speeds) { this.x = this.px = x; this.z = this.pz = z; this.ex = this.ez = 0; this.pending = []; this.rise = null; this.seq = 0; this.speeds = speeds; }
   private apply(i: Input) { const l = Math.hypot(i.x, i.z); if (l < 0.01 || !i.p) return; if (this.rise && (!this.rose || this.rose === i.q)) { this.rose = i.q; [this.x, this.z] = this.rise; } const s = this.speeds[i.p] * STEP / l; [this.x, this.z] = this.collision.resolve(this.x + i.x * s, this.z + i.z * s); }
-  update(dt: number, dir: { x: number; z: number }, pace: number, send: (i: Input) => void) {
+  /** bend: may turn a step aside, asked anew for every step, because a slow picture holds several. */
+  update(dt: number, dir: { x: number; z: number }, pace: number, send: (i: Input) => void, bend?: (go: { x: number; z: number; pace: number }) => { x: number; z: number; pace: number }) {
     this.acc = Math.min(this.acc + dt, 0.25);
-    while (this.acc >= STEP) { this.acc -= STEP; this.px = this.x; this.pz = this.z; if (pace) { const i = { q: ++this.seq, x: Math.round(dir.x * 1e4) / 1e4, z: Math.round(dir.z * 1e4) / 1e4, p: pace }; this.pending.push(i); if (this.pending.length > 200) this.pending.shift(); send(i); const up = this.rise && !this.rose, ox = this.x, oz = this.z; this.apply(i); if (up) { this.ex += ox - this.x; this.ez += oz - this.z; this.px = this.x; this.pz = this.z; } } }
+    while (this.acc >= STEP) { this.acc -= STEP; this.px = this.x; this.pz = this.z; const go = pace && bend && !this.seated ? bend({ x: dir.x, z: dir.z, pace }) : { x: dir.x, z: dir.z, pace }; if (go.pace) { const i = { q: ++this.seq, x: Math.round(go.x * 1e4) / 1e4, z: Math.round(go.z * 1e4) / 1e4, p: go.pace }; this.pending.push(i); if (this.pending.length > 200) this.pending.shift(); send(i); const up = this.rise && !this.rose, ox = this.x, oz = this.z; this.apply(i); if (up) { this.ex += ox - this.x; this.ez += oz - this.z; this.px = this.x; this.pz = this.z; } } }
     const fade = Math.exp(-dt * 10); this.ex *= fade; this.ez *= fade;
   }
   confirm(q: number, x: number, z: number) {

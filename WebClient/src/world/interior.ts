@@ -13,7 +13,7 @@ import { KERB } from './streets';
 import { between } from '../build/rooms';
 import { mix, rgb, type Rect, type Rgb } from './types';
 
-export interface Station { id: number; action: 'work' | 'eat' | 'rest' | 'sit' | 'light' | 'wardrobe' | 'up' | 'down' | 'lift'; x: number; z: number; yaw: number; label: string }
+export interface Station { id: number; action: 'work' | 'eat' | 'rest' | 'sit' | 'light' | 'wardrobe' | 'up' | 'down' | 'lift' | 'register' | 'measure' | 'doctor'; x: number; z: number; yaw: number; label: string }
 /** The inside of a building exactly as the server describes it. */
 export interface Room extends Rect { style: string; name: string; job: string | null; height: number; front: number; doorX: number; items: [kind: string, x: number, z: number, turn: number, color?: number][]; /** Homes: which floor this is, of how many, and what the owner chose. */ floor?: number; floors?: number; level?: number; floorStyle?: number; roomColor?: number; /** Height of the floor when it is not where it would be in the house. */ base?: number; /** Height above the ground floor, the stairs one walks on, and the names of all floors the lift stops at. */ above?: number; flights?: Flight[]; storeys?: string[]; /** The player owns this home. */ mine?: boolean; stations: Station[]; solids: Area[]; /** Inner walls and the openings between them. */ partitions?: Area[]; doorways?: Area[] }
 type Area = [x0: number, z0: number, x1: number, z1: number];

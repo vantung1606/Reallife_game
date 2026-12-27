@@ -91,8 +91,8 @@ public sealed partial class Conversations
     private static Answer Checkup(Client c)
     {
         var n = c.Needs; var bad = new List<string>(); if (n.Satiety < 40) bad.Add("bụng đói"); if (n.Hydration < 40) bad.Add("thiếu nước"); if (n.Hygiene < 35) bad.Add("cần tắm rửa"); if (n.Mood < 35) bad.Add("tinh thần hơi xuống"); if (c.Energy < 40) bad.Add("kiệt sức");
-        if (bad.Count == 0) return new($"Mạch đều, da dẻ hồng hào, thể lực {c.Energy:0} trên 100. Bạn khỏe lắm, cứ giữ vậy nhé.");
-        return new($"Tôi thấy bạn {string.Join(", ", bad)}. {(n.Hydration < 40 || n.Satiety < 40 ? "Ăn uống ngay đi đã." : c.Energy < 40 ? "Về nhà ngủ một giấc là lại sức." : n.Hygiene < 35 ? "Về tắm một cái là nhẹ người." : "Ra công viên nghe nhạc, gặp gỡ mọi người cho khuây khỏa.")}", Open: "bag");
+        if (bad.Count == 0) return new($"Mạch đều, da dẻ hồng hào, sức khỏe {c.Health:0} trên 100. {(c.Health >= Health.Good ? "Bạn khỏe lắm, cứ giữ vậy nhé." : "Còn hơi yếu, bạn đăng ký khám ở quầy cho chắc.")}", Open: "health");
+        return new($"Tôi thấy bạn {string.Join(", ", bad)}. {(n.Hydration < 40 || n.Satiety < 40 ? "Ăn uống ngay đi đã." : c.Energy < 40 ? "Về nhà ngủ một giấc là lại sức." : n.Hygiene < 35 ? "Về tắm một cái là nhẹ người." : "Ra công viên nghe nhạc, gặp gỡ mọi người cho khuây khỏa.")} Muốn khám kỹ thì bạn đăng ký ở quầy bệnh viện.", Open: "bag");
     }
 
     private async Task<Answer> CareerAsync(Ask q)

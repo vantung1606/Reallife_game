@@ -1,6 +1,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, Group, InstancedMesh, type Material, Matrix4, type PerspectiveCamera, Points, PointsMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 import { Builder, type V3 } from './builder';
 import { driveway } from './yard';
+import { postsOf, type Post, type Thing } from '../game/standing';
 import type { TreeModel } from './trees';
 import { DARK, planter } from './facade';
 import { SURFACE } from './material';
@@ -13,7 +14,7 @@ import { inWater } from './water';
 import { beachThings } from './coast';
 import { pierGround, pierLanterns } from './piers';
 import { sportsGlow, sportsPlanting } from '../football/place';
-import { builtArea, MAIN_WIDTH, mix, randomFrom, rgb, type Rect, type WorldMap } from './types';
+import { builtArea, MAIN_WIDTH, mix, randomFrom, rgb, type Rect, type BuildingInfo, type WorldMap } from './types';
 
 /** Where the light of a street lamp hangs: how far out and how high. */
 const LAMP_OUT = 0.78, LAMP_HIGH = 4.05;
@@ -58,14 +59,14 @@ export class Props {
   private readonly kinds: (Kind & { meshes: InstancedMesh[][] })[] = [];
   private halo!: Points<BufferGeometry, PointsMaterial>;
 
-  constructor(map: WorldMap, plan: StreetPlan, city: Material, density: number, wood: number, models: TreeModel[], private readonly time: { value: number }) {
+  constructor(map: WorldMap, plan: StreetPlan, city: Material, density: number, wood: number, models: TreeModel[], private readonly time: { value: number }, houses: ReadonlyMap<number, BuildingInfo> = new Map()) {
     this.density = density; this.wood = wood;
     const add = (k: Omit<Kind, 'places'>) => { const kind = { ...k, places: [] as Kind['places'], meshes: [] as InstancedMesh[][] }; this.kinds.push(kind); return kind.places; };
     const simple = (b: Builder, distance: number) => add({ levels: [[[b.build(), city]]], reach: [distance], shadow: true });
     const trees = models.map(t => add({ levels: t.levels.map(g => [[g, t.material]] as [BufferGeometry, Material][]), reach: [15, 50, 700], shadow: true }));
     const pits = simple(pit(), 120), lamps = simple(lamp(), 260), benches = simple(bench(), 90), bins = simple(bin(), 90), signals = simple(signal(), 180), stops = simple(busStop(), 160); const pots = simple((() => { const b = new Builder(); planter(b, 0, 0, 0, 0.42, randomFrom(4)); return b; })(), 90);
-    // Nothing stands where cars drive onto a plot.
-    const drives = map.lots.filter(l => l.setting && l.building).map(l => ({ x: driveway(l), z: l.building!.facing > 0 ? l.bounds.z1 : l.bounds.z0 })), gates = map.lots.filter(l => l.kind === 'park').map(l => parkGate(map, l)), quays = [...pierGround(map), ...(map.sports ? [{ x0: map.sports.bounds.x0 - 13, z0: map.sports.west[0] - 1.5, x1: 0, z1: map.sports.west[1] + 1.5 }, { x0: map.sports.south[0], z0: map.sports.bounds.z1 - 1, x1: map.sports.south[1], z1: 101 }, { x0: map.sports.bounds.x0 - 0.6, z0: map.sports.bounds.z0 - 0.6, x1: map.sports.bounds.x1 + 0.6, z1: map.sports.bounds.z1 + 0.6 }] : [])], blocked = (x: number, z: number) => quays.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) || inBay(map.taxiStands, x, z) || inWater(map, x, z, 1.5) || gates.some(g => Math.abs(g.x - x) < 1.6 && z > g.z0 - 2 && z < g.z1 + 6) || drives.some(d => Math.abs(d.x - x) < 2.3 && Math.abs(d.z - z) < 12);
+    // Nothing stands where cars drive onto a plot, or will once somebody lives there. houses: what will stand on the plots of newcomers. free: metres to each side, enough for a player to turn into the street.
+    const drives = map.lots.map((l, i) => ({ ...l, building: l.building ?? houses.get(i) ?? null })).filter(l => l.setting && l.building).map(l => ({ x: driveway(l), z: l.building!.facing > 0 ? l.bounds.z1 : l.bounds.z0, free: l.starter ? 4.4 : 2.3 })), gates = map.lots.filter(l => l.kind === 'park').map(l => parkGate(map, l)), quays = [...pierGround(map), ...(map.sports ? [{ x0: map.sports.bounds.x0 - 13, z0: map.sports.west[0] - 1.5, x1: 0, z1: map.sports.west[1] + 1.5 }, { x0: map.sports.south[0], z0: map.sports.bounds.z1 - 1, x1: map.sports.south[1], z1: 101 }, { x0: map.sports.bounds.x0 - 0.6, z0: map.sports.bounds.z0 - 0.6, x1: map.sports.bounds.x1 + 0.6, z1: map.sports.bounds.z1 + 0.6 }] : [])], blocked = (x: number, z: number) => quays.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) || inBay(map.taxiStands, x, z) || inWater(map, x, z, 1.5) || gates.some(g => Math.abs(g.x - x) < 1.6 && z > g.z0 - 2 && z < g.z1 + 6) || drives.some(d => Math.abs(d.x - x) < d.free && Math.abs(d.z - z) < 12);
     const onDeck = (x: number, z: number) => (map.bridges ?? []).some(g => x > g.deck.x0 && x < g.deck.x1 && z > g.deck.z0 && z < g.deck.z1); const random = randomFrom(2024), put = (list: Kind['places'], x: number, z: number, turn: number, scale = 1) => { if (list === lamps && inWater(map, x, z) ? onDeck(x, z) : !blocked(x, z)) list.push({ x, z, turn, scale }); };
     const plant = (kind: number, x: number, z: number, street: boolean) => { put(trees[kind], x, z, random() * 6.283, 0.85 + random() * 0.35); if (street) put(pits, x, z, 0); };
     const verticals = plan.northSouth, clear = (x: number) => verticals.every(v => Math.abs(x - v.x) > v.half + 9);
@@ -82,7 +83,7 @@ export class Props {
     for (const k of plan.blocks) for (let x = k.x0 + 16; x < k.x1 - 14; x += 13) for (let z = k.z0 + 20; z < k.z1 - 18; z += 13) { const px = x + (random() - 0.5) * 9, pz = z + (random() - 0.5) * 9; if (random() < 0.42 && !map.lots.some(l => px > l.bounds.x0 - 2.5 && px < l.bounds.x1 + 2.5 && pz > l.bounds.z0 - 2.5 && pz < l.bounds.z1 + 2.5)) plant(Math.floor(random() * 3), px, pz, false); }
     if (map.sea) { const { things, palms } = beachThings(map, (x, z) => !blocked(x, z)); for (const t of things) simple(t.shape, t.reach).push(...t.places); for (const p of palms) plant(PALM, p.x, p.z, false); }
     this.light(map, lamps);
-    const matrixCount = (k: Kind) => k.places.length + SPARE; [this.trees, this.benches, this.lamps] = [trees, benches, lamps]; if (map.sports) this.plant('sports', sportsPlanting(map.sports));
+    const matrixCount = (k: Kind) => k.places.length + SPARE; [this.trees, this.benches, this.lamps] = [trees, benches, lamps]; this.solid = [...trees.map(t => ['tree', t] as const), ['lamp', lamps], ['bench', benches], ['bin', bins], ['pot', pots], ['signal', signals], ['shelter', stops]]; if (map.sports) this.plant('sports', sportsPlanting(map.sports));
     for (const k of this.kinds) for (const [i, set] of k.levels.entries()) k.meshes[i] = set.map(([g, m]) => { const mesh = new InstancedMesh(g, m, Math.max(1, matrixCount(k))); mesh.count = 0; mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.castShadow = k.shadow && i < 2; mesh.receiveShadow = true; mesh.frustumCulled = false; this.object.add(mesh); return mesh; });
   }
   /** Light pools on the ground, shop light on the pavement, and a soft halo around every bulb. */
@@ -96,6 +97,12 @@ export class Props {
     this.halo = new Points(shape, new PointsMaterial({ map: map2, size: 2.4, transparent: true, depthWrite: false, blending: AdditiveBlending })); this.halo.frustumCulled = false; this.object.add(this.halo);
   }
   private readonly trees: Kind['places'][]; private readonly benches: Kind['places']; private readonly lamps: Kind['places'];
+  private readonly solid: (readonly [Thing, Kind['places']])[];
+  /** Garden trees that are not drawn at the simplest quality. */
+  private bare(p: { x: number; z: number }) { return this.wood < 1 && Math.abs(Math.round(p.x * 7 + p.z * 3)) % 5 < 2; }
+  /** What stands in the way, and the benches to sit on. */
+  get posts(): Post[] { return this.solid.flatMap(([kind, list]) => list.filter(p => kind !== 'tree' || !this.bare(p)).flatMap(p => postsOf(kind, p))); }
+  get seats() { return this.benches; }
   plant(of: string, p: Planting) { for (const t of p.trees) this.trees[t.kind].push({ x: t.x, z: t.z, turn: (t.x * 7 + t.z) % 6, scale: 0.7 + (t.x * 13 + t.z * 7) % 1 * 0.3, of }); for (const q of p.benches) this.benches.push({ ...q, scale: 1, of }); for (const q of p.lamps) this.lamps.push({ ...q, scale: 0.62, of }); }
   /** Takes away what was planted for a garden, or everything that stands inside an area. */
   clear(of: string, area?: Rect) { for (const k of this.kinds) for (let i = k.places.length - 1; i >= 0; i--) { const p = k.places[i]; if (p.of === of || (area && p.x > area.x0 && p.x < area.x1 && p.z > area.z0 && p.z < area.z1)) k.places.splice(i, 1); } }
@@ -106,8 +113,8 @@ export class Props {
   select(x: number, z: number, height: (x: number, z: number) => number, wide: boolean, fresh: boolean) {
     const q = new Quaternion(), up = new Vector3(0, 1, 0), at = new Vector3(), size = new Vector3(); this.stale = true;
     this.kinds.forEach((k, i) => {
-      const sets: Matrix4[][] = this.chosen[i] = k.levels.map(() => []), last = sets.length - 1, tree = this.trees.includes(k.places), reach = k.reach.map(r => r * (tree ? this.wood : this.density)), thin = tree && this.wood < 1;
-      for (const p of k.places) { if (thin && Math.abs(Math.round(p.x * 7 + p.z * 3)) % 5 < 2) continue; const d = Math.hypot(p.x - x, p.z - z), level = wide ? (last || d < reach[0] ? last : -1) : reach.findIndex(r => d < r); if (level < 0) continue; if (fresh || !p.at) p.at = new Matrix4().compose(at.set(p.x, height(p.x, p.z), p.z), q.setFromAxisAngle(up, p.turn), size.setScalar(p.scale)); sets[level].push(p.at); }
+      const sets: Matrix4[][] = this.chosen[i] = k.levels.map(() => []), last = sets.length - 1, tree = this.trees.includes(k.places), reach = k.reach.map(r => r * (tree ? this.wood : this.density));
+      for (const p of k.places) { if (tree && this.bare(p)) continue; const d = Math.hypot(p.x - x, p.z - z), level = wide ? (last || d < reach[0] ? last : -1) : reach.findIndex(r => d < r); if (level < 0) continue; if (fresh || !p.at) p.at = new Matrix4().compose(at.set(p.x, height(p.x, p.z), p.z), q.setFromAxisAngle(up, p.turn), size.setScalar(p.scale)); sets[level].push(p.at); }
     });
   }
   /** Writes what was chosen for drawing, without what is far away and out of the picture. Does nothing until the view has turned. */

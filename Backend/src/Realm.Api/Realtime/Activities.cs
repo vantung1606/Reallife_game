@@ -17,7 +17,7 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, Guests guests, Shops shops, Festivals festivals, Angling angling, Gardens gardens, Matches matches, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, Guests guests, Shops shops, Festivals festivals, Angling angling, Gardens gardens, Matches matches, Clinic clinic, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     /// <summary>The space of a building is its lot's number plus one; each floor above adds this much.</summary>
@@ -54,6 +54,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     {
         if (command.StartsWith("answer:")) { Answer(c, command[7..]); return; } if (command.StartsWith("take:")) { Take(c, command[5..]); return; }
         if (command.StartsWith("floor:")) { Ride(c, int.Parse(command[6..])); return; }
+        if (command.StartsWith("bench:")) { Rest(c, command[6..]); return; }
         switch (command)
         {
             case "use": Use(c); break;
@@ -82,6 +83,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
             if (s.Action == "watch") { Begin(c, s, 12, "idle", () => Feel(c, c.Needs.Plus(mood: 20))); return; }
             if (s.Action == "read") { Begin(c, s, 10, "idle", () => Feel(c, c.Needs.Plus(mood: 13))); return; }
             if (s.Action == "cook") { Begin(c, s, 7, "fix", () => Run(c, async () => { var (skill, energy) = await goods.CookAsync(c.CharacterId); return () => { SetEnergy(c, energy); Feel(c, c.Needs.Plus(satiety: 55 + skill * 0.3, hydration: 10, mood: 8 + skill * 0.1)); c.Send(new { t = "bag" }); }; })); return; }
+            if (clinic.Use(c, s, Begin, Run)) return;
             if (s.Action == "sit") { var seat = room.Seat(s); (a.X, a.Z, a.Yaw) = seat; c.Rise = (s.X, s.Z); c.Emote = "sit"; c.Inputs.Clear(); c.Send(new { t = "seat", x = seat.X, z = seat.Z, yaw = seat.Yaw, rise = new[] { s.X, s.Z } }); tutorial.Note(c, "sit"); return; }
             if (s.Action is "up" or "down") { Climb(c, s.Action == "up" ? 1 : -1); return; }
             if (s.Action == "lift") { c.Send(new { t = "open", panel = "lift" }); return; }
@@ -96,6 +98,13 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         if (room.AtDoor(a.X, a.Z)) { Leave(c); return; }
     }
 
+    /// <summary>Sits down on a bench in the street. Benches are drawn by the browser, so only what matters is asked: that it is close, free, and nothing solid.</summary>
+    private void Rest(Client c, string where)
+    {
+        var a = c.Actor; if (c.Activity is not null || c.Car is not null || c.Room is not null || c.Rise is not null || a.Line is not null || c.Pitch is not null) return; var n = where.Split(':').Select(v => double.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); var (x, z, yaw) = (n[0], n[1], n[2]);
+        if (Taxi.Distance(x, z, a.X, a.Z) > 1.8 || map.Resolve(x, z, 0.05) != (x, z)) return;
+        c.Rise = (a.X, a.Z); (a.X, a.Z, a.Yaw) = (x, z, yaw); c.Emote = "sit"; c.Inputs.Clear(); c.Send(new { t = "seat", x, z, yaw, rise = new[] { c.Rise.Value.X, c.Rise.Value.Z } });
+    }
     /// <summary>Collects litter while the park is being cleaned.</summary>
     private bool Tidy(Client c) => festivals.Pick(c, (seconds, done) => Begin(c, new(-1, "tidy", c.Actor.X, c.Actor.Z, c.Actor.Yaw, "Nhặt rác"), seconds, "fix", done), m => Everybody?.Invoke(m));
     /// <summary>Asks the simulation to tell the whole city.</summary>
@@ -169,7 +178,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void Move(Client c, Interior room, int space, bool mine)
     {
         var a = c.Actor; (c.DoorX, c.DoorZ) = (a.X, a.Z); (a.X, a.Z) = room.Inside; a.Space = space; a.Yaw = room.Front > 0 ? Math.PI : 0;
-        c.Room = room; c.Rise = null; c.OwnsRoom = mine; c.Inputs.Clear(); Show(c, room, false); tutorial.Note(c, "enter");
+        c.Room = room; c.Rise = null; c.OwnsRoom = mine; c.Inputs.Clear(); Show(c, room, false); Clinic.Tell(c); tutorial.Note(c, "enter");
     }
     /// <summary>Back to the pavement in front of the door.</summary>
     public void Leave(Client c)
@@ -231,17 +240,17 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void Settle(Client c)
     {
         if (c.Shift is not { } shift) return;
-        c.Shift = null; var energy = c.Energy; var feeling = c.Needs.PayPercent;
+        c.Shift = null; var energy = c.Energy; var feeling = c.Needs.PayPercent + Health.PayPercent(c.Health);
         Run(c, async () => { var slip = await jobs.PayAsync(c.UserId, c.CharacterId, shift, energy, feeling); return () => { c.Send(new { t = "paid", gross = slip?.Gross ?? 0, tax = slip?.Tax ?? 0, level = slip?.Level ?? shift.Level, done = shift.Done, total = shift.Job.Tasks, good = shift.Good, extra = slip?.Extra ?? 0 }); if (slip is not null) { SetEnergy(c, slip.Energy); tutorial.Note(c, "paid"); } }; });
     }
     /// <summary>A closed browser does not lose finished work.</summary>
     public async Task SettleLeavingAsync(Client c)
     {
         c.Gone = true; if (Interlocked.Exchange(ref c.Shift, null) is not { } shift) return;
-        try { await jobs.PayAsync(c.UserId, c.CharacterId, shift, c.Energy, c.Needs.PayPercent); } catch (Exception e) { logger.LogError(e, "Shift {Shift} could not be paid", shift.Id); }
+        try { await jobs.PayAsync(c.UserId, c.CharacterId, shift, c.Energy, c.Needs.PayPercent + Health.PayPercent(c.Health)); } catch (Exception e) { logger.LogError(e, "Shift {Shift} could not be paid", shift.Id); }
     }
     internal static void Feel(Client c, Needs next) { c.Needs = next; TellNeeds(c); }
-    internal static void TellNeeds(Client c) => c.Send(new { t = "needs", v = c.Needs.Values.Select(v => Math.Round(v, 1)) });
+    internal static void TellNeeds(Client c) => c.Send(new { t = "needs", v = c.Needs.Values.Select(v => Math.Round(v, 1)), h = Math.Round(c.Health) });
     internal static void SetEnergy(Client c, double energy) { c.Energy = energy; c.Send(new { t = "energy", value = Math.Round(energy, 1) }); }
 
     private void Run(Client c, Func<Task<Action>> work) => c.Run(logger, work);
