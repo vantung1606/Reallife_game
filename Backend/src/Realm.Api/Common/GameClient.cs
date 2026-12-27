@@ -13,6 +13,12 @@ public static class GameClient
         if (directory is not { Length: > 0 } || !Directory.Exists(directory)) return;
         var files = new PhysicalFileProvider(Path.GetFullPath(directory));
         var types = new FileExtensionContentTypeProvider { Mappings = { [".bin"] = "application/octet-stream" } };
+        app.Use(async (http, next) =>
+        {
+            if (http.Request.Path == "/admin" || http.Request.Path == "/admin/")
+                http.Request.Path = "/admin.html";
+            await next();
+        });
         app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
         app.UseStaticFiles(new StaticFileOptions
         {

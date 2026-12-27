@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using Realm.Api.Admin;
 using Realm.Api.Auth;
 using Realm.Api.Bank;
 using Realm.Api.Business;
@@ -121,6 +122,7 @@ api.MapHomes();
 api.MapBank();
 api.MapVehicles(); api.MapTravel();
 api.MapCity();
+api.MapCityAdmin();
 // Development only: room layouts for the drawing preview page.
 if (app.Environment.IsDevelopment() && app.Configuration.GetValue<double?>("Realm:Hour") is { } hour) CityClock.Shift = (hour * 60 - CityClock.Minute(DateTimeOffset.UtcNow) + 1440) % 1440;
 if (app.Environment.IsDevelopment() && app.Configuration["Realm:Festival"] is { Length: > 0 } feast) Festival.Fixed = Festival.Kinds.Contains(feast) || feast == "none" ? feast : throw new InvalidOperationException($"Unknown festival '{feast}'.");
