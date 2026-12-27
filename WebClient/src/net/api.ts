@@ -43,6 +43,8 @@ export interface OutfitForSale { code: string; name: string; price: number; gems
 export interface Growth { level: number; xp: number; from: number; next: number | null; title: string | null; feats: Feat[] }
 export interface Work { level: number; xp: number; nextLevelXp: number | null; shiftsToday: number; maxShifts: number; mealPrice: number; taxBps: number; jobs: { code: string; title: string; wage: number; tasks: number; taskSeconds: number; energyCost: number; minLevel: number; about: string }[]; care: number }
 export interface Contact { id: string; name: string; state: 'friend' | 'incoming' | 'outgoing' | 'blocked'; online: boolean; lastText: string | null; lastAt: string | null; lastMine: boolean; unread: number }
+/** What a player told the managers about another. total: how many reports there are about that person. */
+export interface Complaint { id: string; category: string; reason: string; at: string; reporter: string; reported: string; total: number }
 export interface Letter { id: number; mine: boolean; text: string; at: string }
 export interface Good { /** The price without a sale; null in a shop of a player. */ usual: number | null; code: string; name: string; about: string; kind: 'food' | 'drink' | 'care'; price: number; satiety: number; hydration: number; hygiene: number; mood: number; energy: number; raw: boolean; inCafe: boolean; inShop: boolean; quantity: number; /** What is left on the shelf of a player's shop; null elsewhere. */ stock: number | null }
 export interface Premises { parcelId: string; address: string; ward: string; own: boolean; lease: number; /** Expected visitors a day for each trade. */ cafe: number; shop: number; position: { x: number; z: number } }
@@ -90,10 +92,12 @@ export class Api {
     if (!json) throw new ApiError(r.status, 'offline', MESSAGES.offline);
     return { status: r.status, json };
   }
+  /** Signing in needs no session; the other calls about the account do. */
+  private static free(path: string) { return path.startsWith('/auth/') && path !== '/auth/change-password' && path !== '/auth/logout'; }
   private async call<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<{ data: T; total: number }> {
     let r = await this.send(method, path, body, headers);
-    if (r.status === 401 && !path.startsWith('/auth/') && await this.renew()) r = await this.send(method, path, body, headers);
-    if (!r.json.success) { const e = r.json.error!; if (r.status === 401 && !path.startsWith('/auth/')) { if (localStorage.getItem(KEY)) throw new ApiError(0, 'offline', MESSAGES.offline); this.forget(); this.onSignedOut(); } throw new ApiError(r.status, e.code, MESSAGES[e.code] ?? e.message); }
+    if (r.status === 401 && !Api.free(path) && await this.renew()) r = await this.send(method, path, body, headers);
+    if (!r.json.success) { const e = r.json.error!; if (r.status === 401 && !Api.free(path)) { if (localStorage.getItem(KEY)) throw new ApiError(0, 'offline', MESSAGES.offline); this.forget(); this.onSignedOut(); } throw new ApiError(r.status, e.code, MESSAGES[e.code] ?? e.message); }
     return { data: r.json.data as T, total: r.json.meta?.total ?? 0 };
   }
   private accept(t: Tokens) { this.access = t.accessToken; localStorage.setItem(KEY, t.refreshToken); }
@@ -114,6 +118,12 @@ export class Api {
   async register(username: string, email: string, password: string) { this.accept((await this.call<Tokens>('POST', '/auth/register', { username, email, password })).data); }
   async forgotPassword(email: string) { await this.call('POST', '/auth/forgot-password', { email }); }
   async resetPassword(token: string, newPassword: string) { await this.call('POST', '/auth/reset-password', { token, newPassword }); }
+  /** Signs every other device out. */
+  async changePassword(currentPassword: string, newPassword: string) { try { await this.call('POST', '/auth/change-password', { currentPassword, newPassword }); } catch (e) { throw e instanceof ApiError && e.code === 'invalid_credentials' ? new ApiError(e.status, e.code, 'Mật khẩu hiện tại chưa đúng.') : e; } }
+  /** Whether this account may look at reports. The server asks again; this only decides what is shown. */
+  get officer(): boolean { try { const role = (JSON.parse(atob(this.access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { role?: string | string[] }).role; return [role].flat().some(r => r === 'moderator' || r === 'admin'); } catch { return false; } }
+  async reports() { return (await this.call<Complaint[]>('GET', '/moderation/reports')).data; }
+  async closeReport(id: string, justified: boolean) { await this.call('POST', `/moderation/reports/${id}`, { justified }); }
   async logout() { try { await this.call('POST', '/auth/logout'); } finally { this.forget(); } }
 
   async characters() { return (await this.call<CharacterSummary[]>('GET', '/characters')).data; }

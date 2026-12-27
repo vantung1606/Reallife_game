@@ -4,7 +4,7 @@ import type { Api, Contact, Letter } from '../net/api';
 import type { SocialNews } from '../net/socket';
 import type { Target } from './map';
 
-const REASONS = [['insult', 'Xúc phạm, quấy rối'], ['spam', 'Gửi tin rác'], ['cheating', 'Gian lận'], ['name', 'Tên không phù hợp'], ['other', 'Việc khác']] as const;
+export const REASONS = [['insult', 'Xúc phạm, quấy rối'], ['spam', 'Gửi tin rác'], ['cheating', 'Gian lận'], ['name', 'Tên không phù hợp'], ['other', 'Việc khác']] as const;
 const when = (at: string) => { const d = new Date(at), same = d.toDateString() === new Date().toDateString(); return d.toLocaleString('vi-VN', same ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 /** Friends, requests and blocked people, kept fresh while the world tells of changes. */
 export function useContacts(game: Game, api: Api, id: string) {

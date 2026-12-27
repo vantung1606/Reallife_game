@@ -131,6 +131,8 @@ export class City {
     if (l.building) { const f = l.building.footprint; this.plan.lawns.cover({ ...f, z0: f.z0 - 2.2, z1: f.z1 + 2.2 }); this.grass.renew(); } if (n) { this.drop(l.code, n); this.raise(l); }
   }
   private matrix(l: Lot) { const i = standing(l)!, f = i.footprint, m = new Matrix4(); if (i.facing < 0) m.makeRotationY(Math.PI); return m.setPosition((f.x0 + f.x1) / 2, KERB, (f.z0 + f.z1) / 2); }
+  /** The nearest roofs, with their eaves. */
+  roofs(x: number, z: number) { return this.built.filter(l => l.building && !l.site).map(l => ({ l, far: this.away(l, x, z) })).filter(q => q.far < 20).sort((a, b) => a.far - b.far).map(({ l }) => { const f = l.building!.footprint, e = 0.45; return { x0: f.x0 - e, z0: f.z0 - e, x1: f.x1 + e, z1: f.z1 + e, top: l.building!.floors * 3 + 0.4 }; }); }
   /** Traffic lights follow the server's clock, not the shown hour. */
   setSignals(minute: number, x: number, z: number) { this.signals.update(minute, x, z, KERB); }
   height(x: number, z: number) { return this.plan.height(x, z); }

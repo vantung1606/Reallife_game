@@ -9,7 +9,7 @@ const REACHED = 0.55, PATIENCE = 1.3, TRIES = 4;
 export class Autopilot {
   private way: Spot[] | null = null; private next = 1; private goal: { to: Spot; label: string; near: number } | null = null; private tries = 0; private since = 0; private mark: Spot = { x: 0, z: 0 }; private run = 0; private told = -1; private seeking = false;
   /** once: called when the place is reached. */ private once: (() => void) | null = null;
-  constructor(private readonly ground: Ground, private readonly limits: Rect, private readonly tell: (g: Going | null) => void, private readonly failed: (label: string) => void) {}
+  constructor(private readonly ground: Ground, private readonly limits: Rect, private readonly tell: (g: Going | null) => void, private readonly failed: (label: string) => void, /** Something ahead, such as a red light, says to stand still for now. */ private readonly wait: (at: Spot, way: Spot) => boolean = () => false) {}
   get active() { return !!this.goal; }
   /** near: metres from the goal that count as there. */
   async go(from: Spot, to: Spot, label: string, near = 0.8, then: (() => void) | null = null) {
@@ -26,6 +26,7 @@ export class Autopilot {
     if (Math.hypot(goal.to.x - at.x, goal.to.z - at.z) <= goal.near || this.next >= way.length) { const then = this.once; this.stop(); then?.(); return null; }
     while (this.next < way.length && Math.hypot(way[this.next].x - at.x, way[this.next].z - at.z) < REACHED) this.next++; if (this.next >= way.length) return { x: 0, z: 0 };
     const left = Math.round(routeLength(way, this.next + 1) + Math.hypot(way[this.next].x - at.x, way[this.next].z - at.z)); if (left !== this.told) this.tell({ label: goal.label, left: this.told = left });
+    const on = way[this.next], far = Math.hypot(on.x - at.x, on.z - at.z) || 1; if (this.wait(at, { x: (on.x - at.x) / far, z: (on.z - at.z) / far })) { this.since = 0; this.mark = { ...at }; return { x: 0, z: 0 }; }
     // Someone or something stands in the way: look for another route from here.
     if ((this.since += dt) > PATIENCE) { if (!this.seeking && Math.hypot(at.x - this.mark.x, at.z - this.mark.z) < 0.5) { if (++this.tries > TRIES) { this.stop(); this.failed(goal.label); return null; } void this.seek({ ...at }); return { x: 0, z: 0 }; } this.since = 0; this.mark = { ...at }; }
     const to = way[this.next], l = Math.hypot(to.x - at.x, to.z - at.z) || 1; return { x: (to.x - at.x) / l, z: (to.z - at.z) / l };

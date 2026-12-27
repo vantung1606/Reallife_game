@@ -39,6 +39,12 @@ DATABASE_URL=${{Postgres.DATABASE_URL}}
 - Tab **Database** của Postgres trên Railway hiện "You have no tables" dù dữ liệu vẫn đủ: tab đó mở database `railway`, còn game tạo và dùng database riêng tên `realm` trên cùng máy chủ (bảng nằm trong schema `realm`). Xem bằng tab **Console**: `psql -U postgres -d realm -P pager=off -c "\dt realm.*"`. Xem bằng DBeaver hoặc pgAdmin: Settings → Networking → Public Access, lấy `DATABASE_PUBLIC_URL`, đổi tên database cuối địa chỉ từ `railway` thành `realm`; xem xong nên tắt Public Access. Không tạo bảng bằng tay.
 - Dữ liệu trên Railway tách hẳn dữ liệu ở máy phát triển. Bật sao lưu của Railway cho Postgres.
 
+## Người quản lý
+
+Quản lý thấy nút "Báo cáo của người chơi" trong Cài đặt. Cấp quyền trong Console của Postgres (thay tên đăng nhập), rồi người đó đăng nhập lại:
+
+`psql -U postgres -d realm -c "INSERT INTO realm.user_roles(user_id, role_code) SELECT id, 'admin' FROM realm.users WHERE username = 'ten_dang_nhap' ON CONFLICT DO NOTHING"`
+
 ## Nạp kim cương bằng chuyển khoản
 
 Mục Nạp trong game đóng cho tới khi có đủ năm biến của dịch vụ Reallife_game:

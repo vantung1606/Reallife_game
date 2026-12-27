@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, Color, LineSegments, ShaderMaterial, type Camera, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, LineSegments, ShaderMaterial, type Camera, Vector3, Vector4 } from 'three';
+import type { Rect } from './types';
 
 export type WeatherKind = 'clear' | 'cloudy' | 'wind' | 'fog' | 'rain' | 'storm';
 export const WEATHER_NAMES: Record<WeatherKind, string> = { clear: 'Trời quang', cloudy: 'Nhiều mây', wind: 'Gió lớn', fog: 'Sương mù', rain: 'Mưa', storm: 'Mưa dông' };
@@ -27,24 +28,29 @@ export class Weather {
   }
 }
 
-const BOX = new Vector3(26, 15, 26);
+const BOX = new Vector3(26, 15, 26), ROOFS = 6;
+/** What keeps the rain off: the walls with the eaves around them, and how high the roof is. */
+export interface Roof extends Rect { top: number }
 /** Falling rain in a box that follows the eye. Everything moves in the vertex shader, so it costs one small draw call. */
 export class Rain {
-  readonly object: LineSegments; private readonly uniforms = { time: { value: 0 }, eye: { value: new Vector3() }, slant: { value: 0 }, amount: { value: 0 }, tint: { value: new Color() }, box: { value: BOX } };
+  readonly object: LineSegments; private readonly uniforms = { time: { value: 0 }, eye: { value: new Vector3() }, slant: { value: 0 }, amount: { value: 0 }, tint: { value: new Color() }, box: { value: BOX }, roofs: { value: Array.from({ length: ROOFS }, () => new Vector4()) }, tops: { value: new Array<number>(ROOFS).fill(-1) } };
   constructor(drops: number) {
     const at = new Float32Array(drops * 6), end = new Float32Array(drops * 2); for (let i = 0; i < drops; i++) { const p = [Math.random(), Math.random(), Math.random()]; at.set(p, i * 6); at.set(p, i * 6 + 3); end[i * 2 + 1] = 1; }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(at, 3)); g.setAttribute('end', new BufferAttribute(end, 1));
     this.object = new LineSegments(g, new ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: this.uniforms,
-      vertexShader: `attribute float end; uniform float time, slant, amount; uniform vec3 eye, box; varying float seen;
+      vertexShader: `attribute float end; uniform float time, slant, amount; uniform vec3 eye, box; uniform vec4 roofs[${ROOFS}]; uniform float tops[${ROOFS}]; varying float seen;
         void main() {
           float own = fract(position.x * 71.3 + position.z * 13.7), speed = 9.0 + 4.0 * own; vec3 fall = vec3(slant * 3.2, -speed, slant * 1.4);
           vec3 p = position * box + fall * time; p = mod(p - eye, box) - box * 0.5 + eye; p.y += box.y * 0.18; p -= normalize(fall) * end * (0.28 + 0.3 * own);
           float away = distance(p, eye); seen = step(own, amount) * smoothstep(1.0, 3.0, away) * (1.0 - smoothstep(9.0, 13.0, away)) * mix(0.5, 1.0, end) * step(0.1, p.y);
+          for (int i = 0; i < ${ROOFS}; i++) if (p.y < tops[i] && p.x > roofs[i].x && p.z > roofs[i].y && p.x < roofs[i].z && p.z < roofs[i].w) seen = 0.0;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: 'uniform vec3 tint; varying float seen; void main() { if (seen < 0.01) discard; gl_FragColor = vec4(tint, seen * 0.55);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
     this.object.frustumCulled = false; this.object.visible = false; this.object.renderOrder = 5;
   }
+  /** The roofs around, under which no drop falls. */
+  under(roofs: readonly Roof[]) { for (let i = 0; i < ROOFS; i++) { const r = roofs[i]; this.uniforms.tops.value[i] = r ? r.top : -1; if (r) this.uniforms.roofs.value[i].set(r.x0, r.z0, r.x1, r.z1); } }
   /** How many of the drops are drawn. */
   set drops(n: number) { this.object.geometry.setDrawRange(0, Math.min(n, this.object.geometry.attributes.end.count / 2) * 2); }
   update(eye: Camera, weather: Weather, night: number, sheltered: boolean) {

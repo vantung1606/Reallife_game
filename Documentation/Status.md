@@ -6,7 +6,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 
 | Hệ thống | Server | Client web |
 |---|---|---|
-| Tài khoản, phiên, khôi phục mật khẩu | có | có; chưa có đổi mật khẩu trong game |
+| Tài khoản, phiên, khôi phục mật khẩu | có | có; đổi mật khẩu trong Cài đặt, các máy khác phải đăng nhập lại |
 | Tạo nhân vật chibi 3D: 29 kiểu tóc, 85 món đồ với 259 màu, 10 kiểu mắt, 8 dáng mặt, thanh chỉnh khuôn mặt và vóc dáng, ngẫu nhiên, hoàn tác, làm lại, sáu chỗ lưu kiểu | có; server kiểm tra giới hạn và đồ sở hữu. Nhân vật cũ giữ tên, tiền, nhà, giới tính, chiều cao, màu da, màu tóc; đồ đã mua đổi sang món tương đương trở lên | có; mở lại phòng này ở tủ quần áo trong nhà để đổi ngoại hình |
 | Thành phố: 1.214 lô đất; khu Bắc Nova dành cho người mới có 691 lô nhỏ, trong đó 460 lô trống để cấp | có | có; vào được mọi tầng của công trình đủ rộng: cầu thang đi bộ, thang máy khi hơn hai tầng, sân thượng ở cao ốc. Nhà nhỏ dưới 9,5 m mỗi chiều chỉ có tầng trệt. Mỗi lúc chỉ dựng tầng đang đứng |
 | Kiểu nhà: 9 dáng nhà nhỏ (hiên dài, đầu hồi, mái chóp, tháp tròn, nấm, mái bằng, chữ A, hai đầu hồi, mặt tiền cong) và 6 dáng nhà lớn | mỗi lô một dáng theo số của lô, mọi người thấy như nhau | nhìn gần và nhìn xa cùng một dáng |
@@ -22,10 +22,10 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Điện thoại trong game | không cần | 18 ứng dụng: Câu cá, Kim cương, Sự kiện, Thành tựu, Kinh doanh, Bạn bè, Tin nhắn, Nhiệm vụ, Ngân hàng, Việc làm, Túi đồ, Mua sắm, Bản đồ, Nhà đất, Thành phố, Xe, Hồ sơ, Cài đặt |
 | Hướng dẫn người mới | có; 7 bài, 28 bước, tính theo việc người chơi thật sự làm, quà 20 RC cho mỗi bài từ bài 2, mỗi tài khoản một lần | có; thẻ của Hạnh, cột sáng chỉ đường, vòng vàng trên đồ vật, bỏ qua và làm lại. Bài cuối là sửa nhà mình. Hạnh mới chỉ nói qua thẻ, chưa có mặt trong thành phố |
 | Đi lại nhiều người, cử chỉ, chat gần | có | có |
-| Bạn bè, tin nhắn riêng, chặn, báo cáo | có; tìm người theo tên đầy đủ, chỉ bạn bè nhắn được cho nhau, người bị chặn không được báo, quản lý xem và đóng báo cáo qua API | có; thông báo tới ngay, huy hiệu tin chưa đọc. Chưa có màn hình cho quản lý xem báo cáo, chưa có nhóm chat |
+| Bạn bè, tin nhắn riêng, chặn, báo cáo | có; tìm người theo tên đầy đủ, chỉ bạn bè nhắn được cho nhau, người bị chặn không được báo, quản lý xem và đóng báo cáo qua API | có; thông báo tới ngay, huy hiệu tin chưa đọc. Quản lý xem và đóng báo cáo trong Cài đặt. Chưa có nhóm chat |
 | Mời bạn tới nhà | có; cửa mở cho khách trong 30 phút, chủ nhà tiễn khách lúc nào cũng được | có; chỉ đường tới nhà người mời |
 | Tìm địa chỉ, chỉ đường, mua, bán, lịch sử, ví | có | có |
-| Bản đồ: tìm theo loại nơi (ăn uống, mua sắm, ngân hàng, bệnh viện, trường, công viên, cơ quan), đánh dấu sao, tự đi tới | có; nơi yêu thích lưu ở server, tối đa 20 | có; tự đi chưa chờ đèn giao thông |
+| Bản đồ: tìm theo loại nơi (ăn uống, mua sắm, ngân hàng, bệnh viện, trường, công viên, cơ quan), đánh dấu sao, tự đi tới | có; nơi yêu thích lưu ở server, tối đa 20 | có; tự đi chờ đèn đỏ ở ngã tư |
 | Giao diện điện thoại | không cần | có; xem Mobile.md. Chưa thử trên điện thoại thật |
 | Hình ảnh: bốn mức chung và từng phần riêng (người, tầm nhìn, cây cối, đồ ngoài phố, xe, cỏ, mưa), tự giảm độ nét, giữ đều 30 hình/giây | không cần | có; xem Graphics.md |
 | Về nhà nhanh và taxi: dịch chuyển về cổng nhà; trạm taxi trong thành phố, xe chở tới trạm khác hoặc địa chỉ đang tìm | có; server tính giá, trừ tiền qua sổ cái, có thời gian chờ | có; nút trong cài đặt và trên bản đồ |
@@ -41,7 +41,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Mua đồ ăn uống và mang theo: 11 món | có; chỉ mua được khi đứng trong quán hoặc cửa hàng, mỗi món mang tối đa 20 | có |
 | Ăn và nghỉ hồi thể lực | có; chỉ ngủ được ở nhà mình | có |
 | Ngày đêm: một ngày dài 48 phút thật, đèn đường, cửa sổ sáng đèn, trăng sao | có | có |
-| Âm thanh tổng hợp: bước chân, gió, tiếng phố, sóng biển, suối, chim, dế, nút bấm | không cần | có; tự bật lại sau cuộc gọi hay khóa màn hình; nhạc mới có ở đêm nhạc công viên, chưa nghe thấy bước chân người khác |
+| Âm thanh tổng hợp: bước chân, gió, tiếng phố, sóng biển, suối, chim, dế, nút bấm | không cần | có; tự bật lại sau cuộc gọi hay khóa màn hình; nhạc mới có ở đêm nhạc công viên, nghe bước chân của vài người gần nhất trong 11 m |
 | Thời tiết: quang, nhiều mây, gió lớn, sương mù, mưa, mưa dông | có; tính từ thời gian nên mọi người thấy như nhau, đổi sớm nhất sau 5 phút thật. Mưa làm cư dân rời công viên và sân về nhà, đi nhanh hơn; xe thành phố chạy chậm lại 18–32%; phanh xe người chơi kém đi 25–38% | có; mây, ánh sáng, bóng đổ, tầm nhìn, chớp và sấm, mưa rơi, mặt đường ướt có vũng nước và gợn sóng, đường khô dần, cây cỏ nghiêng theo gió, đèn đường bật khi trời tối vì dông, người đi bộ che ô. Mưa vẫn rơi xuyên qua mái hiên |
 | Quy hoạch: 11 loại khu, bản đồ màu theo khu, chủ đất, giá, chất lượng sống, hạ tầng, việc làm | có; mỗi loại khu quy định loại công trình, số tầng, mật độ, giá đất | có; nút "Quy hoạch" (phím N) hoặc ứng dụng Thành phố trong điện thoại |
 | Xây trên đất của mình: 10 loại công trình, đặt, kéo, xoay, chọn kích thước và số tầng | có; kiểm tra ranh giới, mặt đường, mật độ, đường đủ rộng, hạ tầng còn chỗ; tiền qua sổ cái; mất 4–75 phút thật | có; xem trước đúng mẫu nhà sẽ mọc lên, thấy công trường qua ba giai đoạn (hố móng, khung và cần cẩu tháp, hoàn thiện), xong thì nhà thật thay chỗ. Hoàn tác, làm lại, bản vẽ dở được giữ trên máy. Chưa có công nhân đi lại ở công trường |
@@ -199,3 +199,8 @@ Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này.
 | Vào thành phố, bộ xử lý chậm 4 lần | 11,3 giây | 5 đến 7 giây |
 
 - Chưa đo trên điện thoại thật và trên Railway. `ResidentTests.A_day_of_three_hundred_residents` thỉnh thoảng trượt, cả ở bản trước: có người trong công viên bị đẩy hơn 1,3 m.
+
+## Việc còn sót (27/12/2026)
+
+- Đổi mật khẩu, trang báo cáo cho quản lý, tự đi chờ đèn, bước chân người khác, mưa không rơi xuyên mái hiên: `account.mjs` 11/11 trên khung máy tính; phần tài khoản đã thử thêm trên khung điện thoại. Test client 180/180. Tiếng bước chân mới chỉ kiểm tra bằng số, chưa ai nghe thử.
+- Còn lại: xe đi xuyên cây và cột đèn trên vỉa hè, nhóm chat, thuyền, bơi, xe máy, lên xe buýt, bầu cử.
