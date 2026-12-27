@@ -1,6 +1,7 @@
 import type { CharacterLook } from '../people/look';
 import type { Room } from '../world/interior';
 import type { VehicleState } from '../world/traffic';
+import type { BikeNetState } from '../world/bicycle-view';
 import type { FestivalState } from '../world/festival';
 import type { HomeState, LotState } from '../world/types';
 import type { WeatherKind } from '../world/weather';
@@ -32,11 +33,13 @@ export type ServerMessage = FootballMessage
   | { t: 'weather'; kind: WeatherKind } | { t: 'shops'; list: ShopState[] } | { t: 'business' } | { t: 'lots'; now: number; lots: LotState[] } | { t: 'city'; news?: CityNews }
   | ({ t: 'quest' } & Quest) | { t: 'step'; amount: number } | { t: 'reward'; amount: number; title: string; /** Who gives it, if not the neighbourhood. */ from?: string } | ({ t: 'level' } & LevelInfo) | ({ t: 'feat' } & Achieved) | { t: 'title'; id: number; title: string | null }
   | ({ t: 'line' } & LineNews) | ({ t: 'pull' } & PullNews) | ({ t: 'catch' } & CatchNews) | { t: 'tackle' }
-  | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number } | { t: 'jump'; id: number } | ({ t: 'incident' } & Incident) | { t: 'say'; id: number; text: string }
+  | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number } | { t: 'bell'; x: number; z: number } | { t: 'jump'; id: number } | ({ t: 'incident' } & Incident) | { t: 'say'; id: number; text: string }
   | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; /** The same visit goes on: the owner changed the house. */ again?: boolean; lights?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }
   | { t: 'home'; home: HomeState } | { t: 'light'; on: boolean } | { t: 'open'; panel: string; /** Football: which page, and which pitch it is about. */ tab?: string; pitch?: number } | { t: 'beds'; beds: BedState[] } | { t: 'picked'; code: string; name: string; quantity: number; xp: number; total: number; level: number; up: boolean } | { t: 'seat'; x: number; z: number; yaw: number; rise: [number, number] }
-  | ({ t: 'shift' } & Shift) | { t: 'paid'; gross: number; tax: number; level: number; done: number; total: number; good: number; extra: number } | ({ t: 'task' } & Task) | { t: 'answer'; done: boolean; right: number[] } | { t: 'needs'; v: number[] } | { t: 'bag' } | { t: 'energy'; value: number } | { t: 'money' } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[]; v: VehicleState[]; o: OwnedState[]; /** The car the player sits in: x, z, yaw, speed, steer. */ c: [number, number, number, number, number] | null }
-  | { t: 'car'; id: number; x: number; z: number; yaw: number; seat?: 'driver' | 'passenger'; model?: number; top?: number; pull?: number; speed?: number; steer?: number } | { t: 'lock'; locked: boolean }
+  | ({ t: 'shift' } & Shift) | { t: 'paid'; gross: number; tax: number; level: number; done: number; total: number; good: number; extra: number } | ({ t: 'task' } & Task) | { t: 'answer'; done: boolean; right: number[] } | { t: 'needs'; v: number[] } | { t: 'bag' } | { t: 'energy'; value: number } | { t: 'money' } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[]; v: VehicleState[]; o: OwnedState[]; bk?: BikeNetState[]; myb?: [number, number, number, number, number] | null; /** The car the player sits in: x, z, yaw, speed, steer. */ c: [number, number, number, number, number] | null }
+  | { t: 'car'; id: number; x: number; z: number; yaw: number; seat?: 'driver' | 'passenger'; model?: number; top?: number; pull?: number; speed?: number; steer?: number }
+  | { t: 'bike'; id: number; x: number; z: number; yaw: number; speed?: number; steer?: number }
+  | { t: 'lock'; locked: boolean }
   | { t: 'actor'; id: number; name: string; npc: boolean; /** The character of a player. */ key?: string; /** Earned by an achievement. */ title?: string | null; /** On stage: nobody to talk to. */ busy?: boolean; look: CharacterLook } | ({ t: 'social' } & SocialNews) | { t: 'gone'; id: number } | { t: 'chat'; id: number; name: string; text: string } | { t: 'notice'; text: string } | { t: 'bye'; reason: string };
 
 /** Notices a connection that is open in name only: the city speaks ten times a second, so a long silence means the line is dead. */

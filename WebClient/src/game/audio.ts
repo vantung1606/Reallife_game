@@ -77,6 +77,8 @@ export class Sound {
   /** The vehicle passing closest: louder when near, brighter when fast. */
   engine(v: { distance: number; speed: number; pan: number; heavy: boolean } | null, muffled: boolean) { if (!this.context) return; const near = v ? Math.max(0, 1 - v.distance / 32) ** 2 : 0; this.ease(this.beds.engine.gain, near * (0.3 + 0.65 * Math.min(1, (v?.speed ?? 0) / 10)) * (muffled ? 0.15 : 1), 0.12); if (v && near > 0) { this.ease(this.engineTone.frequency, (v.heavy ? 120 : 180) + v.speed * 38, 0.15); this.ease(this.enginePan.pan, v.pan, 0.1); } }
   horn(distance: number, pan: number) { const gain = 0.08 * Math.max(0, 1 - distance / 70); for (const f of [415, 523]) { this.tone(f, f, gain, 0.2, 'sawtooth', 0, pan); this.tone(f, f, gain, 0.32, 'sawtooth', 0.28, pan); } }
+  /** Crisp double-ring brass bicycle bell. */
+  bell(distance: number, pan: number) { const gain = 0.14 * Math.max(0, 1 - distance / 42); if (gain < 0.005) return; for (const at of [0, 0.14]) { this.tone(2480, 2465, gain, 0.55, 'sine', at, pan); this.tone(4960, 4930, gain * 0.45, 0.38, 'sine', at, pan); this.tone(7420, 7380, gain * 0.2, 0.22, 'sine', at, pan); } }
   /** A rod that cuts the air. */ whoosh() { this.burst(2600, 0.16, 0.26, 0.1); this.burst(900, 0.12, 0.2, 0, 0.05); }
   /** Something falls into the water, or beats it. size: 1 for a fish. */
   splash(size: number, distance: number, pan: number) { const near = Math.max(0, 1 - distance / 34) ** 1.5 * size; if (near < 0.02) return; this.tone(420, 130, 0.11 * near, 0.09, 'sine', 0, pan); this.burst(1500, 0.2 * near, 0.22 + 0.14 * size, pan, 0.02); this.tone(260, 620, 0.07 * near, 0.07, 'sine', 0.09, pan); }
