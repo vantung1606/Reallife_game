@@ -15,7 +15,7 @@ import { shades } from './turf';
 /** Height of the turf over the paving, seconds that are kept for a replay, and how far away footballers are drawn. */
 const SLOWER = 0.24, SHINS = 0.27, TURF = 0.012, KEPT = 8, GONE = 95;
 /** How far in the past a match is drawn: a little more than the time between two frames. */
-const DELAY = { play: 0.1, watch: 0.21 }, BEAT = { play: 0.05, watch: 0.1 };
+const MEMORY = 6, SPARE = 0.012, MOST = 0.4, DELAY = { play: 0.1, watch: 0.21 }, BEAT = { play: 0.05, watch: 0.1 };
 interface Shot { at: number; f: Frame }
 interface Man { body: Character; look: string; of: Listed; ready: boolean; x: number; z: number; yaw: number; vx: number; vz: number; motion: string; act: number; skipped: number; stride: number; label: HTMLElement | null; bench: Mesh[]; /** A kick that is shown: seconds of the backswing, how far it has come, and since when the ball has gone. */ kick: { long: number; at: number; foot: number; what: number } | null; /** Where the ball was when the foot met it, seen from the player. */ spot: { x: number; y: number; z: number; way: number } }
 /** What the player steers, already where the own keys have moved it. */
@@ -26,7 +26,7 @@ export type MatchEar = (x: number, z: number, own: boolean, fast: boolean) => vo
 /** Shows one pitch: ten footballers and a ball between the last two moments that the server has told. */
 export class MatchView {
   readonly object = new Group(); readonly ball: Ball; readonly men: Man[] = []; line: LineUp | null = null; last: Frame | null = null;
-  private shots: Shot[] = []; /** Every touch of the ball, and when it was made. */ private hits: { at: number; who: number; foot: number; what: number }[] = []; private free = 0; private clock = 0; private readonly roll = new Quaternion(); private readonly axis = new Vector3(); private readonly was = new Vector3(); private readonly to = new Vector3(); private readonly hand = [new Vector3(), new Vector3()]; private queue: (() => Promise<void>)[] = []; private busy = false; private gone = false; /** Metres per second. */ ballSpeed = 0;
+  private shots: Shot[] = []; /** Every touch of the ball, and when it was made. */ private hits: { at: number; who: number; foot: number; what: number }[] = []; private free = 0; private readonly roll = new Quaternion(); private readonly axis = new Vector3(); private readonly was = new Vector3(); private readonly to = new Vector3(); private readonly hand = [new Vector3(), new Vector3()]; private queue: (() => Promise<void>)[] = []; private busy = false; private gone = false; /** Metres per second. */ ballSpeed = 0;
   constructor(private readonly people: People, readonly goals: Goals, readonly middle: { x: number; z: number }, readonly y: number, private readonly labels: HTMLElement, private readonly surface: Material, private readonly ear: MatchEar) { this.object.position.set(middle.x, y + TURF, middle.z); this.ball = new Ball('bong_tieu_chuan'); this.ball.visible = false; this.object.add(this.ball); }
 
   /** Who plays. Those who look the same as before stay. */
@@ -46,13 +46,25 @@ export class MatchView {
   private lay(m: Man, i: number) { for (const b of m.bench) b.removeFromParent(); m.bench = m.of.bench.flatMap((code, k) => { const g = thing(code); if (!g) return []; const b = new Mesh(g, this.surface); b.castShadow = true; b.position.set((m.of.team ? 1 : -1) * (3 + (i % 5) * 1.3 + k * 0.45), 0, -PITCH.Width - 1.7); b.rotation.y = i * 1.7; this.object.add(b); return [b]; }); }
 
   receive(f: Frame, now: number, plays: boolean) {
-    // Moments come unevenly through the network; they are laid out evenly and only slowly follow the clock.
-    const beat = plays ? BEAT.play : BEAT.watch, late = now - (this.clock + beat); this.clock = Math.abs(late) > 0.35 ? now : this.clock + beat + late * 0.12; const p = this.shots.at(-1); if (p?.f.u && f.u && p.f.u[0] !== f.u[0]) { this.hits.push({ at: Math.max(p.at, this.clock - BEAT.play), who: f.u[1], foot: f.u[2], what: f.u[3] }); while (this.hits[0].at < now - KEPT) this.hits.shift(); } this.shots.push({ at: this.clock, f }); while (this.shots.length > 2 && this.shots[0].at < now - KEPT) this.shots.shift(); this.last = f;
+    // Every moment belongs where the match has put it, however unevenly the network brings them. How late they come decides how far behind the picture stays.
+    if (this.last && f.i <= this.last.i && this.last.i - f.i < 40) return; const known = this.last && f.i > this.last.i && f.i - this.last.i < 40; if (!known) { this.start = now - f.i * STEP; this.late = []; this.behind = NaN; if (this.last) { this.shots = []; this.hits = []; } }
+    const at = this.stamp(f.i), late = this.late; late.push({ now, by: now - at }); while (late[0].now < now - MEMORY) late.shift();
+    const p = this.shots.at(-1); if (p?.f.u && f.u && p.f.u[0] !== f.u[0]) { this.hits.push({ at: Math.max(p.at, at - STEP), who: f.u[1], foot: f.u[2], what: f.u[3] }); while (this.hits[0].at < at - KEPT) this.hits.shift(); }
+    this.shots.push({ at, f }); while (this.shots.length > 2 && this.shots[0].at < at - KEPT) this.shots.shift(); this.last = f; const least = plays ? BEAT.play : BEAT.watch, by = late.map(l => l.by).sort((x, y) => x - y); this.goal = by[Math.min(by.length - 1, Math.floor(by.length * 0.99))] + least + SPARE; if (this.goal - by[0] > MOST) this.goal = by[0] + MOST; if (Number.isNaN(this.behind)) this.behind = this.goal + 0.06;
   }
-  delay(plays: boolean) { return plays ? DELAY.play : DELAY.watch; }
+  private start = 0; private late: { now: number; by: number }[] = []; private behind = NaN; private goal = 0;
+  /** When a step of the match was, on the clock of the page. */
+  stamp(i: number) { return this.start + i * STEP; }
+  /** Lets the picture fall back or catch up when the network changes, so slowly that nobody sees it. */
+  settle(dt: number) { const off = this.goal - this.behind; this.behind += Math.abs(off) > 1 ? off : Math.max(-0.04 * dt, Math.min(off, dt * Math.max(0.12, Math.min(0.9, off * 2 - 0.1)))); }
+  /** How far in the past the match is drawn. */
+  delay(plays: boolean) { return Number.isNaN(this.behind) ? DELAY[plays ? 'play' : 'watch'] : this.behind; }
   get empty() { return !this.last || !this.line?.k; }
   /** The two moments around a point in time. */
-  private around(at: number): [Frame, Frame, number, number] | null { const s = this.shots; if (!s.length) return null; let i = s.length - 1; while (i > 0 && s[i].at > at) i--; const a = s[i], b = s[i + 1] ?? a, span = b.at - a.at; return [a.f, b.f, span > 0 ? Math.min(1, Math.max(0, (at - a.at) / span)) : 0, span]; }
+  private around(at: number): [Frame, Frame, number, number] | null { const s = this.shots; if (!s.length) return null; let i = s.length - 1; while (i > 0 && s[i].at > at) i--;
+    // A moment that is overdue: everything goes on for a little as it went, instead of standing still.
+    if (i === s.length - 1 && i > 0 && at > s[i].at) { const a = s[i - 1], b = s[i], span = b.at - a.at, calm = a.f.u?.[0] === b.f.u?.[0] && a.f.g === b.f.g && !b.f.h; if (calm && span < 0.16) return [a.f, b.f, 1 + Math.min(0.15, at - b.at) / span, span]; }
+    const a = s[i], b = s[i + 1] ?? a, span = b.at - a.at; return [a.f, b.f, span > 0 ? Math.min(1, Math.max(0, (at - a.at) / span)) : 0, span]; }
 
   /** What the feet of somebody do around a moment. The next moments are known already, so a foot can be on its way before the ball is touched. */
   private steps(i: number, at: number, a: Frame, from: number): Steps | null {

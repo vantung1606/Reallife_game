@@ -9,7 +9,7 @@ import { type LensMode, MatchLens } from './lens';
 import type { Court, CourtMode, SportsPlace } from './place';
 import { ACT, type FootballMessage, type Frame, type Happening, type LineUp, type Order, PHASE, RESTART, type RoomView, type Strike, TOUCH } from './protocol';
 import type { Rolling, Swing } from './feet';
-import { OwnRunner, type Runner, turnTo } from './running';
+import { OwnRunner, type Runner, STEP, turnTo } from './running';
 import { MatchView, type Steered } from './view';
 
 /** Seconds a button is held for the hardest kick, and up to which a pass stays short. */
@@ -28,7 +28,7 @@ export interface Shout { text: string; sub: string; color: string; big: boolean;
 export interface Ended { match: string; xp: number }
 export interface Invite { pitch: number; from: string; mode: CourtMode; at: number }
 interface Links { send(m: object): void; number(): number; people: People; labels: HTMLElement; surface: Material; place: SportsPlace; sound: Sound; earshot(x: number, z: number): { distance: number; pan: number }; /** Where players and passers-by are. */ around(): readonly { x: number; z: number }[]; changed(): void; hud(h: MatchHud | null): void; left(): void }
-interface Due { at: number; pitch: number; news: Happening[]; strikes: Strike[] }
+interface Due { i: number; at: number; pitch: number; news: Happening[]; strikes: Strike[] }
 
 /** Football as the player meets it: rooms, both pitches as they are seen, the own footballer, the buttons and the camera. The server decides everything that counts. */
 export class Football {
@@ -45,9 +45,9 @@ export class Football {
       case 'finvite': this.invite = { pitch: m.pitch, from: m.from, mode: m.mode, at: now }; this.links.sound.chat(); break;
       case 'fin': this.seat(m.p, m.i); break;
       case 'fl': this.lineUp(m); return;
-      case 'f': { const v = this.views[m.p]; if (!v) return; const was = v.last; v.receive(m, now, this.me?.pitch === m.p); if (m.g === PHASE.Goal && was && was.g !== PHASE.Goal) this.goalAt[m.p] = now; return; }
+      case 'f': { const v = this.views[m.p]; if (!v) return; const was = v.last; v.receive(m, now, this.me?.pitch === m.p); if (m.g === PHASE.Goal && was && was.g !== PHASE.Goal) this.goalAt[m.p] = v.stamp(m.i); return; }
       case 'fm': if (this.me) { const v = this.views[this.me.pitch], f = v?.last; this.runner.open = !!v?.line?.free; this.runner.carrying = f?.c === this.me.index && !f.h; this.runner.held = f?.c === this.me.index && !!f.h; this.runner.confirm(m.q, m.s, m.a, m.r, m.free, m.b); } return;
-      case 'fe': this.due.push({ at: now + (this.views[m.p]?.delay(this.me?.pitch === m.p) ?? 0.1), pitch: m.p, news: m.e, strikes: m.h }); return;
+      case 'fe': this.due.push({ i: m.i, at: now, pitch: m.p, news: m.e, strikes: m.h }); return;
       case 'fend': this.ended = { match: m.match, xp: m.xp }; break;
     }
     this.links.changed();
@@ -117,11 +117,11 @@ export class Football {
   /** Steers the own footballer. Returns where they are in the world. */
   steer(dt: number, wish: { x: number; z: number; pace: number }, linked: boolean) { this.wish = wish; if (linked) this.runner.update(dt, wish, this.links.number, i => this.links.send({ t: 'i', ...i })); const r = this.runner.view, m = this.links.place.sports.pitches[this.me!.pitch]; return { x: m[0] + r.x, z: m[1] + r.z, yaw: r.yaw }; }
   update(now: number, dt: number, camera: PerspectiveCamera, big: number) {
-    this.now = now; for (let k = this.due.length - 1; k >= 0; k--) if (this.due[k].at <= now) { const [d] = this.due.splice(k, 1); this.happen(d, now); } if (this.invite && now - this.invite.at > 30) { this.invite = null; this.links.changed(); }
+    this.now = now; for (let k = this.due.length - 1; k >= 0; k--) if (this.ripe(this.due[k], now)) { const [d] = this.due.splice(k, 1); this.happen(d, now); } if (this.invite && now - this.invite.at > 30) { this.invite = null; this.links.changed(); }
     if (this.charge && !this.onBall) this.charge = null; if (this.deed && now > this.deed.until) this.deed = null; if (this.shout && now - this.shout.at > (this.shout.big ? 3.2 : 1.6)) { this.shout = null; this.links.changed(); } let busy = 0;
     // The nearer pitch comes last, for the soft shadows on the turf belong to one of them.
     const order = [0, 1].sort((a, b) => this.away(b, camera) - this.away(a, camera)); for (const p of order) {
-      const v = this.views[p], e = this.effects[p]; if (!v || !e || v.empty) continue; const plays = this.me?.pitch === p, since = v.phase === PHASE.Goal ? now - this.goalAt[p] : 0, replay = plays && since > REPLAY.from, r = this.runner.view, own: Steered | null = plays && this.runner.ready && !replay ? { index: this.me!.index, x: r.x, z: r.z, yaw: r.yaw, vx: r.vx, vz: r.vz, act: this.deed?.act ?? this.runner.act, steps: this.runner.steps, ball: this.runner.ball, shot: this.runner.shot, has: (this.runner.play?.has ?? 0) > 0 } : null;
+      const v = this.views[p], e = this.effects[p]; if (!v || !e || v.empty) continue; v.settle(dt); const plays = this.me?.pitch === p, since = v.phase === PHASE.Goal ? now - v.delay(plays) - this.goalAt[p] : 0, replay = plays && since > REPLAY.from, r = this.runner.view, own: Steered | null = plays && this.runner.ready && !replay ? { index: this.me!.index, x: r.x, z: r.z, yaw: r.yaw, vx: r.vx, vz: r.vz, act: this.deed?.act ?? this.runner.act, steps: this.runner.steps, ball: this.runner.ball, shot: this.runner.shot, has: (this.runner.play?.has ?? 0) > 0 } : null;
       const at = replay ? Math.min(this.goalAt[p] - REPLAY.before + (since - REPLAY.from) * 0.95, this.goalAt[p] + REPLAY.after) : now - v.delay(plays); v.update(at, dt, camera, own, big, replay); e.update(dt, v.ball.position, v.ballSpeed); busy = Math.max(busy, plays ? 1 : Math.max(0, 1 - this.away(p, camera) / 60));
       if (plays) { this.signs(v, e, own, now); this.film(v, camera, dt, replay); this.links.place.lookInto(p, camera.position); if (now - this.told > 0.095) { this.told = now; this.links.hud(this.hud(v, now, replay)); } } else e.signs(null, null, null, '#fff', now);
     }
@@ -142,6 +142,8 @@ export class Football {
   // ---- What is heard and seen of it ------------------------------------------------------------------------------------
   private ear(p: number, x: number, z: number) { const [mx, mz] = this.links.place.sports.pitches[p]; return this.me?.pitch === p ? { distance: 4 + Math.hypot(x - this.runner.view.x, z - this.runner.view.z) * 0.35, pan: this.links.earshot(mx + x, mz + z).pan } : this.links.earshot(mx + x, mz + z); }
   private step(p: number, x: number, z: number, own: boolean, fast: boolean) { if (own) this.links.sound.turfStep(fast ? 0.12 : 0.08, 0); else { const s = this.ear(p, x, z); if (s.distance < 14) this.links.sound.turfStep(0.05 * (1 - s.distance / 14), s.pan); } if (fast) this.effects[p]?.puff(x, z, own ? 3 : 2); }
+  /** What happened is heard when it is seen. */
+  private ripe(d: Due, now: number) { const v = this.views[d.pitch]; return !v || v.empty ? now > d.at + 0.1 : now - v.delay(this.me?.pitch === d.pitch) >= v.stamp(d.i) - STEP || now > d.at + 1; }
   private happen({ pitch: p, news, strikes }: Due, now: number) {
     const v = this.views[p], e = this.effects[p]; if (!v || !e) return; const plays = this.me?.pitch === p, sound = this.links.sound;
     for (const [touch, force, x, y, z] of strikes) {

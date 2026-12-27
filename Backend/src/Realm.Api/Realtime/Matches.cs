@@ -23,7 +23,7 @@ public sealed class Room(int pitch, Guid host, string mode, Booking? booking)
 /// <summary>One pitch as it is now.</summary>
 public sealed class Court(int id)
 {
-    public int Id { get; } = id; public Room? Room; public Match? Match; public Kit[] Kits = []; public Look[] Looks = []; public DateTimeOffset Started; public double OverFor, Lonely, Told; public bool Recorded, Show;
+    public int Id { get; } = id; public Room? Room; public Match? Match; public Kit[] Kits = []; public Look[] Looks = []; public DateTimeOffset Started; public double OverFor, Lonely, Told; public int Tick; public bool Recorded, Show;
     /// <summary>Whether people of a room play; neighbours who kick about for themselves make way at once.</summary>
     public bool Playing => !Show && Match is { Phase: not Phase.Over };
     /// <summary>Who has been told who plays.</summary>
@@ -255,9 +255,9 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
 
     private void Play(Court q, IReadOnlyCollection<Client> clients, double dt, bool tell)
     {
-        var m = q.Match!; if (q.Show && !clients.Any(c => Watches(c, q.Id))) return; m.Step((float)Math.Clamp(dt, 0.03, 0.08));
+        var m = q.Match!; if (q.Show && !clients.Any(c => Watches(c, q.Id))) return; m.Step((float)WorldServer.Step); q.Tick++;   // always the same length, however unevenly the clock of the machine ticks: the page lays the moments out as evenly
         foreach (var c in clients) if (c.Follows && c.Pitch is { } p && p.Court == q && m.Phase == Phase.Play && m.Carrier >= 0 && m.Carrier != p.Index && m.Kickers[m.Carrier] is { Driver: null, Keeper: false } to && to.Team == m.Kickers[p.Index].Team) Switch(c, m.Carrier);
-        var events = m.News.Count + m.Ball.Strikes.Count > 0 ? WorldServer.Pack(new { t = "fe", p = q.Id, e = m.News.Select(n => new object[] { n.What, n.Team, n.Who, n.By }), h = m.Ball.Strikes.Select(s => new[] { (int)s.What, Round(s.Force, 1), Round(s.At.X, 2), Round(s.At.Y, 2), Round(s.At.Z, 2) }) }) : null; m.News.Clear(); m.Ball.Strikes.Clear(); byte[]? line = null, frame = null;
+        var events = m.News.Count + m.Ball.Strikes.Count > 0 ? WorldServer.Pack(new { t = "fe", i = q.Tick, p = q.Id, e = m.News.Select(n => new object[] { n.What, n.Team, n.Who, n.By }), h = m.Ball.Strikes.Select(s => new[] { (int)s.What, Round(s.Force, 1), Round(s.At.X, 2), Round(s.At.Y, 2), Round(s.At.Z, 2) }) }) : null; m.News.Clear(); m.Ball.Strikes.Clear(); byte[]? line = null, frame = null;
         foreach (var c in clients)
         {
             if (!Watches(c, q.Id)) { q.Known.Remove(c.CharacterId); continue; } if (q.Known.Add(c.CharacterId)) c.Send(line ??= WorldServer.Pack(Lineup(q))); if (events is not null) c.Send(events); var plays = c.Pitch is { } p && p.Court == q; if (!plays && !tell) continue; c.Send(frame ??= WorldServer.Pack(Frame(q)));
@@ -277,7 +277,7 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
     private static object Frame(Court q)
     {
         var m = q.Match!; var k = new int[m.Kickers.Count * 5]; for (var i = 0; i < m.Kickers.Count; i++) { var p = m.Kickers[i]; k[i * 5] = (int)MathF.Round(p.At.X * 100); k[i * 5 + 1] = (int)MathF.Round(p.At.Y * 100); k[i * 5 + 2] = (int)MathF.Round(MathF.IEEERemainder(p.Yaw, MathF.Tau) * 100); k[i * 5 + 3] = (int)p.Act * 2 + (p.DiveSide > 0 ? 1 : 0); k[i * 5 + 4] = p.Driver is null ? 0 : 1; }
-        int C(float v) => (int)MathF.Round(v * 100); var b = m.Ball; return new { t = "f", p = q.Id, k, b = new[] { C(b.At.X), C(b.At.Y), C(b.At.Z), C(b.Spin.X) / 10, C(b.Spin.Y) / 10, C(b.Spin.Z) / 10 }, c = m.Carrier, h = m.Held ? 1 : 0, l = Math.Round(m.Left, 1), g = (int)m.Phase, n = (int)m.Next, d = m.Side, w = m.Taker, s = m.Score, u = new[] { m.Contact.Count % 1000, m.Contact.Who, m.Contact.Foot, m.Contact.What }, v = Coming(m), o = m.Shootout ? new[] { m.Spots[0], m.Taken[0], m.Spots[1], m.Taken[1] } : null };
+        int C(float v) => (int)MathF.Round(v * 100); var b = m.Ball; return new { t = "f", i = q.Tick, p = q.Id, k, b = new[] { C(b.At.X), C(b.At.Y), C(b.At.Z), C(b.Spin.X) / 10, C(b.Spin.Y) / 10, C(b.Spin.Z) / 10 }, c = m.Carrier, h = m.Held ? 1 : 0, l = Math.Round(m.Left, 1), g = (int)m.Phase, n = (int)m.Next, d = m.Side, w = m.Taker, s = m.Score, u = new[] { m.Contact.Count % 1000, m.Contact.Who, m.Contact.Foot, m.Contact.What }, v = Coming(m), o = m.Shootout ? new[] { m.Spots[0], m.Taken[0], m.Spots[1], m.Taken[1] } : null };
     }
     /// <summary>What a foot is about to do: who, in how many hundredths of a second from this moment, which foot, for what, and the way it kicks.</summary>
     private static int[]? Coming(Match m)
