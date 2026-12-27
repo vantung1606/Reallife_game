@@ -82,6 +82,17 @@ export class Builder {
     for (const [to, from] of [[this.m, o.m], [this.c, o.c], [this.s, o.s]]) for (const v of from) to.push(v); for (const i of o.i) this.i.push(first + i);
   }
 
+  /** The same triangles as {@link build}, cut into squares of so many metres, so that what is out of sight need not be drawn. Takes only triangles the filter wants, given their longest side. */
+  tiles(size: number, wants?: (side: number) => boolean): BufferGeometry[] {
+    const cells = new Map<string, { b: Builder; own: Map<number, number> }>();
+    for (let t = 0; t < this.i.length; t += 3) {
+      if (wants && !wants(Math.max(this.gap(t, 0), this.gap(t, 1), this.gap(t, 2)))) continue; const a = this.i[t] * 3, key = `${Math.floor(this.p[a] / size)}:${Math.floor(this.p[a + 2] / size)}`; let cell = cells.get(key); if (!cell) cells.set(key, cell = { b: new Builder(), own: new Map() });
+      const { b, own } = cell; for (let k = 0; k < 3; k++) { const v = this.i[t + k]; let at = own.get(v); if (at === undefined) { own.set(v, at = b.s.length); b.copy(this, v); } b.i.push(at); }
+    }
+    return [...cells.values()].map(c => c.b.build());
+  }
+  private gap(t: number, k: number) { const a = this.i[t + k] * 3, b = this.i[t + (k + 1) % 3] * 3; return Math.hypot(this.p[a] - this.p[b], this.p[a + 1] - this.p[b + 1], this.p[a + 2] - this.p[b + 2]); }
+  private copy(from: Builder, v: number) { for (const [mine, its, n] of [[this.p, from.p, 3], [this.n, from.n, 4], [this.m, from.m, 2], [this.c, from.c, 4], [this.s, from.s, 1]] as const) for (let k = 0; k < n; k++) mine.push(its[v * n + k]); }
   build(): BufferGeometry {
     const g = new BufferGeometry(), count = this.p.length / 3;
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', new BufferAttribute(new Int8Array(this.n), 4, true));

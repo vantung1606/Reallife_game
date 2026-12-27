@@ -14,7 +14,7 @@ const RAISED: Mix = { music: 1, ambience: 1, effects: 3.4 };
 
 export class Sound {
   private readonly speaker = new Speaker(c => this.build(c)); private master!: GainNode; private noise!: AudioBuffer; private level = savedVolume(); private walked = 0; private nextBird = 0;
-  private beds!: Record<'hum' | 'wind' | 'crickets' | 'room' | 'engine' | 'rain' | 'patter' | 'sea' | 'stream', GainNode>; private readonly loud = new Map<AudioParam, number>(); private told = 0; private engineTone!: BiquadFilterNode; private enginePan!: StereoPannerNode;
+  private beds!: Record<'hum' | 'wind' | 'crickets' | 'room' | 'engine' | 'rain' | 'patter' | 'sea' | 'stream' | 'crowd', GainNode>; private readonly loud = new Map<AudioParam, number>(); private told = 0; private engineTone!: BiquadFilterNode; private enginePan!: StereoPannerNode;
   constructor() {
     document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('button')) this.click(); });
   }
@@ -37,13 +37,31 @@ export class Sound {
     const bed = (buffer: AudioBuffer, type: BiquadFilterType, frequency: number, q: number) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = buffer; s.loop = true; f.type = type; f.frequency.value = frequency; f.Q.value = q; g.gain.value = 0; s.connect(f).connect(g).connect(this.buses.ambience); s.start(0, Math.random() * 2); return { g, f }; };
     const wind = bed(this.noise, 'bandpass', 420, 0.7), gusts = c.createOscillator(), depth = c.createGain(); gusts.frequency.value = 0.09; depth.gain.value = 170; gusts.connect(depth).connect(wind.f.frequency); gusts.start();
     const engine = bed(this.noise, 'lowpass', 200, 2.2); this.engineTone = engine.f; this.enginePan = c.createStereoPanner(); engine.g.disconnect(); engine.g.connect(this.enginePan).connect(this.buses.ambience);
-    const roof = bed(this.noise, 'lowpass', 420, 0.5); this.beds = { rain: bed(this.noise, 'highpass', 1500, 0.3).g, patter: roof.g, engine: engine.g, hum: bed(this.noise, 'bandpass', 230, 0.35).g, ...this.waters(bed, c), wind: wind.g, crickets: bed(chirps, 'highpass', 2500, 0.3).g, room: bed(this.noise, 'bandpass', 240, 1.2).g };
+    const roof = bed(this.noise, 'lowpass', 420, 0.5); this.beds = { rain: bed(this.noise, 'highpass', 1500, 0.3).g, patter: roof.g, engine: engine.g, hum: bed(this.noise, 'bandpass', 230, 0.35).g, ...this.waters(bed, c), wind: wind.g, crowd: this.people(bed, c), crickets: bed(chirps, 'highpass', 2500, 0.3).g, room: bed(this.noise, 'bandpass', 240, 1.2).g };
   }
   /** Waves that come and go, and water that runs over stones. */
   private waters(bed: (buffer: AudioBuffer, type: BiquadFilterType, frequency: number, q: number) => { g: GainNode; f: BiquadFilterNode }, c: AudioContext) {
     const sea = bed(this.noise, 'bandpass', 560, 0.45), stream = bed(this.noise, 'bandpass', 1150, 0.9), swell = c.createGain(), sway = (rate: number, to: AudioParam, depth: number) => { const o = c.createOscillator(), d = c.createGain(); o.frequency.value = rate; d.gain.value = depth; o.connect(d).connect(to); o.start(); };
     swell.gain.value = 0.6; sea.g.disconnect(); sea.g.connect(swell).connect(this.buses.ambience); sway(0.115, swell.gain, 0.3); sway(0.071, swell.gain, 0.16); sway(0.115, sea.f.frequency, 190); sway(2.3, stream.f.frequency, 170); sway(5.1, stream.f.frequency, 120); return { sea: sea.g, stream: stream.g };
   }
+  /** Many voices at once: a murmur that swells and falls. */
+  private people(bed: (buffer: AudioBuffer, type: BiquadFilterType, frequency: number, q: number) => { g: GainNode; f: BiquadFilterNode }, c: AudioContext) {
+    const low = bed(this.noise, 'bandpass', 620, 1.1), swell = c.createGain(); swell.gain.value = 0.75; low.g.disconnect(); low.g.connect(swell).connect(this.buses.ambience); for (const [rate, to, depth] of [[0.31, swell.gain, 0.2], [0.83, swell.gain, 0.1], [0.47, low.f.frequency, 130], [1.9, low.f.frequency, 60]] as const) { const o = c.createOscillator(), d = c.createGain(); o.frequency.value = rate; d.gain.value = depth; o.connect(d).connect(to); o.start(); } return low.g;
+  }
+  // --- football
+  /** How loud the people around a pitch are, 0 to 1. */ crowd(level: number) { if (this.context) this.ease(this.beds.crowd.gain, level * 0.42, 0.25); }
+  /** A foot against a ball. */ kick(gain: number, pan: number) { if (gain < 0.02) return; this.tone(190, 62, 0.42 * gain, 0.11, 'sine', 0, pan); this.burst(1500 + 1800 * gain, 0.5 * gain, 0.045, pan); }
+  bounce(gain: number, pan: number) { if (gain < 0.02) return; this.tone(150, 80, 0.2 * gain, 0.09, 'sine', 0, pan); this.burst(700, 0.22 * gain, 0.05, pan); }
+  /** The ball against a metal tube that rings. */ post(gain: number, pan: number) { if (gain < 0.02) return; for (const [f, g, l] of [[523, 0.22, 0.9], [1174, 0.13, 0.6], [2093, 0.07, 0.35]] as const) this.tone(f, f * 0.997, g * gain, l, 'sine', 0, pan); this.burst(3200, 0.4 * gain, 0.04, pan); }
+  net(gain: number, pan: number) { if (gain < 0.02) return; this.burst(4200, 0.32 * gain, 0.3, pan); this.burst(1900, 0.2 * gain, 0.42, pan, 0.06); }
+  /** Wire mesh that rattles. */ fence(gain: number, pan: number) { if (gain < 0.02) return; for (let k = 0; k < 4; k++) { this.burst(5200 - k * 600, 0.2 * gain * (1 - k * 0.2), 0.06, pan, k * 0.045); this.tone(1320 + k * 170, 1250, 0.03 * gain, 0.09, 'triangle', k * 0.04, pan); } }
+  slide(gain: number) { if (gain < 0.02) return; this.burst(2600, 0.3 * gain, 0.42, 0); }
+  turfStep(gain: number, pan: number) { this.burst(1300 + Math.random() * 900, gain, 0.055, pan); this.tone(130 + Math.random() * 30, 80, gain * 0.3, 0.05, 'sine', 0, pan); }
+  /** A pea whistle: two close notes that tremble. */
+  whistle(gain: number, how: 'start' | 'short' | 'foul' | 'goal' | 'end') { if (gain < 0.03) return; const blow = (at: number, long: number) => { for (let t = 0; t < long; t += 0.035) for (const f of [2350, 2480]) this.tone(f + (Math.round(t / 0.035) % 2) * 130, f, 0.045 * gain, 0.05, 'square', at + t); }; if (how === 'short') blow(0, 0.14); else if (how === 'start') blow(0, 0.4); else if (how === 'foul') blow(0, 0.3); else if (how === 'goal') blow(0, 0.7); else { blow(0, 0.25); blow(0.4, 0.25); blow(0.8, 0.9); } }
+  /** Joy all around: voices that rise, and hands. */
+  cheer(gain: number) { if (gain < 0.03) return; this.burst(1500, 0.5 * gain, 2.6, -0.4); this.burst(2300, 0.32 * gain, 2.1, 0.4, 0.12); for (let k = 0; k < 9; k++) { const f = 300 + Math.random() * 330, at = Math.random() * 0.35; this.tone(f, f * (1.25 + Math.random() * 0.3), 0.028 * gain, 0.9 + Math.random() * 0.8, 'sawtooth', at, Math.random() * 1.6 - 0.8); } for (let k = 0; k < 26; k++) this.burst(2800, 0.1 * gain, 0.03, Math.random() * 1.6 - 0.8, 0.5 + Math.random() * 1.9); }
+  /** Everybody holds their breath. */ gasp(gain: number) { if (gain < 0.03) return; for (let k = 0; k < 6; k++) { const f = 330 + Math.random() * 160; this.tone(f, f * 0.72, 0.03 * gain, 0.7 + Math.random() * 0.3, 'sawtooth', Math.random() * 0.08, Math.random() * 1.6 - 0.8); } this.burst(1100, 0.24 * gain, 0.8, 0); }
   /** Moves a loudness or a pitch somewhere softly. Told only what changes: thousands of orders that say nothing new make phones stumble. */
   private ease(p: AudioParam, v: number, pace: number) { const old = this.loud.get(p); if (old !== undefined && Math.abs(old - v) <= Math.abs(old) * 0.02 + 0.0004) return; this.loud.set(p, v); p.setTargetAtTime(v, this.context!.currentTime, pace); }
   private band: Music | null = null;
@@ -83,5 +101,5 @@ export class Sound {
   /** A camera's shutter. */ shutter() { this.burst(3800, 0.3, 0.04, 0); this.burst(2400, 0.22, 0.05, 0, 0.09); }
   private out(gain: number, length: number, delay: number, pan: number, around = false) { const c = this.context!, t = c.currentTime + delay, g = c.createGain(), p = c.createStereoPanner(); p.pan.value = pan; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + Math.min(0.008, length / 4)); g.gain.exponentialRampToValueAtTime(0.0001, t + length); g.connect(p).connect(around ? this.buses.ambience : this.buses.effects); return { g, t }; }
   private tone(from: number, to: number, gain: number, length: number, type: OscillatorType, delay = 0, pan = 0, around = false) { if (!this.running) return; const { g, t } = this.out(gain, length, delay, pan, around), o = this.context!.createOscillator(); o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length); o.connect(g); o.start(t); o.stop(t + length + 0.02); }
-  private burst(cut: number, gain: number, length: number, pan: number, delay = 0) { if (!this.running) return; const { g, t } = this.out(gain, length, delay, pan), s = this.context!.createBufferSource(), f = this.context!.createBiquadFilter(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = cut; s.connect(f).connect(g); s.start(t, Math.random() * 3); s.stop(t + length + 0.02); }
+  private burst(cut: number, gain: number, length: number, pan: number, delay = 0) { if (!this.running) return; const { g, t } = this.out(gain, length, delay, pan), s = this.context!.createBufferSource(), f = this.context!.createBiquadFilter(); s.buffer = this.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = cut; s.connect(f).connect(g); s.start(t, Math.random() * 3); s.stop(t + length + 0.02); }
 }

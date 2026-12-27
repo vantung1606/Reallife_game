@@ -7,6 +7,7 @@ import type { WeatherKind } from '../world/weather';
 import type { Incident } from '../world/trouble';
 import type { CatchNews, LineNews, PullNews } from '../fishing/protocol';
 import type { BedState, CropInfo } from '../world/gardens';
+import type { FootballMessage } from '../football/protocol';
 /** A shift in progress; station is where the next task waits. */
 export interface Shift { title: string; done: number; total: number; station: number; label: string; wage: number; level: number; /** A parcel: where it goes and how many seconds the way should take. */ target?: { x: number; z: number }; seconds?: number }
 export interface SocialNews { kind: 'request' | 'accepted' | 'message' | 'invite' | 'changed'; from?: string; name?: string; more?: { text?: string; x?: number; z?: number; label?: string } }
@@ -25,7 +26,7 @@ export type ShopState = [lot: number, name: string, style: 'cafe' | 'shop'];
 export interface LevelInfo { level: number; xp: number; from: number; next: number | null }
 export interface Achieved { name: string; about: string; xp: number; title: string | null; gifts: string[] }
 export type ActorState = [id: number, x: number, z: number, yaw: number, motion: string];
-export type ServerMessage =
+export type ServerMessage = FootballMessage
   | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; needs: number[]; tired: number; vehicles: [number, number][]; homes: HomeState[]; shops: ShopState[]; weather: WeatherKind; festival: FestivalState; now: number; lots: LotState[]; crops: CropInfo[]; beds: BedState[] }
   | ({ t: 'festival' } & FestivalState) | { t: 'litter'; id: number; left: number; name: string } | { t: 'cleaned'; people: number }
   | { t: 'weather'; kind: WeatherKind } | { t: 'shops'; list: ShopState[] } | { t: 'business' } | { t: 'lots'; now: number; lots: LotState[] } | { t: 'city'; news?: CityNews }
@@ -33,7 +34,7 @@ export type ServerMessage =
   | ({ t: 'line' } & LineNews) | ({ t: 'pull' } & PullNews) | ({ t: 'catch' } & CatchNews) | { t: 'tackle' }
   | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number } | { t: 'jump'; id: number } | ({ t: 'incident' } & Incident) | { t: 'say'; id: number; text: string }
   | { t: 'room'; x: number; z: number; yaw: number; mine?: boolean; /** The same visit goes on: the owner changed the house. */ again?: boolean; lights?: boolean; room: Room | null } | { t: 'act'; seconds: number; label?: string; motion?: string; yaw?: number }
-  | { t: 'home'; home: HomeState } | { t: 'light'; on: boolean } | { t: 'open'; panel: string } | { t: 'beds'; beds: BedState[] } | { t: 'picked'; code: string; name: string; quantity: number; xp: number; total: number; level: number; up: boolean } | { t: 'seat'; x: number; z: number; yaw: number; rise: [number, number] }
+  | { t: 'home'; home: HomeState } | { t: 'light'; on: boolean } | { t: 'open'; panel: string; /** Football: which page, and which pitch it is about. */ tab?: string; pitch?: number } | { t: 'beds'; beds: BedState[] } | { t: 'picked'; code: string; name: string; quantity: number; xp: number; total: number; level: number; up: boolean } | { t: 'seat'; x: number; z: number; yaw: number; rise: [number, number] }
   | ({ t: 'shift' } & Shift) | { t: 'paid'; gross: number; tax: number; level: number; done: number; total: number; good: number; extra: number } | ({ t: 'task' } & Task) | { t: 'answer'; done: boolean; right: number[] } | { t: 'needs'; v: number[] } | { t: 'bag' } | { t: 'energy'; value: number } | { t: 'money' } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[]; v: VehicleState[]; o: OwnedState[]; /** The car the player sits in: x, z, yaw, speed, steer. */ c: [number, number, number, number, number] | null }
   | { t: 'car'; id: number; x: number; z: number; yaw: number; seat?: 'driver' | 'passenger'; model?: number; top?: number; pull?: number; speed?: number; steer?: number } | { t: 'lock'; locked: boolean }
   | { t: 'actor'; id: number; name: string; npc: boolean; /** The character of a player. */ key?: string; /** Earned by an achievement. */ title?: string | null; /** On stage: nobody to talk to. */ busy?: boolean; look: CharacterLook } | ({ t: 'social' } & SocialNews) | { t: 'gone'; id: number } | { t: 'chat'; id: number; name: string; text: string } | { t: 'notice'; text: string } | { t: 'bye'; reason: string };

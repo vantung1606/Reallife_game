@@ -1,4 +1,4 @@
-import { Color, DoubleSide, MeshStandardMaterial, Vector4 } from 'three';
+import { CanvasTexture, Color, DoubleSide, LinearMipmapLinearFilter, MeshStandardMaterial, Vector4 } from 'three';
 import { lampLit } from '../world/night';
 import { FACE_PARS } from './face-shader';
 
@@ -6,8 +6,17 @@ import { FACE_PARS } from './face-shader';
 export const faceUniforms = () => ({
   uEye: { value: new Vector4(0.049, 0.054, 0.086, 0.07) }, uEyeForm: { value: new Vector4(0.5, 0.6, 0.12, 1.124) }, uGaze: { value: new Vector4(0, 0, 1, 1) }, uIrisSize: { value: new Vector4(0.79, 0.98, 0.44, 1) }, uLash: { value: new Vector4(0.1, 0.8, 2, 0.6) },
   uIris: { value: new Color('#3b2016') }, uIrisLight: { value: new Color('#a8683c') }, uLashColor: { value: new Color('#2a1a18') }, uBrowColor: { value: new Color('#4a3024') }, uBrow: { value: new Vector4(0.022, -0.06, 0.0042, 0.03) }, uBrowForm: { value: new Vector4(0.006, 0, 0, 0.5) },
-  uMouth: { value: new Vector4(0.021, 0.0075, 0, 1.024) }, uMouthForm: { value: new Vector4(0, 0, 1, 1) }, uCheek: { value: new Vector4(0.5, 0, 0, 0) }, uBlush: { value: new Color('#ff9a8c') }, uLips: { value: new Color('#a24a42') }, /** Vest and shorts that everybody wears under the clothes. */ uUnder: { value: new Color('#f3efe8') }
+  uMouth: { value: new Vector4(0.021, 0.0075, 0, 1.024) }, uMouthForm: { value: new Vector4(0, 0, 1, 1) }, uCheek: { value: new Vector4(0.5, 0, 0, 0) }, uBlush: { value: new Color('#ff9a8c') }, uLips: { value: new Color('#a24a42') }, /** Vest and shorts that everybody wears under the clothes. */ uUnder: { value: new Color('#f3efe8') }, /** Number on the shirt, and its color. */ uNumber: { value: new Vector4(0, 1, 1, 1) }
 });
+/** The ten digits next to each other, for numbers on shirts; drawn when the first shirt needs them. */
+const digits: { value: CanvasTexture | null } = { value: null };
+function drawDigits() {
+  const c = document.createElement('canvas'), W = 96; c.width = W * 10; c.height = 128; const x = c.getContext('2d')!; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = 5; x.lineJoin = 'round'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = '900 128px "Arial Black", "Roboto Black", Arial, sans-serif';
+  for (let i = 0; i < 10; i++) { const t = String(i), m = x.measureText(t), high = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent; x.save(); x.translate((i + 0.5) * W, 122); x.scale(Math.min(1, 82 / m.width), 114 / high); x.translate(0, -m.actualBoundingBoxDescent); x.fillText(t, 0, 0); x.strokeText(t, 0, 0); x.restore(); }
+  const t = new CanvasTexture(c); t.minFilter = LinearMipmapLinearFilter; t.anisotropy = 4; return t;
+}
+/** Prints a number on the back and the chest of whatever satin shirt somebody wears; 0 takes it off. */
+export function printNumber(face: Face, number: number, color: string) { if (number > 0) digits.value ??= drawDigits(); const c = new Color(color); face.uNumber.value.set(number, c.r, c.g, c.b); }
 /** Everything that hangs on the head shrinks into the neck. */
 const HOLLOW = `#ifdef USE_SKINNING\n  if (uHollow > 0.5 && dot(vec4(greaterThan(skinIndex, vec4(3.5))) * vec4(lessThan(skinIndex, vec4(6.5))), skinWeight) > 0.5) transformed = vec3(0.0, 0.93, -0.03);\n#endif`;
 export type Face = ReturnType<typeof faceUniforms>;
@@ -24,8 +33,13 @@ vPaint = vec4(toLinear(paint.rgb), paint.a); vPaint2 = vec4(toLinear(paint2.rgb)
   vTrunk = 1.0; vAxisX = normalMatrix * vec3(1.0, 0.0, 0.0); vAxisY = normalMatrix * vec3(0.0, 1.0, 0.0); vAxisZ = normalMatrix * vec3(0.0, 0.0, 1.0);
 #endif`;
 const FRAGMENT_PARS = /* glsl */`
-uniform vec3 uUnder; varying vec4 vPaint; varying vec4 vPaint2; varying vec2 vPlace; varying vec3 vRest; varying vec3 vRestNormal; varying vec3 vAxisX; varying vec3 vAxisY; varying vec3 vAxisZ; flat varying float vStuff; varying float vLight; varying float vTrunk;
+uniform vec3 uUnder; uniform vec4 uNumber; uniform sampler2D uDigits; varying vec4 vPaint; varying vec4 vPaint2; varying vec2 vPlace; varying vec3 vRest; varying vec3 vRestNormal; varying vec3 vAxisX; varying vec3 vAxisY; varying vec3 vAxisZ; flat varying float vStuff; varying float vLight; varying float vTrunk;
 ${FACE_PARS}
+/** How much of the number covers a place: x to the right of the reader and y up, in heights of a digit from the middle. */
+float numberAt(vec2 at) {
+  float two = step(9.5, uNumber.x), wide = 0.66, x = at.x / wide + 0.5 + 0.5 * two, i = floor(x); if (i < 0.0 || i > two || abs(at.y) > 0.5) return 0.0; float digit = two > 0.5 && i < 0.5 ? floor(uNumber.x / 10.0) : mod(uNumber.x, 10.0);
+  vec2 uv = vec2((digit + clamp(x - i, 0.03, 0.97)) / 10.0, at.y + 0.5); float f = textureLod(uDigits, uv, log2(max(1.0, 128.0 * max(length(dFdx(at)), length(dFdy(at)))))).r; return smoothstep(0.35, 0.65, f);
+}
 bool is(float kind) { return abs(vStuff - kind) < 0.5; }
 float bandOf(float x, float w) { float f = fwidth(x) * 1.2; return smoothstep(0.5 - w * 0.5 - f, 0.5 - w * 0.5 + f, fract(x)) - smoothstep(0.5 + w * 0.5 - f, 0.5 + w * 0.5 + f, fract(x)); }
 /** The place on cloth in metres, laid around the body from the side it faces. */
@@ -50,6 +64,7 @@ if (is(0.0) && vRest.y < 0.96 && vRest.y > 0.44) { float ux = abs(vRest.x), uy =
 if (is(1.0) || is(0.0)) { if (vRest.y > 0.98 && vRestNormal.z > 0.05 && vRest.z > 0.04) { vec4 seenFace = faceAt(vRest.xy, toEye, cloth, eyeBend, eyeGloss); cloth = seenFace.rgb; } }
 else if (is(2.0)) { float thin = fwidth(vPlace.x); strand = sin(vPlace.x * 9.0 + 0.7) * 0.45 * smoothstep(0.35, 0.08, thin) + sin(vPlace.x * 23.0 + 1.3) * 0.35 * smoothstep(0.14, 0.03, thin) + sin(vPlace.x * 51.0 + 4.0) * 0.2 * smoothstep(0.06, 0.013, thin); cloth = mix(vPaint.rgb, vPaint2.rgb, smoothstep(0.35, 1.0, vPlace.y)); cloth *= 1.0 + 0.16 * strand; cloth *= 0.80 + 0.20 * smoothstep(0.0, 0.32, vPlace.y); }
 else cloth = patterned(vPaint.rgb, vPaint2.rgb, vPaint2.a);
+if (uNumber.x > 0.5 && is(12.0) && vTrunk > 0.5 && vRest.y > 0.63 && vRest.y < 0.84) cloth = mix(cloth, uNumber.yzw, vRestNormal.z < 0.0 && vRest.z < 0.0 ? numberAt(vec2(-vRest.x, vRest.y - 0.742) / 0.118) : vRest.z > 0.03 ? numberAt(vec2(vRest.x, vRest.y - 0.692) / 0.058) : 0.0);
 if (is(5.0)) cloth *= 0.93 + 0.12 * sin((onCloth().x + onCloth().y) * 1500.0) * smoothstep(0.0013, 0.0005, fwidth(onCloth().x) + fwidth(onCloth().y)) + 0.09 * sin(vRest.y * 60.0 + sin(vRest.x * 50.0));
 if (is(9.0)) cloth *= 0.90 + 0.16 * abs(sin(vPlace.y * 94.2478)) * nearness;
 diffuseColor.rgb = cloth;`;
@@ -74,7 +89,7 @@ const GLOW = /* glsl */`
 export function personMaterial(face: Face, hollow: { value: number } = { value: 0 }): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 0.7, metalness: 0, side: DoubleSide }); m.customProgramCacheKey = () => 'chibi-person';
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, face, { uHollow: hollow }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uHollow;\n${VERTEX_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${HOLLOW}`).replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>\n${VERTEX}`);
+    Object.assign(s.uniforms, face, { uHollow: hollow, uDigits: digits }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uHollow;\n${VERTEX_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${HOLLOW}`).replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>\n${VERTEX}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`).replace('#include <color_fragment>', COLOR).replace('#include <roughnessmap_fragment>', ROUGH).replace('#include <normal_fragment_maps>', NORMAL).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = is(8.0) ? 0.85 : 0.0;')
       .replace('#include <aomap_fragment>', `float ambientOcclusion = vStuff < 1.5 ? mix(1.0, vLight, 0.55) : vLight; reflectedLight.indirectDiffuse *= ambientOcclusion; reflectedLight.indirectSpecular *= ambientOcclusion * ambientOcclusion; reflectedLight.directDiffuse *= mix(1.0, ambientOcclusion, 0.45);\n${GLOW}`); lampLit(s);
   };

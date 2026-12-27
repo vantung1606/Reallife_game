@@ -53,7 +53,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public WebSocket Socket { get; } = socket;
     public ConcurrentQueue<MoveInput> Inputs { get; } = new();
     public HashSet<int> Known { get; } = [];
-    public int LastSeq;
+    public int LastSeq; internal bool Greeted;
     public double Budget = 4;
     public double Quiet;
     public string? Emote;
@@ -85,11 +85,15 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public ConcurrentQueue<AnglerMove> Angler { get; } = new();
     /// <summary>What the player wants to sow in the bed in front of them.</summary>
     public ConcurrentQueue<string> Seeds { get; } = new();
+    public ConcurrentQueue<PitchMove> Moves { get; } = new();
+    /// <summary>The pitch this player is on and the footballer they steer; and whether the controls go to whoever gets the ball.</summary>
+    public (Court Court, int Index)? Pitch; public bool Follows;
     public ConcurrentQueue<Action> Results { get; } = new();
     // A slow client loses old snapshots instead of growing server memory.
     public Channel<byte[]> Outbox { get; } = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
     private readonly Queue<long> chatTimes = new();
 
+    public void Send(byte[] message) => Outbox.Writer.TryWrite(message);
     public void Send(object message) => Outbox.Writer.TryWrite(JsonSerializer.SerializeToUtf8Bytes(message, WorldServer.Json));
     /// <summary>Does something slow away from the simulation loop. What it returns runs on the loop; meanwhile the player can begin nothing else.</summary>
     internal void Run(ILogger logger, Func<Task<Action>> work)
@@ -108,12 +112,13 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Conversations conversations, TutorialService tutorial, Garage garage, Festivals festivals, Incidents incidents, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Matches matches, Conversations conversations, TutorialService tutorial, Garage garage, Festivals festivals, Incidents incidents, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
     public static readonly double[] Speeds = [0, 1.5, 3.4, 5.8];   // m/s: stand, walk, jog, sprint
     public static readonly HashSet<string> Emotes = ["wave", "talk", "phone", "clap", "dance", "nod", "sit"];
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    public static byte[] Pack(object message) => JsonSerializer.SerializeToUtf8Bytes(message, Json);
     private const double ViewDistance = 110, ForgetDistance = 130, ChatDistance = 30;
     private const int InputLimit = 40, MaxClients = 200, MaxSeen = 60;
     private readonly ConcurrentDictionary<Guid, Client> clients = new();
@@ -183,7 +188,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        await LoadResidentsAsync(); await garage.LoadAsync(); await gardens.LoadAsync(); gardens.Changed += Tell; gardens.Told += Tell; await angling.LoadAsync(); angling.Seen += (actor, message) => { foreach (var c in clients.Values) if (c.Actor == actor || c.Known.Contains(actor.Id)) c.Send(message); };
+        await LoadResidentsAsync(); await garage.LoadAsync(); await gardens.LoadAsync(); await matches.LoadAsync(); gardens.Changed += Tell; gardens.Told += Tell; await angling.LoadAsync(); angling.Seen += (actor, message) => { foreach (var c in clients.Values) if (c.Actor == actor || c.Known.Contains(actor.Id)) c.Send(message); };
         garage.Horn += car => Honk(car.Body.X, car.Body.Z);
         activities.RoomMessage += (space, message) => { foreach (var c in clients.Values) if (c.Actor.Space == space) c.Send(message); };
         activities.Everybody += Tell; festivals.Cleaned += who => { foreach (var c in clients.Values.Where(c => who.Contains(c.CharacterId))) { Activities.Feel(c, c.Needs.Plus(mood: Festivals.Thanks)); c.Send(new { t = "notice", text = "Công viên sạch rồi. Cả khu phố cảm ơn bạn!" }); } };
@@ -198,7 +203,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             try
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart();
-                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); Move(c, dt); Feel(c, dt); Hop(c, dt); }
+                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast);
                 if (tick % 20 == 1) { Look(Weather.At(DateTimeOffset.UtcNow)); if (garage.Weather.Rains) gardens.Rain(DateTimeOffset.UtcNow); Celebrate(DateTimeOffset.UtcNow); } garage.Tick(dt);
                 if (!clients.IsEmpty)
                 {
@@ -261,7 +266,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     private void Hop(Client c, double dt)
     {
         c.HopRest = Math.Max(0, c.HopRest - dt); if (!c.Hops) return; c.Hops = false;
-        if (c.HopRest > 0 || c.Car is not null || c.Activity is not null || c.Rise is not null || c.Actor.Line is not null) return;
+        if (c.HopRest > 0 || c.Pitch is not null || c.Car is not null || c.Activity is not null || c.Rise is not null || c.Actor.Line is not null) return;
         c.HopRest = HopEvery; var told = new { t = "jump", id = c.Actor.Id }; foreach (var o in clients.Values) if (o != c && o.Known.Contains(c.Actor.Id)) o.Send(told);
     }
     private void Honk(double x, double z) { foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - x) + Math.Abs(c.Actor.Z - z) < HornDistance) c.Send(new { t = "horn", x = Math.Round(x, 1), z = Math.Round(z, 1) }); }
@@ -269,7 +274,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     public Task<bool> BringAsync(Guid characterId, double x, double z, double? yaw) => garage.Ask(() =>
     {
         if (clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is not { } c) return false;
-        if (c.Car is { } car) garage.StepOut(c, car); activities.Cancel(c); angling.Stop(c); if (c.Room is not null) activities.Leave(c);
+        if (c.Car is { } car) garage.StepOut(c, car); matches.Leave(c); activities.Cancel(c); angling.Stop(c); if (c.Room is not null) activities.Leave(c);
         c.Emote = null; c.Rise = null; c.Inputs.Clear(); var a = c.Actor; (a.X, a.Z) = map.Resolve(x, z); a.Yaw = yaw ?? a.Yaw; a.Motion = "idle";
         c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); return true;
     });
@@ -287,7 +292,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     {
         // Movement is paid for with real time, so sending inputs faster does not move a player faster.
         c.Budget = Math.Min(c.Budget + elapsed / Step, 8);
-        if (c.Car is { } car) { garage.Drive(c, car, elapsed); return; }
+        if (c.Car is { } car) { garage.Drive(c, car, elapsed); return; } if (c.Pitch is not null) { Matches.Drive(c); return; }
         // Clients send nothing while standing still.
         if (c.Inputs.IsEmpty) { c.Quiet += elapsed; if (c.Quiet > 0.25) c.Actor.Motion = c.Emote ?? "idle"; return; }
         c.Quiet = 0;
@@ -330,7 +335,8 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     }
 
     // From inside, people passing the windows are visible; from outside, nobody can look in.
-    private static bool Shares(Actor viewer, Actor other) => other.Space == viewer.Space || other.Space == 0;
+    // Footballers are drawn by the match itself; from the pitch one still sees everybody around it.
+    private static bool Shares(Actor viewer, Actor other) => other.Space == 0 || other.Space == viewer.Space && !Matches.OnPitch(other.Space);
     private static double Distance(Actor a, Actor b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
 
     private async Task SaveAsync(IReadOnlyCollection<Client> list)

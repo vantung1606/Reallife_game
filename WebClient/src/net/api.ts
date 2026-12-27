@@ -7,6 +7,16 @@ export interface Parameter { key: string; category: string; min: number; max: nu
 export interface SavedLook { place: number; gender: Gender; appearance: Record<string, number>; items: string[] }
 export interface Outfit { id: string; name: string; isEquipped: boolean; items: string[] }
 export interface Parcel { parcelId: string; parcelCode: string; placeName: string | null; kind: string; address: string; position: { x: number; z: number }; areaM2: number; zoningCode: string; referencePrice: number; owner: { type: string; name: string | null; mine: boolean }; listing: { id?: string; listingId?: string; price: number } | null }
+/** Something from the football shop. until: rented up to then. */
+export interface FootballGood { code: string; kind: string; name: string; about: string; price: number; rent: number | null; rentMinutes: number | null; minLevel: number; owned: boolean; until: string | null }
+export interface FootballKit { items: string[]; number: number }
+export interface FootballInfo { xp: number; level: number; from: number; next: number | null; kit: FootballKit; total: { matches: number; won: number; goals: number; assists: number; saves: number; best: number }; goods: FootballGood[] }
+/** price and refund are only told about one's own bookings. */
+export interface PitchBooking { id: string; pitch: number; from: string; to: string; mode: string; players: number; name: string; mine: boolean; price: number | null; refund: number | null }
+export interface PitchPlan { now: string; days: number; most: number; pitches: { id: number; name: string; about: string }[]; rates: { minutes: number; price: number }[]; bookings: PitchBooking[] }
+export interface PlayedMatch { id: string; pitch: number; mode: string; level: number; endedAt: string; seconds: number; score: [number, number]; spots: [number, number]; winner: number; team: 0 | 1; goals: number; assists: number; saves: number; best: boolean }
+export interface MatchPlayer { place: number; team: 0 | 1; me: boolean; person: boolean; name: string; number: number; goals: number; own: number; assists: number; shots: number; onTarget: number; passes: number; accurate: number; tackles: number; blocks: number; saves: number; fouls: number; best: boolean }
+export interface MatchReport extends Omit<PlayedMatch, 'team' | 'goals' | 'assists' | 'saves' | 'best'> { possession: number; goals: { at: number; team: 0 | 1; who: number; by: number; own: boolean }[]; players: MatchPlayer[] }
 /** Rods and baits: what the stall sells, and how much of it the player has. reach: metres; strength: what it holds; minLevel: level as an angler. */
 export interface Gear { code: string; name: string; about: string; kind: 'rod' | 'bait'; price: number; pack: number; minLevel: number; strength: number; reel: number; reach: number; luck: number; quantity: number }
 /** A page of the book of fish. name, about and baits are unknown until one is caught. */
@@ -134,6 +144,14 @@ export class Api {
   async travel() { return (await this.call<Travel>('GET', '/travel')).data; }
   async garden(id: string) { return (await this.call<GardenInfo>('GET', `/characters/${id}/garden`)).data; }
   async sellProduce(id: string, code: string, quantity: number, key: string) { return (await this.call<{ paid: number }>('POST', `/characters/${id}/garden/sales`, { code, quantity }, { 'Idempotency-Key': key })).data.paid; }
+  async football(id: string) { return (await this.call<FootballInfo>('GET', `/characters/${id}/football`)).data; }
+  async footballGood(id: string, code: string, rent: boolean, key: string) { return (await this.call<FootballInfo>('POST', `/characters/${id}/football/goods/${code}`, { rent }, { 'Idempotency-Key': key })).data; }
+  async saveKit(id: string, kit: FootballKit) { return (await this.call<FootballKit>('PUT', `/characters/${id}/football/kit`, kit)).data; }
+  async pitches(id: string) { return (await this.call<PitchPlan>('GET', `/characters/${id}/football/pitches`)).data; }
+  async bookPitch(id: string, b: { pitch: number; minutes: number; startsAt: string | null; mode: string; players: number }, key: string) { return (await this.call<{ booking: string; pitches: PitchPlan }>('POST', `/characters/${id}/football/bookings`, b, { 'Idempotency-Key': key })).data.pitches; }
+  async cancelPitch(id: string, booking: string) { return (await this.call<{ back: number; pitches: PitchPlan }>('DELETE', `/characters/${id}/football/bookings/${booking}`)).data; }
+  async matches(id: string) { return (await this.call<PlayedMatch[]>('GET', `/characters/${id}/football/matches`)).data; }
+  async match(id: string, match: string) { return (await this.call<MatchReport>('GET', `/characters/${id}/football/matches/${match}`)).data; }
   async fishing(id: string) { return (await this.call<Fishing>('GET', `/characters/${id}/fishing`)).data; }
   async fishRanks(id: string, by: string) { return (await this.call<FishRank[]>('GET', `/characters/${id}/fishing/ranks?by=${by}`)).data; }
   async buyGear(id: string, code: string, key: string) { await this.call('POST', `/characters/${id}/fishing/gear`, { code }, { 'Idempotency-Key': key }); }

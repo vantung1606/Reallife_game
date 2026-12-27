@@ -4,6 +4,7 @@ using Dapper;
 using Npgsql;
 using Realm.Api.Common;
 using Realm.Domain;
+using Realm.Domain.Football;
 
 namespace Realm.Api.World;
 
@@ -41,9 +42,10 @@ public static class WorldEndpoints
             if (!http.Request.Headers.AcceptEncoding.ToString().Contains("gzip")) return Results.Stream(new GZipStream(new MemoryStream(packed.Value), CompressionMode.Decompress), "application/json");
             http.Response.Headers.ContentEncoding = "gzip"; return Results.Bytes(packed.Value, "application/json");
         }).AllowAnonymous();
+        static object Sports() => new { name = SportsGround.Name, bounds = SportsGround.Bounds, pitches = SportsGround.Pitches.Select(p => new[] { p.X, p.Y }), units = SportsGround.Units.Select(u => new { u.Kind, u.X0, u.X1 }), back = SportsGround.HallBack, counter = SportsGround.Counter, front = SportsGround.HallFront, SportsGround.Stands, stepHigh = SportsGround.StepHigh, stepDeep = SportsGround.StepDeep, masts = SportsGround.Masts.Select(p => new[] { p.X, p.Y }), parking = SportsGround.Parking, west = new[] { SportsGround.WestGate0, SportsGround.WestGate1 }, south = new[] { SportsGround.SouthGate0, SportsGround.SouthGate1 }, statue = new[] { SportsGround.Statue.X, SportsGround.Statue.Y }, trees = SportsGround.Trees.Select(t => new[] { t.X, t.Z }), tables = SportsGround.Tables.Select(t => new[] { t.X, t.Z }), benches = SportsGround.BenchPlaces.Select(b => new[] { b.X, b.Z, b.Yaw }), parked = SportsGround.Parked.Select(p => new[] { p.X, p.Z, p.Yaw, p.Kind, p.Paint }), lamps = SportsGround.Lamps.Select(l => new[] { l.X, l.Z, l.Yaw }), machines = SportsGround.Machines.Select(m => new[] { m.X, m.Z, m.Yaw }), SportsGround.Stations, SportsGround.Seats };
         static byte[] Pack(WorldMap map)
         {
-            var data = new Envelope(true, new { map.Wards, map.Roads, lots = map.Founded, map.Lakes, map.TaxiStands, map.Walls, map.Waters, map.Bridges, map.Stacks, map.Sea, piers = map.Piers.Select(p => new { p.Name, p.Kind, p.Decks, p.Boat, p.X, p.Z, p.Yaw }), town = new { x0 = WorldMap.MinX, z0 = WorldMap.MinZ, x1 = WorldMap.MaxX, z1 = WorldMap.TownZ }, limits = new { x0 = WorldMap.MinX, z0 = WorldMap.MinZ, x1 = WorldMap.MaxX, z1 = WorldMap.MaxZ }, spawn = new { x = WorldMap.SpawnX, z = WorldMap.SpawnZ } }, null);
+            var data = new Envelope(true, new { map.Wards, map.Roads, lots = map.Founded, map.Lakes, map.TaxiStands, map.Walls, map.Waters, map.Bridges, map.Stacks, map.Sea, sports = Sports(), piers = map.Piers.Select(p => new { p.Name, p.Kind, p.Decks, p.Boat, p.X, p.Z, p.Yaw }), town = new { x0 = WorldMap.MinX, z0 = WorldMap.MinZ, x1 = WorldMap.MaxX, z1 = WorldMap.TownZ }, limits = new { x0 = WorldMap.MinX, z0 = WorldMap.MinZ, x1 = WorldMap.MaxX, z1 = WorldMap.MaxZ }, spawn = new { x = WorldMap.SpawnX, z = WorldMap.SpawnZ } }, null);
             using var bytes = new MemoryStream(); using (var gzip = new GZipStream(bytes, CompressionLevel.SmallestSize, true)) JsonSerializer.Serialize(gzip, data, JsonSerializerOptions.Web); return bytes.ToArray();
         }
         api.MapGet("/addresses/search", async (string? q, string? owner, int? page, int? limit, NpgsqlDataSource source, HttpContext http) =>

@@ -142,3 +142,11 @@ Thêm bài: thêm vào cuối danh sách. Thêm loại sự việc: gọi `Note`
 ## Câu cá
 
 `Realm.Domain/Fishing.cs` giữ luật: cá nào ở nước nào, giờ nào, thích mồi gì, nặng bao nhiêu, dây căng ra sao. `Realtime/Angling.cs` chạy từng lượt câu trong nhịp mô phỏng; client chỉ gửi "quăng", "giật", "giữ", "thả". `WorldMap.WaterAt` và `CastAt` phải giống `WebClient/src/fishing/water.ts`; `WebClient/tests/cast.json` giữ 276 lần quăng mà cả hai bên cùng kiểm tra.
+
+## Sân bóng
+
+- `Realm.Domain/Football` giữ toàn bộ trận đấu, không biết gì về mạng hay cơ sở dữ liệu: `Pitch` (kích thước), `Ball` (trọng lực, nảy, xoáy, cột, lưới, rào, chia nhỏ bước để không xuyên), `Kicker` (chạy, thể lực), `Match` (luật, va chạm, tính bàn), `Match.Mind` (máy đá và thủ môn), `SportsGround` (vị trí mọi thứ trong khu sân).
+- `Realtime/Matches.cs` giữ phòng và chạy trận trong nhịp mô phỏng. Client chỉ gửi hướng chạy và nút bấm. Tỉ số, số liệu và điểm kinh nghiệm do server tính rồi `FootballService.RecordAsync` ghi một lần; trận đấu không trả tiền.
+- Tiền đi qua sổ cái như mọi giao dịch khác. Hai lượt thuê không thể chồng giờ vì bảng `pitch_bookings` có ràng buộc loại trừ, không chỉ vì mã kiểm tra trước.
+- `football/running.ts` lặp lại `Kicker.Run` để cầu thủ của mình chạy ngay khi bấm; `WebClient/tests/football.json` giữ kích thước, tên trạng thái và 48 cách chạy mà cả hai bên phải tính giống nhau.
+- Người lễ tân, bán hàng, khán giả và người khởi động (`football/folk.ts`) chỉ để trang trí và chỉ có ở client.

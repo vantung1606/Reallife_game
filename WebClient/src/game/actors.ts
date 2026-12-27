@@ -55,6 +55,10 @@ export class Actors {
   where(id: number) { const a = this.all.get(id); return a?.ready ? { x: a.x, z: a.z } : null; }
   /** The closest other player within talking distance. */
   player(x: number, z: number, reach: number) { let best: Actor | null = null, near = reach; for (const a of this.all.values()) { const d = Math.hypot(a.x - x, a.z - z); if (a.key && a.ready && d < near) { near = d; best = a; } } return best && { id: best.id, name: best.name, key: best.key! }; }
+  /** All players in view. */
+  /** Where everybody stands who is shown. */
+  *spots(): Iterable<{ x: number; z: number }> { for (const a of this.all.values()) if (a.ready) yield a; }
+  players() { return [...this.all.values()].filter(a => a.key).map(a => ({ key: a.key!, name: a.name })); }
   /** The closest resident within talking distance. */
   resident(x: number, z: number, reach: number) { let best: Actor | null = null, near = reach; for (const a of this.all.values()) { const d = Math.hypot(a.x - x, a.z - z); if (a.npc && !a.busy && a.ready && d < near) { near = d; best = a; } } return best && { id: best.id, name: best.name, x: best.x, z: best.z }; }
   /** Everyone on foot in the open, for a car that must not touch them. */

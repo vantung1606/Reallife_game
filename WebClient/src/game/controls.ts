@@ -7,7 +7,7 @@ export interface Controls {
   /** How solid the buttons look over the city. */ solid: number;
   /** How far groups of buttons were moved, as parts of the screen's width and height. */ moved: Moved;
 }
-export const GROUPS = ['stick', 'acts', 'say', 'map', 'dock'] as const; export type Group = (typeof GROUPS)[number];
+export const GROUPS = ['stick', 'acts', 'say', 'map', 'dock', 'kicks'] as const; export type Group = (typeof GROUPS)[number];
 type Shifts = Readonly<Partial<Record<Group, readonly [number, number]>>>; export type Moved = Readonly<Record<'upright' | 'lying', Shifts>>;
 export const DEFAULT_CONTROLS: Controls = { stick: 1, float: true, mirror: false, size: 1, solid: 0.85, moved: { upright: {}, lying: {} } };
 export const CONTROL_RANGE = { stick: [0.6, 1.8, 0.1, 'Độ nhạy cần điều khiển'], size: [0.8, 1.3, 0.05, 'Cỡ nút'], solid: [0.4, 1, 0.05, 'Độ đậm của nút'] } as const;

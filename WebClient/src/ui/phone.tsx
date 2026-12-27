@@ -27,8 +27,9 @@ import { Friends, Letters, Messages, type useContacts } from './social';
 import type { Quest } from '../net/socket';
 import { FishingPage, type FishingTab } from './fishing/page';
 import { GardenPage } from './garden';
+import { FootballPage, type FootballTab } from './football/page';
 
-export type AppName = 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are in the menu, sorted by what a player wants to do. */
 const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; color: string; icon: string }[]][] = [
   ['Đi lại', [
@@ -54,6 +55,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; colo
   ]],
   ['Vui chơi', [
     { id: 'fun', name: 'Đi chơi', color: '#d9772e', icon: 'M12 21s-6.500-5.500-6.500-11a6.500 6.500 0 0 1 13 0C18.500 15.500 12 21 12 21M12 7.200l1 2 2.200.300-1.600 1.500.400 2.200-2-1-2 1 .400-2.200-1.600-1.500 2.200-.300z' },
+    { id: 'football', name: 'Bóng đá', color: '#3f8f3a', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 8.200l3.700 2.700-1.400 4.300H9.700l-1.400-4.300zM12 8.200V3.200M15.700 10.900l4.900-1.500M14.300 15.200l2.900 4M9.700 15.200l-2.900 4M8.300 10.900 3.400 9.400' },
     { id: 'garden', name: 'Vườn nhà', color: '#5c8f2f', icon: 'M12 20v-8M12 12c0-4 2.500-6.500 7-7 .3 4.500-2.500 7-7 7M12 15c-.3-3.300-2.500-5.300-6.500-5.500C5.500 13 8 15 12 15M4 20h16' },
     { id: 'fishing', name: 'Câu cá', color: '#2b8fa3', icon: 'M4 20 15 4M15 4c3.500.5 5 3 5 6.500M20 10.500v3M20 13.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8.300 13.800l2 1.400' }
   ]],
@@ -70,7 +72,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; colo
   ]]
 ];
 const APPS = GROUPS.flatMap(g => g[1]);
-interface Props { /** The page about fishing that is open first. */ fishing?: FishingTab; journey: JourneyState; /** Where the page of the tasks begins. */ chapter: JourneyTab; favourites: Favourites; /** Moves the buttons of the touch screen. */ onArrange?: () => void; /** On a touch screen: the phone itself, or one of its pages as a panel of its own. */ touch?: 'phone' | 'panel'; onCover?: (bottom: number, right: number) => void; notices: ReturnType<typeof useNotices>; contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** Opens the drawing board of the own house. */ onBuild: () => void; onLeave: () => void }
+interface Props { /** The page about fishing that is open first. */ fishing?: FishingTab; /** The page about football that is open first, and the pitch it is about. */ football?: { tab: FootballTab; pitch: number }; journey: JourneyState; /** Where the page of the tasks begins. */ chapter: JourneyTab; favourites: Favourites; /** Moves the buttons of the touch screen. */ onArrange?: () => void; /** On a touch screen: the phone itself, or one of its pages as a panel of its own. */ touch?: 'phone' | 'panel'; onCover?: (bottom: number, right: number) => void; notices: ReturnType<typeof useNotices>; contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** Opens the drawing board of the own house. */ onBuild: () => void; onLeave: () => void }
 
 export function Phone(p: Props) {
   const { app, onApp } = p, here = app === 'lift' ? { name: 'Thang máy' } : APPS.find(a => a.id === app), chat = app === 'messages' && p.person?.chat ? p.person : null, social = { game: p.game, api: p.api, id: p.me.character.id, contacts: p.contacts };
@@ -87,6 +89,7 @@ export function Phone(p: Props) {
       {app === 'shop' && <Shop game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'business' && <Business game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'garden' && <GardenPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
+      {app === 'football' && <FootballPage game={p.game} api={p.api} id={p.me.character.id} start={p.football?.tab} pitch={p.football?.pitch} contacts={p.contacts.list} onGuide={p.onGuide} onTaxi={() => onApp('fun')} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'fishing' && <FishingPage game={p.game} api={p.api} id={p.me.character.id} name={p.me.character.name} start={p.fishing} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'lift' && <Lift game={p.game} onClose={p.onClose} />}
       {app === 'fun' && <Taxi fun game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={null} onClose={p.onClose} onChange={p.onChange} />}
@@ -103,7 +106,7 @@ export function Phone(p: Props) {
       {app === 'profile' && <Profile {...p} />}
       {app === 'settings' && <Settings api={p.api} id={p.me.character.id} onClose={p.onClose} onTaxi={() => onApp('taxi')} touch={!!p.touch} onArrange={p.onArrange} game={p.game} onLeave={p.onLeave} />}
     </div>;
-  if (p.touch) return <Drawer key={p.touch} kind={p.touch === 'phone' ? 'phone handset' : 'phone'} tall={app === 'map' || app === 'fishing' || app === 'garden'} title={chat ? chat.name : here?.name ?? 'Menu'} status={p.touch === 'phone' ? <><time>{p.clock}</time><span>NOVA Mobile</span></> : undefined} onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : p.touch === 'phone' ? 'Về màn hình chính' : undefined} onBack={back} onCover={p.onCover}>{page}</Drawer>;
+  if (p.touch) return <Drawer key={p.touch} kind={p.touch === 'phone' ? 'phone handset' : 'phone'} tall={app === 'map' || app === 'fishing' || app === 'football' || app === 'garden'} title={chat ? chat.name : here?.name ?? 'Menu'} status={p.touch === 'phone' ? <><time>{p.clock}</time><span>NOVA Mobile</span></> : undefined} onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : p.touch === 'phone' ? 'Về màn hình chính' : undefined} onBack={back} onCover={p.onCover}>{page}</Drawer>;
   return <section class="phone" aria-label="Menu"><div class="screen">
     <div class="status"><time>{p.clock}</time><span>NOVA Mobile</span></div>
     {here ? <header><button class="back" aria-label={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onClick={() => (chat ? p.onPerson(null) : onApp('home'))}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button><h2>{chat ? chat.name : here.name}</h2></header> : null}

@@ -4,7 +4,8 @@ import { DataTexture, LinearFilter, RedFormat, type Material, Vector2, Vector4, 
 export const nightLight = { night: { value: 0 }, lit: { value: 0.5 }, lampMap: { value: new DataTexture(new Uint8Array([0]), 1, 1, RedFormat) }, lampArea: { value: new Vector4(0, 0, 1, 1) },
   /** The room the player is in: its walls (x0, z0, x1, z1), then ceiling height and the z of the street side. */
   indoors: { value: 0 }, /** 1 when the ceiling lamps are on. */ roomLamp: { value: 1 }, room: { value: new Vector4() }, roomShape: { value: new Vector2() },
-  /** Warm light over a stage: where it hangs, and how strong it is. */ stageLight: { value: new Vector4() } };
+  /** Warm light over a stage: where it hangs, and how strong it is. */ stageLight: { value: new Vector4() },
+  /** Floodlights over the two football pitches: how bright, and where (middle x, z and half sizes). */ floodPower: { value: new Vector2() }, floodPlace: { value: [new Vector4(), new Vector4()] }, /** Under the roof of the football hall lamps burn all day. */ hallPlace: { value: new Vector4(1e9, 1e9, -1e9, -1e9) } };
 nightLight.lampMap.value.needsUpdate = true;
 
 /**
@@ -14,7 +15,7 @@ nightLight.lampMap.value.needsUpdate = true;
 /** share: how much of the light of lamps comes back; water swallows most of it. */
 export function lampLit(shader: WebGLProgramParametersWithUniforms, share = 1) {
   Object.assign(shader.uniforms, nightLight);
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night, lit; uniform sampler2D lampMap; uniform vec4 lampArea, room, stageLight; uniform vec2 roomShape; uniform float indoors, roomLamp;')
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night, lit; uniform sampler2D lampMap; uniform vec4 lampArea, room, stageLight; uniform vec2 roomShape, floodPower; uniform vec4 floodPlace[2], hallPlace; uniform float indoors, roomLamp;')
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       vec3 spot = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz, facing = (vec4(normal, 0.0) * viewMatrix).xyz; bool within = indoors > 0.0 && all(greaterThan(spot.xz, room.xy - 0.04)) && all(lessThan(spot.xz, room.zw + 0.04)) && spot.y > 0.16;
       if (within) {
@@ -24,10 +25,15 @@ export function lampLit(shader: WebGLProgramParametersWithUniforms, share = 1) {
         reflectedLight.indirectDiffuse *= 0.30; reflectedLight.indirectSpecular *= 0.45;
         reflectedLight.indirectDiffuse += material.diffuseContribution * (vec3(1.0, 0.95, 0.87) * (0.70 + 0.16 * max(facing.y, 0.0) + 0.16 * max(-facing.y, 0.0)) * mix(0.13 + 0.22 * (1.0 - night), 1.0, roomLamp) + vec3(0.75, 0.88, 1.0) * window * 0.45) * mix(0.55, 1.0, corner);
       } else if (indoors > 0.0) reflectedLight.directDiffuse *= 1.0 - 0.93 * night;
-      if (night > 0.0 && !within) {
+      if (!within) {
         float pool = texture2D(lampMap, (spot.xz - lampArea.xy) / lampArea.zw).r; pool *= pool;
         reflectedLight.indirectDiffuse += material.diffuseContribution * vec3(1.0, 0.76, 0.48) * pool * night * ${(2.3 * share).toFixed(2)} * (0.42 + 0.58 * max(facing.y, 0.0)) * (1.0 - smoothstep(4.0, 11.0, spot.y));
         if (stageLight.w > 0.0) { vec3 to = stageLight.xyz - spot; float d2 = dot(to, to); if (d2 < 196.0) { float ends = 1.0 - d2 / 196.0; reflectedLight.indirectDiffuse += material.diffuseContribution * vec3(1.0, 0.72, 0.44) * stageLight.w * night * ends * ends * (0.35 + 0.65 * max(0.0, dot(facing, to) * inversesqrt(d2))) / (1.0 + 0.09 * d2); } }
+        if (spot.y > 0.15 && spot.y < 3.75 && all(greaterThan(spot.xz, hallPlace.xy)) && all(lessThan(spot.xz, hallPlace.zw))) { float deep = smoothstep(0.0, 3.0, hallPlace.w - spot.z); reflectedLight.indirectDiffuse += material.diffuseContribution * vec3(1.0, 0.93, 0.80) * mix(0.25, 0.75, deep) * (0.8 + 0.2 * facing.y) * ${(1.5 * share).toFixed(2)}; }
+        for (int k = 0; k < 2; k++) if (floodPower[k] > 0.0) {
+          vec2 off = max(abs(spot.xz - floodPlace[k].xy) - floodPlace[k].zw, 0.0); float share = exp(-dot(off, off) * 0.03); if (share < 0.01) continue; vec2 inward = (floodPlace[k].xy - spot.xz) / floodPlace[k].zw;
+          reflectedLight.indirectDiffuse += material.diffuseContribution * vec3(1.0, 0.975, 0.92) * floodPower[k] * share * night * (0.95 * max(facing.y, 0.0) + 0.70 * (1.0 - abs(facing.y)) + 0.18) * (1.0 + 0.14 * clamp(dot(inward, facing.xz), -1.0, 1.0)) * ${(1.7 * share).toFixed(2)};
+        }
       }`);
 }
 /** For materials without shader changes of their own. */

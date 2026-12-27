@@ -1,0 +1,13 @@
+import { useEffect, useState } from 'preact/hooks';
+import type { CourtMode } from '../../football/place';
+import type { PlayedMatch } from '../../net/api';
+import type { Inner } from './page';
+import { Report } from './report';
+import { dayOf, hourOf, MODE_WORDS } from './words';
+
+/** The last matches; each opens with everything that happened. */
+export function History({ api, id }: Inner) {
+  const [list, setList] = useState<PlayedMatch[] | null>(null), [error, setError] = useState(''), [open, setOpen] = useState<string | null>(null); useEffect(() => { let live = true; api.matches(id).then(m => live && setList(m), e => live && setError((e as Error).message)); return () => { live = false; }; }, []);
+  if (open) return <><button class="to-book" onClick={() => setOpen(null)}>Về lịch sử</button><Report api={api} id={id} match={open} /></>; if (!list) return error ? <p class="error" role="alert">{error}</p> : <p>Đang tải…</p>; if (!list.length) return <p>Bạn chưa đá trận nào. Đá xong một trận thì kết quả nằm ở đây.</p>;
+  return <ul class="played">{list.map(m => { const how = m.winner < 0 ? 'draw' : m.winner === m.team ? 'won' : 'lost'; return <li key={m.id}><button class={how} onClick={() => setOpen(m.id)}><i>{{ draw: 'Hòa', won: 'Thắng', lost: 'Thua' }[how]}</i><b>{m.score[0]} : {m.score[1]}{m.spots[0] + m.spots[1] > 0 ? ` (${m.spots[0]}-${m.spots[1]})` : ''}</b><span>{MODE_WORDS[m.mode as CourtMode]?.[0]}<small>{hourOf(m.endedAt)} {dayOf(m.endedAt)}{m.goals ? `, ${m.goals} bàn` : ''}{m.assists ? `, ${m.assists} kiến tạo` : ''}{m.saves ? `, ${m.saves} cứu thua` : ''}{m.best ? ', xuất sắc nhất' : ''}</small></span></button></li>; })}</ul>;
+}

@@ -4,7 +4,7 @@ import { buildOf } from './build';
 import { dress, type Dressed } from './dress';
 import { Face, type Mood } from './face';
 import { numberIn, numberOf, sizeOf, type CharacterLook } from './look';
-import { personMaterial } from './material';
+import { personMaterial, printNumber } from './material';
 import { MOTIONS } from './motions';
 import { Pose, Puppet } from './pose';
 import type { People } from './people';
@@ -33,13 +33,16 @@ export class Character {
     const first = !this.mesh, { tall, wide } = sizeOf(look.appearance), p = this.puppet; p.girl = look.gender === 'male' ? 0 : 1; p.seed = numberOf(JSON.stringify(look.appearance)); p.scale = tall; this.height = this.people.rig.tall * tall;
     const head = numberIn(look.appearance, 'body.head_ratio'); this.bones[this.id.head].scale.set(head / Math.sqrt(wide), head, head / Math.sqrt(wide)); this.figure.scale.set(tall * wide, tall, tall * wide);
     if (this.face) this.face.draw(look.appearance); else { this.face = new Face(look.appearance); this.material = personMaterial(this.face.uniforms, this.hollow); }
-    this.face.uniforms.uUnder.value.set(dressed.under); for (const g of this.levels) g?.dispose(); this.levels = []; this.dressed = dressed; this.person = look; const shape = this.shape(near ? this.lod : Math.max(1, this.lod));
+    this.face.uniforms.uUnder.value.set(dressed.under); printNumber(this.face.uniforms, this.shirt, dressed.print); for (const g of this.levels) g?.dispose(); this.levels = []; this.dressed = dressed; this.person = look; const shape = this.shape(near ? this.lod : Math.max(1, this.lod));
     if (this.mesh) this.mesh.geometry = shape; else { const m = this.mesh = new SkinnedMesh(shape, this.material!); m.bind(this.skeleton, new Matrix4()); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = this.shadow; this.figure.add(m); }
     if (first) { this.play(this.current, 0); this.update(0); this.settleFace(); }
   }
   /** The joined mesh for a grade of detail, made when it is first needed. */
   private shape(level: number): BufferGeometry { return this.levels[level] ??= assemble(this.dressed!.pieces, level, this.dressed!.hidden, buildOf(this.person!, this.people.rig)); }
 
+  private shirt = 0;
+  /** Number on a football shirt; 0 for none. */
+  set number(n: number) { this.shirt = n; if (this.face && this.dressed) printNumber(this.face.uniforms, n, this.dressed.print); }
   get mood() { return this.feeling; }
   set mood(m: Mood) { this.feeling = m; }
   private felt(): Mood { return this.current === 'sleep' ? 'asleep' : this.feeling === 'calm' ? MOTIONS[this.current]?.mood ?? 'calm' : this.feeling; }

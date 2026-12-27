@@ -20,6 +20,7 @@ import { NAME_BOARD, yardOf } from './yard';
 import { beach, seaMesh } from './coast';
 import { Offing } from './offing';
 import { Piers } from './piers';
+import { sportsLawns, SportsPlace } from '../football/place';
 import { builtArea, placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
 
 /** What the drawing code needs to know; made from the player's choices in game/graphics.ts. */
@@ -29,6 +30,10 @@ export interface Quality {
   shadows: boolean; shadow: number; shadowRadius: number; pixelRatio: number; /** Factors for the distances of people and cars. */ people: number; cars: number;
   /** Whether close people have relief on skin and cloth. */ fine: boolean; /** Sharpness of pictures seen at a slant. */ anisotropy: number;
 }
+/** Side of the squares the ground is drawn in, in metres: its large faces, and the many small ones that only show nearby. */
+const TILE = { large: 160, small: 80 };
+/** Faces of the ground with sides shorter than this are left out beyond so many metres. */
+const TRIFLE = 1.6, TRIFLES_REACH = 170;
 interface Near { mesh: Mesh; sign?: Mesh; shops?: Mesh }
 
 /** The visible city. Every building always exists in a light form; full detail is built only near the player and freed later. */
@@ -39,9 +44,9 @@ export class City {
   private readonly farIds = new Map<string, number>();
   private readonly near = new Map<string, Near>(); private readonly plans = new Map<number, BuildingInfo>();
   private readonly built: Lot[];
-  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights; private petals!: Petals; private piers!: Piers; private offing: Offing | null = null; private lastTime = 0;
+  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights; private petals!: Petals; private piers!: Piers; /** The football ground. */ sports: SportsPlace | null = null; private offing: Offing | null = null; private lastTime = 0;
   private material!: Material;
-  private readonly last = new Vector3(1e9, 0, 0);
+  private readonly last = new Vector3(1e9, 0, 0); private readonly trifles: Mesh[] = [];
   private queue: Lot[] = []; private hidden = ''; private readonly jibs = new Map<string, Mesh>(); private readonly stages = new Map<string, string>(); private ahead = 0; private checked = 0; private tints: ((l: Lot) => Color | null) | null = null;
   /** Takes away the building the player is inside of, so that its rooms can be shown. */
   hide(code: string) { const show = (c: string, on: boolean) => { const n = this.near.get(c); if (n) n.mesh.visible = on; else if (this.farIds.has(c)) this.far.setVisibleAt(this.farIds.get(c)!, on); const j = this.jibs.get(c); if (j) j.visible = on; }; show(this.hidden, true); this.hidden = code; show(code, false); }
@@ -53,11 +58,11 @@ export class City {
 
   static async create(map: WorldMap, quality: Quality, anisotropy: number, progress: (part: number) => void = () => {}): Promise<City> {
     const city = new City(map, quality), pause = () => new Promise(r => setTimeout(r)); const time = { value: 0 }, [material, trees] = await Promise.all([cityMaterial(anisotropy), treeModels(time), document.fonts.load(`700 72px ${LETTERS}`, 'Cà phê ở phố')]); city.material = material; progress(0.2);
-    for (const b of city.plan.build()) { const m = new Mesh(b.build(), city.material); m.receiveShadow = true; city.object.add(m); await pause(); }
+    for (const b of city.plan.build()) { for (const trifles of [false, true]) for (const g of b.tiles(trifles ? TILE.small : TILE.large, side => side < TRIFLE === trifles)) { const m = new Mesh(g, city.material); m.receiveShadow = true; m.matrixAutoUpdate = false; city.object.add(m); if (trifles) city.trifles.push(m); } await pause(); }
     // Land beyond the built area.
     const land = new Builder(), S = 5000, l = builtArea(map), around = cut({ x0: -S, x1: S, z0: -S, z1: map.sea ? l.z1 : S }, map), earth = (p: readonly (readonly [number, number])[]) => land.face(p.map(([x, z]) => [x, -0.06, z] as const), SURFACE.grass, rgb(0xc4d0b0));
     for (const { r } of around.whole) earth([[r.x0, r.z1], [r.x1, r.z1], [r.x1, r.z0], [r.x0, r.z0]]); for (const { quad } of around.strips) earth(quad); const [river, stream] = map.waters ?? [];
-    if (river) { banks(land, river, -S, l.x0 + 8, 0, -0.06); banks(land, river, l.x1 - 8, S, 0, -0.06); } if (stream && !map.sea) banks(land, stream, l.z1, S, 0, -0.06); if (map.sea) { for (const b of beach(map)) { const m = new Mesh(b.build(), city.material); m.receiveShadow = true; city.object.add(m); } city.offing = new Offing(map, city.material); city.object.add(seaMesh(map), city.offing.object); } city.piers = new Piers(map, city.material, (x, z) => city.height(x, z)); city.object.add(city.piers.object); city.object.add(new Mesh(land.build(), city.material), ...waterMesh(map));
+    if (river) { banks(land, river, -S, l.x0 + 8, 0, -0.06); banks(land, river, l.x1 - 8, S, 0, -0.06); } if (stream && !map.sea) banks(land, stream, l.z1, S, 0, -0.06); if (map.sea) { for (const b of beach(map)) { const m = new Mesh(b.build(), city.material); m.receiveShadow = true; city.object.add(m); } city.offing = new Offing(map, city.material); city.object.add(seaMesh(map), city.offing.object); } city.piers = new Piers(map, city.material, (x, z) => city.height(x, z)); city.object.add(city.piers.object); if (map.sports) { sportsLawns(map.sports, city.plan.lawns, KERB); city.sports = new SportsPlace(map.sports, city.material, KERB, quality.grass); city.sports.shade = quality.shadowRadius > 30; city.object.add(city.sports.object, city.sports.grass); } city.object.add(new Mesh(land.build(), city.material), ...waterMesh(map));
     progress(0.35);
     const shapes: BufferGeometry[] = []; let vertices = 0, indices = 0;
     // Room for the houses newcomers will get while the game is open.
@@ -124,14 +129,15 @@ export class City {
   get stats() { return { detailed: this.near.size, waiting: this.queue.length }; }
 
   /** Other distances from now on. */
-  setQuality(q: Quality) { this.quality = q; this.props.density = q.props; this.props.wood = q.trees; this.grass.density = q.grass; for (const r of this.rice) r.density = q.grass; this.last.set(1e9, 0, 0); }
+  setQuality(q: Quality) { this.quality = q; this.props.density = q.props; this.props.wood = q.trees; this.grass.density = q.grass; for (const r of this.rice) r.density = q.grass; if (this.sports) { this.sports.density = q.grass; this.sports.shade = q.shadowRadius > 30; } this.last.set(1e9, 0, 0); }
 
   /** Call every frame; builds at most one building per call so walking stays smooth. eye: leaves out what is behind it. */
   update(focus: Vector3, time: number, wide: boolean, eye?: PerspectiveCamera) {
-    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); for (const r of this.rice) r.update(focus, breeze.sway, !wide); water.tick(time); lightSigns(nightLight.night.value); this.piers.tick(nightLight.night.value); this.offing?.tick(time, focus.z, wide); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
+    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); for (const r of this.rice) r.update(focus, breeze.sway, !wide); water.tick(time); lightSigns(nightLight.night.value); this.piers.tick(nightLight.night.value); this.sports?.update(focus, time, breeze.sway, wide); this.offing?.tick(time, focus.z, wide); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
     if (this.petals) { const dt = this.lastTime > 0 ? Math.min(0.1, Math.max(0, time - this.lastTime)) : 0.016; this.lastTime = time; this.petals.points.position.set(focus.x, 0, focus.z); this.petals.points.visible = !wide; this.petals.update(dt, time); }
     if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0)) {
       const fresh = this.last.x > 1e8; this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide, fresh);
+      for (const m of this.trifles) { const b = m.geometry.boundingBox!; m.visible = wide || Math.hypot(Math.max(b.min.x - focus.x, 0, focus.x - b.max.x), Math.max(b.min.z - focus.z, 0, focus.z - b.max.z)) < TRIFLES_REACH; }
       const away = (l: Lot) => { const f = standing(l)!.footprint; return Math.hypot(Math.max(f.x0 - focus.x, 0, focus.x - f.x1), Math.max(f.z0 - focus.z, 0, focus.z - f.z1)); };
       for (const [code, n] of this.near) { const l = this.built.find(b => b.code === code)!; if (away(l) > this.quality.release) this.drop(code, n); }
       this.queue = this.tints ? [] : this.built.filter(l => !this.near.has(l.code) && away(l) < this.quality.detail).sort((a, b) => away(a) - away(b));

@@ -12,6 +12,7 @@ import { inBay } from './taxis';
 import { inWater } from './water';
 import { beachThings } from './coast';
 import { pierGround, pierLanterns } from './piers';
+import { sportsGlow, sportsPlanting } from '../football/place';
 import { builtArea, MAIN_WIDTH, mix, randomFrom, rgb, type Rect, type WorldMap } from './types';
 
 /** Where the light of a street lamp hangs: how far out and how high. */
@@ -64,7 +65,7 @@ export class Props {
     const trees = models.map(t => add({ levels: t.levels.map(g => [[g, t.material]] as [BufferGeometry, Material][]), reach: [15, 50, 700], shadow: true }));
     const pits = simple(pit(), 120), lamps = simple(lamp(), 260), benches = simple(bench(), 90), bins = simple(bin(), 90), signals = simple(signal(), 180), stops = simple(busStop(), 160); const pots = simple((() => { const b = new Builder(); planter(b, 0, 0, 0, 0.42, randomFrom(4)); return b; })(), 90);
     // Nothing stands where cars drive onto a plot.
-    const drives = map.lots.filter(l => l.setting && l.building).map(l => ({ x: driveway(l), z: l.building!.facing > 0 ? l.bounds.z1 : l.bounds.z0 })), gates = map.lots.filter(l => l.kind === 'park').map(l => parkGate(map, l)), quays = pierGround(map), blocked = (x: number, z: number) => quays.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) || inBay(map.taxiStands, x, z) || inWater(map, x, z, 1.5) || gates.some(g => Math.abs(g.x - x) < 1.6 && z > g.z0 - 2 && z < g.z1 + 6) || drives.some(d => Math.abs(d.x - x) < 2.3 && Math.abs(d.z - z) < 12);
+    const drives = map.lots.filter(l => l.setting && l.building).map(l => ({ x: driveway(l), z: l.building!.facing > 0 ? l.bounds.z1 : l.bounds.z0 })), gates = map.lots.filter(l => l.kind === 'park').map(l => parkGate(map, l)), quays = [...pierGround(map), ...(map.sports ? [{ x0: map.sports.bounds.x0 - 13, z0: map.sports.west[0] - 1.5, x1: 0, z1: map.sports.west[1] + 1.5 }, { x0: map.sports.south[0], z0: map.sports.bounds.z1 - 1, x1: map.sports.south[1], z1: 101 }, { x0: map.sports.bounds.x0 - 0.6, z0: map.sports.bounds.z0 - 0.6, x1: map.sports.bounds.x1 + 0.6, z1: map.sports.bounds.z1 + 0.6 }] : [])], blocked = (x: number, z: number) => quays.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) || inBay(map.taxiStands, x, z) || inWater(map, x, z, 1.5) || gates.some(g => Math.abs(g.x - x) < 1.6 && z > g.z0 - 2 && z < g.z1 + 6) || drives.some(d => Math.abs(d.x - x) < 2.3 && Math.abs(d.z - z) < 12);
     const onDeck = (x: number, z: number) => (map.bridges ?? []).some(g => x > g.deck.x0 && x < g.deck.x1 && z > g.deck.z0 && z < g.deck.z1); const random = randomFrom(2024), put = (list: Kind['places'], x: number, z: number, turn: number, scale = 1) => { if (list === lamps && inWater(map, x, z) ? onDeck(x, z) : !blocked(x, z)) list.push({ x, z, turn, scale }); };
     const plant = (kind: number, x: number, z: number, street: boolean) => { put(trees[kind], x, z, random() * 6.283, 0.85 + random() * 0.35); if (street) put(pits, x, z, 0); };
     const verticals = plan.northSouth, clear = (x: number) => verticals.every(v => Math.abs(x - v.x) > v.half + 9);
@@ -81,7 +82,7 @@ export class Props {
     for (const k of plan.blocks) for (let x = k.x0 + 16; x < k.x1 - 14; x += 13) for (let z = k.z0 + 20; z < k.z1 - 18; z += 13) { const px = x + (random() - 0.5) * 9, pz = z + (random() - 0.5) * 9; if (random() < 0.42 && !map.lots.some(l => px > l.bounds.x0 - 2.5 && px < l.bounds.x1 + 2.5 && pz > l.bounds.z0 - 2.5 && pz < l.bounds.z1 + 2.5)) plant(Math.floor(random() * 3), px, pz, false); }
     if (map.sea) { const { things, palms } = beachThings(map, (x, z) => !blocked(x, z)); for (const t of things) simple(t.shape, t.reach).push(...t.places); for (const p of palms) plant(PALM, p.x, p.z, false); }
     this.light(map, lamps);
-    const matrixCount = (k: Kind) => k.places.length + SPARE; [this.trees, this.benches, this.lamps] = [trees, benches, lamps];
+    const matrixCount = (k: Kind) => k.places.length + SPARE; [this.trees, this.benches, this.lamps] = [trees, benches, lamps]; if (map.sports) this.plant('sports', sportsPlanting(map.sports));
     for (const k of this.kinds) for (const [i, set] of k.levels.entries()) k.meshes[i] = set.map(([g, m]) => { const mesh = new InstancedMesh(g, m, Math.max(1, matrixCount(k))); mesh.count = 0; mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.castShadow = k.shadow && i < 2; mesh.receiveShadow = true; mesh.frustumCulled = false; this.object.add(mesh); return mesh; });
   }
   /** Light pools on the ground, shop light on the pavement, and a soft halo around every bulb. */
@@ -89,7 +90,7 @@ export class Props {
     const bulbs = lamps.map(l => ({ x: l.x + Math.sin(l.turn) * LAMP_OUT, z: l.z + Math.cos(l.turn) * LAMP_OUT }));
     const POWER: Record<string, number> = { shophouse: 0.55, mall: 0.6, tower: 0.4, apartment: 0.4, hospital: 0.45, civic: 0.2, school: 0.15 }, spills: Spill[] = [];
     for (const l of map.lots) { const b = l.building; if (b && POWER[b.style]) spills.push({ x0: b.footprint.x0, x1: b.footprint.x1, z: b.facing > 0 ? b.footprint.z1 : b.footprint.z0, toward: b.facing, power: POWER[b.style] }); }
-    const area = map.limits; paintLamps({ x0: area.x0 - 36, z0: area.z0 - 36, x1: area.x1 + 36, z1: area.z1 + 36 }, [...bulbs, ...pierLanterns(map)].map(b => ({ ...b, radius: 20, power: 0.46 })), spills);
+    const area = map.limits; paintLamps({ x0: area.x0 - 36, z0: area.z0 - 36, x1: area.x1 + 36, z1: area.z1 + 36 }, [...[...bulbs, ...pierLanterns(map)].map(b => ({ ...b, radius: 20, power: 0.46 })), ...(map.sports ? sportsGlow(map.sports) : [])], spills);
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(255,225,170,1)'); f.addColorStop(0.12, 'rgba(255,205,135,.55)'); f.addColorStop(0.4, 'rgba(255,180,95,.13)'); f.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
     const map2 = new CanvasTexture(c); map2.colorSpace = SRGBColorSpace; const shape = new BufferGeometry(); shape.setAttribute('position', new BufferAttribute(new Float32Array(bulbs.flatMap(b => [b.x, LAMP_HIGH + KERB, b.z])), 3));
     this.halo = new Points(shape, new PointsMaterial({ map: map2, size: 2.4, transparent: true, depthWrite: false, blending: AdditiveBlending })); this.halo.frustumCulled = false; this.object.add(this.halo);

@@ -7,6 +7,7 @@ import { KIND, Part, shade } from './part.mjs';
 import { STYLES } from './styles.mjs';
 import { CLOTHES } from './clothes.mjs';
 import { THINGS } from './things.mjs';
+import { SPORT } from './sport.mjs';
 import { Tailor } from './tailor.mjs';
 
 const out = fileURLToPath(new URL('../../../WebClient/public/assets/chibi', import.meta.url)), wanted = process.argv.slice(2), asked = name => !wanted.length || wanted.some(w => name.includes(w)); mkdirSync(out, { recursive: true });
@@ -19,6 +20,6 @@ if (asked('body')) {
   const m = { position: b.position, normal, index: b.index }, light = shade(m, distance); console.log(new Part('body').add(m, { kind: KIND.skin, w: b.weights, light, targets: [11000, 3400, 900], error: 0.003, region: { names: REGIONS, of: regionOf } }).write(out));
 }
 const hair = Object.entries(STYLES).filter(([code]) => asked(code)); if (hair.length) { const skull = new Skull(b.grid); hair.forEach(([code, s], i) => { const g = new Groom(skull, i + 3); s.make(g); console.log(g.part(code, { distance, sway: s.sway }).write(out)); }); }
-const clothes = Object.entries({ ...CLOTHES, ...THINGS }).filter(([code]) => asked(code)); if (clothes.length) { const t = new Tailor(b, new Skull(b.grid)); for (const [code, c] of clothes) { const g = t.start(code); c.make(t, g); console.log(g.write(out, { hides: c.hides, ...(c.hat && { hat: c.hat }) })); } }
+const clothes = Object.entries({ ...CLOTHES, ...THINGS, ...SPORT }).filter(([code]) => asked(code)); if (clothes.length) { const t = new Tailor(b, new Skull(b.grid)); for (const [code, c] of clothes) { const g = t.start(code); c.make(t, g); console.log(g.write(out, { hides: c.hides, ...(c.hat && { hat: c.hat }) })); } }
 const skull = new Skull(b.grid), around = 48, up = 24, radius = []; for (let e = 0; e <= up; e++) for (let a = 0; a < around; a++) radius.push(Math.round(skull.radius(heading(a / around * 360, e / up * 180 - 90)) * 1e4)); // the head without ears, in tenths of millimetres
 writeFileSync(`${out}/rig.json`, JSON.stringify({ tall: TALL, skull: { middle: MIDDLE, around, up, radius }, bones: BONES.map(q => [q.name, q.parent, q.at.map(v => +v.toFixed(4))]) }));

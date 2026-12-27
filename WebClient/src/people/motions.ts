@@ -5,26 +5,27 @@ import type { Puppet, Triple } from './pose';
 type Play = (p: Puppet, u: number, t: number) => void;
 export interface Motion { loop: boolean; long: number; /** Metres per second at which the feet stand still on the ground. */ speed?: number; /** The face that goes with it when nothing else is felt. */ mood?: Mood; talks?: boolean; play: Play }
 
-const TURN = Math.PI * 2, wave = (u: number, n = 1, shift = 0) => Math.sin(TURN * (u * n + shift)), mix = (a: number, b: number, t: number) => a + (b - a) * t, clamp = (t: number) => Math.min(1, Math.max(0, t));
-const ease = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const TURN = Math.PI * 2;
+export const wave = (u: number, n = 1, shift = 0) => Math.sin(TURN * (u * n + shift)), mix = (a: number, b: number, t: number) => a + (b - a) * t, clamp = (t: number) => Math.min(1, Math.max(0, t));
+export const ease = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** 0, then 1 between two moments, then 0 again. */
-const during = (u: number, from: number, to: number, soft = 0.06) => ease(from - soft, from + soft, u) * (1 - ease(to - soft, to + soft, u));
-const both = (f: (side: 1 | -1) => void) => { f(1); f(-1); };
+export const during = (u: number, from: number, to: number, soft = 0.06) => ease(from - soft, from + soft, u) * (1 - ease(to - soft, to + soft, u));
+export const both = (f: (side: 1 | -1) => void) => { f(1); f(-1); };
 
 // --- what many movements share
 /** Standing with the weight on one leg and then on the other. */
-function stand(p: Puppet, t: number, { sway = 1, breath = 1 } = {}) {
+export function stand(p: Puppet, t: number, { sway = 1, breath = 1 } = {}) {
   const s = Math.sin(t * 0.9 + p.seed * 6) * sway, b = Math.sin(t * 2.1 + p.seed * 9) * breath; p.hips(0.011 * s, -0.004 + 0.0018 * b, 0, 0, 0.03 * s, 0.03 * s); p.spine(-0.02 + 0.022 * b, -0.03 * s, -0.045 * s); p.head(0.02 - 0.015 * b, 0, 0.035 * s); both(k => p.foot(k, 0.002, 0, k > 0 ? 0.008 : -0.006, { yaw: 0.16 - 0.1 * p.girl, knee: 0.15 }));
 }
 /** Arms that hang beside the clothes; girls hold their hands a little away from the skirt. */
-const hang = (p: Puppet, side: number, t: number, more = 0) => { const b = Math.sin(t * 2.1 + p.seed * 9 + side) * 0.02; if (p.girl > 0.5) p.arm(side, 0.02 + b, 0.5 + more + b, 0.22, { curl: 0.12, wrist: [0, 0, 0.42] }); else p.arm(side, 0.06 + b, 0.43 + more + b, 0.3, { curl: 0.42 }); };
+export const hang = (p: Puppet, side: number, t: number, more = 0) => { const b = Math.sin(t * 2.1 + p.seed * 9 + side) * 0.02; if (p.girl > 0.5) p.arm(side, 0.02 + b, 0.5 + more + b, 0.22, { curl: 0.12, wrist: [0, 0, 0.42] }); else p.arm(side, 0.06 + b, 0.43 + more + b, 0.3, { curl: 0.42 }); };
 /** Sitting: the hips at the height of the seat, the shins hanging down. */
 const SEAT = 0.45, sitHeight = (p: Puppet) => SEAT / p.scale + 0.078 - 0.55;
 function sit(p: Puppet, t: number, swing = 1) { const b = Math.sin(t * 1.9 + p.seed * 9); p.hips(0, sitHeight(p), -0.02, -0.04); p.spine(0.05 + 0.02 * b, 0, 0); p.head(0.0, 0, 0.03 * Math.sin(t * 0.6)); both(k => p.leg(k, 1.42, 0.10 + 0.06 * (1 - p.girl), 1.36 + 0.1 * swing * Math.sin(t * 2.6 + (k > 0 ? 0 : 2.2) + p.seed * 6), { pitch: 0.25 })); }
 const lap = (p: Puppet, side: number, t: number) => p.hand(side, 0.075, 0.655 + 0.003 * Math.sin(t * 1.9), 0.135, { elbow: [0.9, -0.2, -0.6], fingers: [-0.35, -0.25, 1], palm: [0, -1, -0.2], curl: 0.2 });
 
 interface Gait { /** Half the way of a foot on the ground. */ s: number; /** Share of the time that a foot is on the ground. */ duty: number; lift: number; drop: number; bob: number; /** Highest over the standing foot (walking) or between the steps (running). */ run: boolean; lean: number; swing: number; bend: number; twist: number; roll: number; heel?: number; out?: number }
-function gait(p: Puppet, u: number, g: Gait) {
+export function gait(p: Puppet, u: number, g: Gait) {
   const girl = p.girl, beat = Math.cos(TURN * 2 * u), c = Math.cos(TURN * u), heel = g.heel ?? 0.75;
   p.hips(0.012 * wave(u) * (g.run ? 0.5 : 1), -g.drop + g.bob * (g.run ? beat : -beat), 0, g.lean * 0.4, -g.twist * c, -g.roll * (1 + 0.7 * girl) * wave(u)); p.spine(g.lean * 0.6, g.twist * 1.9 * c, g.roll * 1.5 * wave(u)); p.head(-g.lean * 0.75 + 0.02 * beat, -g.twist * 0.9 * c, -g.roll * 0.5 * wave(u));
   both(k => {

@@ -97,6 +97,22 @@ Mức Đẹp và Cao nhất không dành cho máy này. Bộ nhớ JavaScript 12
 - Người ở vừa tầm dùng hình đơn giản hơn để đổ bóng. Tam giác ở trung tâm giảm từ 655.000 xuống 468.000, trong đám đông từ 1.431.000 xuống khoảng 900.000.
 - Nhà phố nhìn từ xa từng có cửa sổ ở vách bên rồi mất khi lại gần; nay giống nhau ở mọi khoảng cách.
 
+## Sân bóng, đo ngày 27/12/2026
+
+Cùng cách đo: Intel UHD Graphics, 1280×720, Chrome chạy ẩn, bản đã đóng gói, 8–10 giây mỗi cảnh, trận 5 đấu 5 có người xem.
+
+| Cảnh | Nhẹ máy: trước, sau (1% chậm nhất) | Tam giác | Vừa: trước, sau (1% chậm nhất) | Tam giác |
+|---|---|---|---|---|
+| Khu sân bóng | 37, 44 (30) | 800.000, 565.000 | 30, 30 (16) | 1.274.000, 1.121.000 |
+| Trận ban ngày | 37, 42–48 (24–30) | 853.000, 455.000 | 28, 33 (29) | 1.310.000, 1.034.000 |
+| Trận dưới đèn | 35, 41 (27–30) | 838.000, 545.000 | 30, 33 (20) | 1.175.000, 1.063.000 |
+
+**Mục tiêu 60 hình/giây trong trận chưa đạt trên máy này.** Chưa đo trên card đồ họa rời hay điện thoại thật. Hai lượt đo cùng mức chênh nhau khoảng 6 hình/giây.
+
+- Mặt đất thành phố được chia ô, phần ngoài khung hình không vẽ. Chi tiết nhỏ hơn 1,6 m trên mặt đất ẩn khi xa quá 170 m.
+- Nhà điều hành, khán đài và hàng rào sân bóng cũng chia mảnh. Ở mức bóng đổ thấp, ghế, cột và đồ nhỏ không đổ bóng.
+- Bộ nhớ: sáu trận liên tiếp (`memory.mjs … 6 match`), sau khi dọn rác giữ ở 34 MB, không tăng.
+
 ## Còn thiếu
 
 - Tóc là dải lưới, chưa bay theo gió hay chuyển động. Tóc xoăn ngắn nhìn sát vẫn thấy ô lưới.
