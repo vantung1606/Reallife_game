@@ -31,7 +31,7 @@ function App() {
     {dark && <div class="banner" role="alert">{dark === 'opening' ? 'Thiết bị vừa ngắt phần đồ họa. Đang mở lại thành phố…' : <>Thiết bị vừa ngắt phần đồ họa. Hãy đóng bớt ứng dụng hoặc giảm mức hình ảnh. <button onClick={() => location.reload()}>Mở lại</button></>}</div>}
     {broken ? <div class="banner error" role="alert">Không tải được thành phố. {broken} <button onClick={() => location.reload()}>Tải lại</button></div> : away && <div class="banner" role="status">Không kết nối được máy chủ. Đang thử lại…</div>}
     {!ready && !broken && <div class="progress" role="progressbar" aria-label="Đang dựng thành phố" aria-valuenow={Math.round(progress * 100)}><i style={{ transform: `scaleX(${progress})` }} /></div>}
-    {screen === 'wait' && away && <main class="sign"><h1>REALM</h1><p class="city">Thành phố đang ở ngoài tầm với</p><p>Kiểm tra mạng của máy. Phiên đăng nhập vẫn được giữ và trang tự vào lại khi có mạng.</p></main>}
+    {screen === 'wait' && <main class="sign"><h1>REALM</h1><p class="city">{away ? 'Thành phố đang ở ngoài tầm với' : 'Đang mở thành phố NOVA…'}</p><p class="wait-note">{away ? 'Kiểm tra mạng của máy. Phiên đăng nhập vẫn được giữ và trang tự vào lại khi có mạng.' : 'Vui lòng chờ trong giây lát khi kết nối máy chủ.'}</p></main>}
     {screen === 'sign' && <SignIn api={api} onDone={() => list()} />}
     {screen === 'choose' && <Choose list={people} max={3} busy={busy || !ready} onPick={c => play(c.id)} onNew={() => setScreen('create')} onLogout={() => api.logout().catch(() => {}).then(() => setScreen('sign'))} />}
     {screen === 'welcome' && <Welcome ready={ready} onStart={() => setScreen('create')} />}
