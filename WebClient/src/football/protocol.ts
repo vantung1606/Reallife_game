@@ -5,6 +5,8 @@ import type { Court, CourtMode } from './place';
 export const ACT = { Run: 0, Pass: 1, Shoot: 2, Header: 3, Slide: 4, Dive: 5, Hold: 6, Throw: 7, Fallen: 8, Cheer: 9, Sad: 10, Trap: 11, Tackle: 12, Feint: 13 } as const;
 /** What the ball touched: the order of Realm.Domain.Football.Touch. */
 export const TOUCH = { Turf: 0, Post: 1, Net: 2, Fence: 3, Kick: 4, Header: 5, Hands: 6, Body: 7 } as const;
+/** What a foot, a head or a hand did to the ball: the order of Realm.Domain.Football.Contact. */
+export const CONTACT = { Push: 0, Trap: 1, Pass: 2, Shot: 3, Header: 4 } as const;
 export const PHASE = { Ready: 0, Play: 1, Goal: 2, Over: 3 } as const;
 export const RESTART = ['KickOff', 'KickIn', 'Corner', 'Clearance', 'FreeKick', 'Penalty', 'Shootout'] as const;
 export const ROLES = ['Thủ môn', 'Hậu vệ', 'Cánh trái', 'Cánh phải', 'Tiền đạo'] as const;
@@ -16,8 +18,8 @@ export interface RoomView { pitch: number; mode: CourtMode; host: string; minute
 export interface Listed { team: 0 | 1; role: number; name: string; key: string | null; number: number; look: CharacterLook; bench: string[] }
 export interface LineUp { p: number; show: boolean; mode: CourtMode | 'show'; free: boolean; level: number; minutes: number; ball: string; hues: [number, number]; k: Listed[] | null }
 /** One moment of a match. k: five numbers for each player: x and z in centimetres, direction in hundredths, act and side of a dive, whether a player steers it. */
-export interface Frame { p: number; k: number[]; b: [number, number, number, number, number, number]; c: number; h: 0 | 1; l: number; g: number; n: number; d: number; w: number; s: [number, number]; o: [number, number, number, number] | null }
-export interface OwnState { q: number; s: [x: number, z: number, vx: number, vz: number, yaw: number, breath: number]; a: number; r: number; free: boolean }
+export interface Frame { p: number; k: number[]; b: [number, number, number, number, number, number]; /** The last touch: how many so far, who, foot (1 left, -1 right), kind, how many milliseconds before this moment, and where the ball was. */ u: [count: number, who: number, foot: number, kind: number, ago: number, x: number, y: number, z: number]; c: number; h: 0 | 1; l: number; g: number; n: number; d: number; w: number; s: [number, number]; o: [number, number, number, number] | null }
+export interface OwnState { q: number; s: [x: number, z: number, vx: number, vz: number, yaw: number, breath: number]; a: number; r: number; /** The ball at the own feet: place, speed, seconds since the last touch, next foot, whether a kick is coming. */ b: [number, number, number, number, number, number, number] | null; free: boolean }
 export type Happening = [what: string, team: number, who: number, by: number];
 export type Strike = [touch: number, force: number, x: number, y: number, z: number];
 export type FootballMessage =

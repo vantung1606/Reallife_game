@@ -83,7 +83,12 @@ public sealed class FootballTests(ITestOutputHelper output)
         float N(string of, string name) => j.GetProperty(of).GetProperty(name).GetSingle(); string[] W(string of) => [.. j.GetProperty(of).EnumerateArray().Select(e => e.GetString()!)];
         foreach (var p in j.GetProperty("pitch").EnumerateObject()) Assert.Equal((float)typeof(Pitch).GetField(p.Name)!.GetRawConstantValue()!, N("pitch", p.Name));
         foreach (var p in j.GetProperty("run").EnumerateObject()) Assert.Equal((float)typeof(Kicker).GetField(p.Name)!.GetRawConstantValue()!, N("run", p.Name));
-        Assert.Equal(Ball.Radius, j.GetProperty("ball").GetSingle()); Assert.Equal(Enum.GetNames<Act>(), W("act")); Assert.Equal(Enum.GetNames<Touch>(), W("touch")); Assert.Equal(Enum.GetNames<Phase>(), W("phase")); Assert.Equal(Enum.GetNames<Restart>(), W("restart"));
+        Assert.Equal(Ball.Radius, j.GetProperty("ball").GetSingle()); Assert.Equal(Enum.GetNames<Act>(), W("act")); Assert.Equal(Enum.GetNames<Touch>(), W("touch")); Assert.Equal(Enum.GetNames<Contact>(), W("contact")); Assert.Equal(Enum.GetNames<Phase>(), W("phase")); Assert.Equal(Enum.GetNames<Restart>(), W("restart"));
+        foreach (var w in j.GetProperty("pushes").EnumerateArray())
+        {
+            float[] v = [.. w[0].EnumerateArray().Select(e => e.GetSingle())]; Vector2 At(int i) => new(v[i * 2], v[i * 2 + 1]); var got = Dribble.Touch(At(0), At(1), At(2), At(3), At(4), At(5), w[1].GetSingle(), w[2].GetInt32(), w[3].GetBoolean(), Pitch.Length, Pitch.Width);
+            if (w[4].ValueKind == System.Text.Json.JsonValueKind.Null) Assert.Null(got); else { Assert.NotNull(got); Assert.InRange(got.Value.X - w[4][0].GetSingle(), -0.004f, 0.004f); Assert.InRange(got.Value.Y - w[4][1].GetSingle(), -0.004f, 0.004f); }
+        }
         foreach (var w in j.GetProperty("ways").EnumerateArray())
         {
             float[] F(int i) => [.. w[i].EnumerateArray().Select(e => e.GetSingle())]; var (s, a, end) = (F(0), F(1), F(5)); var k = new Kicker(0, 0, Role.Back, "") { At = new(s[0], s[1]), Speed = new(s[2], s[3]), Yaw = s[4], Breath = s[5], Aim = new(a[0], a[1]), Fast = w[2].GetBoolean() };

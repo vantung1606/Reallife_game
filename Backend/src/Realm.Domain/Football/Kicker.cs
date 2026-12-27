@@ -32,6 +32,8 @@ public sealed class Kicker(int index, int team, Role role, string name)
 
     public void Do(Act act, float seconds) { Act = act; ActTime = seconds; }
 
+    /// <summary>The speed the controls ask for.</summary>
+    public Vector2 Wanted(float pace = 1, bool carrying = false) => Aim * ((Fast && Breath > 0.05f && Aim.LengthSquared() > 0.2f ? Sprint : Jog) * pace * (carrying ? 0.9f : 1));
     /// <summary>One step of running. 'pace' is a share of the best speed. WebClient/src/football/running.ts does the same for the own player.</summary>
     public void Run(float dt, float pace = 1, bool carrying = false)
     {

@@ -1,17 +1,21 @@
 import { clamp, during, ease, gait, hang, mix, MOTIONS, stand, wave, both, type Motion } from '../people/motions';
 import type { Puppet } from '../people/pose';
 
-// People kick with the right foot (side -1). They look along +z, with their left at +x.
+// They look along +z, with their left at +x.
 /** Two hands around a ball in front of the chest. */
 const hug = (p: Puppet, y = 0.76, z = 0.2) => both(k => p.hand(k, 0.098, y, z, { elbow: [0.9, -0.7, -0.5], fingers: [-0.45, 0.2, 0.85], palm: [-0.9, 0.1, 0.3], curl: 0.3 }));
-/** One kick: how far the leg swings, and how high it ends. */
-function kick(p: Puppet, t: number, { back, through, twist, lean, end }: { back: number; through: number; twist: number; lean: number; end: number }) {
-  const b = ease(0, 0.09, t) * (1 - ease(0.1, 0.17, t)), f = ease(0.1, 0.19, t) * (1 - ease(end * 0.62, end, t)), knee = 0.25 + 1.45 * b + 0.12 * f;
-  p.hips(0.018 * (b + f), -0.03 - 0.012 * b, 0, -0.06 * f, twist * (b * 0.8 - f)); p.spine(lean * f + 0.05 * b, twist * (f * 1.5 - b), 0.06 * (b + f)); p.head(0.16 * (b + f), twist * 0.4 * (b - f), 0);
-  p.foot(1, 0.012, 0, 0.02, { yaw: 0.14, knee: 0.3 }); p.leg(-1, -back * b + through * f + 0.12 * (1 - b - f), 0.1 + 0.05 * f, knee * (b + f) + 0.2 * (1 - b - f), { pitch: 0.55 * f + 0.4 * b });
-  // The arms balance: the left one goes forward when the right leg goes back.
-  p.arm(1, 0.9 * b - 0.75 * f, 0.62 + 0.35 * (b + f), 0.5, { curl: 0.35 }); p.arm(-1, -0.55 * b + 0.55 * f, 0.7 + 0.25 * f, 0.55, { curl: 0.35 });
+/** The seconds of a kick: the leg is all the way back, and the foot is at the ball. The game waits at the first until it knows when the second will be. */
+export const KICK = { back: 0.12, hit: 0.2 } as const;
+/** One kick: how far the leg swings, and how high it ends. side: the kicking leg, 1 left, -1 right. */
+function kick(p: Puppet, side: 1 | -1, t: number, { back, through, twist, lean, end }: { back: number; through: number; twist: number; lean: number; end: number }) {
+  // The other foot goes beside the ball, the leg swings back, comes through, and runs out after the ball has gone.
+  const o = -side, b = ease(0, KICK.back, t) * (1 - ease(KICK.back, KICK.hit, t)), f = ease(KICK.back + 0.01, KICK.hit + 0.08, t) * (1 - ease(end * 0.72, end, t)), on = Math.min(1, b + f), over = ease(KICK.back, KICK.hit, t) * (1 - ease(end * 0.6, end, t));
+  p.hips(0.02 * o * on, -0.035 - 0.012 * b, 0.05 * over, 0.05 * b - 0.05 * f, twist * o * (b * 0.8 - f)); p.spine(lean * over + 0.05 * b, twist * o * (f * 1.5 - b), 0.06 * o * on); p.head(0.18 * on, twist * 0.4 * o * (b - f), 0);
+  p.foot(o, 0.012, 0, 0.1 * ease(0, KICK.back, t) * (1 - ease(end * 0.6, end, t)), { yaw: 0.14, knee: 0.3 }); p.leg(side, -back * b + through * f + 0.12 * (1 - on), 0.08 + 0.05 * f, 0.2 + 1.35 * b + 0.05 * f, { pitch: 0.55 * f + 0.4 * b });
+  // The arms balance: the one opposite goes forward when the leg goes back.
+  p.arm(o, 0.9 * b - 0.75 * f, 0.62 + 0.35 * on, 0.5, { curl: 0.35 }); p.arm(side, -0.55 * b + 0.55 * f, 0.7 + 0.25 * f, 0.55, { curl: 0.35 });
 }
+const SHOT = { back: 1.0, through: 1.25, twist: 0.38, lean: 0.16, end: 0.56 }, PASS = { back: 0.55, through: 0.72, twist: 0.22, lean: 0.07, end: 0.46 };
 const once = (long: number, mood: Motion['mood'], play: Motion['play']): Motion => ({ loop: false, long, mood, play });
 /** A leap to the side, stretched out, that ends on the ground. side: 1 to the own left. */
 const dive = (side: 1 | -1) => once(0.62, 'focused', (p, _, t) => {
@@ -21,8 +25,8 @@ const dive = (side: 1 | -1) => once(0.62, 'focused', (p, _, t) => {
 
 /** Everything that happens on a football pitch and nowhere else. Lengths follow the times in Backend/src/Realm.Domain/Football. */
 export const FOOTBALL: Record<string, Motion> = {
-  shoot: once(0.52, 'focused', (p, _, t) => kick(p, t, { back: 0.95, through: 1.25, twist: 0.38, lean: 0.14, end: 0.52 })),
-  pass: once(0.42, 'focused', (p, _, t) => kick(p, t, { back: 0.55, through: 0.72, twist: 0.22, lean: 0.06, end: 0.42 })),
+  shoot: once(SHOT.end, 'focused', (p, _, t) => kick(p, -1, t, SHOT)), shootL: once(SHOT.end, 'focused', (p, _, t) => kick(p, 1, t, SHOT)),
+  pass: once(PASS.end, 'focused', (p, _, t) => kick(p, -1, t, PASS)), passL: once(PASS.end, 'focused', (p, _, t) => kick(p, 1, t, PASS)),
   /** Up, back, and forward with the forehead. */
   header: once(0.5, 'focused', (p, u, t) => {
     const up = Math.sin(Math.PI * clamp(u * 1.05)), back = ease(0, 0.12, t) * (1 - ease(0.12, 0.2, t)), nod = ease(0.13, 0.2, t) * (1 - ease(0.3, 0.46, t)); p.hips(0, 0.2 * up - 0.03 * (1 - up), 0, -0.12 * back); p.spine(-0.42 * back + 0.4 * nod, 0, 0); p.head(-0.3 * back + 0.35 * nod, 0, 0); both(k => { p.leg(k, -0.25 * up + 0.12, 0.12, 0.25 + 0.95 * up, { pitch: 0.6 * up }); p.arm(k, 0.75 * back - 0.35 * nod + 0.1, 0.9, 0.9, { curl: 0.7 }); });

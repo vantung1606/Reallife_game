@@ -64,6 +64,15 @@ export class Character {
   /** The hand that holds, in the world. */
   hand(out: Vector3) { this.bones[this.id.hand].getWorldPosition(out); return !!this.mesh && this.grip > 0.6; }
 
+  /** Where a foot has to be, in metres from where the person stands; share: how much of the way the motion gives in. */ foot: { side: 1 | -1; x: number; y: number; z: number; share: number; pitch: number; yaw: number } | null = null;
+  /** Where a foot is in the world. */
+  ankle(side: 1 | -1, out: Vector3) { return this.bones[this.people.rig.index(side > 0 ? 'footL' : 'footR')].getWorldPosition(out); }
+  /** Shows a movement at a certain second instead of letting it run. */
+  seek(t: number) { this.phase = t / (MOTIONS[this.current]?.long ?? 1); this.rate = 0; }
+  /** How far the steps are, 0 to 1, with the left foot landing at 0; null while not walking. And a small push to it. */
+  get stride() { return MOTIONS[this.current]?.speed ? this.phase % 1 : null; }
+  nudge(by: number) { this.phase = Math.max(0, this.phase + by); }
+
   /** Where a hand is in the world, whatever it does: 1 the left, -1 the right. */
   palm(side: 1 | -1, out: Vector3) { return this.bones[side > 0 ? this.id.left : this.id.hand].getWorldPosition(out); }
 
@@ -73,6 +82,7 @@ export class Character {
   update(dt: number) {
     if (!this.mesh) return; const m = MOTIONS[this.current], p = this.puppet.begin(this.wanted); this.time += dt; this.phase += dt * this.rate / m.long; const u = m.loop ? this.phase % 1 : Math.min(1, this.phase); m.play(p, u, m.loop ? this.time : this.phase * m.long);
     this.grip = still(this.grip, this.hold ? 1 : 0, dt, 7); if (this.grip > 0.02) p.hand(-1, 0.15, 0.8, 0.17, { elbow: [0.6, -1, -0.5], fingers: [-0.5, 0.1, 0.85], palm: [-0.85, 0, -0.5], curl: 0.9 });
+    const f = this.foot, k = this.figure.scale; if (f && f.share > 0.01) p.plant(f.side, f.x / k.x, f.y / k.y, f.z / k.z, Math.min(1, f.share), f.pitch, f.yaw);
     if (this.fading > 0) { this.fading -= dt; const k = 1 - Math.max(0, this.fading) / this.fade; this.shown.copy(this.from); this.shown.mix(this.wanted, k * k * (3 - 2 * k)); } else this.shown.copy(this.wanted);
     this.glance(dt); this.trail(dt); this.shown.show(this.bones, this.people.rig.at[0]); if (this.lod < 2 && this.face) { this.face.mood = this.felt(); this.face.talking = !!m.talks; this.face.update(dt); }
   }

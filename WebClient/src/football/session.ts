@@ -45,7 +45,7 @@ export class Football {
       case 'fin': this.seat(m.p, m.i); break;
       case 'fl': this.lineUp(m); return;
       case 'f': { const v = this.views[m.p]; if (!v) return; const was = v.last; v.receive(m, now, this.me?.pitch === m.p); if (m.g === PHASE.Goal && was && was.g !== PHASE.Goal) this.goalAt[m.p] = now; return; }
-      case 'fm': if (this.me) { const f = this.views[this.me.pitch]?.last; this.runner.carrying = f?.c === this.me.index && !f.h; this.runner.held = f?.c === this.me.index && !!f.h; this.runner.confirm(m.q, m.s, m.a, m.r, m.free); } return;
+      case 'fm': if (this.me) { const f = this.views[this.me.pitch]?.last; this.runner.carrying = f?.c === this.me.index && !f.h; this.runner.held = f?.c === this.me.index && !!f.h; this.runner.open = !!this.views[this.me.pitch]?.line?.free; this.runner.confirm(m.q, m.s, m.a, m.r, m.free, m.b); } return;
       case 'fe': this.due.push({ at: now + (this.views[m.p]?.delay(this.me?.pitch === m.p) ?? 0.1), pitch: m.p, news: m.e, strikes: m.h }); return;
       case 'fend': this.ended = { match: m.match, xp: m.xp }; break;
     }
@@ -96,7 +96,7 @@ export class Football {
   private kick(what: Order, power: number, curl: number) {
     const w = this.wish, on = w.pace ? 1 : 0, f = this.view?.last, mine = f?.c === this.me?.index; this.send({ a: what, power: Math.round(power * 100) / 100, x: Math.round(w.x * on * 100) / 100, z: Math.round(w.z * on * 100) / 100, curl: Math.round(curl * 100) / 100 });
     // The leg swings at once; what becomes of it, the server says.
-    if (mine && f && this.runner.rest <= 0 && what !== 'skill') this.deed = { act: f.h ? ACT.Throw : what === 'shoot' ? ACT.Shoot : ACT.Pass, until: this.now + 0.3 };
+    if (mine && f && this.runner.rest <= 0 && what !== 'skill') this.deed = { act: f.h ? ACT.Throw : what === 'shoot' ? ACT.Shoot : ACT.Pass, until: this.now + 0.3 }; if (this.deed && this.deed.act !== ACT.Throw) this.runner.calm = true;
   }
 
   // ---- Every frame -----------------------------------------------------------------------------------------------------
@@ -107,7 +107,7 @@ export class Football {
     if (this.charge && !this.onBall) this.charge = null; if (this.deed && now > this.deed.until) this.deed = null; if (this.shout && now - this.shout.at > (this.shout.big ? 3.2 : 1.6)) { this.shout = null; this.links.changed(); } let busy = 0;
     // The nearer pitch comes last, for the soft shadows on the turf belong to one of them.
     const order = [0, 1].sort((a, b) => this.away(b, camera) - this.away(a, camera)); for (const p of order) {
-      const v = this.views[p], e = this.effects[p]; if (!v || !e || v.empty) continue; const plays = this.me?.pitch === p, since = v.phase === PHASE.Goal ? now - this.goalAt[p] : 0, replay = plays && since > REPLAY.from, r = this.runner.view, own: Steered | null = plays && this.runner.ready && !replay ? { index: this.me!.index, x: r.x, z: r.z, yaw: r.yaw, vx: r.vx, vz: r.vz, act: this.deed?.act ?? this.runner.act, carrying: this.runner.carrying && !this.deed } : null;
+      const v = this.views[p], e = this.effects[p]; if (!v || !e || v.empty) continue; const plays = this.me?.pitch === p, since = v.phase === PHASE.Goal ? now - this.goalAt[p] : 0, replay = plays && since > REPLAY.from, r = this.runner.view, own: Steered | null = plays && this.runner.ready && !replay ? { index: this.me!.index, x: r.x, z: r.z, yaw: r.yaw, vx: r.vx, vz: r.vz, act: this.deed?.act ?? this.runner.act, ball: this.runner.led, steps: this.runner.steps } : null;
       const at = replay ? Math.min(this.goalAt[p] - REPLAY.before + (since - REPLAY.from) * 0.95, this.goalAt[p] + REPLAY.after) : now - v.delay(plays); v.update(at, dt, camera, own, big, replay); e.update(dt, v.ball.position, v.ballSpeed); busy = Math.max(busy, plays ? 1 : Math.max(0, 1 - this.away(p, camera) / 60));
       if (plays) { this.signs(v, e, own, now); this.film(v, camera, dt, replay); this.links.place.lookInto(p, camera.position); if (now - this.told > 0.095) { this.told = now; this.links.hud(this.hud(v, now, replay)); } } else e.signs(null, null, null, '#fff', now);
     }

@@ -149,4 +149,6 @@ Thêm bài: thêm vào cuối danh sách. Thêm loại sự việc: gọi `Note`
 - `Realtime/Matches.cs` giữ phòng và chạy trận trong nhịp mô phỏng. Client chỉ gửi hướng chạy và nút bấm. Tỉ số, số liệu và điểm kinh nghiệm do server tính rồi `FootballService.RecordAsync` ghi một lần; trận đấu không trả tiền.
 - Tiền đi qua sổ cái như mọi giao dịch khác. Hai lượt thuê không thể chồng giờ vì bảng `pitch_bookings` có ràng buộc loại trừ, không chỉ vì mã kiểm tra trước.
 - `football/running.ts` lặp lại `Kicker.Run` để cầu thủ của mình chạy ngay khi bấm; `WebClient/tests/football.json` giữ kích thước, tên trạng thái và 48 cách chạy mà cả hai bên phải tính giống nhau.
+- Bóng không gắn vào cầu thủ. `Dribble.Touch` tính từng lần chạm: bóng lăn theo vật lý và chỉ đổi tốc độ khi bàn chân với tới. Cú sút và chuyền vung chân trước, bóng rời đi đúng lúc chân chạm; chân không với tới bóng thì cú đá bị bỏ.
+- Khung trận gửi lần chạm gần nhất ở trường `u` (số thứ tự, ai, chân nào, kiểu, bao lâu trước, chỗ chạm). Client lùi chân, chờ, rồi đưa bàn chân tới bóng đúng thời điểm đó. `fm.b` cho biết bóng ở chân mình; `football/dribble.ts` lặp lại `Dribble.Touch` để bóng đi cùng nhịp với cầu thủ của mình, có test giữ hai bên giống nhau.
 - Người lễ tân, bán hàng, khán giả và người khởi động (`football/folk.ts`) chỉ để trang trí và chỉ có ở client.

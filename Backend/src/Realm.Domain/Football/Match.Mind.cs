@@ -56,7 +56,7 @@ public sealed partial class Match
     private void Chase(Kicker k)
     {
         var t = Math.Min(2.5f, Time(k)); var at = Ball.Soon(t).Flat(); at = Vector2.Clamp(at, new(-Pitch.Length, -Pitch.Width), new(Pitch.Length, Pitch.Width)); k.Mind.Goal = at; k.Mind.Hurry = t > 0.5f;
-        if (!Reachable(k)) return; var goal = -Pitch.GoalOf(k.Team); if (Ball.At.Y > 0.8f || Vector2.Distance(k.At, goal) < 6 && dice.Next(3) == 0) Volley(k, Vector2.Distance(k.At, goal) < 10 ? Order.Shoot : Order.Pass, 0.3f + 0.3f * dice.NextSingle(), goal - k.At, 0);
+        if (!Reachable(k)) return; var goal = -Pitch.GoalOf(k.Team); if (Ball.At.Y > 0.8f || Vector2.Distance(k.At, goal) < 6 && dice.Next(3) == 0) Meet(k, Vector2.Distance(k.At, goal) < 10 ? Order.Shoot : Order.Pass, 0.3f + 0.3f * dice.NextSingle(), goal - k.At, 0);
     }
 
     private void WithBall(Kicker k)
@@ -69,7 +69,7 @@ public sealed partial class Match
         if (pressed && k.Rest <= 0 && level > 0 && dice.NextSingle() < 0.03f * level) { Command(k.Index, Order.Skill, 0, Way(k, way), 0); return; }
         m.Goal = k.At + Way(k, way) * 3; m.Hurry = !pressed && free > 3;
     }
-    private void Order_(Kicker k, Order what, float power, Vector2 aim, float curl) { pending = (what, power, aim.Unit(), curl, Windup); k.Do(what == Order.Shoot ? Act.Shoot : Act.Pass, 0.38f); }
+    private void Order_(Kicker k, Order what, float power, Vector2 aim, float curl) { pending = (what, power, aim.Unit(), curl, Swing(what)); k.Do(what == Order.Shoot ? Act.Shoot : Act.Pass, 0.4f); }
     /// <summary>The best direction to run with the ball: forward, away from others, not over a line.</summary>
     private Vector2 Way(Kicker k, int way)
     {

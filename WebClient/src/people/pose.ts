@@ -43,6 +43,11 @@ export class Puppet {
   foot(side: number, x: number, y: number, z: number, { pitch = 0, yaw = 0, knee = 0.12, toes = 0 }: FootWay = {}) {
     const s = side > 0 ? 'L' : 'R', at = this.rest[this.id[`foot${s}`]]; this.reach('thigh' + s, 'shin' + s, 'foot' + s, this.hipsQ, this.hipsAt, 'hips', t0.set(at.x + x * side, at.y + y, at.z + z), p0.set(knee * side, 0, 1), FORWARD); this.drape(s); this.sole(side, pitch, yaw, toes);
   }
+  /** Brings a foot from wherever the motion has it to a place, measured from the ground between the feet: 0 not at all, 1 all the way. */
+  plant(side: number, x: number, y: number, z: number, share: number, pitch: number, yaw: number) {
+    const s = side > 0 ? 'L' : 'R', { rest, id } = this, a = rest[id['thigh' + s]], b = rest[id['shin' + s]], c = rest[id['foot' + s]]; this.pose.get(id['thigh' + s], q1).premultiply(this.hipsQ); t0.copy(b).sub(a).applyQuaternion(q1); q1.multiply(this.pose.get(id['shin' + s], q2)); t0.add(p0.copy(c).sub(b).applyQuaternion(q1)).add(this.from('hips', 'thigh' + s, this.hipsQ, this.hipsAt));
+    this.pose.get(id['foot' + s], old); t0.lerp(p0.set(x, y, z), share); this.reach('thigh' + s, 'shin' + s, 'foot' + s, this.hipsQ, this.hipsAt, 'hips', t0, p0.set(0.12 * side, 0.1, 1).applyQuaternion(this.hipsQ), FORWARD); this.drape(s); this.sole(side, pitch, yaw, 0); this.pose.set(id['foot' + s], old.slerp(this.pose.get(id['foot' + s], q1), share));
+  }
   /** The leg by angles: forward and outward from hanging down, and how far the knee is bent. */
   leg(side: number, forward: number, out: number, knee: number, { pitch = 0, toes = 0 }: FootWay = {}) {
     const s = side > 0 ? 'L' : 'R', a = this.rest[this.id['thigh' + s]], b = this.rest[this.id['shin' + s]], c = this.rest[this.id['foot' + s]], l1 = a.distanceTo(b), l2 = b.distanceTo(c), o = Math.cos(out);
@@ -75,7 +80,7 @@ export class Puppet {
     r1.copy(b).sub(a).normalize(); r2.copy(c).sub(b).normalize(); m0.crossVectors(r1, restPole).normalize(); between(r1, m0, u1, m1, q1); between(r2, m0, u2, m1, this.low); this.pose.set(id[upper], q2.copy(parentQ).invert().multiply(q1)); this.pose.set(id[lower], q2.copy(q1).invert().multiply(this.low));
   }
 }
-const q0 = new Quaternion(), q1 = new Quaternion(), q2 = new Quaternion(), e0 = new Euler(), v0 = new Vector3(), t0 = new Vector3(), p0 = new Vector3(), d0 = new Vector3(), d1 = new Vector3(), o0 = new Vector3(), u1 = new Vector3(), u2 = new Vector3(), m0 = new Vector3(), m1 = new Vector3(), r1 = new Vector3(), r2 = new Vector3(), f0 = new Vector3(), f1 = new Vector3(), n0 = new Vector3(), n1 = new Vector3(), FORWARD = new Vector3(0, 0, 1), BACK = new Vector3(0, 0, -1);
+const old = new Quaternion(), q0 = new Quaternion(), q1 = new Quaternion(), q2 = new Quaternion(), e0 = new Euler(), v0 = new Vector3(), t0 = new Vector3(), p0 = new Vector3(), d0 = new Vector3(), d1 = new Vector3(), o0 = new Vector3(), u1 = new Vector3(), u2 = new Vector3(), m0 = new Vector3(), m1 = new Vector3(), r1 = new Vector3(), r2 = new Vector3(), f0 = new Vector3(), f1 = new Vector3(), n0 = new Vector3(), n1 = new Vector3(), FORWARD = new Vector3(0, 0, 1), BACK = new Vector3(0, 0, -1);
 const A = new Matrix4(), C = new Matrix4(), bx = new Vector3(), by = new Vector3(), bz = new Vector3();
 /** The turn that brings one pair of directions (the second roughly across the first) onto another. */
 function between(a: Vector3, aSide: Vector3, b: Vector3, bSide: Vector3, out: Quaternion) {
