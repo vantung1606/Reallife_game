@@ -13,7 +13,7 @@ export interface Rolling { x: number; y: number; z: number; vx: number; vy: numb
 /** what: 0 a pass, 1 a high one, 2 a shot; the order of Realm.Domain.Football.Order. */
 export interface Swing { what: number; power: number; aim: Pair; curl: number; in: number; waited: number; foot: number; head: boolean }
 /** The ball near the own footballer. has: 1 it is ours, 0 nobody's, -1 somebody else's. n counts the touches; foot is the one that comes next, touch the last one. */
-export interface Play { ball: Rolling; has: number; due: number; since: number; foot: number; want: Pair; kicked: number; swing: Swing | null; n: number; touch: { foot: number; what: number } }
+export interface Play { ball: Rolling; has: number; due: number; since: number; foot: number; want: Pair; kicked: number; swing: Swing | null; n: number; touch: { foot: number; what: number }; /** The ball as the last kick sent it off. */ sent?: Rolling }
 /** How the ball leaves; what it depends on besides the kick itself (team-mates) only the match knows. */
 export type Launch = (s: Swing, aim: Pair, ball: Rolling, r: Runner) => { v: [number, number, number]; spin: [number, number, number] };
 
@@ -88,14 +88,14 @@ export function step(r0: Runner, p0: Play, ask: Ask, free: boolean, launch: Laun
   if (s) { const a = aimed(r, s.aim), turn = turnTo(r.yaw, Math.atan2(a[0], a[1])), m = RUN.Turn * STEP; r.yaw += clamp(turn, -m, m); }
   const me: Pair = [r.x - r.vx * STEP, r.z - r.vz * STEP], towards: Pair = len(...want) > 0.3 ? unit(...want) : heading(r.yaw);
   if (s) {
-    const a = aimed(r, s.aim); s.waited += STEP; s.in -= STEP; if (ready(me, p.ball, a, s.waited)) { if (s.in <= 1e-4) { const head = p.ball.y > 0.75, l = launch(head ? { ...s, power: s.power * 0.55, curl: 0 } : s, a, p.ball, r); p.ball = { ...p.ball, vx: l.v[0], vy: l.v[1], vz: l.v[2], sx: l.spin[0], sy: l.spin[1], sz: l.spin[2] }; p.has = 0; p.kicked = 0; p.swing = null; p.n++; p.touch = { foot: s.foot, what: head ? TOUCHED.Head : s.what === 2 ? TOUCHED.Shoot : TOUCHED.Pass }; } } else s.in = Math.max(s.in, SWING.Hang);
+    const a = aimed(r, s.aim); s.waited += STEP; s.in -= STEP; if (ready(me, p.ball, a, s.waited)) { if (s.in <= 1e-4) { const head = p.ball.y > 0.75, l = launch(head ? { ...s, power: s.power * 0.55, curl: 0 } : s, a, p.ball, r); p.ball = { ...p.ball, vx: l.v[0], vy: l.v[1], vz: l.v[2], sx: l.spin[0], sy: l.spin[1], sz: l.spin[2] }; p.sent = p.ball; p.has = 0; p.kicked = 0; p.swing = null; p.n++; p.touch = { foot: s.foot, what: head ? TOUCHED.Head : s.what === 2 ? TOUCHED.Shoot : TOUCHED.Pass }; } } else s.in = Math.max(s.in, SWING.Hang);
     if (p.swing && s.waited > SWING.Longest) p.swing = null;
   }
   if (p.has > 0) {
     if (len(p.ball.x - r.x, p.ball.z - r.z) > 1.9) { p.has = 0; p.swing = null; } else { const w = p.swing, a = w && aimed(r, w.aim); if (!w || !a) lead(p, r, want, towards, free); else if (!ready(me, p.ball, a, w.waited) || leaves(r, p.ball)) { p.due = Math.min(p.due, FEET.React); lead(p, r, want, a, free); } }
   }
   // A loose ball that comes to the feet is stopped.
-  let caught = false; p.ball = roll(p.ball, STEP, p.has !== 0 || p.swing || p.kicked < 0.4 || !able ? undefined : b => (caught = len(b.x - r.x, b.z - r.z) < FEET.Reach && b.y < 0.75 && Math.hypot(b.vx - r.vx, b.vz - r.vz) < 13));
+  let caught = false; p.ball = roll(p.ball, STEP, p.has !== 0 || p.swing || p.kicked < 0.4 || !able ? undefined : b => (caught = len(b.x - r.x, b.z - r.z) < FEET.Reach - 0.06 && b.y < 0.75 && Math.hypot(b.vx - r.vx, b.vz - r.vz) < 13));
   if (caught) { p.has = 1; p.foot = side([r.x, r.z], p.ball, heading(r.yaw), p.foot); touch(p, r, [r.x, r.z], want, towards, free); }
   return [r, p];
 }

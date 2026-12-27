@@ -8,18 +8,18 @@ import type { Goals } from './goal';
 import { thing } from './goods';
 import { CONTACT } from './motions';
 import { ACT, type Frame, type LineUp, type Listed, PHASE } from './protocol';
-import { TOUCHED } from './feet';
-import { type Meeting, type Steps, turnTo } from './running';
+import { roll, type Rolling, TOUCHED } from './feet';
+import { type Meeting, STEP, type Steps, turnTo } from './running';
 import { shades } from './turf';
 
 /** Height of the turf over the paving, seconds that are kept for a replay, and how far away footballers are drawn. */
-const SHINS = 0.27, TURF = 0.012, KEPT = 8, GONE = 95;
+const SLOWER = 0.24, SHINS = 0.27, TURF = 0.012, KEPT = 8, GONE = 95;
 /** How far in the past a match is drawn: a little more than the time between two frames. */
 const DELAY = { play: 0.1, watch: 0.21 }, BEAT = { play: 0.05, watch: 0.1 };
 interface Shot { at: number; f: Frame }
 interface Man { body: Character; look: string; of: Listed; ready: boolean; x: number; z: number; yaw: number; vx: number; vz: number; motion: string; act: number; skipped: number; stride: number; label: HTMLElement | null; bench: Mesh[]; /** A kick that is shown: seconds of the backswing, how far it has come, and since when the ball has gone. */ kick: { long: number; at: number; foot: number; what: number } | null; /** Where the ball was when the foot met it, seen from the player. */ spot: { x: number; y: number; z: number; way: number } }
 /** What the player steers, already where the own keys have moved it. */
-export interface Steered { index: number; x: number; z: number; yaw: number; vx: number; vz: number; act: number; /** What the feet do with the ball, and the ball itself: w says how much of the picture follows it. */ steps: Steps | null; ball: { x: number; y: number; z: number; w: number } | null }
+export interface Steered { index: number; x: number; z: number; yaw: number; vx: number; vz: number; act: number; /** What the feet do with the ball, and the ball itself: w says how much of the picture follows it. */ steps: Steps | null; ball: { x: number; y: number; z: number; w: number } | null; /** The own last kick, and whether the ball is at the own feet. */ shot: { n: number; ball: Rolling } | null; has: boolean }
 /** Told of every step on the turf. */
 export type MatchEar = (x: number, z: number, own: boolean, fast: boolean) => void;
 
@@ -84,7 +84,7 @@ export class MatchView {
 
   /** at: which moment to show. own: who is steered here, or null. eye: decides how much detail is worth it. */
   update(at: number, dt: number, camera: PerspectiveCamera, own: Steered | null, big: number, replay: boolean) {
-    const far = Math.hypot(camera.position.x - this.middle.x, camera.position.z - this.middle.z); this.object.visible = far < GONE + 20; const q = this.around(at); if (!q || !this.line?.k || !this.object.visible) { this.ball.visible = false; for (const m of this.men) if (m.label) m.label.hidden = true; return; } const [a, b, t, span] = q, still = dt <= 0, from = at - t * span; if (a.h !== 1) this.moveBall(a, b, dt < 0.04 && this.hits.some(h => h.what > 0 && h.at <= at && h.at > at - dt && Math.abs(h.at - from) < 0.01) ? 0 : t, dt, own);   // the picture of a kick shows the touch itself
+    const far = Math.hypot(camera.position.x - this.middle.x, camera.position.z - this.middle.z); this.object.visible = far < GONE + 20; const q = this.around(at); if (!q || !this.line?.k || !this.object.visible) { this.ball.visible = false; for (const m of this.men) if (m.label) m.label.hidden = true; return; } const [a, b, t, span] = q, still = dt <= 0, from = at - t * span; if (a.h !== 1) this.moveBall(a, b, dt < 0.04 && this.hits.some(h => h.what > 0 && h.at <= at && h.at > at - dt && Math.abs(h.at - from) < 0.01) ? 0 : t, dt, own, at);   // the picture of a kick shows the touch itself
    
     this.men.forEach((m, i) => {
       if (!m.ready || a.k.length <= i * 5 || b.k.length <= i * 5) return; const k = i * 5, mine = own?.index === i ? own : null, ax = a.k[k] / 100, az = a.k[k + 1] / 100, bx = b.k[k] / 100, bz = b.k[k + 1] / 100, leap = Math.hypot(bx - ax, bz - az) > 1.6;
@@ -95,7 +95,7 @@ export class MatchView {
       m.skipped += dt; if (still || away < 30 || m.skipped > 0.045) { m.body.update(m.skipped); m.skipped = 0; }
       if (speed > 1.2 && !replay && act === ACT.Run) { m.stride += dt * speed / (speed > 5 ? 1.35 : 0.95); if (m.stride >= 1) { m.stride %= 1; this.ear(x, z, !!mine, speed > 5.2); } }
     });
-    if (a.h === 1) this.moveBall(a, b, t, dt, own); this.shade(); this.tag(camera, replay, own?.index ?? -1);
+    if (a.h === 1) this.moveBall(a, b, t, dt, own, at); this.shade(); this.tag(camera, replay, own?.index ?? -1);
   }
   /** Chooses the movement of the body for what somebody does. */
   private move(m: Man, act: number, right: boolean, speed: number, holds: boolean, kicked: boolean) {
@@ -112,15 +112,35 @@ export class MatchView {
     }
     if (!MOTIONS[name]) name = 'idle'; if (name !== m.motion) { b.play(name, act === ACT.Run ? 0.14 : 0.07); m.motion = name; } else if (act !== m.act && act !== ACT.Run && !kicked) b.again(); m.act = act; const natural = b.natural(name); b.setRate(natural ? Math.min(1.7, Math.max(0.6, speed / natural)) * hurry : 1);
   }
-  private moveBall(a: Frame, b: Frame, t: number, dt: number, own: Steered | null) {
+  private moveBall(a: Frame, b: Frame, t: number, dt: number, own: Steered | null, at: number) {
     const p = this.ball.position, to = this.to; this.was.copy(p); const fresh = !this.ball.visible; this.ball.visible = true; const leap = Math.hypot(b.b[0] - a.b[0], b.b[2] - a.b[2]) > 320; if (leap) to.set(b.b[0], b.b[1], b.b[2]).divideScalar(100); else to.set(a.b[0] + (b.b[0] - a.b[0]) * t, a.b[1] + (b.b[1] - a.b[1]) * t, a.b[2] + (b.b[2] - a.b[2]) * t).divideScalar(100); to.y = Math.max(BALL, to.y);
     const holder = a.h === 1 && b.h === 1 && a.c >= 0 ? this.men[a.c] : null;
     if (holder?.ready) { holder.body.object.updateMatrixWorld(true); holder.body.palm(1, this.hand[0]); holder.body.palm(-1, this.hand[1]); to.copy(this.hand[0]).add(this.hand[1]).multiplyScalar(0.5).sub(this.object.position); to.x += Math.sin(holder.yaw) * 0.04; to.z += Math.cos(holder.yaw) * 0.04; this.free = 0; }
+    else if (this.fly(at, dt, own, to)) { /* on its way after the own kick */ }
     // At the own feet the ball is where the own keys have brought it. It is an object of its own: nothing here pulls it towards anybody.
     else if (own?.ball) { const { x, y, z, w } = own.ball; to.x += (x - to.x) * w; to.y += (y - to.y) * w; to.z += (z - to.z) * w; to.y = Math.max(BALL, to.y); const ox = to.x - own.x, oz = to.z - own.z, l = Math.hypot(ox, oz); if (l < SHINS && l > 1e-4 && to.y < 0.6) { to.x = own.x + ox / l * SHINS; to.z = own.z + oz / l * SHINS; } /* a correction does not take it through the legs */ }
     this.free += dt; if (dt <= 0 || fresh || p.distanceTo(to) > 5 || this.free > 0.25) p.copy(to); else p.lerp(to, 1 - Math.exp(-dt * (holder ? 24 : 40)));
     if (dt <= 0) return; const dx = p.x - this.was.x, dz = p.z - this.was.z, way = Math.hypot(dx, dz); this.ballSpeed = way > 3 ? 0 : p.distanceTo(this.was) / dt; if (holder) return;
     if (p.y < BALL + 0.05) { if (way > 1e-4 && way < 3) this.ball.quaternion.premultiply(this.roll.setFromAxisAngle(this.axis.set(dz / way, 0, -dx / way), way / BALL)); } else { this.axis.set(a.b[3], a.b[4], a.b[5]).divideScalar(10); const spin = this.axis.length(); if (spin > 0.1) this.ball.quaternion.premultiply(this.roll.setFromAxisAngle(this.axis.divideScalar(spin), Math.min(0.9, spin * dt))); } this.ball.quaternion.normalize();
+  }
+  /**
+   * The own kick is seen at once, but the server's moments of it come a little later. Until they have caught up the ball flies along one and the same way, a little
+   * slower than it really is and always equally so: it must never be seen to hang in the air. u: seconds of the flight that are shown.
+   */
+  private flight: { n: number; u: number; at: number; way: Rolling[]; hit: number; off: Vector3; since: number; set: boolean } | null = null; private flown = 0;
+  private fly(at: number, dt: number, own: Steered | null, to: Vector3): boolean {
+    const shot = own?.shot; if (!own || !shot) { this.flight = null; this.flown = 0; return false; }
+    if (shot.n !== this.flown) { this.flown = shot.n; const way = [shot.ball]; for (let k = 0; k < 40; k++) way.push(roll(way[k], STEP)); this.flight = { n: shot.n, u: -dt, at, way, hit: NaN, off: new Vector3(), since: 0, set: false }; }
+    const f = this.flight; if (!f) return false; f.since += dt; if (own.has) { this.flight = null; return false; }
+    if (Number.isNaN(f.hit)) for (const h of this.hits) if (h.who === own.index && h.what > 0 && h.at > f.at - 0.25) { f.hit = h.at; break; }
+    // How far the picture is ahead of the server's moments; as long as nothing is known, about as far as usual.
+    const known = !Number.isNaN(f.hit), ahead = known ? f.u + dt - (at - f.hit) : 1; f.u += dt * (1 - Math.min(SLOWER, Math.max(0, ahead) / 0.25)); if (known && ahead < 0.002 || !known && f.since > 1) { this.flight = null; return false; }
+    const i = Math.min(f.way.length - 2, Math.floor(Math.max(0, f.u) / STEP)), t = Math.min(1, Math.max(0, f.u) / STEP - i), a = f.way[i], b = f.way[i + 1]; to.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+    // The server's way is the true one: the difference at the same moment of the flight is taken over softly, a post or a pair of hands at once.
+    if (known) { const last = this.shots.at(-1)!.at - f.hit, u = Math.min(f.u, last); if (u >= 0) { const q = this.around(f.hit + u)!, [c, d, w] = q, j = Math.min(f.way.length - 2, Math.floor(u / STEP)), e = Math.min(1, u / STEP - j), g = f.way[j], h = f.way[j + 1]; this.axis.set((c.b[0] + (d.b[0] - c.b[0]) * w) / 100 - g.x - (h.x - g.x) * e, (c.b[1] + (d.b[1] - c.b[1]) * w) / 100 - g.y - (h.y - g.y) * e, (c.b[2] + (d.b[2] - c.b[2]) * w) / 100 - g.z - (h.z - g.z) * e); 
+      // A ball that is only further along the same way left a moment earlier or later than was thought: that is put right in the time and not in the place.
+      const vx = (h.x - g.x) / STEP, vz = (h.z - g.z) / STEP, v = Math.hypot(vx, vz), along = v > 2 ? (this.axis.x * vx + this.axis.z * vz) / v : 0; if (!f.set && u > 0.02 && Math.abs(along) < 2.5) { f.set = true; f.hit -= along / v; } else if (f.set) { if (f.u <= last && f.off.distanceTo(this.axis) > 0.9) f.off.copy(this.axis); else f.off.lerp(this.axis, 1 - Math.exp(-dt * 6)); } } }
+    to.add(f.off); to.y = Math.max(BALL, to.y); return true;
   }
   /** Soft darkness under everybody, drawn by the turf itself. */
   private shade() { const list = shades.value, o = this.object.position; let n = 0; const b = this.ball.position; list[n++].set(o.x + b.x, o.z + b.z, BALL * 1.1, b.y - BALL); for (const m of this.men) if (n < list.length && m.ready) list[n++].set(o.x + m.x, o.z + m.z, 0.3, 0); for (; n < list.length; n++) list[n].z = 0; }

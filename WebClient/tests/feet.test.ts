@@ -27,7 +27,7 @@ async function film(seconds: number, steer: Steer, orders: [number, Order][], ow
     while (back.length && back[0].at <= now) back.shift()!.do(); const wish = steer(now); if (left.length && now >= left[0][0]) { const [, k] = left.shift()!; order = { ...k }; o.kick(order); }
     o.update(DT, wish, () => ++q, i => { queue.push({ at: now + lag / 2, ...i, order }); order = undefined; });
     if (now >= next) { next += STEP; const i = queue.length && queue[0].at <= now ? queue.shift()! : null; if (i) last = i.q; const ask = i ? { x: i.x, z: i.z, pace: i.p, order: i.order } : { ...steer(now - lag / 2) }; [r, p] = together(r, p, ask, true, launch); answer(now); }
-    const u = o.view; v.update(now - v.delay(true), DT, camera, own && o.ready ? { index: 0, x: u.x, z: u.z, yaw: u.yaw, vx: u.vx, vz: u.vz, act: 0, steps: o.steps, ball: o.ball } : null, 1, false); v.object.updateMatrixWorld(true); if (now < 0.5) continue;
+    const u = o.view; v.update(now - v.delay(true), DT, camera, own && o.ready ? { index: 0, x: u.x, z: u.z, yaw: u.yaw, vx: u.vx, vz: u.vz, act: 0, steps: o.steps, ball: o.ball, shot: o.shot, has: (o.play?.has ?? 0) > 0 } : null, 1, false); v.object.updateMatrixWorld(true); if (now < 0.5) continue;
     const m = v.men[0], at = (side: 1 | -1, toes: boolean) => m.body.ankle(side, new Vector3(), toes), hits = (v as unknown as { hits: { at: number; foot: number; what: number }[] }).hits, moment = now - v.delay(true), hit = own ? (o.steps?.last && o.steps.last.t < DT ? o.steps.last : null) : hits.find(h => h.at <= moment && h.at > moment - DT) ?? null;
     out.push({ t: now, ball: v.ball.position.clone(), toes: [at(-1, true), at(1, true)], ankles: [at(-1, false), at(1, false)], me: { x: m.x, z: m.z, yaw: m.yaw }, hit: hit && { foot: hit.foot, what: hit.what }, motion: m.motion });
   }
@@ -59,3 +59,10 @@ describe.each([['the own footballer', true], ['somebody else', false]] as const)
     }
   }, 60000);
 });
+it.each([0.02, 0.06, 0.15, 0.3])('a kicked ball flies on evenly when the server is %s s away', async lag => {
+  for (const what of [0, 2]) for (const pace of [0, 3]) {
+    const f = await film(3.6, () => go(pace ? 1 : 0, 0, pace), [[1.6, { what, power: 0.6, aim: [0.9, 0.4], curl: 0 }]], true, 168, lag), k = f.findIndex(p => p.hit && p.hit.what > 0), v = f.slice(k, k + 72).map((p, i, l) => (i ? p.ball.distanceTo(l[i - 1].ball) / DT : 0)).slice(2), calm = v.map((_, i) => v.slice(Math.max(0, i - 2), i + 3)).map(l => l.reduce((a, b) => a + b) / l.length);
+    // It only loses speed, a little at a time: it never hangs in the air and never leaps on.
+    for (let i = 6; i < calm.length; i++) { expect(calm[i]).toBeGreaterThan(calm[i - 6] * 0.78); expect(calm[i]).toBeLessThan(calm[i - 6] * 1.3); } expect(Math.min(...calm)).toBeGreaterThan(Math.max(...calm) * 0.5); expect(Math.min(...v)).toBeGreaterThan(5);
+  }
+}, 60000);

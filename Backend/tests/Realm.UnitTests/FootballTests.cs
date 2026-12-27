@@ -106,6 +106,18 @@ public sealed class FootballTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>A ball from any side that has been stopped stays at the feet, wherever the player runs next.</summary>
+    [Fact]
+    public void A_ball_that_was_stopped_is_not_lost_again()
+    {
+        var kept = 0; var all = 0; for (var i = 0; i < 24; i++) for (var j = 0; j < 8; j++) foreach (var fast in new[] { 2f, 5f, 9f })
+        {
+            var m = new Match([new Kicker(0, 0, Role.Front, "K") { Driver = Guid.NewGuid() }], new(5, 1, false, true), new Random(1)); var k = m.Kickers[0]; k.At = new(0, 0); var from = Along(i * 0.262f) * 3; m.Ball.Put(from); m.Ball.Hit((-from.Unit() * (fast + 2)).Up()); var after = 0; var has = true;
+            for (var t = 0; t < 60 && after < 24; t++) { if (m.Carrier == 0) after++; if (after > 0) { k.Aim = Along(j * 0.785f); k.Fast = true; if (m.Carrier != 0) has = false; } m.Step(Dt); } if (after == 0) continue; all++; if (has) kept++;
+        }
+        output.WriteLine($"dribble kept {kept} of {all}"); Assert.True(all > 400); Assert.True(kept >= all * 0.98, $"{kept} of {all}");
+    }
+
     /// <summary>Slowing down, turning or getting tired just when the leg swings must not leave the ball behind.</summary>
     [Fact]
     public void A_kick_is_made_whatever_the_player_does_meanwhile()

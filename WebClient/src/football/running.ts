@@ -1,5 +1,5 @@
 import { PITCH } from './field';
-import { type Launch, type Order, type Play, roll, step as together, TOUCHED } from './feet';
+import { type Launch, type Order, type Play, type Rolling, roll, step as together, TOUCHED } from './feet';
 import type { NearBall } from './protocol';
 
 /** How footballers run: the numbers and the steps of Kicker.Run on the server. A test compares both. */
@@ -27,7 +27,9 @@ export class OwnRunner {
   /** The ball near the feet, moved on like the player; null while it is far away or in the hands. */ play: Play | null = null; private wasPlay: Play | null = null; private offBall = { x: 0, y: 0, z: 0 }; private ahead: (Play | null)[] = []; private order: Order | undefined; private last: Meeting | null = null; private weight = 0; /** Seconds since the picture before. */ private passed = 0;
   /** A pitch without lines, and how a kick sends the ball. */ open = false; launch: Launch = (s, aim) => ({ v: [aim[0] * (9 + 9 * s.power), 1, aim[1] * (9 + 9 * s.power)], spin: [0, 0, 0] });
   /** Somebody else is steered from now on. */
-  begin() { this.fresh = true; this.wishes = []; this.off = { x: 0, z: 0 }; this.acc = 0; this.play = this.wasPlay = null; this.ahead = []; this.order = undefined; this.last = null; this.weight = 0; }
+  begin() { this.fresh = true; this.wishes = []; this.off = { x: 0, z: 0 }; this.acc = 0; this.play = this.wasPlay = null; this.ahead = []; this.order = undefined; this.last = null; this.weight = 0; this.shot = null; }
+  /** The last kick of the player: how many so far, and the ball as it left the foot. */ shot: { n: number; ball: Rolling } | null = null;
+  private off_(p: Play, from: Rolling | null) { const b = p.sent ?? { ...p.ball, x: from?.x ?? p.ball.x, y: from?.y ?? p.ball.y, z: from?.z ?? p.ball.z }, o = this.offBall; this.shot = { n: (this.shot?.n ?? 0) + 1, ball: { ...b, x: b.x + o.x, y: b.y + o.y, z: b.z + o.z } }; }
   /** The number of the step that comes next. */ get next() { return this.sent + 1; } private sent = 0;
   /** A kick, from the next step on. */
   kick(o: Order) { if (this.play && !this.held) this.order = o; }
@@ -40,12 +42,14 @@ export class OwnRunner {
     while (this.acc >= STEP) {
       this.acc -= STEP; const i = { q: number(), x: Math.round(dir.x * 1e3) / 1e3, z: Math.round(dir.z * 1e3) / 1e3, p: dir.pace ? (dir.pace === 3 ? 3 : 2) : 0 }, w: Wish = this.order ? { ...i, order: this.order } : i; this.order = undefined; this.sent = i.q; send(i); this.wishes.push(w); if (this.wishes.length > 40) this.wishes.shift(); this.before = this.now; this.wasPlay = this.play; [this.now, this.play] = this.step(this.now, this.play, w);
       // The touch was made where this step began, and that is what is seen now.
-      if (this.play && this.wasPlay && this.play.n !== this.wasPlay.n) { const s = this.wasPlay.swing ?? null; this.last = { t: this.acc, foot: this.play.touch.foot, what: this.play.touch.what, yaw: s && this.play.touch.what ? this.aim(s.aim) : undefined }; }
+      if (this.play && this.wasPlay && this.play.n !== this.wasPlay.n) { const s = this.wasPlay.swing ?? null; this.last = { t: this.acc, foot: this.play.touch.foot, what: this.play.touch.what, yaw: s && this.play.touch.what ? this.aim(s.aim) : undefined }; if (this.play.touch.what) this.off_(this.play, null); }
       this.look(i);
     }
     const fade = Math.exp(-dt * 9), o = this.offBall; this.off.x *= fade; this.off.z *= fade; o.x *= fade; o.y *= fade; o.z *= fade;
-    const p = this.play, near = !!p && (p.has > 0 || !!p.swing || p.kicked < 0.12 || p.has === 0 && p.kicked > 0.5 && Math.hypot(p.ball.x - this.now.x, p.ball.z - this.now.z) < 2.4); this.weight = p ? Math.min(1, Math.max(0, this.weight + (near ? dt / 0.25 : -dt / 0.5))) : 0; if (!p || !p.has && this.weight === 0) this.last = this.last && this.last.t < 0.5 ? this.last : null;
+    const p = this.play, near = !!p && (p.has > 0 || !!p.swing || p.kicked < 0.12 || p.has === 0 && p.kicked > 0.5 && this.comes(p.ball)); this.weight = p ? Math.min(1, Math.max(0, this.weight + (near ? dt / 0.25 : -dt / 0.5))) : 0; if (!p || !p.has && this.weight === 0) this.last = this.last && this.last.t < 0.5 ? this.last : null;
   }
+  /** Whether a loose ball is about to be at the feet; one that only flies past stays where the server shows it. */
+  private comes(b: Rolling) { const x = b.x - this.now.x, z = b.z - this.now.z, u = b.vx - this.now.vx, w = b.vz - this.now.vz, far = Math.hypot(x, z), fast = u * u + w * w; if (far > 2.4) return false; if (Math.hypot(b.vx, b.vz) < 3) return true; const t = Math.max(0, -(x * u + z * w) / fast); return t > 0 && t < 0.4 && Math.hypot(x + u * t, z + w * t) < 0.7; }
   private aim(a: readonly [number, number]) { return a[0] ** 2 + a[1] ** 2 < 0.04 ? this.now.yaw : Math.atan2(a[0], a[1]); }
   /** What the next two steps will bring if the player goes on like this, so that a foot can be on its way. */
   private look(w: Wish) { this.ahead = []; let r = this.now, p = this.play; for (let k = 0; k < 2 && p; k++) { [r, p] = this.step(r, p, w); this.ahead.push(p); } }
@@ -53,7 +57,7 @@ export class OwnRunner {
     const was = this.now, ball = this.play?.ball ?? null, [x, z, vx, vz, yaw, breath] = s; this.act = act; this.rest = rest; this.free = free; this.wishes = this.wishes.filter(w => w.q > q); let r: Runner = { x, z, vx, vz, yaw, breath }, p: Play | null = near ? { ball: { x: near.b[0], y: near.b[1], z: near.b[2], vx: near.b[3], vy: near.b[4], vz: near.b[5], sx: near.b[6], sy: near.b[7], sz: near.b[8] }, has: near.c, due: near.f[0], since: near.f[1], foot: near.f[2], want: [near.f[3], near.f[4]], kicked: near.f[5], swing: near.w && { what: near.w.k, power: near.w.p, aim: [near.w.v[0], near.w.v[1]], curl: near.w.v[2], in: near.w.v[3], waited: near.w.v[4], foot: near.w.v[5], head: near.b[1] > 0.75 }, n: 0, touch: { foot: near.f[2], what: TOUCHED.Lead } } : null;
     for (const w of this.wishes) [r, p] = this.step(r, p, w); if (!near && this.weight > 0 && !this.held && this.play) p = this.play;   // out of the server's sight it rolls on until the picture has let go of it
     // A kick that comes with the answer before it was seen here is seen now.
-    const s0 = this.play?.swing; if (s0 && p && !p.swing && p.has <= 0 && p.kicked < 0.3) this.last = { t: 0, foot: s0.foot, what: s0.head ? TOUCHED.Head : s0.what === 2 ? TOUCHED.Shoot : TOUCHED.Pass, yaw: this.aim(s0.aim) };
+    const s0 = this.play?.swing; if (s0 && p && !p.swing && p.has <= 0 && p.kicked < 0.3) { this.last = { t: 0, foot: s0.foot, what: s0.head ? TOUCHED.Head : s0.what === 2 ? TOUCHED.Shoot : TOUCHED.Pass, yaw: this.aim(s0.aim) }; this.off_(p, ball); }
     if (s0 && p?.swing) p = { ...p, swing: { ...p.swing, foot: s0.foot } };   // the leg that swings goes on
     const n = this.play?.n ?? 0; if (p) p = { ...p, n }; this.now = r; this.play = p; if (this.fresh) { this.fresh = false; this.before = r; this.wasPlay = p; return; } const dx = was.x - r.x, dz = was.z - r.z; this.before = { ...this.before, x: this.before.x - dx, z: this.before.z - dz };
     // Large jumps, such as going to the place of a kick-off, are shown as they are.

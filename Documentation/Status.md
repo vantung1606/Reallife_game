@@ -179,3 +179,4 @@ Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này.
 - Đo trên bộ xương thật (`feet.test.ts`, cao 150, 168, 195 cm): lúc chạm, chân cách bóng thường dưới 5 cm, tệ nhất dưới 14 cm (quay ngược khi đang chạy hết sức).
 - Trong Chrome chạy ẩn (`touches.mjs`): dẫn, chạy nhanh, đổi hướng, dừng gấp, sút đứng, sút chạy, chuyền, sút liên tiếp. Máy đo không có card đồ họa nên bài này chỉ vẽ sân cỏ; **chưa đo tốc độ hình cả thành phố** và **chưa thử trên điện thoại thật**.
 - Máy đá vẫn cân như trước: số bàn, cú sút, đường chuyền, cướp bóng mỗi trận gần với bản cũ; tỉ lệ vào khi đá luân lưu 81% (trước 79%).
+- Bóng từng khựng giữa đường sau cú sút của mình: hình ảnh chuyển từ chỗ tính trước sang chỗ của server trong nửa giây, nên bóng 14 m/s có lúc chỉ còn 3 m/s. Giờ bóng bay trên một đường liền, chậm hơn thật tối đa 24% cho tới khi khớp với server (`MatchView.fly`).

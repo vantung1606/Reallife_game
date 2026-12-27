@@ -136,7 +136,7 @@ public sealed partial class Match
             if (k.Keeper && Pitch.InArea(k.Team, k.At) && at.Y < 2.05f && Hand(k, l)) return Carrier >= 0;
             if (k.Act == Act.Slide) { if (at.Y < 0.6f && Vector2.Distance(flat, k.At + Pitch.Heading(k.Yaw) * 0.55f) < 0.6f) { Clear(k); return false; } continue; }
             if (!k.Free) continue;
-            if (at.Y < 0.75f && l < (last >= 0 && all[last].Team != k.Team && k.Driver is null ? Feet.Reach - 0.06f : Feet.Reach) && k.Rest <= 0.9f)
+            if (at.Y < 0.75f && l < Feet.Reach - 0.06f && k.Rest <= 0.9f)
             {
                 var close = (Ball.Speed.Flat() - k.Speed).Length(); var able = k.Driver is not null ? 15.5f : setup.Level switch { 0 => 10f, 1 => 12.5f, _ => 15f }; var opponent = last >= 0 && all[last].Team != k.Team; if (opponent) able -= 2.5f;
                 if (close < able) { var shot = shooter >= 0 && all[shooter].Team != k.Team && shotAge < 1.5f; Take(k); if (shot) { k.Tally.Blocks++; shooter = -1; } if (close > 3.5f) k.Do(Act.Trap, 0.25f); return true; }
