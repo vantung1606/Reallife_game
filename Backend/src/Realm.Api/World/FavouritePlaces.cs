@@ -16,7 +16,7 @@ public static class FavouritePlaces
         places.MapGet("/", async (Guid id, NpgsqlDataSource source, HttpContext h) =>
         {
             await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, h.User.UserId(), id);
-            return Reply.Ok(await db.QueryAsync<Guid>("SELECT parcel_id FROM favourite_places WHERE character_id = @id ORDER BY saved_at, parcel_id", new { id }));
+            return Reply.Ok(await db.QueryAsync<Guid>("SELECT parcel_id FROM favourite_places f JOIN land_parcels p ON p.id = f.parcel_id JOIN locations l ON l.id = p.location_id JOIN streets s ON s.id = l.street_id AND s.is_open WHERE character_id = @id ORDER BY saved_at, parcel_id", new { id }));
         });
         places.MapPut("/{parcel:guid}", async (Guid id, Guid parcel, NpgsqlDataSource source, HttpContext h) => { await SaveAsync(source, h.User.UserId(), id, parcel); return Reply.Ok(null); });
         places.MapDelete("/{parcel:guid}", async (Guid id, Guid parcel, NpgsqlDataSource source, HttpContext h) =>

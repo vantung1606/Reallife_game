@@ -61,7 +61,7 @@ public sealed partial class WorldTests(RealmFixture realm)
             var (x, z) = world.Resolve(b.X0 + 0.2, (b.Z0 + b.Z1) / 2);
             Assert.False(x > b.X0 && x < b.X1 && z > b.Z0 && z < b.Z1);
         }
-        Assert.Equal((WorldMap.MinX, WorldMap.MinZ), world.Resolve(-9999, -9999)); var (_, south) = world.Resolve(300, 9999); Assert.True(south <= WorldMap.MaxZ);
+        Assert.Equal((world.Limits.X0, world.Limits.Z0), world.Resolve(-9999, -9999)); var (_, south) = world.Resolve(300, 9999); Assert.True(south <= world.Limits.Z1);
         // Nor walk on water.
         foreach (var lake in world.Lakes) for (var z = lake.Z - lake.Rz - 3; z < lake.Z + lake.Rz + 3; z += 0.7)
         {

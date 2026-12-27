@@ -108,7 +108,7 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 
 ## NPC
 
-- `npc_profiles.arrival` là thứ tự chuyển đến. Server lấy N người đầu (`Realm:Residents`, mặc định 1.000), nên ai cũng giữ tên, mặt và ký ức khi đổi N.
+- `npc_profiles.arrival` là thứ tự chuyển đến. Server lấy N người đầu (`Realm:Residents`, mặc định 150), nên ai cũng giữ tên, mặt và ký ức khi đổi N.
 - `Population.cs` tính nhà, chỗ làm và lịch trong ngày từ số thứ tự và bản đồ, không lưu vào database. Cùng một số luôn ra cùng một cuộc sống. Mọi người đi bộ nên chỗ làm cách nhà không quá 620 m.
 - `Footways.cs` dựng mạng vỉa hè và vạch qua đường từ danh sách đường; `Stroll.cs` là một chuyến đi: chờ đèn, tránh người, không xuyên xe. `RoomWays.cs` tìm đường trong phòng, `Parks.cs` giữ ghế và chỗ đứng (phải khớp vị trí ghế trong `props.ts`).
 - `Neighbours.cs` chạy tất cả trong vòng mô phỏng. Không có người chơi thì không ai được tính; khi có người vào lại, mỗi người được đặt đúng chỗ theo giờ, kể cả đang đi giữa đường.
@@ -152,3 +152,4 @@ Thêm bài: thêm vào cuối danh sách. Thêm loại sự việc: gọi `Note`
 - `football/feet.ts` lặp lại `Feet` và phần bay, lăn của `Ball` cho cầu thủ của mình, nên cú chạm hiện ngay chứ không chờ server; server trả lời thì chỉnh dần. Lệnh sút gửi kèm số thứ tự bước chạy (`q`) để hai bên vung chân cùng một bước. `football.json` giữ 24 bài dẫn bóng mà hai bên phải ra cùng kết quả. `view.ts` biết trước lần chạm kế tiếp và đưa bàn chân tới đúng quả bóng (`Puppet.meet`).
 - `football/running.ts` lặp lại `Kicker.Run` để cầu thủ của mình chạy ngay khi bấm; `WebClient/tests/football.json` giữ kích thước, tên trạng thái và 48 cách chạy mà cả hai bên phải tính giống nhau.
 - Người lễ tân, bán hàng, khán giả và người khởi động (`football/folk.ts`) chỉ để trang trí và chỉ có ở client.
+- Thành phố đang chơi là các đường có `streets.is_open`; `WorldMap` suy ra trục đường, ranh giới, nước, bến câu và trạm taxi từ đó. Mã nào tra thửa đất từ cơ sở dữ liệu sang bản đồ phải dùng `WorldMap.Find`, vì thửa có thể nằm ở đường đang đóng. Khi còn dưới 12 lô cho người mới, `open_more_homes` mở thêm một đường nhà ở lúc server khởi động.

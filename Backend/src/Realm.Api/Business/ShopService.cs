@@ -33,7 +33,7 @@ public sealed partial class ShopService(NpgsqlDataSource source, WorldMap map, C
 
     public async Task LoadAsync()
     {
-        await using var db = await source.OpenConnectionAsync(); foreach (var b in await db.QueryAsync<Row>(Select)) shops.Open(b.ParcelId, new(b.Id, b.Name, b.Style, b.Founder));
+        await using var db = await source.OpenConnectionAsync(); foreach (var b in await db.QueryAsync<Row>(Select)) if (map.Find(b.ParcelId) is not null) shops.Open(b.ParcelId, new(b.Id, b.Name, b.Style, b.Founder));
     }
 
     /// <summary>An unnamed building with a shop floor that stands ready.</summary>
@@ -58,7 +58,7 @@ public sealed partial class ShopService(NpgsqlDataSource source, WorldMap map, C
         return new
         {
             licence = Trade.Licence, wage = Trade.StaffWage, opens = Trade.Opens, closes = Trade.Closes, maxStaff = Trade.MaxStaff, maxShops = MaxShops, shelf = Shelf, perStaff = Trade.PerStaff, day = city.Day, places, closed = closed.Select(c => new { c.Name, c.Reason }),
-            shops = mine.Select(b =>
+            shops = mine.Where(b => map.Find(b.ParcelId) is not null).Select(b =>
             {
                 var i = map.IndexOf(b.ParcelId); var l = map.Lots[i]; var r = reports[l.Ward]; var have = lines[b.Id].ToDictionary(x => x.GoodCode);
                 return new
@@ -177,7 +177,7 @@ public sealed partial class ShopService(NpgsqlDataSource source, WorldMap map, C
     private async Task<HourNews?> HourAsync(NpgsqlConnection db, Guid id, int hour, Func<Guid, int?> whereIs, Random random, WardReport[] reports)
     {
         await using var tx = await db.BeginTransactionAsync(); var b = await db.QuerySingleOrDefaultAsync<Row>($"{Select} AND b.id = @id FOR UPDATE OF b", new { id }); if (b is null) return null;
-        var lot = map.IndexOf(b.ParcelId); var r = reports[map.Lots[lot].Ward]; string? text = null; var left = b.Balance; var scope = $"shop:{b.Id}";
+        if (map.Find(b.ParcelId) is not { } lot) return null; var r = reports[map.Lots[lot].Ward]; string? text = null; var left = b.Balance; var scope = $"shop:{b.Id}";
         if (b.PaidDay < city.Day)
         {
             // The city waits for nobody: one payment for each day that began, in advance.

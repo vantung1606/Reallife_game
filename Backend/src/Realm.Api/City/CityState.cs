@@ -24,7 +24,7 @@ public sealed class CityState(NpgsqlDataSource source, WorldMap map, IConfigurat
     public async Task LoadAsync()
     {
         await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync();
-        ids = [.. await db.QueryAsync<Guid>("SELECT id FROM wards ORDER BY code")]; Day = await db.ExecuteScalarAsync<int>("SELECT coalesce(max(day), 0) FROM city_days"); value = (await db.QueryAsync<(string, int)>("SELECT code, value_pct::int FROM zoning_rules")).ToDictionary(p => p.Item1, p => p.Item2);
+        ids = [.. map.WardIds]; Day = await db.ExecuteScalarAsync<int>("SELECT coalesce(max(day), 0) FROM city_days"); value = (await db.QueryAsync<(string, int)>("SELECT code, value_pct::int FROM zoning_rules")).ToDictionary(p => p.Item1, p => p.Item2);
         population = new int[ids.Length]; levels = [.. ids.Select(_ => new Dictionary<string, int>())];
         for (var w = 0; w < ids.Length; w++)
         {

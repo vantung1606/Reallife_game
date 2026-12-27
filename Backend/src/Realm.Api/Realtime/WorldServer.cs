@@ -124,7 +124,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     private readonly ConcurrentDictionary<Guid, Client> clients = new();
     private readonly Neighbours residents = new(map, lot => activities.Room(lot + 1), garage.Traffic);
     private readonly Traffic traffic = garage.Traffic;
-    public const int DefaultResidents = 1000;
+    public const int DefaultResidents = 150;
     private const double VehicleView = 170, HornDistance = 70;
     private int nextId;
 
@@ -142,6 +142,8 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     }
     public Neighbours Residents => residents;
     /// <summary>Milliseconds one simulation step takes, smoothed, and the longest since the last look.</summary>
+    /// <summary>Milliseconds after which a step is written down, with the moment every part of it was done. One step has 50.</summary>
+    private const double Slow = 60;
     public (double Usual, double Worst) Load { get; private set; }
     public void ResetLoad() => Load = (Load.Usual, 0);
     public Actor NewActor(string name, Look look, double x, double z, Guid? key = null) => new(Interlocked.Increment(ref nextId), name, look, false) { X = x, Z = z, Key = key };
@@ -188,7 +190,8 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        await LoadResidentsAsync(); await garage.LoadAsync(); await gardens.LoadAsync(); await matches.LoadAsync(); gardens.Changed += Tell; gardens.Told += Tell; await angling.LoadAsync(); angling.Seen += (actor, message) => { foreach (var c in clients.Values) if (c.Actor == actor || c.Known.Contains(actor.Id)) c.Send(message); };
+        await LoadResidentsAsync(); residents.Tick(0, CityClock.Minute(DateTimeOffset.UtcNow), []); await garage.LoadAsync();   // everybody is in place before the first player comes, who would wait for it otherwise
+        await gardens.LoadAsync(); await matches.LoadAsync(); gardens.Changed += Tell; gardens.Told += Tell; await angling.LoadAsync(); angling.Seen += (actor, message) => { foreach (var c in clients.Values) if (c.Actor == actor || c.Known.Contains(actor.Id)) c.Send(message); };
         garage.Horn += car => Honk(car.Body.X, car.Body.Z);
         activities.RoomMessage += (space, message) => { foreach (var c in clients.Values) if (c.Actor.Space == space) c.Send(message); };
         activities.Everybody += Tell; festivals.Cleaned += who => { foreach (var c in clients.Values.Where(c => who.Contains(c.CharacterId))) { Activities.Feel(c, c.Needs.Plus(mood: Festivals.Thanks)); c.Send(new { t = "notice", text = "Công viên sạch rồi. Cả khu phố cảm ơn bạn!" }); } };
@@ -197,25 +200,25 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         residents.Dressed += a => { foreach (var c in clients.Values) c.Known.Remove(a.Id); };   // shown again as they look now
         incidents.Thanked += (who, what) => Tell(who, new { t = "reward", amount = Trouble.Thanks, from = "Thành phố cảm ơn bạn", title = "gọi giúp kịp lúc, thêm 1 uy tín" });
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Step));
-        var clock = Stopwatch.StartNew();
+        var clock = Stopwatch.StartNew(); var marks = new List<(string What, double At)>();
         for (long tick = 1; await timer.WaitForNextTickAsync(stop); tick++)
         {
             try
             {
-                var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart();
-                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast);
-                if (tick % 20 == 1) { Look(Weather.At(DateTimeOffset.UtcNow)); if (garage.Weather.Rains) gardens.Rain(DateTimeOffset.UtcNow); Celebrate(DateTimeOffset.UtcNow); } garage.Tick(dt);
+                var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart(); marks.Clear(); void Mark(string what) => marks.Add((what, clock.Elapsed.TotalMilliseconds));
+                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast); Mark("players");
+                if (tick % 20 == 1) { Look(Weather.At(DateTimeOffset.UtcNow)); if (garage.Weather.Rains) gardens.Rain(DateTimeOffset.UtcNow); Celebrate(DateTimeOffset.UtcNow); } garage.Tick(dt); Mark("cars");
                 if (!clients.IsEmpty)
                 {
                     var minute = CityClock.Minute(DateTimeOffset.UtcNow); var onFoot = clients.Values.Where(c => c.Car is null).Select(c => c.Actor).ToArray();
-                    residents.Tick(dt, minute, onFoot); incidents.Tick(dt, minute, clients.Values.ToArray(), residents.Population, traffic, Cast);
+                    residents.Tick(dt, minute, onFoot); Mark("residents"); incidents.Tick(dt, minute, clients.Values.ToArray(), residents.Population, traffic, Cast);
                     garage.People = onFoot.Where(a => a.Space == 0).Concat(residents.Outdoors).Concat(incidents.People).Select(OnFoot).ToArray();
-                    traffic.Step(dt, minute, garage.People); garage.Flow.Watch(dt);
+                    traffic.Step(dt, minute, garage.People); garage.Flow.Watch(dt); Mark("traffic");
                     foreach (var v in traffic.Horns) Honk(v.X, v.Z);
                 }
                 else residents.Sleep(dt);
                 if (tick % 2 == 0) { var visible = clients.Values.Select(c => c.Actor).Concat(residents.All.Select(r => r.Actor).Where(a => a.Space != Neighbours.Away)).Concat(festivals.Performers).Concat(incidents.People).ToArray(); foreach (var c in clients.Values) Snapshot(c, visible); }
-                var spent = clock.Elapsed.TotalMilliseconds; Load = (Load.Usual * 0.98 + spent * 0.02, Math.Max(Load.Worst, spent));
+                var spent = clock.Elapsed.TotalMilliseconds; if (spent > Slow) logger.LogWarning("Step {Tick} took {Spent:0} ms: {Parts}", tick, spent, string.Join(", ", marks.Select(m => $"{m.What} {m.At:0}"))); Load = (Load.Usual * 0.98 + spent * 0.02, Math.Max(Load.Worst, spent));
                 if (tick % 600 == 0) _ = SaveAsync(clients.Values.ToArray());
             }
             catch (Exception e) { logger.LogError(e, "Simulation tick failed"); }
@@ -355,7 +358,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     {
         await using var db = await source.OpenConnectionAsync();
         var rows = await db.QueryAsync<NpcRow>("SELECT n.id, n.arrival, n.name, n.gender, n.appearance::text, n.clothing, p.id AS home FROM npc_profiles n LEFT JOIN land_parcels p ON p.location_id = n.home_location_id WHERE n.arrival < @limit AND n.is_active ORDER BY n.arrival", new { limit = settings.GetValue("Realm:Residents", DefaultResidents) });
-        foreach (var r in rows) residents.Add(r.Arrival, r.Id, new(Interlocked.Increment(ref nextId), r.Name, new(r.Gender, JsonDocument.Parse(r.Appearance).RootElement, r.Clothing), true), r.Home is { } home ? map.IndexOf(home) : null);
+        foreach (var r in rows) residents.Add(r.Arrival, r.Id, new(Interlocked.Increment(ref nextId), r.Name, new(r.Gender, JsonDocument.Parse(r.Appearance).RootElement, r.Clothing), true), r.Home is { } home ? map.Find(home) : null);
         logger.LogInformation("{Count} residents live in the city", residents.All.Count);
     }
 }

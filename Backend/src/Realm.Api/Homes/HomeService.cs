@@ -22,21 +22,21 @@ public sealed class HomeService(NpgsqlDataSource source, WorldMap map, HomeRegis
     private sealed record ItemRow { public Guid Id { get; init; } public string Code { get; init; } = ""; public string Name { get; init; } = ""; public long ReferencePrice { get; init; } public Guid? ParcelId { get; init; } public double? X { get; init; } public double? Z { get; init; } public int? Turn { get; init; } public int Floor { get; init; } public int Color { get; init; } }
 
     /// <summary>
-    /// Chooses a kind of neighbourhood first and a free plot in it second, so popular and quiet places are equally likely.
+    /// Chooses a kind of neighbourhood first and a free plot in it second, so popular and quiet places are equally likely. Within it neighbours live side by side.
     /// Runs inside the caller's transaction; null when this account already has its plot or none is left.
     /// </summary>
     public async Task<HomeLook?> GrantAsync(NpgsqlConnection db, Guid userId, Guid characterId)
     {
         if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM starter_grants WHERE user_id = @userId)", new { userId })) return null;
-        var settings = (await db.QueryAsync<string>("SELECT DISTINCT p.setting FROM starter_plots p WHERE NOT p.is_resident AND NOT EXISTS (SELECT 1 FROM starter_grants g WHERE g.parcel_id = p.parcel_id)")).ToArray();
+        var settings = (await db.QueryAsync<string>("SELECT DISTINCT p.setting FROM starter_plots p JOIN land_parcels a ON a.id = p.parcel_id JOIN locations l ON l.id = a.location_id JOIN streets s ON s.id = l.street_id AND s.is_open WHERE NOT p.is_resident AND NOT EXISTS (SELECT 1 FROM starter_grants g WHERE g.parcel_id = p.parcel_id)")).ToArray();
         Random.Shared.Shuffle(settings);
         PlotRow? plot = null;
         foreach (var setting in settings)
         {
-            // Plots another newcomer is receiving at this moment are skipped, not waited for.
+            // Next to the others, from the café and the shop on the main street outwards. Plots another newcomer is receiving at this moment are skipped, not waited for.
             plot = await db.QueryFirstOrDefaultAsync<PlotRow>("""
-                SELECT o.id AS ownership_id, o.parcel_id FROM starter_plots p JOIN parcel_ownership o ON o.parcel_id = p.parcel_id
-                WHERE p.setting = @setting AND NOT p.is_resident AND o.owner_type = 'government' AND o.released_at IS NULL ORDER BY random() LIMIT 1 FOR UPDATE OF o SKIP LOCKED
+                SELECT o.id AS ownership_id, o.parcel_id FROM starter_plots p JOIN parcel_ownership o ON o.parcel_id = p.parcel_id JOIN land_parcels a ON a.id = p.parcel_id JOIN locations l ON l.id = a.location_id JOIN streets s ON s.id = l.street_id AND s.is_open
+                WHERE p.setting = @setting AND NOT p.is_resident AND o.owner_type = 'government' AND o.released_at IS NULL ORDER BY abs(l.position[0] - 200) + 1.5 * abs(l.position[1] + 115), a.parcel_code LIMIT 1 FOR UPDATE OF o SKIP LOCKED
                 """, new { setting });
             if (plot is not null) break;
         }

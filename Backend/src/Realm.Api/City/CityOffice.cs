@@ -12,9 +12,10 @@ public sealed class CityOffice(NpgsqlDataSource source, WorldMap map, CityState 
 {
     private const double Full = 0.92, Missing = 0.35; private const int MaxSites = 4, Pace = 2, SmallWard = 250;
     /// <summary>Building sites the city keeps going while people play, and seconds between two decisions about them.</summary>
-    private const int Busy = 4, Rest = 20;
+    private const int Busy = 1, Rest = 60;
     /// <summary>Narrower plots are left to players, who start with little. No site of the city grows higher than this, so that work comes to an end while people watch.</summary>
-    private const double ForPlayers = 26; private const int Tallest = 14;
+    private const double ForPlayers = 26; private const int KeepFree = 10;   // empty plots the city leaves alone, so that there is always land to buy
+    private const int Tallest = 14;
     private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     /// <summary>Completes when the numbers of the city are loaded.</summary>
     public Task Ready => ready.Task;
@@ -43,7 +44,7 @@ public sealed class CityOffice(NpgsqlDataSource source, WorldMap map, CityState 
     private async Task PriceAsync(NpgsqlConnection db, WardReport[] reports)
     {
         var offers = await db.QueryAsync<(Guid Listing, Guid Parcel, long Reference, string Founded)>("SELECT pl.id, p.id, p.reference_price, p.founded_as FROM property_listings pl JOIN parcel_ownership o ON o.id = pl.ownership_id AND o.owner_type = 'government' JOIN land_parcels p ON p.id = pl.parcel_id WHERE pl.status = 'active'");
-        var next = offers.Select(o => { var lot = map.Lots[map.IndexOf(o.Parcel)]; return (o.Listing, Price: Math.Max(100, city.LandValue(o.Reference, lot, o.Founded, reports[lot.Ward]) / 100 * 100)); }).ToArray();
+        var next = offers.Where(o => map.Find(o.Parcel) is not null).Select(o => { var lot = map.Lots[map.IndexOf(o.Parcel)]; return (o.Listing, Price: Math.Max(100, city.LandValue(o.Reference, lot, o.Founded, reports[lot.Ward]) / 100 * 100)); }).ToArray();
         await db.ExecuteAsync("UPDATE property_listings l SET price = n.price FROM unnest(@ids, @prices) AS n(id, price) WHERE l.id = n.id AND l.status = 'active' AND l.price <> n.price", new { ids = next.Select(n => n.Listing).ToArray(), prices = next.Select(n => n.Price).ToArray() });
     }
 
@@ -108,9 +109,10 @@ public sealed class CityOffice(NpgsqlDataSource source, WorldMap map, CityState 
     /// <summary>The city grows by itself while people play: whenever fewer sites than wanted are going, work starts on another empty plot; when none is left, a small old building makes way for a larger one. True when work began.</summary>
     public async Task<bool> BuildOnAsync(int wanted)
     {
-        await using var db = await source.OpenConnectionAsync(); if (wanted <= 0 || await db.ExecuteScalarAsync<int>("SELECT count(*)::int FROM developments WHERE finished_at IS NULL AND character_id IS NULL") >= wanted) return false;
+        await using var db = await source.OpenConnectionAsync(); if (wanted <= 0 || (await db.QueryAsync<Guid>("SELECT parcel_id FROM developments WHERE finished_at IS NULL AND character_id IS NULL")).Count(id => map.Find(id) is not null) >= wanted) return false;
         var own = (await db.QueryAsync<Guid>("SELECT parcel_id FROM parcel_ownership WHERE owner_type = 'government' AND released_at IS NULL")).ToHashSet();
-        foreach (var lot in map.Lots.Where(l => l.Kind == "plot" && l.Site is null && l.Building is null && l.Bounds.Width >= ForPlayers && own.Contains(l.ParcelId)).OrderBy(_ => Random.Shared.Next()).Take(6))
+        var room = map.Lots.Count(l => l.Kind == "plot" && l.Site is null && l.Building is null && own.Contains(l.ParcelId)) > KeepFree;
+        if (room) foreach (var lot in map.Lots.Where(l => l.Kind == "plot" && l.Site is null && l.Building is null && l.Bounds.Width >= ForPlayers && own.Contains(l.ParcelId)).OrderBy(_ => Random.Shared.Next()).Take(6))
         {
             if (!Suits.TryGetValue(lot.Zone, out var types)) continue; var type = BuildingType.Of(types[Random.Shared.Next(types.Length)])!;
             if (Best(developments.PlotOf(lot), await Developments.ZoneAsync(db, lot.ParcelId), type) is not { } best) continue; var top = Math.Min(best.Floors, Tallest); var floors = top <= type.MinFloors ? best.Floors : Random.Shared.Next(type.MinFloors, top + 1);

@@ -35,8 +35,8 @@ public static class WorldSocket
                 """, new { id = Guid.Parse(characterId), keys = Needs.Keys }) ?? throw AppException.NotFound("Character");
         using var socket = await http.WebSockets.AcceptWebSocketAsync();
         // The first day begins in front of one's own house.
-        var arrival = (X: WorldMap.SpawnX, Z: WorldMap.SpawnZ); if (row.LastX is null && await homes.LotAsync(row.UserId) is { } own) arrival = HomeService.Gate(own);
-        var (x, z) = map.Resolve(row.LastX ?? arrival.X, row.LastZ ?? arrival.Z);
+        var arrival = (X: WorldMap.SpawnX, Z: WorldMap.SpawnZ); var known = row is { LastX: { } lastX, LastZ: { } lastZ } && map.Inside(lastX, lastZ); if (!known && await homes.LotAsync(row.UserId) is { } own) arrival = HomeService.Gate(own);
+        var (x, z) = known ? map.Resolve(row.LastX!.Value, row.LastZ!.Value) : map.Resolve(arrival.X, arrival.Z);
         var actor = world.NewActor(row.Name, new(row.Gender, JsonDocument.Parse(row.Appearance).RootElement, row.Items), x, z, Guid.Parse(characterId)); actor.Title = Feats.All.FirstOrDefault(f => f.Code == row.TitleCode)?.Title;
         var client = new Client(actor, row.UserId, Guid.Parse(characterId), socket) { Energy = (double)row.Energy, Needs = row.Needs is [var a, var b, var h, var m] ? new((double)a, (double)b, (double)h, (double)m) : Needs.Fresh };
         client.Muted = await social.MutedAsync(client.CharacterId);

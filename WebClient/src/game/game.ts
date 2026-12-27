@@ -423,7 +423,7 @@ export class Game {
     const studio = this.dressing, minute = this.minute; if (!studio) { this.weather.update(dt); this.sky.setTime(minute, this.weather); } this.renderer.toneMappingExposure = studio ? 1 : 1 + 0.3 * this.sky.now.night;
     const clock = clockText(minute); if (clock !== this.shownClock) this.emit('clock', this.shownClock = clock);
     if (studio) { this.faces.draw(this.renderer); studio.draw(this.renderer, dt); return; }
-    if (this.mode === 'play' && this.self) this.framePlay(now, dt); else { const q = now * 0.025; this.view.camera.near = 1; this.view.camera.position.set(330 + Math.sin(q) * 210, 74 + Math.sin(q * 1.7) * 14, 230 + Math.cos(q) * 200); this.view.camera.lookAt(330, 18, 200); this.view.camera.updateProjectionMatrix(); this.city.update(new Vector3(330, 0, 200), now, true); this.sky.update(new Vector3(330, 0, 200), 190, now, 74); }
+    if (this.mode === 'play' && this.self) this.framePlay(now, dt); else { const q = now * 0.025; this.view.camera.near = 1; this.view.camera.position.set(330 + Math.sin(q) * 210, 74 + Math.sin(q * 1.7) * 14, 230 + Math.cos(q) * 200); this.view.camera.lookAt(330, 18, 200); this.view.camera.updateProjectionMatrix(); this.city.update(new Vector3(330, 0, 200), now, true, undefined, false); this.sky.update(new Vector3(330, 0, 200), 190, now, 74); }
     this.portraits?.draw(this.renderer); this.fishPictures?.draw(this.renderer); this.kitPictures?.draw(this.renderer); this.faces.draw(this.renderer); this.drawPhoto(); this.draw();
   }
   /** What the player wants: their own steering, or the way they are being led. */

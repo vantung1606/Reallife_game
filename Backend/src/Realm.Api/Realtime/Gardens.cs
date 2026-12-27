@@ -16,7 +16,7 @@ public sealed class Gardens(WorldMap map, HomeRegistry homes, GardenService gard
     /// <summary>Asks the simulation to tell the whole city, or one player.</summary>
     public event Action<object>? Changed; public event Action<Guid, object>? Told;
 
-    public async Task LoadAsync() { crops = await garden.CropsAsync(); foreach (var row in await garden.PlantedAsync()) Keep(row); }
+    public async Task LoadAsync() { crops = await garden.CropsAsync(); foreach (var row in await garden.PlantedAsync()) if (map.Find(row.Parcel) is not null) Keep(row); }
     private object Keep(BedRow row)
     {
         var at = (map.IndexOf(row.Parcel), row.Bed); if (row.Plant is { } p) plants[at] = p; else plants.TryRemove(at, out _); return View(at.Item1, row.Bed, row.Plant);

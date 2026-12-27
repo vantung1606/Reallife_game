@@ -33,8 +33,8 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Nạp kim cương bằng chuyển khoản ngân hàng (mã VietQR, SePay báo tiền về) | có, **đang đóng** cho tới khi chủ game điền tài khoản nhận tiền; xem Operations.md. Chưa thử với ngân hàng thật | có; nói rõ khi chưa mở |
 | Chụp ảnh với sáu bộ lọc màu, ẩn giao diện | không cần | có |
 | Mất mạng, mạng yếu, tệp tải hỏng | có | có; tự thử lại và báo người chơi, xem Mobile.md |
-| Cư dân | 1.000 người có tên, gương mặt, nhà riêng, phần lớn có việc làm và lịch theo giờ: đi làm, ăn trưa, đi chợ, ra công viên, đứng sân, về ngủ. Quầy của 23 nơi công cộng có người trực ba ca | có; đi trên vỉa hè, chờ đèn, tránh nhau, ngồi ghế trong quán, ngồi ghế đá, đứng nói chuyện theo cặp. Hỏi được 5 chủ đề, kể đúng nhà, chỗ làm và giờ ca của mình. Mỗi người chơi thấy nhiều nhất 60 người gần nhất. Câu chuyện vẫn theo chủ đề có sẵn; đường xa vẫn đi bộ, chưa đi xe buýt |
-| Xe cộ trong thành phố: 230 xe con, xe tải, xe buýt; đèn giao thông, dừng trạm, nhường người đi bộ và xe người chơi, bấm còi | có | có; xe có nội thất, người lái, đèn phanh và xi nhan. Chưa lên được xe buýt, chưa có xe máy |
+| Cư dân | 150 người (đủ 1.000 người có sẵn trong dữ liệu) có tên, gương mặt, nhà riêng, phần lớn có việc làm và lịch theo giờ: đi làm, ăn trưa, đi chợ, ra công viên, đứng sân, về ngủ. Quầy của 23 nơi công cộng có người trực ba ca | có; đi trên vỉa hè, chờ đèn, tránh nhau, ngồi ghế trong quán, ngồi ghế đá, đứng nói chuyện theo cặp. Hỏi được 5 chủ đề, kể đúng nhà, chỗ làm và giờ ca của mình. Mỗi người chơi thấy nhiều nhất 60 người gần nhất. Câu chuyện vẫn theo chủ đề có sẵn; đường xa vẫn đi bộ, chưa đi xe buýt |
+| Xe cộ trong thành phố: cứ 190 m đường một xe, nay khoảng 40 xe con, xe tải, xe buýt; đèn giao thông, dừng trạm, nhường người đi bộ và xe người chơi, bấm còi | có | có; xe có nội thất, người lái, đèn phanh và xi nhan. Chưa lên được xe buýt, chưa có xe máy |
 | Xe của người chơi: 4 mẫu, 7 màu, mua, bán lại 60%, gọi xe tới, đưa về nhà, khóa, lái, cho bạn ngồi ghế bên | có; mỗi người một xe, tiền qua sổ cái, server tính chuyển động nên client không tự đặt được tốc độ hay vị trí | có; bàn phím hoặc vô lăng và bàn đạp cảm ứng, 4 góc máy, còi, đồng hồ tốc độ. Cửa xe chưa mở ra khi lên xuống, chưa có xăng, bảo dưỡng, hư hỏng |
 | Việc làm: 9 nghề, mỗi nghề có việc riêng phải đọc và chọn đúng (pha đồ uống theo công thức, xếp kệ, soạn đơn, chia thư theo phường, xếp hồ sơ, chấm bài, chăm bệnh theo phiếu, đối chiếu số liệu, giao hàng tận cửa), lương, thuế, bậc nghề, tối đa 12 ca mỗi ngày | có; server ra đề và chấm, đúng ngay lần đầu thưởng tới 20%. Gia sư cần bậc 3, điều dưỡng cần bậc 4. Mọi nghề vẫn do thành phố thuê; nghề xây dựng chưa có | có; giao hàng có cột sáng chỉ đường và đồng hồ |
 | Nhu cầu: no, nước, vệ sinh, tinh thần | có; chỉ giảm khi đang chơi và không về 0. Đói, khát, bẩn làm lương giảm 5–20%, tinh thần tốt tăng 5% | có; bốn vạch cạnh thể lực. Tắm, uống nước, nấu ăn, xem tivi, đọc sách ở nhà |
@@ -181,3 +181,21 @@ Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này.
 - Máy đá vẫn cân như trước: số bàn, cú sút, đường chuyền, cướp bóng mỗi trận gần với bản cũ; tỉ lệ vào khi đá luân lưu 81% (trước 79%).
 - Bóng từng khựng giữa đường sau cú sút của mình: hình ảnh chuyển từ chỗ tính trước sang chỗ của server trong nửa giây, nên bóng 14 m/s có lúc chỉ còn 3 m/s. Giờ bóng bay trên một đường liền, chậm hơn thật tối đa 24% cho tới khi khớp với server (`MatchView.fly`).
 - Bóng còn khựng vì hai lý do khác: server bước trận theo nhịp đồng hồ lúc dài lúc ngắn, còn trang vẽ như thể đều nhau; và hình chỉ chậm hơn server 0,1 giây nên mạng trễ một nhịp là đứng lại rồi nhảy. Giờ mỗi bước luôn dài 0,05 giây và có số thứ tự, trang xếp hình theo số đó và tự lùi xa thêm khi mạng thất thường (`MatchView.settle`). Qua mạng giả lập, số khung hình phải chờ trong một phút giảm từ 133 xuống 7–11. **Chưa thử trên 4G và điện thoại thật.**
+
+## Thành phố nhỏ lại, máy chủ nhẹ hơn (27/12/2026)
+
+- Chỉ còn mở cột phía tây: Cổng Bắc (2 đến 4 con đường nhà ở, tùy số người chơi), Quảng Trường, Sáng Tạo, Làng Nam Sông. Khu khác đóng bằng `streets.is_open`, dữ liệu còn nguyên. Mở lại: đặt `is_open = true` cho các đường của khu đó rồi khởi động lại server.
+- Nhà và đất của người chơi ở khu đóng được đổi chỗ với lô trống ở khu mở (`0022_compact_city.sql`). Thửa đất giữ mã, chủ, giấy tờ, nhà, đồ đạc, vườn; chỉ đổi địa chỉ và ranh giới. Trên 90 hộ thì tập tin này không làm gì.
+- 12 lô không chủ ở Sáng Tạo thành đất trống giá bằng một phần năm, vì đất rẻ trước đây đều ở khu đã đóng. Thành phố chừa lại 10 lô trống cho người chơi, và mỗi lúc chỉ tự xây một công trình (trước là bốn).
+- Lỗi đứng máy: người đầu tiên vào khi thành phố đang vắng làm server đứng khoảng 3,5 giây để xếp chỗ cho cư dân. Giờ xếp sẵn lúc khởi động. Bước nào quá 60 ms được ghi vào log.
+- Trình duyệt chỉ dựng nhà khi người chơi tới gần (340 m, tòa cao thì xa hơn).
+
+| Đo trên máy thử, 17 giờ, một người chơi | Trước | Sau |
+|---|---|---|
+| Một bước mô phỏng, thường | 2,3 ms | 0,5 ms |
+| Bước lâu nhất | 3.507 ms | 5 ms |
+| Bản đồ tải về | 111 KB | 34 KB |
+| Hình khối của thành phố trong bộ nhớ, lúc mới vào | 49,8 MB | 11,7 MB |
+| Vào thành phố, bộ xử lý chậm 4 lần | 11,3 giây | 5 đến 7 giây |
+
+- Chưa đo trên điện thoại thật và trên Railway. `ResidentTests.A_day_of_three_hundred_residents` thỉnh thoảng trượt, cả ở bản trước: có người trong công viên bị đẩy hơn 1,3 m.

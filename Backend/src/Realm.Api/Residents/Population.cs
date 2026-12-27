@@ -62,7 +62,7 @@ public sealed class Population
     public Life Plan(int n, int? home)
     {
         var crew = n < posts.Length * 3; var work = -1; if (crew) work = posts[n % posts.Length];
-        var kind = Draw(n, 1); var lives = Lives(n, home ?? (crew ? Nearest(cottages.Concat(flats).Concat(houses), work, 30, Draw(n, 2)) : (kind < 0.62 ? cottages : kind < 0.8 ? houses : flats) is var list ? list[(int)(Draw(n, 2) * list.Length)] : 0), crew || home is not null);
+        var kind = Draw(n, 1); var lives = Lives(n, home ?? (crew ? Nearest(cottages.Concat(flats).Concat(houses), work, 30, Draw(n, 2)) : (kind < 0.62 ? cottages : kind < 0.8 ? houses : flats) is { Length: > 0 } list ? list[(int)(Draw(n, 2) * list.Length)] : dwellings[(int)(Draw(n, 2) * dwellings.Length)]), crew || home is not null);
         var trade = Draw(n, 3); if (!crew && trade < 0.72) { var (hx, hz) = Middle(lives); var close = workplaces.Where(i => { var (x, z) = Middle(i); return Math.Abs(x - hx) + Math.Abs(z - hz) < MaxCommute; }); if (close.Any()) work = Nearest(close, lives, 16, Draw(n, 4)); }
         // Every so many residents one is with the police, and walks the beat around their own home day and night.
         var officer = !crew && n % OfficerEvery == 7;

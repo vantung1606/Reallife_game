@@ -30,7 +30,7 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
     /// <summary>Puts everything that was rebuilt since the founding on the map. Called once, before anything else reads it.</summary>
     public static async Task ApplyAsync(NpgsqlConnection db, WorldMap map)
     {
-        foreach (var r in await db.QueryAsync<Row>($"SELECT {Columns} FROM developments WHERE replaced_at IS NULL ORDER BY finished_at NULLS LAST")) { var i = map.IndexOf(r.ParcelId); map.Replace(i, With(map.Lots[i], map, r)); }
+        foreach (var r in await db.QueryAsync<Row>($"SELECT {Columns} FROM developments WHERE replaced_at IS NULL ORDER BY finished_at NULLS LAST")) if (map.Find(r.ParcelId) is { } i) map.Replace(i, With(map.Lots[i], map, r));
     }
     private static Lot With(Lot lot, WorldMap map, Row r)
     {
@@ -40,7 +40,7 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
     }
     private static long Ms(DateTime at) => new DateTimeOffset(DateTime.SpecifyKind(at, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
 
-    public async Task ResumeAsync() { await using var db = await source.OpenConnectionAsync(); foreach (var r in await db.QueryAsync<Row>($"SELECT {Columns} FROM developments WHERE finished_at IS NULL")) open[r.Id] = r; }
+    public async Task ResumeAsync() { await using var db = await source.OpenConnectionAsync(); foreach (var r in await db.QueryAsync<Row>($"SELECT {Columns} FROM developments WHERE finished_at IS NULL")) if (map.Find(r.ParcelId) is not null) open[r.Id] = r; }
     public int Open => open.Count;
 
     public Plot PlotOf(Lot lot) { var b = lot.Bounds; var (facing, width) = map.Street(lot); return new(new(b.X0, b.Z0, b.X1, b.Z1), facing, width); }

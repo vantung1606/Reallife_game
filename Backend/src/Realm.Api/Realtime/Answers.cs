@@ -148,7 +148,7 @@ public sealed partial class Conversations
 
     private async Task<Answer> MineAsync(Ask q)
     {
-        await using var db = await source.OpenConnectionAsync(); var lots = (await db.QueryAsync<Guid>("SELECT parcel_id FROM parcel_ownership WHERE character_id = @CharacterId AND released_at IS NULL ORDER BY acquired_at", new { q.C.CharacterId })).Select(id => map.Lots[map.IndexOf(id)]).ToArray();
+        await using var db = await source.OpenConnectionAsync(); var lots = (await db.QueryAsync<Guid>("SELECT parcel_id FROM parcel_ownership WHERE character_id = @CharacterId AND released_at IS NULL ORDER BY acquired_at", new { q.C.CharacterId })).Select(map.Find).OfType<int>().Select(i => map.Lots[i]).ToArray();
         return lots.Length == 0 ? new("Sổ chưa có thửa nào đứng tên bạn.", Open: "map") : new($"Sổ ghi bạn có {lots.Length} thửa: {string.Join("; ", lots.Take(3).Select(l => $"số {l.Number} {Street(l)}"))}{(lots.Length > 3 ? " và mấy thửa nữa" : "")}.", Open: "property");
     }
     private async Task<Answer> ZonesAsync()

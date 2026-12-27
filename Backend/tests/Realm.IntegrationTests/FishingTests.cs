@@ -30,7 +30,7 @@ public sealed partial class WorldTests
     public void The_beach_is_open_and_the_sea_is_not()
     {
         var world = Get<WorldMap>(); foreach (var avenue in world.Roads.Where(r => r.X0 == r.X1)) { var (_, z) = Walk(world, avenue.X0, WorldMap.TownZ - 20, 0, 1, 400); if (Math.Abs(avenue.X0 - world.Piers[4].Decks[0].X0) > 5) Assert.InRange(z, WorldMap.TownZ + 30, world.Sea.Middle(avenue.X0) - world.Sea.Half); }
-        for (var x = WorldMap.MinX + 1; x < WorldMap.MaxX; x += 7.3) { if (world.Piers.Any(p => p.Decks.Any(d => x > d.X0 - 1 && x < d.X1 + 1))) continue; var (ex, ez) = Walk(world, x, 1610, 0, 1, 200); Assert.True(world.WaterAt(ex, ez) is null, $"in the sea at {ex},{ez}"); Assert.Equal("sea", world.WaterAt(x, WorldMap.MaxZ + 5)); }
+        for (var x = world.Limits.X0 + 1; x < world.Limits.X1; x += 7.3) { if (world.Piers.Any(p => p.Decks.Any(d => x > d.X0 - 1 && x < d.X1 + 1))) continue; var (ex, ez) = Walk(world, x, 1610, 0, 1, 200); Assert.True(world.WaterAt(ex, ez) is null, $"in the sea at {ex},{ez}"); Assert.Equal("sea", world.WaterAt(x, world.Limits.Z1 + 5)); }
         Assert.Null(world.CastAt(WorldMap.SpawnX, WorldMap.SpawnZ, 0, 12));   // no water in front of the first house
     }
 

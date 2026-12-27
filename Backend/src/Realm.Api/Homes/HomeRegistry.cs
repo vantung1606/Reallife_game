@@ -28,7 +28,7 @@ public sealed class HomeRegistry(WorldMap map)
             SELECT h.parcel_id, h.level::int, h.wall_color::int AS wall, h.roof_color::int AS roof, h.door_color::int AS door, h.fence_style::int AS fence, coalesce(w.target_level, 0)::int AS target, coalesce(c.name::text, '') AS owner, coalesce(c.id, '00000000-0000-0000-0000-000000000000') AS holder
             FROM homes h LEFT JOIN home_works w ON w.parcel_id = h.parcel_id AND w.finished_at IS NULL
             LEFT JOIN parcel_ownership o ON o.parcel_id = h.parcel_id AND o.released_at IS NULL LEFT JOIN characters c ON c.id = o.character_id
-            """)) registry.Set(new(map.IndexOf(r.ParcelId), r.Level, r.Wall, r.Roof, r.Door, r.Fence, r.Target, r.Owner, r.Holder));
+            """)) if (map.Find(r.ParcelId) is { } lot) registry.Set(new(lot, r.Level, r.Wall, r.Roof, r.Door, r.Fence, r.Target, r.Owner, r.Holder));
         return registry;
     }
 

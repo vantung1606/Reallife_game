@@ -36,6 +36,8 @@ public sealed class RealmFixture : IAsyncLifetime
         if (!OwnerConnection.Contains("Database=realm_test_")) throw new InvalidOperationException("Tests must only run against realm_test.");
         await ExecuteAsync(OwnerConnection, "DROP SCHEMA IF EXISTS realm CASCADE");
         await new MigrationRunner(OwnerConnection, _ => { }).RunAsync(MigrationsDir, SeedsDir);
+        // Most tests walk through the whole city; CompactCityTests looks at the part that is open.
+        await ExecuteAsync(OwnerConnection + ";Search Path=realm,public", "UPDATE streets SET is_open = true");
         // Most tests are about spending, so they start with more than the real, small amount.
         SeededGrant = await ScalarAsync<string>("SELECT value #>> '{}' FROM system_configs WHERE key = 'newcomer_grant_cents'"); await ExecuteAsync(OwnerConnection + ";Search Path=realm,public", "UPDATE system_configs SET value = '500000' WHERE key = 'newcomer_grant_cents'");
         App = CreateApp(100_000);
