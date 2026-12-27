@@ -213,4 +213,4 @@ Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này.
 - Sức khỏe 0 đến 100: mỗi nhu cầu dưới 20 hay thể lực dưới 20 làm giảm 12 mỗi giờ chơi, sống đủ thì tăng 6 mỗi giờ, không xuống dưới 20. Dưới 40 là ốm, lương ca giảm 10%.
 - Khám ở bệnh viện ba bước: đăng ký ở quầy, y tá đo mạch và huyết áp, bác sĩ khám. Khám xong tăng 45. Cứ 3 ngày thật được một lần miễn phí, ngoài kỳ 40 RC, trả khi khám xong. Bảng `checkups`.
 - Phím L cạnh xe mình giờ chỉ khóa xe, trước đây mở luôn trang Đi chơi. Đứng dậy khỏi ghế khi máy chậm không còn làm mất nút bấm.
-- Kiểm tra: `clinic.mjs` 19/19 trên khung máy tính và điện thoại, `drive.mjs` 12/12, client 185/185, unit test 171/171, integration test 153/153.
+- Kiểm tra: `clinic.mjs` 19/19 trên khung máy tính và điện thoại, `drive.mjs` 12/12, client 192/192, unit test 177/177, integration test 153/153.

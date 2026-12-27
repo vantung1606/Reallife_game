@@ -72,6 +72,7 @@ export class Character {
   hips(out: Vector3) { return out.copy(this.bones[0].position).multiply(this.figure.scale); }
 
   /** Seconds into the movement to show instead of letting it run, for one that has to meet something at a moment. */ pin: number | null = null;
+  /** Optional procedural pose override (e.g., riding a bicycle with live handlebar/pedal IK). */ postPose: ((p: Puppet, dt: number) => void) | null = null;
   /** A foot on its way to something: the ankle in metres before the body, w how far it is led there. */ readonly foot = { side: 1 as 1 | -1, x: 0, y: 0, z: 0, w: 0, pitch: 0, yaw: 0 };
   /** How far through a step the legs are: 0 the left foot is in front, 0.5 the right one. */ get cycle() { return this.phase % 1; }
   /** Height and width of the person against the common skeleton. */ get size() { return this.figure.scale; }
@@ -81,7 +82,8 @@ export class Character {
     if (!this.mesh) return; const m = MOTIONS[this.current], p = this.puppet.begin(this.wanted); this.time += dt; if (this.pin !== null) this.phase = this.pin / m.long; else this.phase += dt * this.rate / m.long; const u = m.loop ? this.phase % 1 : Math.min(1, this.phase); m.play(p, u, m.loop ? this.time : this.phase * m.long);
     this.grip = still(this.grip, this.hold ? 1 : 0, dt, 7); if (this.grip > 0.02) p.hand(-1, 0.15, 0.8, 0.17, { elbow: [0.6, -1, -0.5], fingers: [-0.5, 0.1, 0.85], palm: [-0.85, 0, -0.5], curl: 0.9 });
     const f = this.foot, sc = this.figure.scale; if (f.w > 0.001) p.meet(f.side, f.x / sc.x, f.y / sc.y, f.z / sc.z, f.w, f.pitch, f.yaw);
-    if (this.fading > 0) { this.fading -= dt; const k = 1 - Math.max(0, this.fading) / this.fade; this.shown.copy(this.from); this.shown.mix(this.wanted, k * k * (3 - 2 * k)); if (f.w > 0.001) this.shown.mixSome(this.wanted, this.legs[f.side > 0 ? 1 : 0], f.w); /* a foot that meets something does not wait for the change of movements */ } else this.shown.copy(this.wanted);
+    if (this.postPose) { this.postPose(p, dt); this.shown.copy(this.wanted); }
+    else if (this.fading > 0) { this.fading -= dt; const k = 1 - Math.max(0, this.fading) / this.fade; this.shown.copy(this.from); this.shown.mix(this.wanted, k * k * (3 - 2 * k)); if (f.w > 0.001) this.shown.mixSome(this.wanted, this.legs[f.side > 0 ? 1 : 0], f.w); /* a foot that meets something does not wait for the change of movements */ } else this.shown.copy(this.wanted);
     this.glance(dt); this.trail(dt); this.shown.show(this.bones, this.people.rig.at[0]); if (this.lod < 2 && this.face) { this.face.mood = this.felt(); this.face.talking = !!m.talks; this.face.update(dt); }
   }
   /** Turns the head, and the eyes a little further, towards something. */

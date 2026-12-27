@@ -194,6 +194,7 @@ public sealed class WorldMap
     /// <summary>The wards in the order of Wards, as the database knows them.</summary>
     public IReadOnlyList<Guid> WardIds { get; private init; } = [];
     public bool Stands(int lot) => Volatile.Read(ref standing[lot]);
+    public void SetZone(int lot, string zone) => Volatile.Write(ref lots[lot], lots[lot] with { Zone = zone });
     /// <summary>A house of this level now stands on the plot. It grows to the back, so the gate, the fence and the drive stay where they are.</summary>
     public void Raise(int lot, int level)
     {

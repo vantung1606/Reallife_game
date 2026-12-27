@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using Realm.Api.Admin;
 using Realm.Api.Auth;
 using Realm.Api.Bank;
 using Realm.Api.Business;
@@ -53,7 +54,7 @@ if (TopUpAccount.From(builder.Configuration) is { } topUpAccount) builder.Servic
 builder.Services.AddSingleton<JourneyService>().AddSingleton<TopUps>().AddSingleton<GemService>();
 builder.Services.AddSingleton<RateLimiter>();
 if (settings.MailDirectory is { Length: > 0 }) builder.Services.AddSingleton<IEmailSender, FileEmailSender>(); else builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
-builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<SavedLooks>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<HomeWorks>().AddHostedService(services => services.GetRequiredService<HomeWorks>()).AddSingleton<BankService>().AddSingleton<GoodsService>().AddSingleton<GardenService>().AddSingleton<Gardens>().AddSingleton<FootballService>().AddSingleton<Matches>().AddSingleton<Guests>().AddSingleton<SocialService>().AddSingleton<TutorialService>().AddSingleton<FishingService>().AddSingleton<Angling>().AddSingleton<Activities>().AddSingleton<Garage>().AddSingleton<VehicleService>().AddSingleton<TravelService>().AddSingleton<Conversations>();
+builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<SavedLooks>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<HomeWorks>().AddHostedService(services => services.GetRequiredService<HomeWorks>()).AddSingleton<BankService>().AddSingleton<GoodsService>().AddSingleton<GardenService>().AddSingleton<Gardens>().AddSingleton<FootballService>().AddSingleton<Matches>().AddSingleton<Guests>().AddSingleton<SocialService>().AddSingleton<TutorialService>().AddSingleton<FishingService>().AddSingleton<Angling>().AddSingleton<Activities>().AddSingleton<Garage>().AddSingleton<BicycleFleet>().AddSingleton<VehicleService>().AddSingleton<TravelService>().AddSingleton<Conversations>();
 builder.Services.AddExceptionHandler<ErrorHandler>().AddProblemDetails();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -121,6 +122,7 @@ api.MapHomes();
 api.MapBank();
 api.MapVehicles(); api.MapTravel();
 api.MapCity();
+api.MapCityAdmin();
 // Development only: room layouts for the drawing preview page.
 if (app.Environment.IsDevelopment() && app.Configuration.GetValue<double?>("Realm:Hour") is { } hour) CityClock.Shift = (hour * 60 - CityClock.Minute(DateTimeOffset.UtcNow) + 1440) % 1440;
 if (app.Environment.IsDevelopment() && app.Configuration["Realm:Festival"] is { Length: > 0 } feast) Festival.Fixed = Festival.Kinds.Contains(feast) || feast == "none" ? feast : throw new InvalidOperationException($"Unknown festival '{feast}'.");

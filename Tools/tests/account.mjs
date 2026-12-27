@@ -12,7 +12,7 @@ await t.run(async name => {
   await fill('e2e-Password-1', 'moi-Mat-khau-2', 'moi-Mat-khau-2'); await p.getByText('Đã đổi mật khẩu.').waitFor(); check('the password is changed', true); await p.keyboard.press('Escape');
 
   // Someone to complain about: the manager's own account may not be reported, so the report goes to another player of the city.
-  appoint(name); await leave(); await p.getByRole('button', { name: 'Đăng xuất' }).click(); const sign = async w => { await p.getByLabel('Tên đăng nhập hoặc email').fill(user); await p.getByLabel('Mật khẩu').fill(w); await p.getByRole('button', { name: 'Vào thành phố' }).click(); };
+  appoint(name); await leave(); await p.getByRole('button', { name: 'Đăng xuất' }).click(); const sign = async w => { await p.locator('.sign [name=identifier]').fill(user); await p.locator('.sign [name=password]').fill(w); await p.getByRole('button', { name: 'Vào thành phố' }).click(); };
   await sign('moi-Mat-khau-2'); await p.locator('.people button').first().waitFor(); check('the new password opens the door', true); await enter();
   await settings(); await p.getByRole('button', { name: 'Báo cáo của người chơi' }).click(); await p.locator('.page', { hasText: /Không có báo cáo|báo lúc/ }).waitFor(); check('a manager sees the reports', true); await shot('reports');
   const before = await p.locator('.page .rows li').count(); if (before) { await p.locator('.page .rows li').first().getByRole('button', { name: 'Bỏ qua' }).click(); await p.waitForFunction(n => document.querySelectorAll('.page .rows li').length === n - 1, before); check('a closed report leaves the list', true); }

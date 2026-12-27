@@ -26,8 +26,8 @@ export function TopBar({ game, name, clock, place, online, state, wallet, bank, 
     {open && <section class="plate state" aria-label="Tình trạng của bạn"><p>{place || 'NOVA CITY'}</p><div class="meter power"><i style={{ transform: `scaleX(${energy / 100})` }} /></div><p>Thể lực {Math.round(energy)}/100{energy < 20 && '. Hãy ăn hoặc ngủ.'}</p><Feel game={game} /><dl><dt>Tiền mặt</dt><dd>{wallet ? money(wallet.balance) : '…'}</dd><dt>Ngân hàng</dt><dd>{bank === null ? '…' : money(bank)}</dd>{level && <><dt>Cấp {level.level}</dt><dd>{level.next === null ? `${level.xp} điểm` : `${level.xp}/${level.next} điểm`}</dd></>}</dl><div class="row"><button class="primary" onClick={() => onApp('bag')}>Túi đồ</button><button onClick={() => setOpen(false)}>Đóng</button></div></section>}</>;
 }
 
-const DOCK: [AppName | 'build' | 'plan', string, IconName][] = [['quests', 'Nhiệm vụ', 'flag'], ['home', 'Menu', 'grid'], ['bag', 'Túi đồ', 'bag'], ['fun', 'Đi chơi', 'fun'], ['map', 'Bản đồ', 'map'], ['build', 'Xây dựng', 'build'], ['plan', 'Thành phố', 'city']];
-/** The seven ways into everything else. */
-export function Dock({ app, waiting, won, onApp, onBuild, onCity }: { app: AppName | null; waiting: number; /** Rewards that can be taken. */ won: number; onApp: (a: AppName) => void; onBuild: () => void; onCity: () => void }) {
-  return <nav class="dock" aria-label="Chức năng">{DOCK.map(([id, name, icon]) => <button key={id} aria-expanded={app === id} onClick={() => (id === 'build' ? onBuild() : id === 'plan' ? onCity() : onApp(id))}><Icon name={icon} /><span>{name}</span>{(n => n > 0 && <b class="badge">{n}</b>)(id === 'home' ? waiting : id === 'quests' ? won : 0)}</button>)}</nav>;
+const DOCK: [AppName, string, IconName][] = [['quests', 'Nhiệm vụ', 'flag'], ['home', 'Menu', 'grid'], ['bag', 'Túi đồ', 'bag'], ['map', 'Bản đồ', 'map'], ['fun', 'Đi chơi', 'fun']];
+/** The five main shortcuts on touch screens. Building and city planning stay inside Menu and contextual prompts. */
+export function Dock({ app, waiting, won, onApp }: { app: AppName | null; waiting: number; /** Rewards that can be taken. */ won: number; onApp: (a: AppName) => void }) {
+  return <nav class="dock" aria-label="Chức năng">{DOCK.map(([id, name, icon]) => <button key={id} aria-expanded={app === id} onClick={() => onApp(id)}><Icon name={icon} /><span>{name}</span>{(n => n > 0 && <b class="badge">{n}</b>)(id === 'home' ? waiting : id === 'quests' ? won : 0)}</button>)}</nav>;
 }

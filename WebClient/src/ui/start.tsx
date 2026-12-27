@@ -2,6 +2,11 @@ import { useState } from 'preact/hooks';
 import type { Api, CharacterSummary } from '../net/api';
 
 type View = 'login' | 'register' | 'forgot' | 'reset';
+function PasswordInput({ name, autoComplete, minLength, placeholder }: { name: string; autoComplete: string; minLength?: number; placeholder?: string }) {
+  const [show, setShow] = useState(false);
+  const common = { name, autocomplete: autoComplete, minLength, placeholder, required: true as const };
+  return <div class="pass-wrap">{show ? <input type="text" {...common} /> : <input type="password" {...common} />}<button type="button" class="pass-toggle" aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={show} onClick={() => setShow(s => !s)}>{show ? 'Ẩn' : 'Hiện'}</button></div>;
+}
 export function SignIn({ api, onDone }: { api: Api; onDone: () => void }) {
   const [view, setView] = useState<View>('login'), [error, setError] = useState(''), [note, setNote] = useState(''), [busy, setBusy] = useState(false);
   const go = (v: View) => { setView(v); setError(''); };
@@ -17,15 +22,15 @@ export function SignIn({ api, onDone }: { api: Api; onDone: () => void }) {
   return <main class="sign">
     <h1>REALM</h1><p class="city">Thành phố NOVA</p>
     <form onSubmit={submit} key={view}>
-      {view === 'login' && <><label>Tên đăng nhập hoặc email<input name="identifier" autocomplete="username" required autofocus /></label><label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required /></label></>}
-      {view === 'register' && <><label>Tên đăng nhập<input name="username" autocomplete="username" pattern="[A-Za-z0-9_]{3,24}" title="3-24 chữ không dấu, số hoặc gạch dưới" required autofocus /></label><label>Email<input name="email" type="email" autocomplete="email" required /></label></>}
-      {view === 'forgot' && <label>Email của tài khoản<input name="email" type="email" autocomplete="email" required autofocus /></label>}
-      {view === 'reset' && <label>Mã trong email<input name="token" autocomplete="one-time-code" required autofocus /></label>}
-      {(view === 'register' || view === 'reset') && <><label>Mật khẩu mới (ít nhất 10 ký tự)<input name="password" type="password" autocomplete="new-password" minLength={10} required /></label><label>Nhập lại mật khẩu<input name="repeat" type="password" autocomplete="new-password" required /></label></>}
+      {view === 'login' && <><label>Tài khoản hoặc email<input name="identifier" autocomplete="username" placeholder="Tên hoặc email" required /></label><label>Mật khẩu<PasswordInput name="password" autoComplete="current-password" placeholder="Mật khẩu" /></label></>}
+      {view === 'register' && <><label>Tên đăng nhập<input name="username" autocomplete="username" placeholder="minh_nova" pattern="[A-Za-z0-9_]{3,24}" title="3-24 chữ không dấu, số hoặc gạch dưới" required /></label><label>Email<input name="email" type="email" autocomplete="email" placeholder="ban@email.com" required /></label></>}
+      {view === 'forgot' && <label>Email của tài khoản<input name="email" type="email" autocomplete="email" placeholder="ban@email.com" required /></label>}
+      {view === 'reset' && <label>Mã trong email<input name="token" autocomplete="one-time-code" placeholder="Nhập mã đặt lại" required /></label>}
+      {(view === 'register' || view === 'reset') && <><label>Mật khẩu (≥10 ký tự)<PasswordInput name="password" autoComplete="new-password" minLength={10} placeholder="≥ 10 ký tự" /></label><label>Nhập lại mật khẩu<PasswordInput name="repeat" autoComplete="new-password" placeholder="Nhập lại" /></label></>}
       {note && <p class="note" role="status">{note}</p>}{error && <p class="error" role="alert">{error}</p>}
       <button class="primary" disabled={busy}>{{ login: 'Vào thành phố', register: 'Tạo tài khoản', forgot: 'Gửi mã', reset: 'Đổi mật khẩu' }[view]}</button>
     </form>
-    <nav>{view !== 'login' && <button onClick={() => go('login')}>Đã có tài khoản</button>}{view !== 'register' && <button onClick={() => go('register')}>Tạo tài khoản mới</button>}{view === 'login' && <button onClick={() => go('forgot')}>Quên mật khẩu</button>}</nav>
+    <nav>{view !== 'login' && <button type="button" onClick={() => go('login')}>Đã có tài khoản</button>}{view !== 'register' && <button type="button" onClick={() => go('register')}>Tạo tài khoản mới</button>}{view === 'login' && <button type="button" onClick={() => go('forgot')}>Quên mật khẩu</button>}</nav>
   </main>;
 }
 /** The first thing a new player reads. */

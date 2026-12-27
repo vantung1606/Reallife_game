@@ -11,6 +11,9 @@ export class Autopilot {
   /** once: called when the place is reached. */ private once: (() => void) | null = null;
   constructor(private readonly ground: Ground, private readonly limits: Rect, private readonly tell: (g: Going | null) => void, private readonly failed: (label: string) => void, /** Something ahead, such as a red light, says to stand still for now. */ private readonly wait: (at: Spot, way: Spot) => boolean = () => false) {}
   get active() { return !!this.goal; }
+  get path(): readonly Spot[] | null { return this.way; }
+  /** Finds a route to draw on the map without moving the player. */
+  preview(from: Spot, to: Spot): Promise<Spot[] | null> { return findRoute(from, to, this.ground, this.limits); }
   /** near: metres from the goal that count as there. */
   async go(from: Spot, to: Spot, label: string, near = 0.8, then: (() => void) | null = null) {
     this.stop(false); this.goal = { to, label, near }; this.once = then; this.tries = 0; this.tell({ label, left: Math.round(Math.hypot(to.x - from.x, to.z - from.z)) }); await this.seek(from);
