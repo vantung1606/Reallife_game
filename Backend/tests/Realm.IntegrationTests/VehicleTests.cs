@@ -50,7 +50,7 @@ public sealed partial class WorldTests
     public async Task A_car_is_paid_for_once_and_sold_for_less()
     {
         var p = await realm.RegisterAsync(); var c = await RealmFixture.CreateCharacterAsync(p); var cash = await CashAsync(c); var key = Guid.NewGuid().ToString();
-        var shop = await p.Http.GetAsync($"/api/v1/characters/{c}/vehicle").DataAsync(); Assert.Equal(4, shop.GetProperty("models").GetArrayLength()); Assert.Equal(JsonValueKind.Null, shop.GetProperty("car").ValueKind);
+        var shop = await p.Http.GetAsync($"/api/v1/characters/{c}/vehicle").DataAsync(); Assert.Equal(4, shop.GetProperty("models").EnumerateArray().Count(m => m.GetProperty("category").GetString() == "car")); Assert.Equal(JsonValueKind.Null, shop.GetProperty("car").ValueKind);
         await CarAsync(p, c, "buy", new { model = "rocket", color = 1 }).FailsAsync(404, "not_found"); await CarAsync(p, c, "buy", new { model = "hatch", color = 9 }).FailsAsync(400, "invalid_request");
         await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => CarAsync(p, c, "buy", new { model = "hatch", color = 4 }, key).DataAsync())); Assert.Equal(cash - 45_000, await CashAsync(c));
         await CarAsync(p, c, "buy", new { model = "suv", color = 1 }).FailsAsync(409, "already_owned"); Assert.Equal(cash - 45_000, await CashAsync(c)); await CarAsync(p, c, "buy", new { model = "suv", color = 1 }, key).FailsAsync(409, "idempotency_mismatch");

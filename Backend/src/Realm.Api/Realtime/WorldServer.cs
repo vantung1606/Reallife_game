@@ -197,7 +197,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        await LoadResidentsAsync(); residents.Tick(0, CityClock.Minute(DateTimeOffset.UtcNow), []); clinic.Open(activities.Room, Cast); clinic.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await garage.LoadAsync();   // everybody is in place before the first player comes, who would wait for it otherwise
+        await LoadResidentsAsync(); residents.Tick(0, CityClock.Minute(DateTimeOffset.UtcNow), []); clinic.Open(activities.Room, Cast); clinic.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await garage.LoadAsync(); await bicycles.LoadAsync();   // everybody is in place before the first player comes, who would wait for it otherwise
         await gardens.LoadAsync(); await matches.LoadAsync(); gardens.Changed += Tell; gardens.Told += Tell; await angling.LoadAsync(); angling.Seen += (actor, message) => { foreach (var c in clients.Values) if (c.Actor == actor || c.Known.Contains(actor.Id)) c.Send(message); };
         garage.Horn += car => Honk(car.Body.X, car.Body.Z);
         bicycles.Bell += (bx, bz) => RingBell(bx, bz);
@@ -233,7 +233,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         }
     }
 
-    public override async Task StopAsync(CancellationToken cancellationToken) { await base.StopAsync(cancellationToken); await garage.SaveAllAsync(); }
+    public override async Task StopAsync(CancellationToken cancellationToken) { await base.StopAsync(cancellationToken); await garage.SaveAllAsync(); await bicycles.SaveAllAsync(); }
     public bool IsPlaying(Guid characterId) => clients.Values.Any(c => c.CharacterId == characterId);
     /// <summary>Two people stop hearing each other, or hear each other again.</summary>
     public void Mute(Guid a, Guid b, bool on)
@@ -347,7 +347,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         }
         c.Send(new { t = "s", q = c.LastSeq, x = Math.Round(c.Actor.X, 3), z = Math.Round(c.Actor.Z, 3), n = clients.Count, a = seen,
             o = garage.Cars.Where(o => Math.Abs(o.Body.X - c.Actor.X) < VehicleView && Math.Abs(o.Body.Z - c.Actor.Z) < VehicleView).Select(o => new[] { o.Id, Array.IndexOf(CarModel.All, o.Body.Model), o.Color, Math.Round(o.Body.X, 2), Math.Round(o.Body.Z, 2), Math.Round(o.Body.Yaw, 3), o.Braking ? 4 : 0, o.Driver?.Actor.Id ?? 0, o.Passenger?.Actor.Id ?? 0, (o.Locked ? 1 : 0) + (o.Owner == c.CharacterId ? 2 : 0) }),
-            bk = bicycles.Snapshot().Where(p => Math.Abs(p.Bike.X - c.Actor.X) < VehicleView && Math.Abs(p.Bike.Z - c.Actor.Z) < VehicleView).Select(p => new[] { p.Bike.Id, p.Bike.Color, Math.Round(p.Bike.X, 2), Math.Round(p.Bike.Z, 2), Math.Round(p.Bike.Yaw, 3), Math.Round(p.Bike.Speed, 2), Math.Round(p.Bike.Steer, 3), p.Bike.Braking ? 1 : 0, p.RiderId }),
+            bk = bicycles.Snapshot().Where(p => Math.Abs(p.State.X - c.Actor.X) < VehicleView && Math.Abs(p.State.Z - c.Actor.Z) < VehicleView).Select(p => new[] { p.State.Id, p.State.Color, Math.Round(p.State.X, 2), Math.Round(p.State.Z, 2), Math.Round(p.State.Yaw, 3), Math.Round(p.State.Speed, 2), Math.Round(p.State.Steer, 3), p.State.Braking ? 1 : 0, p.Rider?.Actor.Id ?? 0, p.Owner == c.CharacterId ? 2 : 0 }),
             myb = c.Bike is { } mb ? new[] { mb.X, mb.Z, mb.Yaw, mb.Speed, mb.Steer }.Select(n => Math.Round(n, 4)) : null,
             c = c.Car is { } mine ? new[] { mine.Body.X, mine.Body.Z, mine.Body.Yaw, mine.Body.Speed, mine.Body.Steer }.Select(n => Math.Round(n, 4)) : null,
             v = traffic.Vehicles.Where(v => Math.Abs(v.X - c.Actor.X) < VehicleView && Math.Abs(v.Z - c.Actor.Z) < VehicleView).Select(v => new[] { v.Id, Math.Round(v.X, 2), Math.Round(v.Z, 2), Math.Round(v.Yaw, 3), v.Lamps }) });

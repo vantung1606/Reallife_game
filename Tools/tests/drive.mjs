@@ -3,7 +3,7 @@
 import { play } from './player.mjs';
 const { p, check, shot, walk, run } = await play(...process.argv.slice(2)); const phone = process.argv[4] === 'phone';
 const cash = () => p.evaluate(() => Number((document.querySelector('.cash')?.getAttribute('aria-label') ?? document.querySelector('.cash')?.textContent)?.replace(/\./g, '').replace(',', '.').replace(/[^\d.]/g, ''))), car = () => p.evaluate(() => ({ ...window.realm.driving?.view, speed: window.realm.carSpeed }));
-const cars = async () => { await p.keyboard.press('KeyP'); await p.locator('.app', { hasText: 'Xe' }).click(); };
+const cars = async () => { await p.keyboard.press('KeyP'); await p.locator('.app', { hasText: 'Xe' }).click(); const cars = p.locator('.page').getByText(/^Ô tô/).first(); await cars.waitFor({ timeout: 8000 }); await cars.click(); };
 /** Follows points on the ground with the same inputs as the wheel and pedals on a touch screen. */
 const steer = (path, top, stop = true) => p.evaluate(([path, top, stop]) => new Promise(done => { let k = 0; const g = window.realm, t0 = performance.now(), timer = setInterval(() => {
   const c = g.driving?.view; if (!c || performance.now() - t0 > 45000) { clearInterval(timer); g.press('gas', 0); g.press('steer', 0); done(false); return; }

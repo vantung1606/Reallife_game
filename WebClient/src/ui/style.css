@@ -86,7 +86,13 @@ input:not([type='range']) { width: 100%; padding: .65rem .9rem; border: 2px soli
 @media (pointer: coarse) and (orientation: portrait) { .bike-hud .bike-speed { bottom: calc(10.5rem + env(safe-area-inset-bottom)); } .bike-steer { left: calc(.75rem + env(safe-area-inset-left)); gap: .5rem; } .bike-hud .pedals { right: calc(.75rem + env(safe-area-inset-right)); gap: .5rem; } .steer-btn { width: 3.6rem; height: 3.6rem; padding: .8rem; } .bike-hud .pedals .pedal { width: 4rem; } }
 
 /* The car app */
-.paint { display: inline-block; width: .95rem; height: .95rem; border-radius: 50%; vertical-align: -.12rem; box-shadow: inset 0 0 0 1px #0003; } .cars li { display: grid; gap: .5rem; } .cars .order { display: grid; gap: .6rem; padding: .2rem .3rem .5rem; } .paints { display: flex; justify-content: space-between; } .paints button { width: 2.3rem; height: 2.3rem; padding: 0; border-radius: 50%; background: var(--paint); box-shadow: inset 0 0 0 1px #0003; } .paints button:hover { background: var(--paint); } .paints button[aria-checked='true'] { background: var(--paint); box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
+.veh-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; margin-bottom: .75rem; padding: .25rem; border-radius: 12px; background: #573a2614; }
+.veh-tabs button { min-height: 44px; padding: .4rem .5rem; border-radius: 9px; background: transparent; color: var(--ink); font-weight: 600; font-size: .92rem; white-space: nowrap; }
+.veh-tabs button:hover { background: #573a2612; }
+.veh-tabs button.on { background: var(--sun); color: var(--ink); box-shadow: 0 1px 3px #573a2626; }
+.cars li.soon button { opacity: .68; cursor: not-allowed; }
+.soon-pill { display: inline-block; margin-left: .35rem; padding: .1rem .45rem; border-radius: 999px; background: #573a261a; color: var(--ink); font: 600 .72rem/1.3 sans-serif; font-style: normal; vertical-align: middle; }
+.paint { display: inline-block; width: .95rem; height: .95rem; border-radius: 50%; vertical-align: -.12rem; box-shadow: inset 0 0 0 1px #0003; } .cars li { display: grid; gap: .5rem; } .cars .order { display: grid; gap: .6rem; padding: .2rem .3rem .5rem; } .paints { display: flex; flex-wrap: wrap; gap: .35rem; justify-content: space-between; } .paints button { width: 2.3rem; height: 2.3rem; padding: 0; border-radius: 50%; background: var(--paint); box-shadow: inset 0 0 0 1px #0003; } .paints button:hover { background: var(--paint); } .paints button[aria-checked='true'] { background: var(--paint); box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
 
 /* Building one's own home: the house stays in view, tools lie on a board below it or beside it. */
 .hud.building > :not(.build, .banner) { display: none !important; } .build { inset: 0; z-index: 4; pointer-events: none; } .build > * { position: absolute; pointer-events: auto; } .build button { touch-action: manipulation; min-height: 2.75rem; }

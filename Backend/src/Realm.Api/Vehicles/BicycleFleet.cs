@@ -1,59 +1,118 @@
+using Dapper;
+using Npgsql;
 using Realm.Api.Realtime;
 using Realm.Api.World;
 using Realm.Domain;
 
 namespace Realm.Api.Vehicles;
 
-/// <summary>Public urban sport bicycles parked across key city hubs (separate from owned cars).</summary>
-public sealed class BicycleFleet(WorldMap map, Garage garage)
+/// <summary>Player-owned urban sport bicycles backed by PostgreSQL (separate from owned cars).</summary>
+public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource source, ILogger<BicycleFleet> logger)
 {
     public const double MountReach = 1.65;
     public const double StopToLeave = 1.1;
 
-    private sealed class BikeEntry(Bicycle state)
+    public sealed class OwnedBike(Guid key, Guid owner, Lot? home, Bicycle state)
     {
+        public Guid Key { get; } = key;
+        public Guid Owner { get; } = owner;
+        public Lot? Home { get; } = home;
         public Bicycle State { get; } = state;
         public Client? Rider;
         public long LastBell;
+        public bool Unsaved;
     }
 
-    private readonly List<BikeEntry> bikes = [];
-    private bool seeded;
+    private readonly Dictionary<Guid, OwnedBike> bikes = [];
+    private double sinceSave;
 
     public event Action<double, double>? Bell;
-    public IEnumerable<Bicycle> All => bikes.Select(b => b.State);
-    public IEnumerable<(Bicycle Bike, int RiderId)> Snapshot() => bikes.Select(b => (b.State, b.Rider?.Actor.Id ?? 0));
+    public IEnumerable<Bicycle> All => bikes.Values.Select(b => b.State);
+    public IEnumerable<OwnedBike> Snapshot() => bikes.Values;
+    public OwnedBike? Of(Guid owner) => bikes.GetValueOrDefault(owner);
 
-    public void EnsureSeeded()
+    private sealed record Row
     {
-        if (seeded) return;
-        seeded = true;
-        var candidates = new List<(double X, double Z, double Yaw, int Color)>
-        {
-            // Spawn plaza — two vibrant bikes ready to ride right away
-            (WorldMap.SpawnX + 4.5, WorldMap.SpawnZ - 2.0, Math.PI / 2, 0),
-            (WorldMap.SpawnX - 4.5, WorldMap.SpawnZ - 2.0, -Math.PI / 2, 1),
-        };
-        var color = 2;
-        foreach (var stand in map.TaxiStands.Take(5))
-            candidates.Add((stand.X + 2.8, stand.Z - 7.0, 0, color++ % 8));
-        foreach (var pier in map.Piers.Take(4))
-            candidates.Add((pier.X - 3.5, pier.Z - 2.5, pier.Yaw, color++ % 8));
-        candidates.Add((Realm.Domain.Football.SportsGround.Bounds.X0 + 8.0, Realm.Domain.Football.SportsGround.HallFront - 3.5, Math.PI / 2, color++ % 8));
+        public Guid Id { get; init; }
+        public int Number { get; init; }
+        public Guid CharacterId { get; init; }
+        public string ModelCode { get; init; } = "";
+        public int Color { get; init; }
+        public double X { get; init; }
+        public double Z { get; init; }
+        public double Yaw { get; init; }
+        public Guid? HomeParcel { get; init; }
+    }
 
-        var id = 1;
-        foreach (var (cx, cz, yaw, paint) in candidates)
+    public async Task LoadAsync()
+    {
+        await using var db = await source.OpenConnectionAsync();
+        var rows = await db.QueryAsync<Row>(
+            "SELECT v.id, v.number, v.character_id, v.model_code, v.color::int, v.x, v.z, v.yaw, g.parcel_id AS home_parcel " +
+            "FROM vehicles v JOIN characters c ON c.id = v.character_id " +
+            "LEFT JOIN starter_grants g ON g.user_id = c.user_id " +
+            "WHERE v.category = 'bicycle' AND v.sold_at IS NULL AND c.deleted_at IS NULL");
+        foreach (var r in rows)
         {
-            var (x, z) = FindFree(cx, cz);
-            bikes.Add(new(new Bicycle(id++, paint, x, z, yaw)));
+            var home = r.HomeParcel is { } p && map.Find(p) is { } i ? map.Lots[i] : null;
+            var b = new Bicycle(r.Number, r.Color, r.X, r.Z, r.Yaw, BikeModel.Of(r.ModelCode));
+            bikes[r.CharacterId] = new(r.Id, r.CharacterId, home, b);
         }
+    }
+
+    public void Add(int number, Guid id, Guid owner, Lot? home, string model, int color, Spot at)
+    {
+        var b = new Bicycle(number, color, at.X, at.Z, at.Yaw, BikeModel.Of(model));
+        bikes[owner] = new(id, owner, home, b);
+    }
+
+    public void Remove(Guid owner)
+    {
+        if (Of(owner) is not { } e) return;
+        if (e.Rider is { } r) StepOff(r, e.State);
+        bikes.Remove(owner);
+    }
+
+    public void PutDown(OwnedBike e, Spot at)
+    {
+        if (e.Rider is { } r) StepOff(r, e.State);
+        e.State.X = at.X;
+        e.State.Z = at.Z;
+        e.State.Yaw = at.Yaw;
+        e.State.Speed = 0;
+        e.State.Steer = 0;
+        e.State.Lean = 0;
+        e.State.Pitch = 0;
+        e.State.Braking = false;
+        e.Unsaved = true;
+    }
+
+    /// <summary>Places a newly bought or returned bicycle beside the owner's front gate (or spawn plaza).</summary>
+    public Spot HomeSpot(Lot? home)
+    {
+        if (home?.Building is { } b)
+        {
+            double x = WorldMap.DriveX(home) + (WorldMap.DriveX(home) > (b.Footprint.X0 + b.Footprint.X1) / 2 ? -1.4 : 1.4);
+            double z = b.Facing > 0 ? home.Bounds.Z1 - 1.3 : home.Bounds.Z0 + 1.3;
+            var (px, pz) = FindFree(x, z);
+            return new(px, pz, b.Facing > 0 ? 0 : Math.PI);
+        }
+        var (sx, sz) = FindFree(WorldMap.SpawnX + 3.2, WorldMap.SpawnZ - 1.2);
+        return new(sx, sz, Math.PI / 2);
+    }
+
+    /// <summary>Finds the nearest free spot beside the player for on-demand delivery.</summary>
+    public Spot? Kerb(double x, double z)
+    {
+        var (px, pz) = FindFree(x + 2.0, z + 0.5);
+        return new(px, pz, 0);
     }
 
     private (double X, double Z) FindFree(double x, double z)
     {
         for (var ring = 0; ring <= 8; ring++)
         {
-            var r = ring * 1.4;
+            var r = ring * 1.1;
             var steps = ring == 0 ? 1 : 8;
             for (var k = 0; k < steps; k++)
             {
@@ -62,7 +121,7 @@ public sealed class BicycleFleet(WorldMap map, Garage garage)
                 if (!map.Inside(tx, tz)) continue;
                 var (rx, rz) = map.Resolve(tx, tz, 0.65);
                 var (px, pz) = garage.Traffic.PushOut(rx, rz, 0.65);
-                if (Math.Abs(px - tx) < 0.15 && Math.Abs(pz - tz) < 0.15 && bikes.All(b => Math.Sqrt(Math.Pow(b.State.X - tx, 2) + Math.Pow(b.State.Z - tz, 2)) > 1.4))
+                if (Math.Abs(px - tx) < 0.15 && Math.Abs(pz - tz) < 0.15 && bikes.Values.All(b => Math.Sqrt(Math.Pow(b.State.X - tx, 2) + Math.Pow(b.State.Z - tz, 2)) > 1.2))
                     return (tx, tz);
             }
         }
@@ -71,8 +130,7 @@ public sealed class BicycleFleet(WorldMap map, Garage garage)
 
     public void Tick(double dt)
     {
-        EnsureSeeded();
-        foreach (var e in bikes)
+        foreach (var e in bikes.Values)
         {
             if (e.Rider is { Gone: true }) e.Rider = null;
             if (e.Rider is null && Math.Abs(e.State.Speed) > 0.01)
@@ -83,23 +141,32 @@ public sealed class BicycleFleet(WorldMap map, Garage garage)
             if (e.Rider is { } r)
                 (r.Actor.X, r.Actor.Z, r.Actor.Yaw, r.Actor.Motion) = (e.State.X, e.State.Z, e.State.Yaw, "bike");
         }
+        if ((sinceSave += dt) > 10)
+        {
+            sinceSave = 0;
+            var list = bikes.Values.Where(b => b.Unsaved && Math.Abs(b.State.Speed) < 0.05).ToArray();
+            foreach (var b in list) b.Unsaved = false;
+            if (list.Length > 0) _ = SaveAsync(list.Select(b => (b.Key, b.State.X, b.State.Z, b.State.Yaw)).ToArray());
+        }
     }
 
-    private void Advance(BikeEntry e, double steer, double pedal, bool handbrake)
+    private void Advance(OwnedBike e, double steer, double pedal, bool handbrake)
     {
+        double ox = e.State.X, oz = e.State.Z;
         e.State.Step(steer, pedal, handbrake, (px, pz, r) =>
         {
             var (ax, az) = garage.Traffic.PushOut(px, pz, r);
             return map.Resolve(ax, az, r);
         }, garage.Weather.Grip);
+        if (ox != e.State.X || oz != e.State.Z) e.Unsaved = true;
     }
 
     public bool TryMount(Client c)
     {
-        EnsureSeeded();
         var a = c.Actor;
         if (a.Space != 0) return false;
-        var entry = bikes.Where(e => e.Rider is null && e.State.Near(a.X, a.Z, MountReach))
+        var entry = bikes.Values
+            .Where(e => e.Owner == c.CharacterId && e.Rider is null && e.State.Near(a.X, a.Z, MountReach))
             .OrderBy(e => Math.Pow(e.State.X - a.X, 2) + Math.Pow(e.State.Z - a.Z, 2))
             .FirstOrDefault();
         if (entry is null) return false;
@@ -133,8 +200,8 @@ public sealed class BicycleFleet(WorldMap map, Garage garage)
 
     public void StepOff(Client c, Bicycle b)
     {
-        var entry = bikes.FirstOrDefault(e => e.State == b);
-        if (entry is not null) { entry.Rider = null; entry.State.Speed = 0; entry.State.Braking = false; }
+        var entry = bikes.Values.FirstOrDefault(e => e.State == b);
+        if (entry is not null) { entry.Rider = null; entry.State.Speed = 0; entry.State.Braking = false; entry.Unsaved = true; }
         var at = Beside(b);
         c.Bike = null; c.Inputs.Clear();
         (c.Actor.X, c.Actor.Z, c.Actor.Yaw, c.Actor.Motion) = (at.X, at.Z, b.Yaw, "idle");
@@ -155,7 +222,7 @@ public sealed class BicycleFleet(WorldMap map, Garage garage)
 
     public void Ride(Client c, Bicycle b, double elapsed)
     {
-        var entry = bikes.FirstOrDefault(e => e.State == b);
+        var entry = bikes.Values.FirstOrDefault(e => e.State == b);
         if (entry is null || entry.Rider != c) { c.Bike = null; return; }
         if (c.Inputs.IsEmpty)
         {
@@ -173,9 +240,21 @@ public sealed class BicycleFleet(WorldMap map, Garage garage)
     public void RingBell(Client c)
     {
         if (c.Bike is not { } b) return;
-        var entry = bikes.FirstOrDefault(e => e.State == b);
+        var entry = bikes.Values.FirstOrDefault(e => e.State == b);
         if (entry is null || Environment.TickCount64 - entry.LastBell < 500) return;
         entry.LastBell = Environment.TickCount64;
         Bell?.Invoke(b.X, b.Z);
     }
+
+    private async Task SaveAsync((Guid Key, double X, double Z, double Yaw)[] list)
+    {
+        try
+        {
+            await using var db = await source.OpenConnectionAsync();
+            await db.ExecuteAsync("UPDATE vehicles SET x = @X, z = @Z, yaw = @Yaw WHERE id = @Key", list.Select(b => new { b.X, b.Z, b.Yaw, b.Key }));
+        }
+        catch (Exception e) { logger.LogError(e, "Bicycles could not be saved"); }
+    }
+
+    public Task SaveAllAsync() => SaveAsync(bikes.Values.Where(b => b.Unsaved).Select(b => (b.Key, b.State.X, b.State.Z, b.State.Yaw)).ToArray());
 }

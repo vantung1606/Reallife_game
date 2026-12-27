@@ -10,75 +10,166 @@ using Realm.Domain;
 namespace Realm.Api.Vehicles;
 
 public sealed record BuyVehicleRequest(string? Model, int Color);
-public sealed record FetchVehicleRequest(string? To);
+public sealed record FetchVehicleRequest(string? To, string? Category = "car");
+public sealed record SellVehicleRequest(string? Category = "car");
 
-/// <summary>Buying, selling and fetching cars. Money moves in the ledger; where a car stands is decided on the simulation loop.</summary>
-public sealed class VehicleService(NpgsqlDataSource source, Garage garage, HomeService homes, WorldServer world)
+/// <summary>Buying, selling and fetching cars & bicycles (motorbikes listed as coming soon). Money moves in the ledger; positions live on the simulation loop.</summary>
+public sealed class VehicleService(NpgsqlDataSource source, Garage garage, BicycleFleet bicycles, HomeService homes, WorldServer world)
 {
     private const int ResalePercent = 60;
-    private const long DeliveryFee = 500;
-    private sealed record ModelRow { public string Code { get; init; } = ""; public string Name { get; init; } = ""; public string Description { get; init; } = ""; public long Price { get; init; } }
-    private sealed record CarRow { public Guid Id { get; init; } public int Number { get; init; } public string ModelCode { get; init; } = ""; public string Name { get; init; } = ""; public int Color { get; init; } public long Price { get; init; } public DateTime AcquiredAt { get; init; } }
+    private const long CarDeliveryFee = 500;
+    private const long BikeDeliveryFee = 100;
+    private sealed record ModelRow { public string Code { get; init; } = ""; public string Name { get; init; } = ""; public string Description { get; init; } = ""; public string Category { get; init; } = "car"; public bool Available { get; init; } = true; public long Price { get; init; } }
+    private sealed record VehicleRow { public Guid Id { get; init; } public int Number { get; init; } public string ModelCode { get; init; } = ""; public string Name { get; init; } = ""; public string Category { get; init; } = "car"; public int Color { get; init; } public long Price { get; init; } public DateTime AcquiredAt { get; init; } }
 
     public async Task<object> ViewAsync(Guid userId, Guid characterId)
     {
         await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId);
-        var models = (await db.QueryAsync<ModelRow>("SELECT code, name, description, price FROM vehicle_models ORDER BY sort_order")).Select(m => { var d = CarModel.Of(m.Code); return new { m.Code, m.Name, m.Description, m.Price, topKmh = Math.Round(d.Top * 3.6), d.Body.Length }; });
-        var row = await MineAsync(db, characterId); object? car = null;
-        if (row is not null)
+        var models = (await db.QueryAsync<ModelRow>("SELECT code, name, description, category, available, price FROM vehicle_models ORDER BY sort_order")).Select(m =>
+        {
+            if (m.Category == "bicycle")
+            {
+                var d = BikeModel.Of(m.Code);
+                return new { m.Code, m.Name, m.Description, m.Category, m.Available, m.Price, topKmh = Math.Round(d.Top * 3.6), length = Bicycle.Length };
+            }
+            if (m.Category == "motorbike")
+            {
+                var kmh = m.Code == "moto_sport" ? 115d : m.Code == "moto_scooter" ? 88d : 82d;
+                return new { m.Code, m.Name, m.Description, m.Category, m.Available, m.Price, topKmh = kmh, length = 1.92d };
+            }
+            var c = CarModel.Of(m.Code);
+            return new { m.Code, m.Name, m.Description, m.Category, m.Available, m.Price, topKmh = Math.Round(c.Top * 3.6), length = c.Body.Length };
+        });
+
+        var carRow = await MineAsync(db, characterId, "car");
+        object? car = null;
+        if (carRow is not null)
         {
             var now = await garage.Ask(() => garage.Of(characterId) is { } c ? new { c.Body.X, c.Body.Z, c.Locked, inUse = c.Driver is not null || c.Passenger is not null } : null);
-            car = new { row.Number, model = row.ModelCode, row.Name, row.Color, row.AcquiredAt, resale = Resale(row.Price), position = now is null ? null : new { now.X, now.Z }, locked = now?.Locked ?? true, inUse = now?.inUse ?? false };
+            car = new { carRow.Number, model = carRow.ModelCode, carRow.Name, carRow.Color, carRow.AcquiredAt, resale = Resale(carRow.Price), position = now is null ? null : new { now.X, now.Z }, locked = now?.Locked ?? true, inUse = now?.inUse ?? false };
         }
-        return new { models, deliveryFee = DeliveryFee, car };
+
+        var bikeRow = await MineAsync(db, characterId, "bicycle");
+        object? bike = null;
+        if (bikeRow is not null)
+        {
+            var now = await garage.Ask(() => bicycles.Of(characterId) is { } b ? new { b.State.X, b.State.Z, inUse = b.Rider is not null } : null);
+            bike = new { bikeRow.Number, model = bikeRow.ModelCode, bikeRow.Name, bikeRow.Color, bikeRow.AcquiredAt, resale = Resale(bikeRow.Price), position = now is null ? null : new { now.X, now.Z }, inUse = now?.inUse ?? false };
+        }
+
+        return new { models, deliveryFee = CarDeliveryFee, bikeDeliveryFee = BikeDeliveryFee, car, bike };
     }
+
     private static long Resale(long price) => price * ResalePercent / 100;
-    private static Task<CarRow?> MineAsync(NpgsqlConnection db, Guid characterId, bool hold = false) => db.QuerySingleOrDefaultAsync<CarRow?>("SELECT v.id, v.number, v.model_code, m.name, v.color::int, m.price, v.acquired_at FROM vehicles v JOIN vehicle_models m ON m.code = v.model_code WHERE v.character_id = @characterId AND v.sold_at IS NULL" + (hold ? " FOR UPDATE OF v" : ""), new { characterId });
+    private static Task<VehicleRow?> MineAsync(NpgsqlConnection db, Guid characterId, string category, bool hold = false) =>
+        db.QuerySingleOrDefaultAsync<VehicleRow?>(
+            "SELECT v.id, v.number, v.model_code, m.name, v.category, v.color::int, m.price, v.acquired_at " +
+            "FROM vehicles v JOIN vehicle_models m ON m.code = v.model_code " +
+            "WHERE v.character_id = @characterId AND v.category = @category AND v.sold_at IS NULL" + (hold ? " FOR UPDATE OF v" : ""),
+            new { characterId, category });
 
     public async Task BuyAsync(Guid userId, Guid characterId, BuyVehicleRequest request, string key, string? ip)
     {
-        CheckKey(key); if (request.Color is < 0 or >= Traffic.Colors) throw AppException.Invalid("Choose one of the eight colours.");
+        CheckKey(key);
+        if (request.Color is < 0 or >= Traffic.Colors) throw AppException.Invalid("Choose one of the eight colours.");
         await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId);
-        var model = await db.QuerySingleOrDefaultAsync<ModelRow>("SELECT code, name, description, price FROM vehicle_models WHERE code = @code", new { code = request.Model ?? "" }) ?? throw AppException.NotFound("Vehicle model");
-        var home = await homes.LotAsync(userId); var kind = CarModel.Of(model.Code); var at = await garage.Ask(() => garage.HomeSpot(home, kind, -1));
-        await using var tx = await db.BeginTransactionAsync();
+        var model = await db.QuerySingleOrDefaultAsync<ModelRow>("SELECT code, name, description, category, available, price FROM vehicle_models WHERE code = @code", new { code = request.Model ?? "" }) ?? throw AppException.NotFound("Vehicle model");
+        if (!model.Available) throw AppException.Conflict("coming_soon", "Mẫu xe này sắp ra mắt.");
+        var home = await homes.LotAsync(userId);
+
+        if (model.Category == "bicycle")
+        {
+            var at = await garage.Ask(() => bicycles.HomeSpot(home));
+            await using var tx = await db.BeginTransactionAsync();
+            if (!await PayAsync(db, userId, characterId, "purchase", key, "Mua xe đạp " + model.Name, -model.Price)) return;
+            VehicleRow row;
+            try { row = await db.QuerySingleAsync<VehicleRow>("INSERT INTO vehicles(character_id, model_code, category, color, x, z, yaw) VALUES (@characterId, @Code, 'bicycle', @Color, @X, @Z, @Yaw) RETURNING id, number", new { characterId, model.Code, request.Color, at.X, at.Z, at.Yaw }); }
+            catch (PostgresException e) when (e.ConstraintName is "ux_vehicles_owner_category" or "ux_vehicles_owner") { throw AppException.Conflict("already_owned", "Bạn đã có xe đạp. Bán xe cũ trước khi mua xe mới."); }
+            await Audit.WriteAsync(db, userId, "vehicle.buy", "bicycle", row.Id.ToString(), ip, new { model.Code, model.Price });
+            await tx.CommitAsync();
+            await garage.Ask(() => { bicycles.Add(row.Number, row.Id, characterId, home, model.Code, request.Color, at); return true; });
+            return;
+        }
+
+        var kind = CarModel.Of(model.Code);
+        var carAt = await garage.Ask(() => garage.HomeSpot(home, kind, -1));
+        await using var ctx = await db.BeginTransactionAsync();
         if (!await PayAsync(db, userId, characterId, "purchase", key, "Mua xe " + model.Name, -model.Price)) return;
-        CarRow row;
-        try { row = await db.QuerySingleAsync<CarRow>("INSERT INTO vehicles(character_id, model_code, color, x, z, yaw) VALUES (@characterId, @Code, @Color, @X, @Z, @Yaw) RETURNING id, number", new { characterId, model.Code, request.Color, at.X, at.Z, at.Yaw }); }
-        catch (PostgresException e) when (e.ConstraintName == "ux_vehicles_owner") { throw AppException.Conflict("already_owned", "Bạn đã có xe. Bán xe cũ trước khi mua xe mới."); }
-        await Audit.WriteAsync(db, userId, "vehicle.buy", "vehicle", row.Id.ToString(), ip, new { model.Code, model.Price });
-        await tx.CommitAsync(); await garage.AddAsync(row.Number, row.Id, characterId, home, model.Code, request.Color, at);
+        VehicleRow carRow;
+        try { carRow = await db.QuerySingleAsync<VehicleRow>("INSERT INTO vehicles(character_id, model_code, category, color, x, z, yaw) VALUES (@characterId, @Code, 'car', @Color, @X, @Z, @Yaw) RETURNING id, number", new { characterId, model.Code, request.Color, carAt.X, carAt.Z, carAt.Yaw }); }
+        catch (PostgresException e) when (e.ConstraintName is "ux_vehicles_owner_category" or "ux_vehicles_owner") { throw AppException.Conflict("already_owned", "Bạn đã có ô tô. Bán xe cũ trước khi mua xe mới."); }
+        await Audit.WriteAsync(db, userId, "vehicle.buy", "vehicle", carRow.Id.ToString(), ip, new { model.Code, model.Price });
+        await ctx.CommitAsync();
+        await garage.AddAsync(carRow.Number, carRow.Id, characterId, home, model.Code, request.Color, carAt);
     }
 
-    public async Task SellAsync(Guid userId, Guid characterId, string key, string? ip)
+    public async Task SellAsync(Guid userId, Guid characterId, string? category, string key, string? ip)
     {
-        CheckKey(key); await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId);
-        await using var tx = await db.BeginTransactionAsync(); var row = await MineAsync(db, characterId, true);
+        CheckKey(key);
+        var cat = NormalizeCategory(category);
+        await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId);
+        await using var tx = await db.BeginTransactionAsync();
+        var row = await MineAsync(db, characterId, cat, true);
         if (row is null) { if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM ledger_transactions WHERE idempotency_scope = @scope AND idempotency_key = @key AND kind = 'vehicle_sale')", new { scope = $"user:{userId}", key })) return; throw AppException.NotFound("Vehicle"); }
+        if (cat == "bicycle")
+        {
+            if (await garage.Ask(() => bicycles.Of(characterId)?.Rider is not null)) throw AppException.Conflict("in_use", "Bạn đang đi xe đạp, hãy xuống xe trước khi bán.");
+            if (!await PayAsync(db, userId, characterId, "vehicle_sale", key, "Bán xe đạp " + row.Name, Resale(row.Price))) return;
+            await db.ExecuteAsync("UPDATE vehicles SET sold_at = now() WHERE id = @Id", new { row.Id });
+            await Audit.WriteAsync(db, userId, "vehicle.sell", "bicycle", row.Id.ToString(), ip, new { amount = Resale(row.Price) });
+            await tx.CommitAsync();
+            await garage.Ask(() => { bicycles.Remove(characterId); return true; });
+            return;
+        }
         if (await garage.Ask(() => garage.Of(characterId) is { } c && (c.Driver is not null || c.Passenger is not null))) throw AppException.Conflict("in_use", "Trong xe đang có người, chưa bán được.");
         if (!await PayAsync(db, userId, characterId, "vehicle_sale", key, "Bán xe " + row.Name, Resale(row.Price))) return;
-        await db.ExecuteAsync("UPDATE vehicles SET sold_at = now() WHERE id = @Id", new { row.Id }); await Audit.WriteAsync(db, userId, "vehicle.sell", "vehicle", row.Id.ToString(), ip, new { amount = Resale(row.Price) });
-        await tx.CommitAsync(); await garage.Ask(() => { garage.Remove(characterId); return true; });
+        await db.ExecuteAsync("UPDATE vehicles SET sold_at = now() WHERE id = @Id", new { row.Id });
+        await Audit.WriteAsync(db, userId, "vehicle.sell", "vehicle", row.Id.ToString(), ip, new { amount = Resale(row.Price) });
+        await tx.CommitAsync();
+        await garage.Ask(() => { garage.Remove(characterId); return true; });
     }
 
     /// <summary>Home is free; delivery to the street where the owner stands costs a small fee.</summary>
-    public async Task FetchAsync(Guid userId, Guid characterId, string? to, string key)
+    public async Task FetchAsync(Guid userId, Guid characterId, string? to, string? category, string key)
     {
-        CheckKey(key); if (to is not ("home" or "here")) throw AppException.Invalid("'to' must be 'home' or 'here'.");
-        await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId); if (await MineAsync(db, characterId) is null) throw AppException.NotFound("Vehicle");
-        var home = await homes.LotAsync(userId); var here = to == "here" ? world.WhereIs(characterId) ?? throw AppException.Conflict("not_in_city", "Bạn phải đang ở trong thành phố.") : default;
-        await using var tx = await db.BeginTransactionAsync(); if (to == "here" && !await PayAsync(db, userId, characterId, "purchase", key, "Giao xe tận nơi", -DeliveryFee)) return;
-        // The place is found and taken in one go, before the fee is final: no place, no fee.
+        CheckKey(key);
+        if (to is not ("home" or "here")) throw AppException.Invalid("'to' must be 'home' or 'here'.");
+        var cat = NormalizeCategory(category);
+        await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId);
+        if (await MineAsync(db, characterId, cat) is null) throw AppException.NotFound("Vehicle");
+        var home = await homes.LotAsync(userId);
+        var here = to == "here" ? world.WhereIs(characterId) ?? throw AppException.Conflict("not_in_city", "Bạn phải đang ở trong thành phố.") : default;
+        var fee = cat == "bicycle" ? BikeDeliveryFee : CarDeliveryFee;
+        await using var tx = await db.BeginTransactionAsync();
+        if (to == "here" && !await PayAsync(db, userId, characterId, "purchase", key, cat == "bicycle" ? "Giao xe đạp tận nơi" : "Giao xe tận nơi", -fee)) return;
+
+        if (cat == "bicycle")
+        {
+            await garage.Ask(() =>
+            {
+                var bike = bicycles.Of(characterId) ?? throw AppException.NotFound("Vehicle");
+                if (bike.Rider is not null) throw AppException.Conflict("in_use", "Bạn đang đi xe đạp.");
+                var spot = to == "home" ? bicycles.HomeSpot(home) : bicycles.Kerb(here.X, here.Z) ?? throw AppException.Conflict("no_place", "Quanh đây không còn chỗ đỗ.");
+                bicycles.PutDown(bike, spot);
+                return true;
+            });
+            await tx.CommitAsync();
+            return;
+        }
+
         await garage.Ask(() =>
         {
-            var car = garage.Of(characterId) ?? throw AppException.NotFound("Vehicle"); if (car.Driver is not null || car.Passenger is not null) throw AppException.Conflict("in_use", "Trong xe đang có người.");
-            var spot = to == "home" ? garage.HomeSpot(home, car.Body.Model, car.Id) : garage.Kerb(here.X, here.Z, car.Body.Model, car.Id) ?? throw AppException.Conflict("no_place", "Quanh đây không còn chỗ đỗ. Hãy ra gần đường lớn hơn."); garage.PutDown(car, spot); return true;
+            var car = garage.Of(characterId) ?? throw AppException.NotFound("Vehicle");
+            if (car.Driver is not null || car.Passenger is not null) throw AppException.Conflict("in_use", "Trong xe đang có người.");
+            var spot = to == "home" ? garage.HomeSpot(home, car.Body.Model, car.Id) : garage.Kerb(here.X, here.Z, car.Body.Model, car.Id) ?? throw AppException.Conflict("no_place", "Quanh đây không còn chỗ đỗ. Hãy ra gần đường lớn hơn.");
+            garage.PutDown(car, spot);
+            return true;
         });
         await tx.CommitAsync();
     }
 
+    private static string NormalizeCategory(string? c) => c is "bicycle" ? "bicycle" : "car";
     private static void CheckKey(string key) { if (key.Length is < 8 or > 90) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-90 characters."); }
-    /// <summary>Moves money between the wallet and the city, which owns the car dealer. False when exactly this was already paid.</summary>
     private static async Task<bool> PayAsync(NpgsqlConnection db, Guid userId, Guid characterId, string kind, string key, string description, long amount)
     {
         if (await JobService.TransferAsync(db, userId, characterId, amount, kind, key, description) is not null) return true;
@@ -91,10 +182,11 @@ public static class VehicleEndpoints
 {
     public static void MapVehicles(this RouteGroupBuilder api)
     {
-        static string Key(HttpContext h) => h.Request.Headers["Idempotency-Key"].ToString(); var car = api.MapGroup("/characters/{id:guid}/vehicle");
+        static string Key(HttpContext h) => h.Request.Headers["Idempotency-Key"].ToString();
+        var car = api.MapGroup("/characters/{id:guid}/vehicle");
         car.MapGet("/", async (Guid id, VehicleService s, HttpContext h) => Reply.Ok(await s.ViewAsync(h.User.UserId(), id)));
         car.MapPost("/buy", async (Guid id, BuyVehicleRequest r, VehicleService s, HttpContext h) => { await s.BuyAsync(h.User.UserId(), id, r, Key(h), h.Ip()); return Reply.Ok(await s.ViewAsync(h.User.UserId(), id)); });
-        car.MapPost("/sell", async (Guid id, VehicleService s, HttpContext h) => { await s.SellAsync(h.User.UserId(), id, Key(h), h.Ip()); return Reply.Ok(await s.ViewAsync(h.User.UserId(), id)); });
-        car.MapPost("/fetch", async (Guid id, FetchVehicleRequest r, VehicleService s, HttpContext h) => { await s.FetchAsync(h.User.UserId(), id, r.To, Key(h)); return Reply.Ok(await s.ViewAsync(h.User.UserId(), id)); });
+        car.MapPost("/sell", async (Guid id, string? category, VehicleService s, HttpContext h) => { await s.SellAsync(h.User.UserId(), id, category, Key(h), h.Ip()); return Reply.Ok(await s.ViewAsync(h.User.UserId(), id)); });
+        car.MapPost("/fetch", async (Guid id, FetchVehicleRequest r, VehicleService s, HttpContext h) => { await s.FetchAsync(h.User.UserId(), id, r.To, r.Category, Key(h)); return Reply.Ok(await s.ViewAsync(h.User.UserId(), id)); });
     }
 }
