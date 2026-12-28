@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>FullScreen</key>
+			<true/>
+			<key>Icon</key>
+			<data>
+			iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAACXBI
+			WXMAAD5JAAA+SQE1IK/ZAAADM0lEQVR42u3cr4pUARjG4b0GXU0q
+			C9YNIq6cP2xwxWIw2FUWQTQYTAbxDjZoWhbEJohBWJPRCxBMgndg
+			MdhM+ulBJ4iyrrIjZ97zhF8bmMM3T3jLmaVDZ/qSUlpyBAEtAS0B
+			LQEtoCWgJaAloCWgBbQEtAS0BLQEtICWgJaAloCWgBbQEtAS0BLQ
+			EtACWgJaAloCWgJaQEtAS0BLQEtAC2gJaAloCWgB7RACWgJaAnpc
+			HVlzA6CDevWwrTs32loGG+iE3j1uq1409WanrYuXOzcBOgP0rJdb
+			bZ067y5Ah4Ae+vS8qQd3uzrRuQ/QAaBnvX/S2NdA54CeZV8DHQXa
+			vgY6ErR9DXQcaPsa6EjQ9jXQkaDta6AjQdvXQMeBtq+BjgRtXwMd
+			Cdq+BjoStH0NdBxo+xroSND2NdD/9FrVrevdqEEPfdlt6uYm1EDv
+			0blLXb3ebuvjs2b0oIfu327BBfrXTq73tXOvrc+736EADfRCtvxj
+			Xnx4+jNMoIFe2HnxOyhAA72w8wJooKPmBdBAR80LoIGOmhdAAx01
+			L4AGOmpeAA101LwAGuioeQE00FHzAmigR9HqRn8g8wJooEfR8FrS
+			vKAADTTQQAMNNNBAA/1XoI9/e7H28BrQQIeAvnalq7ePmtq82k0O
+			NtChoGefnxpsoMNBTw020BMBPRXYQE8MdDpsoCcKOhU20BMHnQYb
+			aKCjYAMNdBRsoIHes0X7n2qggQYaaKCBBhpooIEGGmiggQYaaKCB
+			BhpooIEGGmiggQYaaKCBBhpooIEGGmiggQYaaKCBBhpooIEGGmig
+			gQYaaKCBBhpooIEGGmiggQYaaKCBBhpooIEGGmiggQYaaKCBBhpo
+			oIEGGmiggQYaaKCBBhpooIEGGmiggQYaaKCBBhpooIEGGmiggQYa
+			aKCBBhpooIEGGmiggQYaaKCB/r8dPdvX6QvdXNrvD7e6Mb9n2E8r
+			/Z+f8Vh3cN833BxoCWgJaAloAS0BLQEtAS0BLaAloCWgJaAFtCMI
+			aAloCWgJaAEtAS0BLQEtAS2gJaAloCWgJaAFtAS0BLQEtAS0gJaA
+			loCWgJaAFtAS0BLQEtAS0ArtK/tuPZeY+nR2AAAAAElFTkSuQmCC
+			</data>
+			<key>IgnoreManifestScope</key>
+			<true/>
+			<key>IsRemovable</key>
+			<true/>
+			<key>Label</key>
+			<string>REALM</string>
+			<key>PayloadDisplayName</key>
+			<string>Biểu tượng REALM</string>
+			<key>PayloadIdentifier</key>
+			<string>uno.realm.iphone.icon</string>
+			<key>PayloadType</key>
+			<string>com.apple.webClip.managed</string>
+			<key>PayloadUUID</key>
+			<string>5C0B7B0E-6E0B-4B57-9B1E-3D5A2F6C8A11</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>Precomposed</key>
+			<true/>
+			<key>URL</key>
+			<string>https://realm.uno/</string>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Thêm biểu tượng REALM vào màn hình chính để mở game toàn màn hình. Không thay đổi cài đặt nào khác của máy.</string>
+	<key>PayloadDisplayName</key>
+	<string>REALM: Thành phố NOVA</string>
+	<key>PayloadIdentifier</key>
+	<string>uno.realm.iphone</string>
+	<key>PayloadOrganization</key>
+	<string>REALM</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>A7E4D2C9-1F38-4C62-8E75-90B6D31F4A22</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>
