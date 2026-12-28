@@ -5,7 +5,7 @@ import type { Going } from '../game/autopilot';
 import type { Spot } from '../game/route';
 import type { Place } from '../nav/places';
 import { NavStrip, PlaceInfo } from './nav';
-import { drawCity, GRASS } from './cityplan';
+import { drawCity, GRASS, mapped } from './cityplan';
 import { SIGHTS, spotsOf } from './sights';
 
 /** A place the player is being shown the way to. */
@@ -142,7 +142,7 @@ export function CityMap({ game, target, onPick, onSpot }: { game: Game; target: 
       o.fillStyle = color; o.fill(); o.lineWidth = 2.5; o.strokeStyle = '#fff'; o.stroke();
     };
 
-    const { limits } = game.map;
+    const limits = mapped(game.map);
     const keep = (p: number, a: number, b: number, half: number) => (b - a < half * 2 ? (a + b) / 2 : Math.min(b - half, Math.max(a + half, p)));
 
     const draw = () => {

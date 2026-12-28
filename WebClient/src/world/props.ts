@@ -15,6 +15,7 @@ import { beachThings } from './coast';
 import { pierGround, pierLanterns } from './piers';
 import { sportsGlow, sportsPlanting } from '../football/place';
 import { racingPlanting } from '../racing/ground';
+import { farmPlanting } from '../farm/ground';
 import { builtArea, MAIN_WIDTH, mix, randomFrom, rgb, type Rect, type BuildingInfo, type WorldMap } from './types';
 
 /** Where the light of a street lamp hangs: how far out and how high. */
@@ -84,7 +85,7 @@ export class Props {
     for (const k of plan.blocks) for (let x = k.x0 + 16; x < k.x1 - 14; x += 13) for (let z = k.z0 + 20; z < k.z1 - 18; z += 13) { const px = x + (random() - 0.5) * 9, pz = z + (random() - 0.5) * 9; if (random() < 0.42 && !map.lots.some(l => px > l.bounds.x0 - 2.5 && px < l.bounds.x1 + 2.5 && pz > l.bounds.z0 - 2.5 && pz < l.bounds.z1 + 2.5)) plant(Math.floor(random() * 3), px, pz, false); }
     if (map.sea) { const { things, palms } = beachThings(map, (x, z) => !blocked(x, z)); for (const t of things) simple(t.shape, t.reach).push(...t.places); for (const p of palms) plant(PALM, p.x, p.z, false); }
     this.light(map, lamps);
-    const matrixCount = (k: Kind) => k.places.length + SPARE; [this.trees, this.benches, this.lamps] = [trees, benches, lamps]; this.solid = [...trees.map(t => ['tree', t] as const), ['lamp', lamps], ['bench', benches], ['bin', bins], ['pot', pots], ['signal', signals], ['shelter', stops]]; if (map.sports) this.plant('sports', sportsPlanting(map.sports)); if (map.racing) this.plant('racing', racingPlanting(map.racing));
+    const matrixCount = (k: Kind) => k.places.length + SPARE; [this.trees, this.benches, this.lamps] = [trees, benches, lamps]; this.solid = [...trees.map(t => ['tree', t] as const), ['lamp', lamps], ['bench', benches], ['bin', bins], ['pot', pots], ['signal', signals], ['shelter', stops]]; if (map.sports) this.plant('sports', sportsPlanting(map.sports)); if (map.racing) this.plant('racing', racingPlanting(map.racing)); if (map.farm) this.plant('farm', farmPlanting(map.farm));
     for (const k of this.kinds) for (const [i, set] of k.levels.entries()) k.meshes[i] = set.map(([g, m]) => { const mesh = new InstancedMesh(g, m, Math.max(1, matrixCount(k))); mesh.count = 0; mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.castShadow = k.shadow && i < 2; mesh.receiveShadow = true; mesh.frustumCulled = false; this.object.add(mesh); return mesh; });
   }
   /** Light pools on the ground, shop light on the pavement, and a soft halo around every bulb. */

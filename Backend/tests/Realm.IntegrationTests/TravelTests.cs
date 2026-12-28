@@ -62,7 +62,7 @@ public sealed partial class WorldTests
             Assert.DoesNotContain(map.Lots, l => d.X > l.Bounds.X0 && d.X < l.Bounds.X1 && d.Z > l.Bounds.Z0 && d.Z < l.Bounds.Z1);
         }
         Assert.Superset(new HashSet<string> { "home", "park", "mall", "hospital", "school", "cafe", "shop", "bank" }, kinds);
-        foreach (var id in new[] { "sports", "racing", "pier-0", "stand-0" }) { var place = all.Find(id); Assert.True(place is not null, id); Assert.True(SafePosition.Stand(map, place.Drop), id); }
+        foreach (var id in (string[])["sports", "racing", "pier-0", "stand-0", "farm", "farm-market", .. Realm.Domain.Farming.FarmGround.Estates.Select(e => $"farm-{e.Number}")]) { var place = all.Find(id); Assert.True(place is not null, id); Assert.True(SafePosition.Stand(map, place.Drop), id); }
         Assert.Null(all.Find("nowhere")); Assert.Null(all.Find(Guid.NewGuid().ToString())); Assert.NotEmpty(all.Find("sports")!.Others);
     }
 

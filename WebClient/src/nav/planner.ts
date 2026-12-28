@@ -25,7 +25,7 @@ export class RoutePlanner {
   private offRoad(...own: (Lot | null)[]): Ground { return { blocked: (x, z) => { if (this.ground.blocked(x, z)) return true; const l = this.lotAt(x, z); return !!l && l.kind !== 'park' && !l.grounds && !own.includes(l); }, cost: this.ground.cost }; }
   private clear(a: Spot, b: Spot, g: Ground) { const n = Math.ceil(gap(a, b) / 0.4); for (let k = 1; k < n; k++) if (g.blocked(a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n)) return false; return true; }
   private walk(a: Spot, b: Spot, g: Ground): Promise<Spot[] | null> { return this.clear(a, b, g) ? Promise.resolve([a, b]) : findRoute(a, b, g, this.reach, this.pause); }
-  private get reach(): Rect { const l = this.map.limits, w = this.map.racing?.bounds; return w ? { ...l, x0: Math.min(l.x0, w.x0) } : l; }
+  private get reach(): Rect { const l = this.map.limits; return { ...l, x0: Math.min(l.x0, this.map.racing?.bounds.x0 ?? l.x0, this.map.farm?.bounds.x0 ?? l.x0) }; }
 
   /** heading: the direction a car stands in. */
   async plan(from: Spot, goal: Goal, mode: Mode, heading: number | null = null): Promise<Way | null> {

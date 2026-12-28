@@ -1,3 +1,4 @@
+import type { FarmMap } from '../farm/ground';
 import type { RacingMap } from '../racing/ground';
 import type { Sports } from '../football/field';
 export interface Rect { x0: number; z0: number; x1: number; z1: number }
@@ -29,7 +30,7 @@ export interface TaxiStand { name: string; x: number; z: number }
 export const MAIN_WIDTH = 10;
 /** The house a player owns: lot index, level, colours of wall, roof and door, kind of fence, the level being built or 0, the name of the owner, and the way it is built. */
 export type HomeState = [lot: number, level: number, wall: number, roof: number, door: number, fence: number, target: number, owner: string, /** Which model a small house has; 0 is the one it was handed over as. */ house?: number, build?: number];
-export interface WorldMap { wards: Ward[]; roads: Road[]; lots: Lot[]; lakes: Lake[]; taxiStands: TaxiStand[]; /** Things that stand in the way and are no building, as the server blocks them. */ walls: Rect[]; /** The river first, then the stream that runs into it. */ waters?: Waterway[]; bridges?: Bridge[]; stacks?: Stack[]; /** South of the beach. */ sea?: Waterway; piers?: Pier[]; /** The football ground. */ sports?: Sports; /** Racing World, west of the city. */ racing?: RacingMap; /** The part with streets; the beach begins where it ends. */ town?: Rect; /** As far as anybody can go. */ limits: Rect; spawn: { x: number; z: number } }
+export interface WorldMap { wards: Ward[]; roads: Road[]; lots: Lot[]; lakes: Lake[]; taxiStands: TaxiStand[]; /** Things that stand in the way and are no building, as the server blocks them. */ walls: Rect[]; /** The river first, then the stream that runs into it. */ waters?: Waterway[]; bridges?: Bridge[]; stacks?: Stack[]; /** South of the beach. */ sea?: Waterway; piers?: Pier[]; /** The football ground. */ sports?: Sports; /** Racing World, west of the city. */ racing?: RacingMap; /** The farm land, west of the village. */ farm?: FarmMap; /** The part with streets; the beach begins where it ends. */ town?: Rect; /** As far as anybody can go. */ limits: Rect; spawn: { x: number; z: number } }
 /** The part of the world with streets and houses. */
 export const builtArea = (map: Pick<WorldMap, 'town' | 'limits'>): Rect => map.town ?? map.limits;
 export type Rgb = readonly [number, number, number];

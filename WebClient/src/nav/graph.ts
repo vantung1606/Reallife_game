@@ -17,7 +17,7 @@ export class RoadGraph {
   static build(): Builder { return new Builder(); }
 
   /** Streets run from avenue to avenue; lanes that players opened between two streets are for walking. */
-  static of(map: Pick<WorldMap, 'roads' | 'lots'>): RoadGraph {
+  static of(map: Pick<WorldMap, 'roads' | 'lots' | 'farm'>): RoadGraph {
     const g = new Builder(), avenues = map.roads.filter(r => r.x0 === r.x1).sort((a, b) => a.x0 - b.x0), across = map.roads.filter(r => r.z0 === r.z1), rows = avenues.map(() => new Set<number>());
     const halves = map.lots.filter(l => l.grounds?.style === 'lane'), row = (street: string) => across.find(r => r.name === street)?.z0, lanes = halves.flatMap(a => halves.filter(b => a !== b && a.grounds!.footprint.x0 === b.grounds!.footprint.x0 && a.grounds!.footprint.z1 === b.grounds!.footprint.z0).map(b => ({ x: (a.grounds!.footprint.x0 + a.grounds!.footprint.x1) / 2, z0: row(a.street)!, z1: row(b.street)! })));
     for (let c = 0; c + 1 < avenues.length; c++) {
@@ -26,6 +26,12 @@ export class RoadGraph {
         rows[c].add(r.z0); rows[c + 1].add(r.z0); const stops = [x0, ...lanes.filter(l => l.x > x0 && l.x < x1 && (l.z0 === r.z0 || l.z1 === r.z0)).map(l => l.x).sort((a, b) => a - b), x1];
         for (let k = 1; k < stops.length; k++) g.road(r.name, stops[k - 1], r.z0, stops[k], r.z0, r.width >= MAIN_WIDTH ? 'street' : 'lane', r.width);
       }
+    }
+    // The lanes of the farm land. The widest leads through the gate to the first avenue. The name boards stand beside them, so for people the lanes count as narrower than they are.
+    if (map.farm && avenues.length) {
+      const flat = map.farm.lanes.filter(l => l.x1 - l.x0 > l.z1 - l.z0), up = map.farm.lanes.filter(l => !flat.includes(l)), mid = (a: number, b: number) => (a + b) / 2, wide = (w: number) => Math.min(9.9, w - 4), main = flat.reduce((a, b) => (b.z1 - b.z0 > a.z1 - a.z0 ? b : a)), door = mid(main.z0, main.z1); rows[0].add(door);
+      for (const l of flat) { const z = mid(l.z0, l.z1), stops = [...new Set([...up.map(u => mid(u.x0, u.x1)), ...(l === main ? [avenues[0].x0] : [])])].sort((a, b) => a - b); for (let k = 1; k < stops.length; k++) g.road(l === main ? 'Đường Nông Trại' : 'Lối nông trại', stops[k - 1], z, stops[k], z, l === main ? 'street' : 'lane', wide(l.z1 - l.z0)); }
+      for (const u of up) { const x = mid(u.x0, u.x1), stops = flat.map(l => mid(l.z0, l.z1)).sort((a, b) => a - b); for (let k = 1; k < stops.length; k++) g.road('Lối nông trại', x, stops[k - 1], x, stops[k], 'lane', wide(u.x1 - u.x0)); }
     }
     avenues.forEach((r, c) => { const stops = [...new Set([Math.min(r.z0, r.z1), ...rows[c], Math.max(r.z0, r.z1)])].sort((a, b) => a - b); for (let k = 1; k < stops.length; k++) g.road(r.name, r.x0, stops[k - 1], r.x0, stops[k], 'avenue', r.width); });
     for (const l of lanes) g.road('Lối đi bộ', l.x, l.z0, l.x, l.z1, 'path', 3); return g.done();

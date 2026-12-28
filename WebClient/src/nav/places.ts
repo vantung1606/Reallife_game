@@ -28,7 +28,7 @@ export class PlaceRegistry {
   }
   /** The stop from which a spot in the open is the shortest walk. */
   near(x: number, z: number): Place | null { let best: Place | null = null, least = Infinity; for (const p of this.byId.values()) { const d = far(p.drop, x, z); if (d < least) { least = d; best = p; } } return best && this.settle(best); }
-  name(p: Place): string { const l = this.lot(p); if (l) return placeName(l) ?? `${l.number} ${l.street}`; const n = Number(p.id.split('-')[1]); return p.kind === 'stand' ? this.map.taxiStands[n].name : p.kind === 'pier' ? this.map.piers![n].name : p.kind === 'sports' ? this.map.sports!.name : p.kind === 'racing' ? this.map.racing!.name : p.id; }
+  name(p: Place): string { const l = this.lot(p); if (l) return placeName(l) ?? `${l.number} ${l.street}`; const n = Number(p.id.split('-')[1]); return p.kind === 'stand' ? this.map.taxiStands[n].name : p.kind === 'pier' ? this.map.piers![n].name : p.kind === 'sports' ? this.map.sports!.name : p.kind === 'racing' ? this.map.racing!.name : p.kind === 'farm' ? p.id === 'farm' ? this.map.farm!.name : p.id === 'farm-market' ? 'Chợ nông sản' : `Nông trại số ${n + 1}` : p.id; }
   address(p: Place): string { const l = this.lot(p); if (l) return `${l.number} ${l.street}, ${this.map.wards[l.ward]?.name ?? ''}`; const w = [...this.map.wards].sort((a, b) => out(a.bounds, p.entrance) - out(b.bounds, p.entrance))[0]; return w ? `Gần ${w.name}` : ''; }
   entry(p: Place) { return ENTRY[p.entry]; }
   /** Where the taxi stops, in words. */
