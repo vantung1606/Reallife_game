@@ -145,3 +145,5 @@ GPS và taxi đọc chung một sổ địa điểm. **Không lấy tâm lô đ�
 - `places.ts` bản phía trình duyệt; `resolveTarget` (ui/map.tsx) đổi mọi đích thành cửa vào. Đích là đúng một điểm (xe đang đỗ, sự cố, luống rau) thì đặt `exact: true`.
 - `graph.ts` mạng lưới đường và A*; `planner.ts` thêm đoạn từ chỗ đứng ra đường và từ đường vào cửa; không có đường thì trả `null`, không bao giờ vẽ đường thẳng. `navigator.ts` theo dõi, báo rẽ, tìm lại đường (lệch 11 m đi bộ hoặc 13 m lái xe quá 1 giây, cách nhau ít nhất 2,5 giây). `ribbon.ts` vẽ vạch trên mặt đất.
 - Kiểm tra: `tests/nav.test.ts` chạy trên thành phố thật trong `tests/city.json.gz` (ghi lại bằng `node Tools/tests/citymap.mjs`), `TravelTests.cs`, `node Tools/tests/ways.mjs <ảnh-> chrome phone|desktop`.
+
+HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): thanh trên cao 32 px, thanh dưới 38 đến 42 px, nút tròn 38 px, bảng ô đất rộng 164 px. Vùng chạm rộng hơn hình nhờ `::after`. Thêm bảng mới thì giữ cỡ này.

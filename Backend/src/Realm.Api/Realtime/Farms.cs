@@ -18,7 +18,7 @@ public sealed class Farms(WorldMap map, FarmService service, ILogger<Farms> logg
     private const double Sight = 105, Out = 150, LookEvery = 0.5, RainEvery = 240; private const int PlotsAtOnce = 4, WallKey = 1000;
     private static readonly Dictionary<string, (double Seconds, string Motion, string Label)> Works = new()
     {
-        ["clear"] = (1.5, "pick", "Dọn cỏ"), ["till"] = (2.0, "hoe", "Cuốc đất"), ["sow"] = (1.8, "sow", "Gieo hạt"), ["water"] = (2.0, "water", "Tưới nước"), ["feed"] = (1.6, "sow", "Bón phân"), ["weed"] = (1.8, "pick", "Làm cỏ"), ["cure"] = (1.8, "water", "Trừ sâu"), ["pick"] = (1.9, "pick", "Thu hoạch"), ["uproot"] = (1.6, "pick", "Nhổ bỏ")
+        ["clear"] = (0.4, "pick", "Dọn cỏ"), ["till"] = (0.5, "hoe", "Cuốc đất"), ["sow"] = (0.4, "sow", "Gieo hạt"), ["water"] = (0.5, "water", "Tưới nước"), ["feed"] = (0.4, "sow", "Bón phân"), ["weed"] = (0.4, "pick", "Làm cỏ"), ["cure"] = (0.4, "water", "Trừ sâu"), ["pick"] = (0.5, "pick", "Thu hoạch"), ["uproot"] = (0.5, "pick", "Nhổ bỏ")
     };
     private sealed class Farm(FarmRow row) { public FarmRow Row = row; public ImmutableHashSet<int> Plots = []; public WorkRow[] Built = []; }
     private readonly ConcurrentDictionary<Guid, Farm> farms = new(); private readonly ConcurrentDictionary<Guid, Guid> byCharacter = new(); private readonly ConcurrentDictionary<int, Guid> owners = new(); private readonly ConcurrentDictionary<(int Plot, int Cell), CellRow> cells = new();
