@@ -155,3 +155,11 @@ HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): tha
 - Vết móp, trầy, kính nứt, đèn vỡ và sọc xe công an nằm trong shader của `cars/material.ts`, đọc từ thuộc tính `dentState` của từng xe, nên không thêm lệnh vẽ.
 - Thú cưng: `sculpt.ts` và `breeds.ts` nặn hình, `Tools/art/build-pets.mjs` ghi ra `pets.bin` (4,1 MB, chỉ tải khi có thú cưng cần vẽ), `pet.ts` cho chuyển động. Chân đi theo quãng đường thật. `tests/streetlife.test.ts` kiểm tra mười hình khác nhau và không lún đất.
 - `PetStage` vẽ thú cưng trong menu bằng chính renderer của game, mỗi khung hình một ô.
+
+## Công viên và cầu lông (`src/park`, `src/badminton`)
+
+- Server giữ bản vẽ: `ParkGround` (Realm.Domain) sinh từ thửa đất và cổng, gửi trong `GET /world/map` mục `park`. `plan.ts` thêm lối đi, cây, cỏ, ánh đèn; `shapes.ts` dựng hình; `place.ts` ghép vào thành phố. Đổi chỗ một món thì sửa ở server, rồi chạy `ParkTests` (mọi món phải đi tới được, không món nào chồng nhau).
+- Trong trận, người chơi vẫn là người đi bộ bình thường; chỉ phần sân được đứng bị giới hạn bởi cùng một luật ở hai bên: `RallyCourt.Hold` và `Badminton.hold`.
+- Server gửi mỗi cú đánh một lần (`bh`: chỗ và vận tốc). `flight.ts` tính lại đường bay bằng đúng phép tính của `Shuttle.cs`; `tests/badminton.json` do server ghi, hai bên cùng kiểm.
+- Tin nhắn: client gửi `bd` (`open`, `join`, `leave`, `hit`, `pause`, `go`, `again`, `invite`); server gửi `bcourts`, `bplay`, `bm`, `bh`, `bs`, `be`, `binvite`, `bend`, và `lap` cho đường chạy.
+

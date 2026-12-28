@@ -92,6 +92,8 @@ export class Sound {
   step(gain: number, pan: number) { this.burst(900 + Math.random() * 600, gain * 1.35, 0.07, pan); this.tone(210 + Math.random() * 50, 95, gain * 0.42, 0.06, 'triangle', 0, pan); }
   /** Rolls in some time after the flash; the further away, the duller. */
   thunder(delay: number, muffled: boolean) { const near = Math.max(0.25, 1 - delay / 4) * (muffled ? 0.45 : 1); this.burst(260 * near + 60, 0.9 * near, 0.5, 0, delay); this.burst(130, 1.1 * near, 2.4, Math.random() - 0.5, delay + 0.12); this.burst(85, 0.9 * near, 3.6, Math.random() - 0.5, delay + 0.7); }
+  /** Strings that meet a shuttle; hard: 0 to 1. */
+  shuttle(hard: number, distance: number, pan: number) { const gain = (0.06 + 0.16 * hard) * Math.max(0, 1 - distance / 40); if (gain < 0.004) return; this.tone(520 + 420 * hard, 210, gain, 0.05 + 0.03 * hard, 'triangle', 0, pan); this.burst(1900 + 2600 * hard, gain * 1.5, 0.05 + 0.05 * hard, pan); }
   click() { this.tone(900, 620, 0.1, 0.045, 'triangle'); }
   /** The siren of those who come to help, heard for a few seconds and quieter from afar. */
   siren(service: 'police' | 'fire' | 'ambulance', distance: number, pan: number) { const gain = 0.075 * Math.max(0.15, 1 - distance / 120), [low, high, step] = service === 'police' ? [620, 1080, 0.32] : service === 'fire' ? [440, 590, 0.55] : [780, 960, 0.42]; for (let k = 0; k < 8; k++) { const fade = Math.min(1, (k + 1) / 3); this.tone(k % 2 ? high : low, service === 'police' ? (k % 2 ? low : high) : k % 2 ? high : low, gain * fade, step, 'triangle', k * step, pan); } }

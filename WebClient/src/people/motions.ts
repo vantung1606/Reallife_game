@@ -49,6 +49,16 @@ export function jab(p: Puppet, u: number, side: 1 | -1) {
   p.hand(side, mix(0.11, 0.015, out) + 0.03 * back, mix(0.84, 0.955, out), mix(0.13, 0.47, out) - 0.07 * back, { elbow: [0.8, -0.7, -0.5], fingers: [mix(-0.2, -0.05, out), mix(0.75, 0.05, out), mix(0.6, 1, out)], palm: [mix(-0.9, -0.15, out), -0.2, mix(0.1, -0.1, out)].map((v, i) => (i === 1 ? mix(v, -1, out) : v)) as Triple, curl: 1 });
   p.hand(side > 0 ? -1 : 1, 0.085, 0.9, 0.125, { elbow: [0.7, -1, -0.2], fingers: [-0.25, 0.85, 0.4], palm: [-0.9, 0, -0.2], curl: 1 });
 }
+/** A stroke with the racket in the right hand, on top of whatever the legs do. The strings meet the shuttle at u = 0.4. overhead: 0 to 1; back: from the other side of the body; hard: a smash. */
+export function rally(p: Puppet, u: number, overhead: boolean, back: boolean, hard: boolean) {
+  const wind = ease(0, 0.24, u) * (1 - ease(0.28, 0.42, u)), meet = ease(0.26, 0.4, u) * (1 - ease(0.42, 0.62, u)), on = ease(0.42, 0.62, u) * (1 - ease(0.72, 1, u)), rest = Math.max(0, 1 - wind - meet - on), force = hard ? 1.35 : 1, at = (r: Triple, w: Triple, m: Triple, o: Triple): Triple => [0, 1, 2].map(i => r[i] * rest + w[i] * wind + m[i] * meet + o[i] * on) as Triple;
+  if (overhead) {
+    p.spine((-0.2 * wind + 0.1 * meet + 0.3 * on) * force, 0.55 * wind - 0.15 * meet - 0.42 * on, -0.12 * wind + 0.08 * meet); p.head(-0.32 * wind - 0.28 * meet + 0.1 * on, -0.35 * wind + 0.1 * on, 0); const h = at([0.14, 0.86, 0.17], [0.23, 1.0, -0.1], [0.12, 1.19, 0.11], [-0.09, 0.72, 0.27]);
+    p.hand(-1, ...h, { elbow: [1, 0.35 * wind + 0.2 * meet - 0.5, -0.5], fingers: [0.1 * wind, 0.9 - 1.5 * on, 0.35 - 0.9 * wind + 0.4 * on], palm: [-0.4, 0, 0.9], curl: 0.95 }); p.hand(1, 0.17 - 0.06 * on, 0.8 + 0.27 * wind + 0.1 * meet - 0.05 * on, 0.18 + 0.05 * wind, { elbow: [0.9, -0.8, -0.3], fingers: [0, 0.6 + 0.4 * wind, 0.7], palm: [-0.5, -0.4, 0.4], curl: 0.2 }); return;
+  }
+  const s = back ? -1 : 1; p.spine(0.14 + 0.08 * meet, s * (0.5 * wind - 0.4 * on), 0.05 * s); p.head(-0.05, -s * (0.35 * wind - 0.2 * on), 0); const h = back ? at([0.14, 0.86, 0.17], [-0.2, 0.74, 0.14], [0.14, 0.78, 0.31], [0.33, 0.95, 0.12]) : at([0.14, 0.86, 0.17], [0.33, 0.6, -0.08], [0.24, 0.66, 0.27], [-0.05, 0.98, 0.26]);
+  p.hand(-1, ...h, { elbow: [1, -0.5, back ? 0.1 : -0.6], fingers: [back ? -0.8 * wind + 0.6 * on : 0.4 * wind - 0.4 * on, 0.35 + 0.5 * on - 0.4 * wind, 0.8], palm: [back ? 0.6 : -0.8, 0.2, 0.3], curl: 0.95 }); p.hand(1, 0.2, 0.76 + 0.05 * wind, 0.1 - 0.05 * on, { elbow: [1, -0.6, -0.3], fingers: [0.3, 0.1, 0.9], palm: [-0.4, -0.8, 0], curl: 0.2 });
+}
 const guard = (p: Puppet, t: number, tight = 1) => both(k => p.hand(k, 0.095, 0.88 + 0.012 * Math.sin(t * 6 + k), 0.15 * tight, { elbow: [0.75, -1, -0.2], fingers: [-0.25, 0.85, 0.45], palm: [-0.9, 0, -0.2], curl: 1 }));
 
 export const MOTIONS: Record<string, Motion> = {
@@ -76,7 +86,7 @@ export const MOTIONS: Record<string, Motion> = {
   /** Strides on two swinging pedals, hands on the bar. */
   stepper: { loop: true, long: 1.7, mood: 'happy', play: (p, u) => { const s = wave(u); p.hips(0, 0.1 / p.scale - 0.02 + 0.012 * Math.cos(TURN * 2 * u), 0, 0.05, 0.1 * s); p.spine(0.05, -0.12 * s, 0); p.head(-0.03, 0.06 * s, 0); both(k => { p.foot(k, 0.03, 0.13 / p.scale + 0.03 * Math.max(0, k * wave(u, 1, 0.25)), 0.17 * k * s, { pitch: 0.2 * k * s, knee: 0.1 }); p.hand(k, 0.2, 0.8, 0.2 - 0.06 * k * s, { elbow: [0.8, -1, -0.4], fingers: [0, 0.35, 1], palm: [-0.9, 0, 0], curl: 0.9 }); }); } },
   /** On the slanting bench: down to the pad and up to the knees. */
-  situp: { loop: true, long: 2.2, mood: 'focused', play: (p, u) => { const up = ease(0.1, 0.42, u) * (1 - ease(0.55, 0.95, u)); p.hips(0, 0.5 / p.scale - 0.47, -0.02, -1.0 + 0.95 * up); p.spine(-0.12 + 0.5 * up, 0, 0); p.head(0.18 + 0.1 * up, 0, 0); both(k => { p.leg(k, 0.35 + 0.95 * up, 0.08, 1.5, { pitch: 0.1 }); p.hand(k, 0.12, 0.99, -0.03, { elbow: [1, 0.25, 0.35 * up], fingers: [-0.6, 0.6, -0.4], palm: [0, 0, 1], curl: 0.35 }); }); } },
+  situp: { loop: true, long: 2.2, mood: 'focused', play: (p, u) => { const up = ease(0.1, 0.42, u) * (1 - ease(0.55, 0.95, u)); p.hips(0, 0.56 / p.scale - 0.47, -0.02, -1.0 + 0.95 * up); p.spine(-0.12 + 0.5 * up, 0, 0); p.head(0.18 + 0.1 * up, 0, 0); both(k => { p.leg(k, 0.35 + 0.95 * up, 0.08, 1.5, { pitch: 0.1 }); p.hand(k, 0.12, 0.99, -0.03, { elbow: [1, 0.25, 0.35 * up], fingers: [-0.6, 0.6, -0.4], palm: [0, 0, 1], curl: 0.35 }); }); } },
   /** Slow figures on a mat: arms to the sky, the tree, and a bow. */
   yoga: { loop: true, long: 12, mood: 'happy', play: (p, u, t) => {
     const sky = during(u, 0.06, 0.3, 0.06), tree = during(u, 0.36, 0.66, 0.05), bow = during(u, 0.74, 0.92, 0.06), b = Math.sin(t * 1.4) * 0.008; stand(p, t, { sway: 0.25 }); p.hips(0.02 * tree, -0.01 * tree, -0.05 * bow, 0.55 * bow); p.spine(-0.12 * sky + 0.75 * bow, 0, 0.03 * tree * Math.sin(t)); p.head(-0.18 * sky + 0.25 * bow, 0, 0);
