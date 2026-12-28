@@ -21,6 +21,8 @@ public static class GameClient
                 http.Request.Path = "/admin.html";
             else if (http.Request.Path == "/iphone" || http.Request.Path == "/iphone/")
                 http.Request.Path = "/iphone.html";
+            else if (http.Request.Path == "/android" || http.Request.Path == "/android/")
+                http.Request.Path = "/android.html";
             await next();
         });
         app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });

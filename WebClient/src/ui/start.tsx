@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { Api, CharacterSummary } from '../net/api';
-import { fullScreen } from './mobile/screen';
+import { fullScreen, installAndroid } from './mobile/screen';
 
 type View = 'login' | 'register' | 'forgot' | 'reset';
 function PasswordInput({ name, autoComplete, minLength, placeholder }: { name: string; autoComplete: string; minLength?: number; placeholder?: string }) {
@@ -31,7 +31,8 @@ export function SignIn({ api, onDone }: { api: Api; onDone: () => void }) {
       {note && <p class="note" role="status">{note}</p>}{error && <p class="error" role="alert">{error}</p>}
       <button class="primary" disabled={busy}>{{ login: 'Vào thành phố', register: 'Tạo tài khoản', forgot: 'Gửi mã', reset: 'Đổi mật khẩu' }[view]}</button>
     </form>
-    <nav>{view !== 'login' && <button type="button" onClick={() => go('login')}>Đã có tài khoản</button>}{view !== 'register' && <button type="button" onClick={() => go('register')}>Tạo tài khoản mới</button>}{view === 'login' && <button type="button" onClick={() => go('forgot')}>Quên mật khẩu</button>}{fullScreen.iphone && !fullScreen.installed && <button type="button" onClick={() => location.assign('/iphone')}>Cài lên iPhone</button>}</nav>
+    <nav>{view !== 'login' && <button type="button" onClick={() => go('login')}>Đã có tài khoản</button>}{view !== 'register' && <button type="button" onClick={() => go('register')}>Tạo tài khoản mới</button>}{view === 'login' && <button type="button" onClick={() => go('forgot')}>Quên mật khẩu</button>}</nav>
+    {!fullScreen.installed && <div class="install" data-screen><button type="button" onClick={() => location.assign('/iphone')}>Tải về iPhone</button><button type="button" onClick={() => void installAndroid()}>Tải về Android</button></div>}
   </main>;
 }
 /** The first thing a new player reads. */
