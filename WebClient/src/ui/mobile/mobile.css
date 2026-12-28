@@ -116,3 +116,12 @@
 @media (orientation: portrait) { .hud.mobile .map > p { top: 116px; } }
 @media (orientation: landscape) { .hud.mobile { --g: calc(var(--grow, 1) * .78); --low: calc(var(--b) + 10px); } .hud.mobile .dock button { width: min(52px, calc((100vw - 292px) / 5)); height: 38px; } .hud.mobile .lens { right: calc(var(--r) + 72px); top: calc(var(--head) + 6px); } .hud.mobile .map > p { top: 68px; } }
 @media (orientation: landscape) and (min-width: 701px) { .hud.mobile .say-near { bottom: calc(var(--b) + 6px); left: calc(50% - min(140px, (100vw - 292px) / 2 + 8px) - 46px); } }
+
+/* At the wheel on a phone: small controls in the two lower corners, the car's own buttons beside the map, so the left side stays free for a task or news. */
+.mobile .drive .wheel { width: 116px; height: 116px; left: calc(var(--l) + 8px); bottom: calc(var(--b) + 10px); } .mobile .drive .pedal.hand { width: 40px; height: 40px; left: calc(var(--l) + 132px); bottom: calc(var(--b) + 12px); font-size: 14px; }
+.mobile .drive .pedals { right: calc(var(--r) + 8px); bottom: calc(var(--b) + 10px); gap: 8px; } .mobile .drive .pedals .pedal { width: 58px; font-size: 13px; padding: 0; border-radius: 14px; } .mobile .drive .pedal.brake { height: 62px; } .mobile .drive .pedal.gas { height: 92px; }
+.mobile .drive .speed { padding: 5px 11px 6px; border-radius: 14px; column-gap: 6px; } .mobile .drive .speed b { font-size: 28px; } .mobile .drive .speed i { font-size: 13px; } .mobile .drive .speed span { font-size: 10.5px; } .mobile .drive .speed .gauge { margin-top: 2px; min-width: 78px; } .mobile .drive .speed .gauge svg { width: 12px; height: 12px; } .mobile .drive .speed .gauge i { height: 4px; }
+.mobile .drive .tools { gap: 5px; } .mobile .drive .tools button { min-width: 40px; width: 40px; height: 40px; min-height: 40px; padding: 10px; } .mobile .drive .tools .exit { width: auto; padding: 8px 12px 8px 9px; font-size: 13px; gap: 5px; } .mobile .drive .tools .exit svg { width: 18px; }
+@media (orientation: landscape) { .mobile .drive .speed { bottom: calc(var(--b) + 6px); } .mobile .drive .tools { left: auto; right: calc(var(--r) + 82px); } .hud.mobile.driving .quest { max-width: min(15rem, calc(100vw - 340px)); } }
+@media (orientation: portrait) { .mobile .drive .speed { bottom: calc(var(--b) + 138px); } }
+.hud.mobile.driving :is(.feat, .reward) { top: calc(var(--head) + 52px); }
