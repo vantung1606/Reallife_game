@@ -13,3 +13,11 @@ GameClient/UserSettings/
 .runtime/
 node_modules/
 dist/
+
+# Android app: build output and the signing key
+Android/.gradle/
+Android/**/build/
+Android/local.properties
+Android/key.properties
+*.jks
+*.keystore

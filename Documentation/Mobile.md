@@ -1,6 +1,6 @@
 # REALM trên điện thoại
 
-Cùng một trang web với bản máy tính. Màn hình cảm ứng tự nhận giao diện riêng; không có ứng dụng native.
+Cùng một trang web với bản máy tính. Màn hình cảm ứng tự nhận giao diện riêng; ứng dụng Android trong `Android/` là vỏ mở chính trang này.
 
 ## Màn hình theo việc đang làm
 

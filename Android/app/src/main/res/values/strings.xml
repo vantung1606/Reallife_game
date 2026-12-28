@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nova City</string>
+    <string name="opening">Đang mở thành phố…</string>
+    <string name="unreachable">Không kết nối được với thành phố.\nHãy kiểm tra mạng rồi thử lại.</string>
+    <string name="again">Thử lại</string>
+    <string name="other_address">Đổi địa chỉ máy chủ</string>
+    <string name="ask_address">Nhập địa chỉ trang web của game (ví dụ: ten-game.up.railway.app). Ứng dụng chỉ hỏi một lần.</string>
+    <string name="address_hint">Địa chỉ máy chủ</string>
+    <string name="play">Vào game</string>
+    <string name="bad_address">Địa chỉ chưa đúng.</string>
+    <string name="press_again">Nhấn lần nữa để thoát</string>
+    <string name="saved">Đã lưu ảnh vào máy</string>
+    <string name="not_saved">Chưa lưu được ảnh</string>
+    <string name="old_webview">Máy đang dùng bản Android System WebView cũ nên game có thể hiển thị sai. Hãy cập nhật ứng dụng này trên CH Play.</string>
+    <string name="update">Cập nhật</string>
+    <string name="skip">Để sau</string>
+</resources>
