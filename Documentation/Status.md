@@ -232,7 +232,7 @@ Khu đua xe nằm phía tây thành phố, đi bộ hoặc taxi tới cổng x �
 
 **Kiến trúc.** Trình duyệt chỉ gửi vô lăng, ga, phanh và nút. Máy chủ chạy cùng một mô hình bốn bánh (bước 12,5 ms) và là nơi quyết định vị trí, vòng, hư hỏng, thứ hạng, tiền. Trình duyệt chạy trước cùng phép tính (`physics.ts` là bản sao của `RaceBody.cs`, khóa bằng `WebClient/tests/racing.json`) rồi sửa theo máy chủ.
 
-**Đã có.** 7 xe; 5 đường (Nova Ring 1,65 km, Phố Đêm 0,92 km, Đấu trường Drift 0,42 km, Đồi Cát 0,86 km, Đường Tốc Độ 400 m); đua, tính giờ, drift, chạy tự do; 4 mức đối thủ; phòng tối đa 8 xe (đường thẳng 4 xe), mời bạn, xem từ khán đài; hộp số tự động hoặc tay, phanh tay, tăng tốc phụ; hư hỏng 4 phía làm xe yếu đi; mua, thuê, 6 loại nâng cấp, sơn, mâm, cánh gió, sửa xe; 5 góc nhìn; bàn phím, nút chạm, nghiêng máy; tiếng máy tổng hợp theo vòng tua. Người về sau được chờ thêm 45 giây hoặc 90% thời gian của người thắng, lấy số lớn hơn.
+**Đã có.** 8 xe (xem mục Cute Racing dưới đây); 5 đường (Nova Ring 1,65 km, Phố Đêm 0,92 km, Đấu trường Drift 0,42 km, Đồi Cát 0,86 km, Đường Tốc Độ 400 m); đua, tính giờ, drift, chạy tự do; 4 mức đối thủ; phòng tối đa 8 xe (đường thẳng 4 xe), mời bạn, xem từ khán đài; hộp số tự động hoặc tay, phanh tay, tăng tốc phụ; hư hỏng 4 phía làm xe yếu đi; mua, thuê, 6 loại nâng cấp, sơn, mâm, cánh gió, sửa xe; 5 góc nhìn; bàn phím, nút chạm, nghiêng máy; tiếng máy tổng hợp theo vòng tua. Người về sau được chờ thêm 45 giây hoặc 90% thời gian của người thắng, lấy số lớn hơn.
 
 **Chưa làm hoặc làm giản lược.** Phòng 12 và 16 xe; sửa xe trong pit giữa cuộc đua; thân xe móp bằng shader chứ không biến dạng lưới, không rơi mảnh; không có gương chiếu hậu thật; không có xem lại cuộc đua; mô hình là low-poly tự dựng, không có xe thương hiệu thật.
 
@@ -250,6 +250,32 @@ Một bước mô phỏng 8 xe trên máy chủ mất tối đa 0,024 ms.
 **Kiểm tra gian lận** (`RacingTests` trên máy chủ thật): gửi nhanh gấp ba, tự nhận về đích, tự nhận tiền, mua trùng khóa, mua khi chưa đủ cấp, vào phòng người khác: đều không được lợi. Phần thưởng của một cuộc đua chỉ trả một lần.
 
 **Chạy thử**: `node Tools/tests/racing.mjs <ảnh> chrome desktop|phone|landscape ring|street|arena|dune|strip`, `RIVALS=0..7` đổi số đối thủ; `node Tools/tests/garage.mjs <ảnh> chrome phone`.
+
+## Cute Racing: làm lại xe, camera, nút (28/12/2026)
+Làm thẳng trên khu đua có sẵn, không có chế độ thứ hai.
+
+**Xe.** Giữ mã xe cũ nên ai đã mua vẫn còn xe; hình, tên, thông số và tiếng máy mới: Mini Bi (`kite`), Retro 68 (`bao68`), Gấu Bùn (`dune`), Kẹo Sport (`vela`), Tia Điện (`saobang`, một số, hiện chữ D), Kart Chớp (`gt9`), Siêu Kẹo (`apex0`), và xe mới Bong Bóng (`bubble`). 12 màu pastel, 4 mâm, 5 tem, 5 phụ kiện nóc (`0041_racing_looks.sql`: cột `decal`, `charm`). Đổi hình trong `shapes.ts` thì chạy lại `node Tools/art/build-racers.mjs`. Khoảng 16 đến 29 nghìn tam giác lúc gần, 6 đến 10 nghìn từ 17 m.
+
+**Camera.** `lens.ts`, bảng `FRAMES` theo tỉ lệ màn hình: lùi 5,2 đến 7,4 m sau đuôi xe, cao 3,3 đến 4,7 m, góc 61 đến 74 độ. Mọi góc nhìn không lọt vào rào.
+
+**Nhập liệu.** `input.ts`: `InputManager` nhớ mỗi ngón, phím, nút tay cầm là một nguồn riêng; một hành động tắt khi nguồn cuối cùng thả. `Fingers` nghe `pointerup` và `pointercancel` trên cả cửa sổ. **Nguyên nhân lỗi cũ**: `.hud.mobile button { touch-action: manipulation }` thắng `touch-action: none`, trình duyệt coi ngón tay rung là cuộn trang rồi gửi `pointercancel`, nên đang giữ ga mà bấm nút khác thì mất ga (bản cũ đạt 9/30 bước thử).
+
+**Vật lý.** Xe ngắn không tự quay vòng khi drift: góc trượt càng sâu càng bị ghìm (`deep`, có ở cả `RaceBody.cs` và `physics.ts`).
+
+**Lỗi khác đã sửa.** Trên điện thoại xe lệch khỏi giữa hình sau khi vào đua từ cửa sổ ở quầy (`setViewOffset` còn lại); hàng của mình trong bảng kết quả lệch cột (trùng tên lớp `.mine` với bóng đá); trình duyệt giữ thông số xe cũ 5 phút sau khi cập nhật (`/racing/tracks` nay là `no-cache`); góc nhìn trong xe thấy xuyên nắp máy.
+
+**Kiểm tra.** `fingers.mjs landscape|phone|tablet` 30/30 mỗi loại; `keys.mjs` 14/14; `racing.mjs` về đích ở cả 5 đường; `garage.mjs` 8/8; `door.mjs`, `home.mjs` đạt. Test tự động: 213 máy chủ, 230 trình duyệt. Tích hợp 153/159: 2 `Api_role_lacks_dangerous_rights` (có từ `0036_city_admin.sql`), lần chạy đó đặt thuế về 0 nên 3 bài tính lương sai theo; `People_at_different_counters` sai một lần trong lượt chạy chung, chạy riêng thì đạt.
+
+**Đo** (vẽ bằng CPU, không có GPU, chỉ để so sánh):
+
+| Cảnh | Xe | Lệnh vẽ | Tam giác |
+|---|---|---|---|
+| Nova Ring, điện thoại dọc | 8 | 117 | 405 nghìn |
+| Đấu trường, điện thoại ngang | 6 | 321 | 805 nghìn |
+
+fps khi vẽ bằng CPU là 5 đến 16, tùy đường và số xe.
+
+**Còn lại.** Chưa thử trên điện thoại thật, GPU thật, tay cầm thật, nghiêng máy, và chưa nghe tiếng máy bằng tai. Đấu trường Drift là cảnh nặng nhất. Dưới 10 fps xe chạy chậm hơn thời gian thật. Quy tắc `touch-action` và `setViewOffset` nói trên có thể cũng ảnh hưởng nút bóng đá, lái xe thường và camera bóng đá; chưa kiểm tra vì ngoài phạm vi.
 
 ## Nhà: cửa mở, đi thẳng vào (28/12/2026)
 - Cửa trước tự mở khi chủ nhà hoặc khách được mời tới gần. Bước qua ngưỡng là vào trong: không cắt cảnh, không nhảy vị trí, camera đi theo qua cửa. Người không được phép vẫn gặp cửa đóng. Nút E vẫn dùng được, nhân vật tự bước qua cửa.
