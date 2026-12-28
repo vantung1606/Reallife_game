@@ -12,6 +12,8 @@ public sealed record SuiteState
     public int Style { get; init; } public int Quality { get; init; } = 1; public bool Locked { get; init; } = true; public bool Lights { get; init; } = true;
     public Guid? OwnerUser { get; init; } public Guid? Owner { get; init; } public string OwnerName { get; init; } = ""; public long? SalePrice { get; init; } public long? RentPrice { get; init; }
     public Guid? TenantUser { get; init; } public Guid? Tenant { get; init; } public string TenantName { get; init; } = ""; public DateTimeOffset LeaseEnds { get; init; } public IReadOnlyList<Guid> Keys { get; init; } = [];
+    /// <summary>Furniture as the owner arranged it; null as long as nobody has.</summary>
+    public IReadOnlyList<PlacedItem>? Items { get; init; }
     public bool Let(DateTimeOffset now) => TenantUser is not null && LeaseEnds > now;
     /// <summary>Who lives here now: the tenant while the contract runs, otherwise the owner.</summary>
     public Guid? Occupant(DateTimeOffset now) => Let(now) ? TenantUser : OwnerUser;
@@ -23,16 +25,16 @@ public sealed class SuiteBook(NpgsqlDataSource source, WorldMap map, TimeProvide
     private readonly ConcurrentDictionary<(int Lot, int Code), SuiteState> states = new(); private readonly ConcurrentDictionary<(Guid Guest, int Lot, int Code), DateTimeOffset> visits = new();
     /// <summary>Something about a door, its rooms or who may be there has changed. Raised away from the simulation loop.</summary>
     public event Action<int, int>? Changed;
-    private sealed record Row { public Guid ParcelId { get; init; } public int Code { get; init; } public int Style { get; init; } public int Quality { get; init; } public bool Locked { get; init; } public bool LightsOn { get; init; } public Guid? Owner { get; init; } public Guid? OwnerUser { get; init; } public string? OwnerName { get; init; } public long? SalePrice { get; init; } public long? RentPrice { get; init; } public Guid? Tenant { get; init; } public Guid? TenantUser { get; init; } public string? TenantName { get; init; } public DateTime? EndsAt { get; init; } public Guid[] Keys { get; init; } = []; }
+    private sealed record Row { public Guid ParcelId { get; init; } public int Code { get; init; } public int Style { get; init; } public int Quality { get; init; } public bool Locked { get; init; } public bool LightsOn { get; init; } public string? Items { get; init; } public Guid? Owner { get; init; } public Guid? OwnerUser { get; init; } public string? OwnerName { get; init; } public long? SalePrice { get; init; } public long? RentPrice { get; init; } public Guid? Tenant { get; init; } public Guid? TenantUser { get; init; } public string? TenantName { get; init; } public DateTime? EndsAt { get; init; } public Guid[] Keys { get; init; } = []; }
     private const string Everything = """
-        SELECT s.parcel_id, s.code, s.style::int, s.quality::int, s.locked, s.lights_on, o.character_id AS owner, oc.user_id AS owner_user, oc.name::text AS owner_name, o.sale_price, o.rent_price, l.character_id AS tenant, lc.user_id AS tenant_user, lc.name::text AS tenant_name, l.ends_at,
+        SELECT s.parcel_id, s.code, s.style::int, s.quality::int, s.locked, s.lights_on, s.items::text AS items, o.character_id AS owner, oc.user_id AS owner_user, oc.name::text AS owner_name, o.sale_price, o.rent_price, l.character_id AS tenant, lc.user_id AS tenant_user, lc.name::text AS tenant_name, l.ends_at,
           ARRAY(SELECT k.character_id FROM suite_keys k WHERE k.parcel_id = s.parcel_id AND k.code = s.code) AS keys
         FROM suites s LEFT JOIN suite_ownership o ON o.parcel_id = s.parcel_id AND o.code = s.code AND o.released_at IS NULL LEFT JOIN characters oc ON oc.id = o.character_id
           LEFT JOIN suite_leases l ON l.parcel_id = s.parcel_id AND l.code = s.code AND l.ended_at IS NULL LEFT JOIN characters lc ON lc.id = l.character_id
         """;
     private void Keep(Row r)
     {
-        if (map.Find(r.ParcelId) is not { } lot) return; states[(lot, r.Code)] = new() { Style = r.Style, Quality = r.Quality, Locked = r.Locked, Lights = r.LightsOn, Owner = r.Owner, OwnerUser = r.OwnerUser, OwnerName = r.OwnerName ?? "", SalePrice = r.SalePrice, RentPrice = r.RentPrice, Tenant = r.Tenant, TenantUser = r.TenantUser, TenantName = r.TenantName ?? "", LeaseEnds = r.EndsAt is { } e ? new(DateTime.SpecifyKind(e, DateTimeKind.Utc)) : default, Keys = r.Keys };
+        if (map.Find(r.ParcelId) is not { } lot) return; states[(lot, r.Code)] = new() { Style = r.Style, Quality = r.Quality, Locked = r.Locked, Lights = r.LightsOn, Items = r.Items is null ? null : [.. SuiteService.Pieces(r.Items).Select(p => new PlacedItem(p.Kind, p.X, p.Z, p.Turn))], Owner = r.Owner, OwnerUser = r.OwnerUser, OwnerName = r.OwnerName ?? "", SalePrice = r.SalePrice, RentPrice = r.RentPrice, Tenant = r.Tenant, TenantUser = r.TenantUser, TenantName = r.TenantName ?? "", LeaseEnds = r.EndsAt is { } e ? new(DateTime.SpecifyKind(e, DateTimeKind.Utc)) : default, Keys = r.Keys };
     }
     public async Task LoadAsync() { await using var db = await source.OpenConnectionAsync(); foreach (var r in await db.QueryAsync<Row>(Everything)) Keep(r); }
     /// <summary>Reads one again after a change was committed, and tells whoever stands in it.</summary>

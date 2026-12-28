@@ -2,6 +2,21 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Phố đông người, tự kê đồ căn hộ, tiệc, chỗ đỗ xe
+
+**Đã làm**
+
+- Ngoài phố: quanh người chơi có tới khoảng 34 người vào ban ngày (đi bộ, chạy bộ, đi cùng bạn, học sinh, lao công quét phố, người giao hàng). Họ đi ra từ cửa nhà, theo vỉa hè, đợi đèn, tránh nhau; xe dừng cho họ. Đêm và lúc mưa thì vắng hơn.
+- Trong nhà: siêu thị, văn phòng, trường học, thư viện, bệnh viện, bưu điện, nhà xưởng, căng tin, phòng nghỉ có người mua hàng, nhân viên, học sinh, khách chờ. Người chơi ngồi vào ghế đang có người thì người đó đứng dậy nhường.
+- Máy yếu: chỉ vẽ một số người gần nhất (17 ở mức thấp, 34 ở mức vừa), người chơi khác luôn được vẽ.
+- Căn hộ của mình: bản vẽ nhìn từ trên, kéo, xoay, mua thêm, bán lại nửa giá. Máy chủ kiểm tra không chồng nhau, không chắn cửa, không bịt lối.
+- Mở tiệc: cửa mở, bạn bè đang chơi được mời kèm chỉ đường, hàng xóm tự ghé.
+- Chỗ đỗ xe có vạch và biển P trước mọi chung cư và khách sạn; người đang ở gọi xe về đó miễn phí.
+
+**Tệp chính.** `Realm.Api/Realtime/Passers.cs`, `Indoors.cs`; `Realm.Domain/Suites.cs` (`Problem`); `Realm.Api/Homes/SuiteService.cs`; `Vehicles/Garage.cs` (`Bays`); `Database/Migrations/0049_suite_furniture.sql`; `WebClient/src/ui/furnish.tsx`; `Tools/tests/party.mjs`.
+
+**Kiểm thử.** Với cơ sở dữ liệu, chạy toàn bộ: 207/208; bài còn lại đòi quá nhiều chỗ đỗ ở một tòa do bài thử khác xây, đã sửa và đạt khi chạy riêng. Trình duyệt 313/313. Trong game cỡ điện thoại: `party.mjs` 11/11 (mua căn, kê và mua đồ, mở tiệc, hàng xóm tới, phố có 32 người trong 60 m). Chưa đo trên điện thoại thật.
+
 ## 29/12/2026: Chung cư, khách sạn, casino, người trong các tòa nhà
 
 **Đã làm**
@@ -23,7 +38,7 @@ Sau khi gộp với quán bar và siêu xe của phiên song song, chạy lại 
 
 **Lỗi đã sửa trong lúc làm.** Cửa căn hộ che máy quay khi tường đã ẩn; lối ra thang bộ ở hành lang quá hẹp; ghế trong phòng giam mời người ngoài ngồi. Hai bài thử quyền cơ sở dữ liệu đã cũ từ khi có trang quản trị (0036): chúng đặt mọi thuế về 0 và làm ba bài khác trượt theo; đã đổi sang câu lệnh vẫn bị cấm.
 
-**Còn thiếu.** Nhà để xe dưới chung cư; đặt từng món đồ trong căn hộ (hiện chọn theo phong cách và mức); mời bạn dự tiệc bằng thiệp. Khách thành phố chưa hiện thành từng lượt thuê phòng; tiền từ họ đã nằm trong tiền thuê mặt bằng chủ nhà nhận mỗi ngày. Chưa thử trên điện thoại thật và chưa đo FPS với card đồ họa.
+**Còn thiếu.** Khách thành phố chưa hiện thành từng lượt thuê phòng; tiền từ họ đã nằm trong tiền thuê mặt bằng chủ nhà nhận mỗi ngày. Chưa thử trên điện thoại thật và chưa đo FPS với card đồ họa.
 
 ## 29/12/2026: Siêu xe chạy phố
 
@@ -107,13 +122,14 @@ Sau khi gộp với quán bar và siêu xe của phiên song song, chạy lại 
 
 ## TODO
 
-- Nhà để xe dưới chung cư; tự đặt từng món đồ trong căn hộ; thiệp mời dự tiệc.
+- Người dạo phố và người trong nhà mới chỉ chào, chưa trò chuyện dài như cư dân.
 - Cầu lông đôi; giải đấu; đổi bên giữa các ván.
 - Cầu trượt, bập bênh, đu quay mới để ngắm; cư dân chưa chơi ở khu trẻ em.
 - Xe buýt đỗ ở bến để ngắm; chuyến đi là một màn hình ngắn, chưa ngồi xe chạy trong phố. Xe đua ở Racing World và xe đạp không dùng xăng.
 
 ## BUG
 
+- Bài thử `The_map_ends_with_the_open_streets…` chỉ đạt khi chạy cả bộ; chạy riêng hoặc chạy lẫn vài bài thì trượt và kéo bài khác trượt theo, vì nó đổi trạng thái đường phố trong cơ sở dữ liệu thử.
 - Bài thử `Litter_is_collected_once…` thỉnh thoảng trượt khi chạy chung: người máy đi thẳng, kẹt vào đồ trong công viên khi rác rơi chỗ khó. Lỗi của bài thử.
 - `drive.mjs` và `plan.mjs` dừng giữa chừng vì bài thử cũ, không phải vì game.
 

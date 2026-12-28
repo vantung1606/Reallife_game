@@ -40,6 +40,24 @@ public static class Suites
     public static long Fees(SuiteKind k) => 50 + k.Area * 2;
     public static long Upgrade(SuiteKind k, int quality) => k.Area * (quality == 2 ? 180L : 420L); public static long Restyle(SuiteKind k) => k.Area * 60L;
 
+    public const int MostItems = 60, ResalePercent = 50;
+    /// <summary>Why a flat cannot be furnished like this, in words for the player; null when it can.</summary>
+    public static string? Problem(SuiteLayout flat, IReadOnlyList<PlacedItem> items)
+    {
+        if (items.Count > MostItems) return $"Một căn đặt được nhiều nhất {MostItems} món."; Area room = new(-flat.X, -flat.Z, flat.X, flat.Z), hall = new(-0.6, -flat.Z, 0.6, -flat.Z + 1.45); var (walls, doors) = HomePlan.Cut(flat.Plan); List<Area> placed = [];
+        foreach (var i in items)
+        {
+            if (!HomePlan.Sizes.TryGetValue(i.Kind, out var size) || i.Turn is < 0 or > 3 || !double.IsFinite(i.X) || !double.IsFinite(i.Z)) return "Món đồ không hợp lệ."; var s = HomePlan.Space(i); if (s.X0 < room.X0 - 0.03 || s.Z0 < room.Z0 - 0.03 || s.X1 > room.X1 + 0.03 || s.Z1 > room.Z1 + 0.03) return "Có món đồ nằm ngoài căn hộ.";
+            if (size.W == 0) { if (i.Kind == "picture" && !HomePlan.Hangs(i, room, walls)) return "Tranh phải treo sát tường."; continue; } if (hall.Overlaps(s)) return "Phải chừa lối đi trước cửa chính."; if (walls.Any(w => w.Overlaps(s))) return "Có món đồ chạm vào tường."; if (doors.Any(o => o.Overlaps(s))) return "Có món đồ chắn cửa phòng."; if (placed.Any(p => p.Overlaps(s))) return "Có hai món đồ chồng lên nhau."; placed.Add(s);
+        }
+        // Everything that can be stood on has to be reached from the door, apart from a corner.
+        const double grid = 0.1, body = 0.3, pocket = 1.6; int nx = (int)Math.Round(2 * flat.X / grid), nz = (int)Math.Round(2 * flat.Z / grid); var free = new bool[nx, nz]; var left = 0; List<Area> solid = [.. walls, .. placed];
+        for (var i = 0; i < nx; i++) for (var k = 0; k < nz; k++) { double x = room.X0 + (i + 0.5) * grid, z = room.Z0 + (k + 0.5) * grid; if (free[i, k] = x > room.X0 + body && x < room.X1 - body && z > room.Z0 + body && z < room.Z1 - body && !solid.Any(s => x > s.X0 - body && x < s.X1 + body && z > s.Z0 - body && z < s.Z1 + body)) left++; }
+        var start = (I: nx / 2, K: (int)(0.95 / grid)); if (!free[start.I, start.K]) return "Phải chừa lối đi trước cửa chính."; var queue = new Queue<(int I, int K)>([start]); free[start.I, start.K] = false; left--;
+        while (queue.TryDequeue(out var c)) foreach (var (di, dk) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }) { var (i, k) = (c.I + di, c.K + dk); if (i < 0 || k < 0 || i >= nx || k >= nz || !free[i, k]) continue; free[i, k] = false; left--; queue.Enqueue((i, k)); }
+        return left * grid * grid > pocket ? "Có chỗ bị bịt kín, không đi vào được. Hãy dời bớt đồ." : null;
+    }
+
     public static SuiteLayout Layout(SuiteKind k, int quality)
     {
         double X = k.X, Z = k.Z, b = -Z + 2.5, g = Z - 1.7; List<double[]> walls = [[-X, b, -1.1, b], [-1.1, -Z, -1.1, b], [-X, g, X, g]], doors = [[-1.1, -Z + 1.35], [0, g]]; var items = new List<PlacedItem>(); var taken = new List<Area>();

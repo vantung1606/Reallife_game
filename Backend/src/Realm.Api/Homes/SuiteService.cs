@@ -12,7 +12,7 @@ namespace Realm.Api.Homes;
 public sealed record SuiteRequest(string Do, long Expected = 0, int Days = 0, long Price = 0, bool On = false, string? Name = null, int Style = 0, int Quality = 0);
 
 /// <summary>Buying, selling, renting and letting flats, and nights in hotels. Money and contract are written together or not at all; afterwards the book of doors is read again.</summary>
-public sealed class SuiteService(NpgsqlDataSource source, WorldMap map, SuiteBook book, WorldServer world, TimeProvider time, ILogger<SuiteService> logger) : BackgroundService
+public sealed class SuiteService(NpgsqlDataSource source, WorldMap map, SuiteBook book, WorldServer world, Vehicles.Garage garage, TimeProvider time, ILogger<SuiteService> logger) : BackgroundService
 {
     /// <summary>The city takes this from what the owner of a building or a flat earns, in percent; and days of unpaid fees after which a flat cannot be sold or let.</summary>
     private const int Tax = 10, SaleTax = 2, Arrears = 7; private const long MostPrice = 100_000_000;
@@ -46,7 +46,7 @@ public sealed class SuiteService(NpgsqlDataSource source, WorldMap map, SuiteBoo
         {
             parcel, unit = Unit(userId, lot, code, k, floor, now), building = l.Name ?? $"{(k.Hotel ? "Khách sạn" : "Chung cư")} {l.Number} {l.Street}", address = $"{(k.Hotel ? "Phòng" : "Căn")} {Label(code)}, {l.Number} {l.Street}", hotel = k.Hotel, door = Door(l), lives, owns, s.Locked, s.Style, s.Quality, keys, paper, owner = s.OwnerName, tenant = owns ? s.TenantName : null,
             lease = lease is null ? null : new { ends = lease.EndsAt, day = lease.DayPrice, lease.Deposit, hotel = lease.IsHotel, mine = lease.UserId == userId }, salePrice = owns ? s.SalePrice : null, rentPrice = owns ? s.RentPrice : null, fees = owns ? new { days, amount = days * Suites.Fees(k), perDay = Suites.Fees(k) } : null,
-            feePerDay = Suites.Fees(k), suggested = new { sale = Suites.Price(k, floor), rent = Suites.RentADay(k, floor) }, styles = Suites.Styles.Select(q => q.Name), qualities = Suites.Qualities, restyle = Suites.Restyle(k), upgrade = s.Quality < 3 ? Suites.Upgrade(k, s.Quality + 1) : (long?)null, terms = Suites.Terms.Select(d => new { days = d, price = Suites.Rent(1000, d) / (double)(1000 * d) }), depositDays = Suites.DepositDays, nightMinutes = Suites.NightMinutes, mostNights = Suites.MostNights, now
+            feePerDay = Suites.Fees(k), suggested = new { sale = Suites.Price(k, floor), rent = Suites.RentADay(k, floor) }, styles = Suites.Styles.Select(q => q.Name), qualities = Suites.Qualities, restyle = Suites.Restyle(k), upgrade = s.Quality < 3 && s.Items is null ? Suites.Upgrade(k, s.Quality + 1) : (long?)null, terms = Suites.Terms.Select(d => new { days = d, price = Suites.Rent(1000, d) / (double)(1000 * d) }), depositDays = Suites.DepositDays, nightMinutes = Suites.NightMinutes, mostNights = Suites.MostNights, now
         };
     }
     /// <summary>Everything this account owns or rents, and the buildings with rooms to let.</summary>
@@ -62,6 +62,36 @@ public sealed class SuiteService(NpgsqlDataSource source, WorldMap map, SuiteBoo
     private (int Lot, SuiteKind Kind, int Floor) Find(Guid parcel, int code) => map.Find(parcel) is { } lot && book.KindOf(lot, code) is { } k ? (lot, k, Suites.Split(code).Floor) : throw AppException.NotFound("Flat");
     private static Task<Own?> OwnAsync(NpgsqlConnection db, Guid parcel, int code) => db.QuerySingleOrDefaultAsync<Own?>("SELECT o.id, o.character_id, c.user_id, o.sale_price, o.rent_price, o.fees_paid_until FROM suite_ownership o JOIN characters c ON c.id = o.character_id WHERE o.parcel_id = @parcel AND o.code = @code AND o.released_at IS NULL", new { parcel, code });
     private static Task<Lease?> LeaseAsync(NpgsqlConnection db, Guid parcel, int code) => db.QuerySingleOrDefaultAsync<Lease?>("SELECT l.id, l.character_id, c.user_id, l.landlord_character_id, l.is_hotel, l.day_price, l.deposit, l.ends_at FROM suite_leases l JOIN characters c ON c.id = l.character_id WHERE l.parcel_id = @parcel AND l.code = @code AND l.ended_at IS NULL", new { parcel, code });
+
+    // ---- Furniture ---------------------------------------------------------------------------------------------------------
+    /// <summary>One piece in a flat. Paid: what it cost its owner; what came with the flat cost nothing and brings nothing.</summary>
+    public sealed record Piece(string Kind, double X, double Z, int Turn, long Paid = 0);
+    private static readonly System.Text.Json.JsonSerializerOptions web = new(System.Text.Json.JsonSerializerDefaults.Web);
+    public static Piece[] Pieces(string json) => System.Text.Json.JsonSerializer.Deserialize<Piece[]>(json, web) ?? [];
+    private static async Task<(Piece[] Items, int Layout, bool Own)> StandingAsync(NpgsqlConnection db, Guid parcel, int code, SuiteKind k) { var (json, layout, quality) = await db.QuerySingleOrDefaultAsync<(string? Items, int Layout, int Quality)>("SELECT items::text, layout, quality::int FROM suites WHERE parcel_id = @parcel AND code = @code", new { parcel, code }); return (json is null ? [.. Suites.Layout(k, Math.Max(1, quality)).Items.Select(i => new Piece(i.Kind, i.X, i.Z, i.Turn))] : Pieces(json), layout, json is not null); }
+    /// <summary>The drawing of a flat with everything in it, for its owner.</summary>
+    public async Task<object> LayoutAsync(Guid userId, Guid me, Guid parcel, int code)
+    {
+        await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, me); var (lot, k, _) = Find(parcel, code); await EnsureFurnishesAsync(db, userId, parcel, code, k); var (items, layout, own) = await StandingAsync(db, parcel, code, k); var flat = Suites.Layout(k, 1); var (walls, doors) = HomePlan.Cut(flat.Plan); double[] A(Area a) => [a.X0, a.Z0, a.X1, a.Z1];
+        var shop = (await db.QueryAsync<(string Code, string Name, long Price, string Category)>("SELECT code, name, reference_price, category FROM household_items ORDER BY sort_order, code")).Select(s => { var a = HomePlan.Space(new(s.Code, 0, 0, 0)); return new { code = s.Code, name = s.Name, price = s.Price, category = s.Category, w = a.X1 - a.X0, d = a.Z1 - a.Z0, flat = HomePlan.Sizes[s.Code].W == 0 }; }); return new { x = flat.X, z = flat.Z, walls = walls.Select(A), doors = doors.Select(A), items, layout, own, shop, most = Suites.MostItems, resalePercent = Suites.ResalePercent };
+    }
+    private static async Task EnsureFurnishesAsync(NpgsqlConnection db, Guid userId, Guid parcel, int code, SuiteKind k) { if (k.Hotel || (await OwnAsync(db, parcel, code))?.UserId != userId) throw new AppException(403, "not_owner", "Chỉ chủ căn hộ kê lại đồ được."); if (await LeaseAsync(db, parcel, code) is { } l && l.EndsAt > DateTime.UtcNow) throw AppException.Conflict("let", "Đang có người thuê, đợi hết hợp đồng rồi kê lại đồ."); }
+    /// <summary>Puts the furniture of a flat where its owner drew it: new pieces are paid for, missing ones are sold for half of what they cost. All of it or nothing.</summary>
+    public async Task FurnishAsync(Guid userId, Guid me, Guid parcel, int code, FurnishRequest r, string key, string? ip)
+    {
+        if (key.Length is < 8 or > 90) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-90 characters."); var (lot, k, _) = Find(parcel, code); var asked = r.Items ?? []; await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, me);
+        await using (var tx = await db.BeginTransactionAsync())
+        {
+            await db.ExecuteAsync("SELECT pg_advisory_xact_lock(hashtextextended(@door, 7))", new { door = $"{parcel}:{code}" }); await EnsureFurnishesAsync(db, userId, parcel, code, k); var (now, layout, _) = await StandingAsync(db, parcel, code, k); if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM ledger_transactions WHERE idempotency_scope = @scope AND idempotency_key = @key)", new { scope = $"user:{userId}", key })) return; if (layout != r.Layout) throw AppException.Conflict("changed", "Đồ trong nhà vừa đổi ở nơi khác. Hãy mở lại bản vẽ.");
+            var kept = asked.Where(i => i?.From is not null).Select(i => i.From!.Value).ToArray(); if (asked.Any(i => i is null || i.From is null == i.Kind is null) || kept.Distinct().Count() != kept.Length || kept.Any(i => i < 0 || i >= now.Length)) throw AppException.Invalid("The drawing is not valid.");
+            var prices = (await db.QueryAsync<(string Code, long Price)>("SELECT code, reference_price FROM household_items")).ToDictionary(p => p.Code, p => p.Price); if (asked.Any(i => i.Kind is { } c && !prices.ContainsKey(c))) throw AppException.NotFound("Item");
+            var next = asked.Select(i => new Piece(i.Kind ?? now[i.From!.Value].Kind, Math.Round(i.X, 2), Math.Round(i.Z, 2), i.Turn, i.Kind is { } c ? prices[c] : now[i.From!.Value].Paid)).ToArray(); if (Suites.Problem(Suites.Layout(k, 1), [.. next.Select(p => new PlacedItem(p.Kind, p.X, p.Z, p.Turn))]) is { } problem) throw AppException.Conflict("bad_design", problem);
+            var back = now.Where((_, i) => !kept.Contains(i)).Sum(p => p.Paid * Suites.ResalePercent / 100); var cost = asked.Where(i => i.Kind is not null).Sum(i => prices[i.Kind!]) - back; if (cost != r.Expected) throw AppException.Conflict("price_changed", "Giá vừa thay đổi. Hãy xem lại."); var where = $"căn {Label(code)}, {map.Lots[lot].Number} {map.Lots[lot].Street}";
+            if (cost > 0) await PayAsync(db, userId, me, cost, null, 0, 0, "purchase", key, $"Sắm đồ cho {where}"); else if (cost < 0) await Jobs.JobService.TransferAsync(db, userId, me, -cost, "resale", key, $"Bán bớt đồ trong {where}");
+            await db.ExecuteAsync("UPDATE suites SET items = @items::jsonb, layout = layout + 1 WHERE parcel_id = @parcel AND code = @code", new { items = System.Text.Json.JsonSerializer.Serialize(next, web), parcel, code }); await Audit.WriteAsync(db, userId, "suite.furnish", "parcel", parcel.ToString(), ip, new { code, cost, next.Length }); await tx.CommitAsync();
+        }
+        await book.RefreshAsync(parcel, code);
+    }
 
     // ---- Doing something ------------------------------------------------------------------------------------------------
     public async Task ActAsync(Guid userId, Guid me, Guid parcel, int code, SuiteRequest r, string key, string? ip)
@@ -108,7 +138,7 @@ public sealed class SuiteService(NpgsqlDataSource source, WorldMap map, SuiteBoo
                 case "style": Living(); if (k.Hotel || lease is not null) throw AppException.Conflict("not_yours", "Chỉ chủ căn hộ đang ở mới đổi được nội thất."); if (r.Style < 0 || r.Style >= Suites.Styles.Length) throw AppException.Invalid("Phong cách không hợp lệ."); Shown(Suites.Restyle(k), r.Expected); await PayAsync(db, userId, me, Suites.Restyle(k), null, 0, 0, "construction", key, $"Đổi phong cách {where}"); await db.ExecuteAsync("UPDATE suites SET style = @Style WHERE parcel_id = @parcel AND code = @code", new { r.Style, parcel, code }); break;
                 case "upgrade":
                     {
-                        Mine(); if (lease is not null) throw AppException.Conflict("let", "Đang có người thuê, đợi hết hợp đồng rồi nâng cấp."); var quality = await db.ExecuteScalarAsync<int>("SELECT quality::int FROM suites WHERE parcel_id = @parcel AND code = @code", new { parcel, code }); if (quality >= 3) throw AppException.Conflict("best", "Nội thất đã ở mức cao nhất."); var price = Suites.Upgrade(k, quality + 1); Shown(price, r.Expected);
+                        Mine(); if (lease is not null) throw AppException.Conflict("let", "Đang có người thuê, đợi hết hợp đồng rồi nâng cấp."); if (await db.ExecuteScalarAsync<bool>("SELECT items IS NOT NULL FROM suites WHERE parcel_id = @parcel AND code = @code", new { parcel, code })) throw AppException.Conflict("furnished", "Bạn đã tự kê đồ, nên hãy mua thêm từng món trong mục Kê đồ."); var quality = await db.ExecuteScalarAsync<int>("SELECT quality::int FROM suites WHERE parcel_id = @parcel AND code = @code", new { parcel, code }); if (quality >= 3) throw AppException.Conflict("best", "Nội thất đã ở mức cao nhất."); var price = Suites.Upgrade(k, quality + 1); Shown(price, r.Expected);
                         await PayAsync(db, userId, me, price, null, 0, 0, "construction", key, $"Nâng cấp nội thất {where}"); await db.ExecuteAsync("UPDATE suites SET quality = quality + 1 WHERE parcel_id = @parcel AND code = @code", new { parcel, code }); break;
                     }
                 default: throw AppException.Invalid("Unknown action.");
@@ -162,6 +192,22 @@ public sealed class SuiteService(NpgsqlDataSource source, WorldMap map, SuiteBoo
     {
         await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, me); var (lot, _, _) = Find(parcel, code); if (!book.Lives(userId, lot, code)) throw new AppException(403, "not_resident", "Chỉ người đang ở mới mở cửa được."); book.Visit(guest, lot, code, TimeSpan.FromMinutes(30)); world.Tell(guest, new { t = "notice", text = $"Cửa {Label(code)} đã mở, mời bạn vào." });
     }
+    /// <summary>Has the car brought into a bay in front of the house where its owner lives or stays.</summary>
+    public async Task ParkAsync(Guid userId, Guid me, Guid parcel, int code)
+    {
+        await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, me); var (lot, _, _) = Find(parcel, code); if (!book.Lives(userId, lot, code)) throw new AppException(403, "not_resident", "Chỗ đỗ chỉ dành cho người đang ở đây.");
+        await garage.Ask(() => { var car = garage.Of(me) ?? throw AppException.Conflict("no_car", "Bạn chưa có ô tô."); if (car.Driver is not null || car.Passenger is not null) throw AppException.Conflict("in_use", "Trong xe đang có người."); if (car.RepairUntil is not null) throw AppException.Conflict("repairing", "Xe đang được sửa ở gara."); garage.PutDown(car, garage.BlockBay(map.Lots[lot], car.Body.Model, car.Id) ?? throw AppException.Conflict("no_place", "Chỗ đỗ trước tòa nhà đã đầy.")); return true; });
+    }
+    /// <summary>Opens the door and tells every friend who is playing. Neighbours come by themselves (Realtime/Indoors).</summary>
+    public async Task<object> PartyAsync(Guid userId, Guid me, Guid parcel, int code)
+    {
+        await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, me); var (lot, k, _) = Find(parcel, code); if (!book.Lives(userId, lot, code)) throw new AppException(403, "not_resident", "Chỉ người đang ở mới mở tiệc được.");
+        if (parties.TryGetValue(userId, out var last) && time.GetUtcNow() - last < TimeSpan.FromMinutes(5)) throw AppException.Conflict("just_now", "Bạn vừa mời xong. Đợi năm phút rồi mời tiếp nhé."); parties[userId] = time.GetUtcNow(); await db.ExecuteAsync("UPDATE suites SET locked = false WHERE parcel_id = @parcel AND code = @code", new { parcel, code });
+        var name = await db.ExecuteScalarAsync<string>("SELECT name::text FROM characters WHERE id = @me", new { me }); var friends = await db.QueryAsync<Guid>("SELECT CASE WHEN character_a = @me THEN character_b ELSE character_a END FROM friendships WHERE status = 'accepted' AND @me IN (character_a, character_b)", new { me }); var l = map.Lots[lot]; var f = l.Building!.Footprint; var told = 0;
+        foreach (var friend in friends) if (world.IsPlaying(friend)) { told++; book.Visit(friend, lot, code, TimeSpan.FromMinutes(30)); world.Tell(friend, new { t = "social", kind = "invite", from = me, name, more = new { x = (f.X0 + f.X1) / 2, z = l.Building.Facing > 0 ? f.Z1 + 1.6 : f.Z0 - 1.6, label = $"{(k.Hotel ? "Phòng" : "Căn")} {Label(code)}, {l.Number} {l.Street}", minutes = 30 } }); }
+        await book.RefreshAsync(parcel, code); return new { told };
+    }
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, DateTimeOffset> parties = new();
     /// <summary>Somebody wants to see a free flat before renting it: the desk opens it for some minutes.</summary>
     public async Task LookAsync(Guid userId, Guid me, Guid parcel, int code)
     {
@@ -185,6 +231,9 @@ public sealed class SuiteService(NpgsqlDataSource source, WorldMap map, SuiteBoo
 }
 
 public sealed record GuestRequest(Guid Guest);
+/// <summary>From: number of a piece that is there already; Kind: a new one from the shop.</summary>
+public sealed record FurnishItem(int? From, string? Kind, double X, double Z, int Turn);
+public sealed record FurnishRequest(int Layout, FurnishItem[]? Items, long Expected);
 public static class SuiteEndpoints
 {
     public static void MapSuites(this RouteGroupBuilder api)
@@ -193,6 +242,9 @@ public static class SuiteEndpoints
         me.MapGet("", async (Guid id, SuiteService s, HttpContext h) => Reply.Ok(await s.MineAsync(U(h), id))); me.MapGet("/{parcel:guid}", async (Guid id, Guid parcel, SuiteService s, HttpContext h) => Reply.Ok(await s.HouseAsync(U(h), id, parcel)));
         me.MapGet("/{parcel:guid}/{code:int}", async (Guid id, Guid parcel, int code, SuiteService s, HttpContext h) => Reply.Ok(await s.OneAsync(U(h), id, parcel, code)));
         me.MapPost("/{parcel:guid}/{code:int}", async (Guid id, Guid parcel, int code, SuiteRequest r, SuiteService s, HttpContext h) => { await s.ActAsync(U(h), id, parcel, code, r, h.Request.Headers["Idempotency-Key"].ToString(), h.Ip()); return Reply.Ok(await s.OneAsync(U(h), id, parcel, code)); });
+        me.MapGet("/{parcel:guid}/{code:int}/layout", async (Guid id, Guid parcel, int code, SuiteService s, HttpContext h) => Reply.Ok(await s.LayoutAsync(U(h), id, parcel, code))); me.MapPost("/{parcel:guid}/{code:int}/layout", async (Guid id, Guid parcel, int code, FurnishRequest r, SuiteService s, HttpContext h) => { await s.FurnishAsync(U(h), id, parcel, code, r, h.Request.Headers["Idempotency-Key"].ToString(), h.Ip()); return Reply.Ok(await s.LayoutAsync(U(h), id, parcel, code)); });
+        me.MapPost("/{parcel:guid}/{code:int}/park", async (Guid id, Guid parcel, int code, SuiteService s, HttpContext h) => { await s.ParkAsync(U(h), id, parcel, code); return Reply.Ok(null); });
+        me.MapPost("/{parcel:guid}/{code:int}/party", async (Guid id, Guid parcel, int code, SuiteService s, HttpContext h) => Reply.Ok(await s.PartyAsync(U(h), id, parcel, code)));
         me.MapPost("/{parcel:guid}/{code:int}/ring", async (Guid id, Guid parcel, int code, SuiteService s, HttpContext h) => { await s.RingAsync(U(h), id, parcel, code); return Reply.Ok(null); });
         me.MapPost("/{parcel:guid}/{code:int}/look", async (Guid id, Guid parcel, int code, SuiteService s, HttpContext h) => { await s.LookAsync(U(h), id, parcel, code); return Reply.Ok(null); });
         me.MapPost("/{parcel:guid}/{code:int}/admit", async (Guid id, Guid parcel, int code, GuestRequest g, SuiteService s, HttpContext h) => { await s.AdmitAsync(U(h), id, parcel, code, g.Guest); return Reply.Ok(null); });

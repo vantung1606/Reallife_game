@@ -123,7 +123,7 @@ public static class HomePlan
         for (var i = 0; i < plan.Doors.Length; i++) for (var k = 0; k < i; k++) if (Math.Abs(plan.Doors[i][0] - plan.Doors[k][0]) + Math.Abs(plan.Doors[i][1] - plan.Doors[k][1]) < DoorWidth) return "Hai cửa quá sát nhau.";
         return null;
     }
-    private static bool Hangs(PlacedItem i, Area room, List<Area> walls)
+    internal static bool Hangs(PlacedItem i, Area room, List<Area> walls)
     {
         // Its back is towards the wall: at turn 0 the wall lies at lower z.
         var (dx, dz) = i.Turn switch { 1 => (-1, 0), 2 => (0, 1), 3 => (1, 0), _ => (0, -1) }; double x = i.X + dx * 0.08, z = i.Z + dz * 0.08;

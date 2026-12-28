@@ -16,6 +16,8 @@ import { touches } from './pick';
 const DRY = new Set(['walk', 'idle', 'idle2', 'talk']);   // what people do with an umbrella in their hand
 /** How many of the nearest people have every detail, and how many throw a shadow; metres after which nobody is drawn. */
 const FULL = 5, SHADOWS = 12, GONE = 110;
+/** The most people of the city drawn at a time; twice as many or half as many with other settings. Players are always drawn. */
+const CROWD = 34;
 /** Metres in which footsteps of others are heard. */
 const HEARD = 11;
 const DELAY = 0.18;   // others are drawn slightly in the past, between two known positions
@@ -95,7 +97,7 @@ export class Actors {
       const s = a.samples; if (!a.ready || !s.length) continue;
       let i = s.length - 1; while (i > 0 && s[i].at > at) i--; const from = s[i], to = s[i + 1] ?? from, t = to === from ? 0 : Math.min(1, Math.max(0, (at - from.at) / (to.at - from.at))), x = from.x + (to.x - from.x) * t, z = from.z + (to.z - from.z) * t;
       const speed = to === from ? 0 : Math.hypot(to.x - from.x, to.z - from.z) / Math.max(0.02, to.at - from.at), turn = Math.atan2(Math.sin(to.yaw - a.yaw), Math.cos(to.yaw - a.yaw)); a.x = x; a.z = z; a.yaw += turn * (1 - Math.exp(-dt * 10));
-      const far = Math.hypot(x - camera.position.x, z - camera.position.z); a.body.object.visible = !wide && far < Math.min(this.sight, GONE * this.reach); if (!a.body.object.visible) { a.label.hidden = true; continue; }
+      const far = Math.hypot(x - camera.position.x, z - camera.position.z); const shown = a.body.object.visible; a.body.object.visible = !wide && far < Math.min(this.sight, GONE * this.reach) && (!a.npc || (this.ranks.get(a.id) ?? 0) < CROWD * this.reach + (shown ? 3 : 0)); if (!a.body.object.visible) { a.label.hidden = true; continue; }
       const inCar = from.motion === 'drive' || from.motion === 'ride', seat = inCar ? riders.get(a.id) : undefined; if (inCar && !seat) { a.body.object.visible = false; a.label.hidden = true; continue; }
       const onBike = from.motion === 'bike' ? bicycles?.riderInfo(a.id) ?? null : null; if (from.motion === 'bike' && !onBike) { a.body.object.visible = false; a.label.hidden = true; continue; }
       const lift = hopHeight(now - a.hopped); if (!inCar && !lift) this.tread(a, speed, dt, player, camera); animate(a.body, lift ? (speed > 2 ? 'leap' : 'jump') : onBike ? 'idle' : now - a.struck < 0.5 && speed < 0.5 ? 'punch' : from.motion, speed); a.body.postPose = onBike ? p => poseBicycleRider(a.body, p, onBike) : null;

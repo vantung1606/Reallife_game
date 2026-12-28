@@ -116,6 +116,8 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `GET .../suites/{parcel}` và `.../{parcel}/{code}` | Mọi căn của một tòa; một căn với giá, hợp đồng, chìa khóa (chỉ người ở thấy) |
 | `POST .../suites/{parcel}/{code}` `{do, expected, days, price, on, name, style}` | `do`: buy, rent, book, extend, end, sell, let, fees, lock, key, style, upgrade. Cần `Idempotency-Key`; `expected` là giá người chơi đã thấy |
 | `POST .../{code}/ring`, `/look`, `/admit` `{guest}` | Bấm chuông, xem phòng trống 5 phút, mở cửa cho khách 30 phút |
+| `GET`, `POST .../suites/{parcel}/{code}/layout` `{layout, items, expected}` | Bản vẽ đồ đạc; mỗi món là `from` (số thứ tự món đang có) hoặc `kind` (mua mới). `layout` cũ thì bị từ chối |
+| `POST .../{code}/party`, `/park` | Mở cửa và mời bạn bè đang chơi; đưa ô tô vào chỗ đỗ của tòa nhà |
 | `GET /characters/{id}/casino`, `POST .../gift` | Chip, giới hạn, tỷ lệ, lịch sử; nhận chip mỗi ngày |
 | `POST .../casino/play` `{game, bets}` | Máy kéo, roulette, xúc xắc. Cùng `Idempotency-Key` thì trả lại đúng ván cũ |
 | `POST .../casino/blackjack`, `/poker` `{do, bet}` | deal, hit, stand, double; sit, call, raise, fold, leave. Bàn poker báo qua tin `poker` |
