@@ -90,7 +90,12 @@ class Puff {
     const t = this.trim; for (const x of both ? [hx, -hx] : [hx]) { t.cushion([x, hy - 0.08, hz + 0.1], [0.46, 0.17, 0.5], seats, -0.1, 0.5, 12); t.cushion([x, hy + 0.22, hz - 0.2], [0.46, 0.6, 0.18], seats, -0.24, 0.55, 12); t.cushion([x, hy + 0.55, hz - 0.29], [0.26, 0.2, 0.13], seats, -0.24, 0.8, 10); }
     const dz = Math.min(hz + 0.82, front - 0.34), board = Math.min(hy + 0.36, this.over(dz, 0) + 0.1); t.cushion([0, board - 0.08, dz], [half * 1.62, 0.24, 0.36], LOOK.honey, 0.1, 0.5, 16); t.cushion([hx, board + 0.05, dz - 0.15], [0.24, 0.2, 0.08], LOOK.cream, 0.2, 1, 14); t.cushion([hx, board + 0.05, dz - 0.18], [0.18, 0.15, 0.05], LOOK.screen, 0.2, 1, 12);
     const tilt = 0.45, c: V3 = [hx, board - 0.04, Math.min(hz + 0.5, dz - 0.24)], on = (g: number, r: number): V3 => [c[0] + Math.cos(g) * r, c[1] + Math.sin(g) * r * Math.cos(tilt), c[2] + Math.sin(g) * r * Math.sin(tilt)]; t.tube(span(0, 19 / 20, 19).map(q => on(q * Math.PI * 2, 0.16)), 0.02, 7, LOOK.cream, true); for (const g of [0, Math.PI, -Math.PI / 2]) t.tube([on(g, 0.02), on(g, 0.155)], 0.014, 5, LOOK.honey);
-    t.box([0, hy - 0.2, (front + back) / 2], [half * 1.86, 0.04, (front - back) * 0.86], LOOK.floor, 0);
+    this.lining(LOOK.leather, hy - 0.2); t.box([0, hy - 0.2, (front + back) / 2], [half * 1.86, 0.04, (front - back) * 0.86], LOOK.floor, 0);
+  }
+  /** A lining all round the seats, from the edge of the opening down to the floor, so that the driver does not look through the skin of the car. */
+  lining(look: Look, down: number) {
+    const [z0, z1] = this.open ? [this.open[0] + this.open[2], this.open[0] - this.open[2]] : [this.bubble!.front, this.bubble!.back], n = 26, rim = span(0, 1, n).map(q => { const z = (z0 + z1) / 2 + Math.cos(q * Math.PI) * (z0 - z1) / 2, x = this.hole(z); return [x, this.over(z, x) - 0.008, z] as V3; }), mid = (z0 + z1) / 2;
+    for (let i = 0; i < n; i++) { const [a, b] = [rim[i], rim[i + 1]], low = (p: V3): V3 => [p[0], down, p[2]], to = (p: V3): V3 => unit([-p[0] - 0.02, 0.35, (mid - p[2]) * 0.6]), q: V3[] = [a, b, low(b), low(a)], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [0, down - b[1], 0], face = (u[1] * v[2] - u[2] * v[1]) * to(a)[0] + (u[0] * v[1] - u[1] * v[0]) * to(a)[2], N = [to(a), to(b), to(b), to(a)]; if (face < 0) { q.reverse(); N.reverse(); } this.trim.pair(q, look, N); }
   }
   floor(clear: number) { const { s } = this; this.trim.box([0, clear + 0.06, (s.axles[0] + s.axles[1]) / 2], [s.half * 1.5, 0.06, s.axles[0] - s.axles[1] - this.R * 2 + 0.1], LOOK.under, 0.02); this.trim.box([0, clear + 0.08, (s.axles[0] + s.axles[1]) / 2], [(s.track - 0.42) * 2, 0.06, (s.front - s.back) * 0.62], LOOK.under, 0.02); }
   /** Round mirrors on short arms. */
