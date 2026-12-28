@@ -10,7 +10,9 @@ const GRID = 0.1, POCKET = 1.2, MAX_WALLS = 40, MAX_DOORS = 20, SHAPES = [[1, 0]
 /** Width along x and depth along z before turning. Kinds with a zero size do not block the way. */
 export const SIZES: Record<string, readonly [number, number]> = {
   desk: [1.6, 0.8], chair: [0.5, 0.5], counter: [2, 0.7], bar: [2.4, 0.8], shelf: [2, 0.45], gondola: [2.4, 0.9], hospitalbed: [1.1, 2.1], bed: [1.7, 2.1], sofa: [2, 0.9], table: [0.9, 0.9], dining: [1.6, 0.9], cabinet: [1, 0.5], plant: [0.5, 0.5], machine: [2.2, 1.4], crate: [1.2, 1], conveyor: [4, 0.9],
-  kitchen: [2.6, 0.65], fridge: [0.75, 0.7], tv: [1.6, 0.4], wardrobe: [1.4, 0.6], bench: [1.8, 0.5], sorter: [2.4, 0.6], singlebed: [1.02, 2.06], toilet: [0.42, 0.7], basin: [0.62, 0.5], shower: [0.92, 0.92], floorlamp: [0.4, 0.4], board: [0, 0], rug: [0, 0], picture: [0, 0]
+  kitchen: [2.6, 0.65], fridge: [0.75, 0.7], tv: [1.6, 0.4], wardrobe: [1.4, 0.6], bench: [1.8, 0.5], sorter: [2.4, 0.6], singlebed: [1.02, 2.06], toilet: [0.42, 0.7], basin: [0.62, 0.5], shower: [0.92, 0.92], floorlamp: [0.4, 0.4], 
+  armchair: [0.9, 0.85], coffeetable: [1.1, 0.6], bookcase: [1.2, 0.4], piano: [1.5, 0.65], aquarium: [1.2, 0.45], fireplace: [1.5, 0.5], vanity: [1.1, 0.5], bathtub: [1.7, 0.8], washer: [0.65, 0.65], gamedesk: [1.6, 0.8], treadmill: [0.8, 1.7], firtree: [1.1, 1.1],
+  board: [0, 0], rug: [0, 0], picture: [0, 0]
 };
 const extent = (kind: string) => (kind === 'rug' ? [2.4, 1.7] : kind === 'picture' ? [1.1, 0.06] : SIZES[kind]) as readonly [number, number];
 const box = (x0: number, z0: number, x1: number, z1: number): Box => ({ x0, z0, x1, z1 }), overlaps = (a: Box, b: Box, slack = 0.02) => a.x1 - slack > b.x0 && b.x1 - slack > a.x0 && a.z1 - slack > b.z0 && b.z1 - slack > a.z0;

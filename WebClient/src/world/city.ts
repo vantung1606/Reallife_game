@@ -128,9 +128,9 @@ export class City {
   tint(of: ((l: Lot) => Color | null) | null) { this.tints = of; if (of) for (const [code, n] of [...this.near]) this.drop(code, n); if (of || this.coloured) for (const l of this.built) this.far.setColorAt(this.farIds.get(l.code)!, of?.(l) ?? PLAIN); this.coloured = !!of; this.last.set(1e9, 0, 0); }
   private coloured = false;
   /** Draws a house as its owner has it now, or as it would look. Returns the lot when a house is new there. */
-  showHome([index, level, wall, roof, door, fence, target, owner]: HomeState): Lot | null {
-    const l = this.map.lots[index], plan = this.plans.get(index), now = l.building; if (!plan) return null; const next = { ...plan, level, wall, roof, door, fence, target, owner, floors: HOME_SHAPES[level - 1].floors, footprint: footprintAt(plan, level) };
-    if (now) { if ((['level', 'wall', 'roof', 'door', 'fence', 'target', 'owner'] as const).some(k => now[k] !== next[k])) { l.building = next; this.redraw(l); } return null; }
+  showHome([index, level, wall, roof, door, fence, target, owner, house = 0]: HomeState): Lot | null {
+    const l = this.map.lots[index], plan = this.plans.get(index), now = l.building; if (!plan) return null; const next = { ...plan, level, wall, roof, door, fence, target, owner, house, floors: HOME_SHAPES[level - 1].floors, footprint: footprintAt(plan, level) };
+    if (now) { if ((['level', 'wall', 'roof', 'door', 'fence', 'target', 'owner', 'house'] as const).some(k => now[k] !== next[k])) { l.building = next; this.redraw(l); } return null; }
     l.building = next; this.waiting.add(l); const f = l.building.footprint, middle = (f.x0 + f.x1) / 2; this.plan.lawns.cover({ ...f, z0: f.z0 - 2.2, z1: f.z1 + 2.2 }); this.plan.lawns.cover({ x0: middle - 0.6, x1: middle + 0.6, z0: l.bounds.z0, z1: l.bounds.z1 }); this.grass.renew(); this.last.set(1e9, 0, 0); return l;
   }
   private redraw(l: Lot) {

@@ -17,7 +17,8 @@ export class Doorway implements Walls {
     const u = this.out(z); if (u <= INNER || u >= OUTER) return null; const a = this.allowed(u);
     return Math.abs(x - this.x) <= a + SLIP || this.holds(fromX, fromZ) ? [Math.min(this.x + a, Math.max(this.x - a, x)), z] : null;
   }
-  resolve(x: number, z: number, fromX = x, fromZ = z): [number, number] {
+  resolve(x: number, z: number) { return this.step(x, z, x, z); }
+  step(x: number, z: number, fromX: number, fromZ: number): [number, number] {
     const r = this.room; return this.through(x, z, fromX, fromZ) ?? (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 ? this.inside : this.street).resolve(x, z);
   }
 }

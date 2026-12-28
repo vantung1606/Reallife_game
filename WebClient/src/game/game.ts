@@ -27,7 +27,7 @@ import { type Dress, RacerPictures } from '../racing/pictures';
 import { away as awayFrom, BASE } from '../racing/ground';
 import { KERB } from '../world/streets';
 import { DOORWAY, HOME_DOORS } from '../world/cottage';
-import { shapeOf, TENT } from '../world/cottages';
+import { modelOf, TENT } from '../world/cottages';
 import { Doorway } from '../world/doorway';
 import { Porch } from '../world/porch';
 import { loadVehicles } from '../world/cars/models';
@@ -320,7 +320,7 @@ export class Game {
   private setDoor(lot: Lot, room: Room, lit: boolean) { this.door = { lot, room, way: new Doorway(room, this.streets, new RoomCollision(room)), lit }; if (!this.table) this.hang(); }
   /** Puts the leaf in its frame and the rooms behind it. */
   private hang() {
-    const d = this.door; if (!d) return; this.city.open(d.lot.code); const tent = shapeOf(d.lot.building!.seed) === TENT && (d.lot.building!.level ?? 1) < 3;
+    const d = this.door; if (!d) return; this.city.open(d.lot.code); const tent = modelOf(d.lot.building!) === TENT && (d.lot.building!.level ?? 1) < 3;
     this.porch = new Porch(d.way.x, d.way.line, d.way.front, HOME_DOORS[d.lot.building!.door ?? 0], this.city.surface, tent ? 0.14 : 0); this.world.add(this.porch.object);
     if (this.inside && this.room) { this.rooms = this.inside; this.porch.swing = 1; } else { this.rooms = new InteriorView(d.room, this.city.surface); this.world.add(this.rooms.object); this.rooms.lights(d.lit); }
   }
@@ -589,7 +589,7 @@ export class Game {
   /** again: a new drawing of the same visit; the view and the floor stay. */
   startBuilding(home: Home, catalogue: Catalogue, again = false): BuildSession | null {
     const index = this.map.lots.findIndex(l => l.parcelId === home.parcelId), lot = this.map.lots[index]; if (!lot?.building || this.car || !this.city) return null; const old = again ? this.building : null, floor = old ? old.floor : this.room?.mine ? this.room.floor ?? 0 : 0; if (old) this.stage?.dispose(); else this.stopBuilding(); this.stopEmote();
-    const { building: b } = lot; this.ownState ??= [index, home.level, home.look.wall, home.look.roof, home.look.door, home.look.fence, home.work?.level ?? 0, lot.building?.owner ?? '']; this.closeDoor(false); this.inside?.dispose(); this.inside = null; this.city.open(''); this.sky.indoors = false; this.city.hide(lot.code);
+    const { building: b } = lot; this.ownState ??= [index, home.level, home.look.wall, home.look.roof, home.look.door, home.look.fence, home.work?.level ?? 0, lot.building?.owner ?? '', home.look.house]; this.closeDoor(false); this.inside?.dispose(); this.inside = null; this.city.open(''); this.sky.indoors = false; this.city.hide(lot.code);
     const stage = this.stage = new BuildStage(siteOf(b), this.city.surface); this.world.add(stage.object); this.input.building = true;
     const session: BuildSession = new BuildSession(home, catalogue, index, stage, { camera: this.view.camera, owner: lot.building.owner ?? '', centre: () => { const c = this.view.centre!; return stage.toLocal(c.x, c.z); }, preview: h => this.city.showHome(h ?? this.ownState!), look: side => { this.city.hide(side === 'inside' ? lot.code : ''); this.surveyHome(side, home.level); } }, floor);
     this.building = session; if (old) { const at = this.view.place; if (old.side === 'outside') session.show('outside'); if (old.home.level === home.level) this.view.survey(this.plotOf(home.level), at, at.yaw, at.pitch, at.distance); } else this.surveyHome('inside', home.level); return session;

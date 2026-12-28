@@ -4,7 +4,7 @@ import type { Catalogue, DesignBody, Home } from '../net/api';
 /** A piece in the drawing. Pieces without an id are bought when the drawing is confirmed. */
 export interface Piece extends Placed { key: string; id?: string; color: number }
 export interface Floor extends Walls { items: Piece[] }
-export interface Look { wall: number; roof: number; door: number; fence: number; floorStyle: number; roomColor: number }
+export interface Look { wall: number; roof: number; door: number; fence: number; floorStyle: number; roomColor: number; house: number }
 /** A whole house as the owner wants it. Never changed in place, so every step can be taken back. */
 export interface Draft { floors: Floor[]; /** Owned pieces that stand nowhere. */ stored: Piece[]; /** Owned pieces to be sold. */ sold: Piece[]; look: Look }
 
@@ -35,7 +35,7 @@ export function pieceAt(f: Floor, x: number, z: number): Piece | null { const in
 // --- what it costs
 export interface Costs { bought: number; walls: number; paint: number; sold: number; total: number }
 const extra = (c: Catalogue, before: Floor, after: Floor) => Math.round(Math.max(0, wallLength(after) - wallLength(before)) * c.prices.wall) + Math.max(0, after.doors.length - before.doors.length) * c.prices.doorway;
-const paint = (c: Catalogue, a: Look, b: Look) => (['wall', 'wallPaint', 'roof', 'roofPaint', 'door', 'doorPaint', 'fence', 'fence', 'floorStyle', 'floorCover', 'roomColor', 'roomPaint'] as const).reduce((n, k, i, all) => (i % 2 || a[k as keyof Look] === b[k as keyof Look] ? n : n + c.prices[all[i + 1] as keyof Catalogue['prices']]), 0);
+const paint = (c: Catalogue, a: Look, b: Look) => (['wall', 'wallPaint', 'roof', 'roofPaint', 'door', 'doorPaint', 'fence', 'fence', 'floorStyle', 'floorCover', 'roomColor', 'roomPaint', 'house', 'house'] as const).reduce((n, k, i, all) => (i % 2 || a[k as keyof Look] === b[k as keyof Look] ? n : n + c.prices[all[i + 1] as keyof Catalogue['prices']]), 0);
 const priceOf = (c: Catalogue, kind: string) => c.items.find(i => i.code === kind)?.price ?? 0;
 export const resaleOf = (c: Catalogue, kind: string) => Math.floor(priceOf(c, kind) * c.resalePercent / 100);
 export function costOf(c: Catalogue, base: Draft, d: Draft): Costs {

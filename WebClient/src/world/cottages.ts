@@ -1,5 +1,6 @@
 import { Builder, Frame } from './builder';
 import { body, EAVES, entrance, HOME_DOORS, HOME_ROOFS, HOME_WALLS, PORCH, veranda, type Cottage, DOORWAY, passage } from './cottage';
+import { barn, cabin, glassHouse, keep, threeBays } from './house-models';
 import { edges, flatRoof, pane, planter, rectangle, shrub, wall, WHITE, type Random } from './facade';
 import { SURFACE } from './material';
 import { arch, archFrame, ball, bellGable, blossoms, chimney, COCOA, dome, dormer, flowerBox, gableRoof, hatRoof, HONEY, PETALS, saddleRoof } from './story';
@@ -97,12 +98,16 @@ function belled(h: Cottage) {
 }
 
 /** Every shape a small house can have. Which one a plot gets is decided by its number, so that all players see the same street. */
-const SHAPES = [veranda, gabled, hatted, towered, mushroom, terraced, tent, twins, belled] as const;
+const SHAPES = [veranda, gabled, hatted, towered, mushroom, terraced, tent, twins, belled, threeBays, cabin, glassHouse, keep, barn] as const;
+/** What an owner can choose from, in the order of SHAPES; choice 0 is the house as it was handed over. */
+export const HOUSE_MODELS = ['Như ban đầu', 'Hiên dài', 'Đầu hồi nhọn', 'Mái nón', 'Tháp tròn', 'Cây nấm', 'Vườn trên mái', 'Mái lều', 'Hai chái', 'Chuông', 'Ba gian', 'Nhà gỗ', 'Nhà kính', 'Lâu đài nhỏ', 'Nhà kho đỏ'] as const;
+const GIVEN = 9;
 /** The one whose front door stands a little before its wall. */ export const TENT = SHAPES.indexOf(tent);
-export const COTTAGE_SHAPES = SHAPES.length;
-export const shapeOf = (seed: number) => (Math.imul(seed ^ (seed >>> 13), 0x5bd1e995) >>> 16) % SHAPES.length;
+export const COTTAGE_SHAPES = GIVEN;
+export const shapeOf = (seed: number) => (Math.imul(seed ^ (seed >>> 13), 0x5bd1e995) >>> 16) % GIVEN;
+export const modelOf = (i: { seed: number; house?: number }) => i.house ? i.house - 1 : shapeOf(i.seed);
 /** The first home of every newcomer: one storey, a front door in the middle, paint chosen by the owner. */
 export function cottage(b: Builder, i: BuildingInfo, near: boolean, random: Random) {
   const f = i.footprint, any = [random(), random()], color = HOME_WALLS[i.wall ?? Math.floor(any[0] * 8)];
-  SHAPES[shapeOf(i.seed)]({ b, x: (f.x1 - f.x0) / 2, z: (f.z1 - f.z0) / 2, near, random, open: i.open, color, tiles: HOME_ROOFS[i.roof ?? Math.floor(any[1] * 4)], door: HOME_DOORS[i.door ?? 0], timber: mix(HONEY, COCOA, 0.25), stone: mix(color, rgb(0xb98a68), 0.6) });
+  SHAPES[modelOf(i)]({ b, x: (f.x1 - f.x0) / 2, z: (f.z1 - f.z0) / 2, near, random, open: i.open, color, tiles: HOME_ROOFS[i.roof ?? Math.floor(any[1] * 4)], door: HOME_DOORS[i.door ?? 0], timber: mix(HONEY, COCOA, 0.25), stone: mix(color, rgb(0xb98a68), 0.6) });
 }

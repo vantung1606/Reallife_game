@@ -78,7 +78,7 @@ public sealed class Interior(string style, string name, string? job, bool isPriv
     {
         foreach (var i in list)
         {
-            var (action, label) = i.Kind switch { "singlebed" or "bed" => ("rest", "Nằm nghỉ"), "chair" or "sofa" or "bench" => ("sit", "Ngồi xuống"), "wardrobe" => ("wardrobe", "Mở tủ quần áo"), "shower" => ("wash", "Tắm"), "fridge" => ("drink", "Uống nước"), "kitchen" => ("cook", "Nấu ăn"), "tv" => ("watch", "Xem tivi"), "shelf" => ("read", "Đọc sách"), _ => ("", "") }; if (action == "") continue;
+            var (action, label) = i.Kind switch { "singlebed" or "bed" => ("rest", "Nằm nghỉ"), "chair" or "sofa" or "bench" or "armchair" => ("sit", "Ngồi xuống"), "wardrobe" => ("wardrobe", "Mở tủ quần áo"), "vanity" => ("wardrobe", "Soi gương, thay đồ"), "shower" => ("wash", "Tắm"), "bathtub" => ("wash", "Ngâm bồn"), "fridge" => ("drink", "Uống nước"), "kitchen" => ("cook", "Nấu ăn"), "tv" => ("watch", "Xem tivi"), "aquarium" => ("watch", "Ngắm cá"), "fireplace" => ("watch", "Sưởi ấm"), "gamedesk" => ("watch", "Chơi điện tử"), "piano" => ("watch", "Chơi đàn"), "shelf" or "bookcase" => ("read", "Đọc sách"), _ => ("", "") }; if (action == "") continue;
             var (w, d) = Sizes[i.Kind]; const double reach = 0.42;
             // In front of the piece where possible, otherwise beside it: whichever place is free.
             (double U, double V, int Look)[] spots = action == "rest" ? [(w / 2 + reach, 0.1, 3), (-w / 2 - reach, 0.1, 1), (0, d / 2 + reach, 2)] : [(0, d / 2 + reach, 2), (w / 2 + reach, 0, 3), (-w / 2 - reach, 0, 1)];

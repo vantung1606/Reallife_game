@@ -1,5 +1,5 @@
 import { Builder, Frame } from './builder';
-import { DARK, edges, planter, rectangle, wall, WHITE, type Random } from './facade';
+import { DARK, edges, planter, rectangle, wall, WHITE, type Random, type WallStyle } from './facade';
 import { SURFACE, type Surface } from './material';
 import { archCorners, archDoor, archFrame, chimney, COCOA, gable, PETALS, saddleRoof } from './story';
 import { mix, rgb, type Rgb } from './types';
@@ -31,15 +31,16 @@ export function entrance(b: Builder, f: Frame, c: number, random: Random, DOOR: 
 }
 
 /** One small house: half its width and depth, and its colours. */
-export interface Cottage { b: Builder; x: number; z: number; near: boolean; random: Random; color: Rgb; tiles: Rgb; door: Rgb; timber: Rgb; stone: Rgb; /** The front door is a mesh of its own just now. */ open?: boolean }
+export interface Cottage { b: Builder; x: number; z: number; near: boolean; random: Random; color: Rgb; tiles: Rgb; door: Rgb; timber: Rgb; stone: Rgb; /** The front door is a mesh of its own just now. */ open?: boolean; /** Another covering of the walls, and other windows in front. */ skin?: { surface?: Surface; front?: Partial<WallStyle> } }
 
 /** Four walls with arched windows, field stones at the foot, white corners, the front door in the middle and the paving before it. top: height of the walls. */
 export function body(h: Cottage, top = EAVES + 0.1, boxes = 1) {
+  const skin = h.skin?.surface ?? SURFACE.painted;
   const { b, x, z, near, random, color, tiles, stone, door: DOOR } = h, sides = edges(rectangle(-x, -z, x, z));
   b.box(-x - 0.12, x + 0.12, 0, 0.12, z, z + PORCH, SURFACE.plaza, WHITE); b.box(-1.15, 1.15, 0, 0.06, z + PORCH, z + PORCH + 0.4, SURFACE.plaza, WHITE);
   if (!near) { sides.forEach(({ frame, length }) => b.panel(frame, 0, length, 0, top, 0, SURFACE.farPunched, color)); return; }
-  const shutter = mix(DOOR, WHITE, DOOR[0] > 0.9 ? 0 : 0.15), style = { surface: SURFACE.painted, color, bay: 3.4, width: 1.3, sill: 1.0, head: 2.4, trim: WHITE, flowers: 0.35 }, wide = { ...style, width: 1.45, sill: 0.95, head: 2.45, flowers: boxes, shutters: DOOR[0] > 0.9 ? tiles : shutter }, face = sides[0].frame, door = x, gap = 0.9, side = x - gap;
-  wall(b, face, side, 0, 1, wide, random, top); wall(b, new Frame(gap, z, 1, 0), side, 0, 1, wide, random, top); setBack(b, face, door, gap, top, SURFACE.painted, color, h.open); b.panel(face, door - gap, door - 0.84, 0, top, 0, SURFACE.painted, color); b.panel(face, door + 0.84, door + gap, 0, top, 0, SURFACE.painted, color); b.panel(face, door - 0.84, door + 0.84, 2.45, top, 0, SURFACE.painted, color);
+  const shutter = mix(DOOR, WHITE, DOOR[0] > 0.9 ? 0 : 0.15), style = { surface: skin, color, bay: 3.4, width: 1.3, sill: 1.0, head: 2.4, trim: WHITE, flowers: 0.35 }, wide = { ...style, width: 1.45, sill: 0.95, head: 2.45, flowers: boxes, shutters: DOOR[0] > 0.9 ? tiles : shutter, ...h.skin?.front }, face = sides[0].frame, door = x, gap = 0.9, side = x - gap;
+  wall(b, face, side, 0, 1, wide, random, top); wall(b, new Frame(gap, z, 1, 0), side, 0, 1, wide, random, top); setBack(b, face, door, gap, top, skin, color, h.open); b.panel(face, door - gap, door - 0.84, 0, top, 0, skin, color); b.panel(face, door + 0.84, door + gap, 0, top, 0, skin, color); b.panel(face, door - 0.84, door + 0.84, 2.45, top, 0, skin, color);
   for (const k of [1, 2, 3]) wall(b, sides[k].frame, sides[k].length, 0, 1, style, random, top);
   // Round field stones at the foot of the walls.
   sides.forEach(({ frame, length }, k) => { for (const [a, c] of k ? [[-0.06, length + 0.06]] : [[-0.06, door - gap], [door + gap, length + 0.06]]) { b.block(frame, a, c, 0, 0.5, 0, 0.08, SURFACE.sidewalk, mix(stone, WHITE, 0.6), 'ftlr'); b.block(frame, a - 0.02, c + 0.02, 0.5, 0.6, 0, 0.11, SURFACE.plain, WHITE, 'ftblr'); } });

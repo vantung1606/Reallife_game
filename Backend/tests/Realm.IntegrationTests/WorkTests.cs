@@ -92,6 +92,9 @@ public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITe
                 if ((t == type || types.Contains(t)) && (match is null || match(m))) return m;
             }
         }
+        public int Last => seq;
+        /// <summary>Walks blindly in one direction, whatever is there.</summary>
+        public async Task PushAsync(double dx, double dz, int steps) { for (var k = 0; k < steps; k++) await SendAsync(new { t = "i", q = ++seq, x = dx, z = dz, p = 1 }); }
         /// <summary>Steps short enough for the server's limit on messages.</summary>
         private (double, double)[] Straight(double x, double z) { var n = (int)Math.Ceiling(Math.Sqrt((x - X) * (x - X) + (z - Z) * (z - Z)) / 2); double fx = X, fz = Z; return [.. Enumerable.Range(1, n).Select(i => (fx + (x - fx) * i / n, fz + (z - fz) * i / n))]; }
         public async Task ToAsync(double x, double z, double near = 0.8)
@@ -229,6 +232,19 @@ public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITe
         var (guest, _, _) = await ArriveAsync(lot); using var _g = guest; await guest.SendAsync(new { t = "u" }); Assert.Contains("nhà riêng", (await guest.UntilAsync("notice")).GetProperty("text").GetString());
         // Closing the connection indoors keeps the place in front of the door, not a point inside the walls.
         await owner.CloseAsync(); await Task.Delay(300); var z = await RealmFixture.ScalarAsync<double>("SELECT last_z FROM characters WHERE id = $1", c); Assert.False(z > lot.Building!.Footprint.Z0 && z < lot.Building.Footprint.Z1);
+    }
+
+    [Fact]
+    public async Task The_owner_walks_through_the_open_door_and_a_stranger_meets_a_shut_one()
+    {
+        var p = await realm.RegisterAsync(); var h = await RealmFixture.CreateCharacterAsync(p); var home = (await p.Http.GetAsync($"/api/v1/characters/{h}/home").DataAsync(200)).GetProperty("parcelId").GetGuid(); var lot = Map.Lots.Single(l => l.ParcelId == home);
+        var f = lot.Building!.Footprint; double door = (f.X0 + f.X1) / 2, line = lot.Building.Facing > 0 ? f.Z1 : f.Z0; double At(double u) => line + lot.Building.Facing * u;
+        var (owner, _, _) = await ArriveAsync(lot, p, h); using var _o = owner; var opened = await owner.UntilAsync("door"); Assert.Equal(Map.IndexOf(home), opened.GetProperty("lot").GetInt32()); Assert.True(opened.GetProperty("mine").GetBoolean());
+        // Nothing but steps is sent, and no step is longer than a step.
+        await owner.ToAsync(door, At(1)); Assert.Equal(1, Math.Abs(owner.Z - line), 1); await owner.PushAsync(0, -lot.Building.Facing, 30); var room = await owner.UntilAsync("room"); Assert.True(room.GetProperty("walk").GetBoolean()); Assert.True(room.GetProperty("mine").GetBoolean()); Assert.InRange((room.GetProperty("z").GetDouble() - line) * lot.Building.Facing, -0.7, -0.3);
+        await owner.UntilAsync("s"); await Task.Delay(700); await owner.PushAsync(0, lot.Building.Facing, 60); var street = await owner.UntilAsync("room"); Assert.Equal(JsonValueKind.Null, street.GetProperty("room").ValueKind); Assert.InRange((street.GetProperty("z").GetDouble() - line) * lot.Building.Facing, 0, 0.3);
+        // Beside the door there is a wall, and for others the door is one too.
+        var (guest, _, _) = await ArriveAsync(lot); using var _g = guest; await guest.ToAsync(door, At(1)); await guest.PushAsync(0, -lot.Building.Facing, 30); await Task.Delay(2500); var stop = await guest.UntilAsync("s", m => m.GetProperty("q").GetInt32() >= guest.Last); Assert.InRange((stop.GetProperty("z").GetDouble() - line) * lot.Building.Facing, 0.34, 0.36);
     }
 
     [Fact]
