@@ -4,7 +4,7 @@ import type { CharacterLook, Gender } from '../people/look';
 export interface CharacterSummary { id: string; name: string; age: number; displayGender: 'female' | 'male' | 'unspecified' }
 export interface CharacterDetail { character: CharacterSummary; appearance: Record<string, number>; stats: { key: string; value: number }[] }
 export interface Parameter { key: string; category: string; min: number; max: number; default: number; step: number }
-export interface SavedLook { place: number; gender: Gender; appearance: Record<string, number>; items: string[] }
+export interface SavedLook { place: number; name: string | null; gender: Gender; appearance: Record<string, number>; items: string[] }
 export interface Outfit { id: string; name: string; isEquipped: boolean; items: string[] }
 export interface Parcel { parcelId: string; parcelCode: string; placeName: string | null; kind: string; address: string; position: { x: number; z: number }; areaM2: number; zoningCode: string; referencePrice: number; owner: { type: string; name: string | null; mine: boolean }; listing: { id?: string; listingId?: string; price: number } | null }
 /** A racing car with what is the player's: built in parts, damage in percent, and what the next step costs. */
@@ -60,7 +60,10 @@ export interface PetRow { id: string; breed: string; name: string; needs: number
 export interface PetsPage { breeds: { code: string; kind: string; name: string; about: string; price: number }[]; most: number; here: boolean; prices: Record<string, number>; center: { name: string; x: number; z: number } | null; pets: PetRow[] }
 /** What to do today, and the ten chapters of a life in the city. The amounts are cents. */
 export interface JourneyView { dayEnds: string; at: number; reward: number; tasks: { code: string; name: string; about: string; goal: number; go: Go; value: number; claimed: boolean }[]; bonus: { gems: number; ready: boolean; claimed: boolean }; path: { code: string; name: string; story: string; opens: string; reward: number; done: boolean; ready: boolean; goals: { text: string; need: number; go: Go; value: number }[] }[] }
-export interface OutfitForSale { code: string; name: string; price: number; gems: number }
+export interface OutfitForSale { code: string; name: string; price: number; gems: number; /** For diamonds only. */ vip: boolean }
+export interface FashionSet { code: string; name: string; about: string; rarity: string; style: string; wornBy: 'all' | 'girl' | 'boy'; soldUntil: string | null; open: boolean; /** What the missing pieces cost one by one, and together. */ full: number; gems: number; items: { code: string; slot: string; name: string; gems: number; owned: boolean }[] }
+/** The VIP shop. discount: percent off for all missing pieces at once. */
+export interface Fashion { balance: number; discount: number; collections: FashionSet[]; history: { collection: string | null; names: string[]; gems: number; boughtAt: string }[] }
 export interface Growth { level: number; xp: number; from: number; next: number | null; title: string | null; feats: Feat[] }
 export interface Work { level: number; xp: number; nextLevelXp: number | null; shiftsToday: number; maxShifts: number; mealPrice: number; taxBps: number; jobs: { code: string; title: string; wage: number; tasks: number; taskSeconds: number; energyCost: number; minLevel: number; about: string }[]; care: number }
 export interface Contact { id: string; name: string; state: 'friend' | 'incoming' | 'outgoing' | 'blocked'; online: boolean; lastText: string | null; lastAt: string | null; lastMine: boolean; unread: number }
@@ -266,10 +269,12 @@ export class Api {
   async changeLook(id: string, look: CharacterLook) { return (await this.call<CharacterDetail>('PUT', `/characters/${id}/look`, { displayGender: look.gender, appearance: look.appearance, items: look.items })).data; }
   /** Looks that the account keeps in six places. */
   async looks() { return (await this.call<SavedLook[]>('GET', '/character-creator/looks')).data; }
-  async saveLook(place: number, gender: Gender, appearance: Record<string, number>, items: string[]) { await this.call('PUT', `/character-creator/looks/${place}`, { gender, appearance, items }); }
+  async saveLook(place: number, gender: Gender, appearance: Record<string, number>, items: string[], name: string | null = null) { await this.call('PUT', `/character-creator/looks/${place}`, { gender, appearance, items, name }); }
   async dropLook(place: number) { await this.call('DELETE', `/character-creator/looks/${place}`); }
   async outfitShop(id: string) { return (await this.call<OutfitForSale[]>('GET', `/characters/${id}/outfits/shop`)).data; }
   async buyOutfit(id: string, code: string, withGems: boolean, expected: number, key: string) { await this.call('POST', `/characters/${id}/outfits/shop`, { code, withGems, expected }, { 'Idempotency-Key': key }); }
+  async fashion(id: string) { return (await this.call<Fashion>('GET', `/characters/${id}/fashion`)).data; }
+  async buySet(id: string, code: string, expected: number, key: string) { await this.call('POST', `/characters/${id}/fashion/${code}`, { expected }, { 'Idempotency-Key': key }); }
   async wearTitle(id: string, code: string | null) { await this.call('POST', `/characters/${id}/title`, { code }); }
   async business(id: string) { return (await this.call<Business>('GET', `/characters/${id}/business`)).data; }
   async openShop(id: string, parcelId: string, name: string, style: string, capital: number, expectedCost: number, key: string) { await this.call('POST', `/characters/${id}/business`, { parcelId, name, style, capital, expectedCost }, { 'Idempotency-Key': key }); }

@@ -49,6 +49,13 @@ public static class Gems
     /// <summary>One diamond buys two minutes, and only one minute at the dearest buildings (10.000 RC and more). At least one diamond.</summary>
     public static int SpeedUp(double seconds, long price, int percent) => Math.Max(1, (int)Math.Ceiling(Math.Round(Math.Max(0, seconds) / SecondsPerGem * (1 + Math.Min(1, price / DearWork)) * percent / 100, 6)));
 
+    /// <summary>What is taken off, in percent, when somebody buys everything that is missing of a collection at once.</summary>
+    public const int SetDiscount = 15;
+    /// <summary>What the missing pieces of a collection cost together. A single piece keeps its price.</summary>
+    public static int ForSet(IReadOnlyCollection<int> missing) { var all = missing.Sum(); return missing.Count < 2 ? all : all - all * SetDiscount / 100; }
+    /// <summary>The date in Viet Nam, as 2027-02-28.</summary>
+    public static string Today(DateTimeOffset now) => now.ToOffset(Here).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
     /// <summary>What an outfit costs in diamonds.</summary>
     public static int For(long cents) => (int)((cents + Rate - 1) / Rate);
 }

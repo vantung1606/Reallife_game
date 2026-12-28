@@ -4,16 +4,18 @@ import { GARMENTS, HAIR, ITEMS, itemCode, type Garment, type Slot } from '../../
 import { money } from '../../net/api';
 import { BUILDS, type Field } from './choices';
 import { change, type Draft, kindOf, OPTIONAL, putOn, takeOff, turnInto, wornIn } from './draft';
+import { Gem } from '../gems';
 import { Pic } from './icons';
 
-export interface Tag { price: number; gems: number }
+export interface Tag { price: number; gems: number; /** For diamonds only. */ vip?: boolean }
+export const priceOf = (t: Tag) => (t.vip ? `${t.gems} kim cương` : money(t.price));
 /** What may be chosen: things that are owned and, with their prices, things in the shop. */
 export interface Closet { owned: ReadonlySet<string>; sale: ReadonlyMap<string, Tag> }
 interface Props { draft: Draft; closet: Closet; /** tag: a name for a slider, whose steps count as one. */ onChange: (next: Draft, tag?: string) => void }
 const SMALL = '/assets/chibi/small/', two = (n: string) => { const [a, , p] = n.split('+'); return p ? n.split('+').slice(0, 2).map(c => `#${c}`) : [`#${a}`]; };
 /** One or two colors that stand for a thing in this color. */
 export const dotOf = (g: Garment, i: number) => { const h = g.hues[i], a = two(h[1]), b = a[1] ?? (h[2] ? two(h[2])[0] : a[0]); return `linear-gradient(135deg, ${a[0]} 52%, ${b} 52%)`; };
-const Card = ({ on, src, name, tag, onPick }: { on: boolean; src: string; name: string; tag?: Tag; onPick: () => void }) => <button type="button" class="cc-card" role="radio" aria-checked={on} aria-label={tag ? `${name}, ${money(tag.price)}` : name} title={name} onClick={onPick}><img src={src} width={96} height={96} alt="" loading="lazy" draggable={false} /><span>{name}</span>{tag && <em>{money(tag.price)}</em>}</button>;
+const Card = ({ on, src, name, tag, onPick }: { on: boolean; src: string; name: string; tag?: Tag; onPick: () => void }) => <button type="button" class="cc-card" role="radio" aria-checked={on} aria-label={tag ? `${name}, ${priceOf(tag)}` : name} title={name} onClick={onPick}><img src={src} width={96} height={96} alt="" loading="lazy" draggable={false} /><span>{name}</span>{tag && <em>{tag.vip ? <>{tag.gems} <Gem /></> : money(tag.price)}</em>}</button>;
 const Dots = ({ title, colors, now, onPick }: { title: string; colors: readonly (readonly [string, string])[]; now: number; onPick: (i: number) => void }) => <div class="cc-dots"><h3>{title}<small>{colors[now]?.[0]}</small></h3><div role="radiogroup" aria-label={title}>{colors.map(([n, c], i) => <button type="button" key={n} role="radio" aria-checked={i === now} aria-label={n} title={n} style={{ '--c': c }} onClick={() => onPick(i)} />)}</div></div>;
 
 function Wear({ slots, draft, closet, onChange }: Props & { slots: Slot[] }) {

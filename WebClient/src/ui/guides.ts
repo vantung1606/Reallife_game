@@ -30,6 +30,13 @@ export const GUIDES: GuideText[] = [
     { at: 'speed-meter', tab: 'works', title: 'Thời gian còn lại', text: 'Thanh này chạy theo giờ của máy chủ, nên vẫn đúng khi bạn thoát ra rồi quay lại.' },
     { at: 'speed-options', tab: 'works', title: 'Chọn mức tăng tốc', text: 'Bớt 25%, 50%, 75% thời gian còn lại, hoặc xong ngay. Càng gần xong thì càng rẻ.' },
     { title: 'Xem kỹ rồi mới trả', text: 'Trước khi trừ kim cương, game luôn hỏi lại và cho biết bạn có bao nhiêu, tốn bao nhiêu, còn bao nhiêu. Kim cương kiếm được từ nhiệm vụ tuần và nhiệm vụ ngày.' }
+  ] },
+  { code: 'vip', title: 'Phòng thử đồ VIP', about: 'Mặc thử cả bộ, so sánh, xem giá rồi mới mua.', steps: [
+    { at: 'vip-tab', title: 'Mục VIP', text: 'Các bộ sưu tập có thiết kế riêng nằm ở đây. Quần áo thường vẫn ở mục Trang phục.' },
+    { at: 'vip-sets', title: 'Chạm để mặc thử', text: 'Nhân vật mặc ngay cả bộ. Mặc thử không mất kim cương, thoát ra là trở lại đồ cũ.', press: true },
+    { title: 'Ngắm từ mọi phía', text: 'Kéo trên người nhân vật để xoay 360 độ, hai ngón hoặc lăn chuột để phóng. Nút Động tác cho đi, chạy, nhảy thử trong bộ đồ.' },
+    { at: 'vip-compare', title: 'So với bộ đang mặc', text: 'Giữ nút này để thấy lại bộ cũ, thả ra để thấy bộ mới.' },
+    { at: 'vip-buy', title: 'Xem giá rồi mới mua', text: 'Món nào đã có thì không tính tiền nữa. Mua các món còn thiếu cùng lúc rẻ hơn mua lẻ. Game luôn hỏi lại trước khi trừ kim cương.' }
   ] }
 ];
 /** The guide that opens by itself with a page of the drawing board. */

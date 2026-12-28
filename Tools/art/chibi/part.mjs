@@ -6,7 +6,7 @@ import { clamp } from './field.mjs';
 const { MeshoptSimplifier, MeshoptEncoder } = await import(new URL('index.js', 'file:///' + createRequire(new URL('../../../WebClient/package.json', import.meta.url)).resolve('meshoptimizer').replaceAll('\\', '/')).href).catch(() => import('file:///' + createRequire(new URL('../../../WebClient/package.json', import.meta.url)).resolve('meshoptimizer').replaceAll('\\', '/')));
 await MeshoptSimplifier.ready; await MeshoptEncoder.ready;
 /** What something is made of; the shader draws each kind in its own way. */
-export const KIND = { skin: 0, face: 1, hair: 2, cotton: 3, knit: 4, denim: 5, leather: 6, rubber: 7, metal: 8, straw: 9, glass: 10, plush: 11, satin: 12, wood: 13 };
+export const KIND = { skin: 0, face: 1, hair: 2, cotton: 3, knit: 4, denim: 5, leather: 6, rubber: 7, metal: 8, straw: 9, glass: 10, plush: 11, satin: 12, wood: 13, wool: 14, velvet: 15, silk: 16, sequin: 17 };
 export const LEVELS = 3, POINT = 16000, PLACE = 4096;
 
 /** Fewer triangles with the same outline; corners stay where they are. */

@@ -28,6 +28,8 @@ export const ARM = { elbow: V.len(V.sub(HALF.elbow, HALF.shoulder)), wrist: V.le
 
 const between = curve([[0.5, 0.26], [0.6, 0.2], [0.65, 0.17], [0.714, 0.129], [0.76, 0.105], [0.8, 0.1]]);
 /** Below zero where a place belongs to an arm and not to the side of the body. */
+/** Height of the armhole of clothes. The skin parts at 0.825; cloth hangs a little lower. */
+export const ARMHOLE = 0.8;
 export const armSide = p => (between(p[1]) - Math.abs(p[0])) * 0.85;
 
 /** The shape in metres, feet on the ground, looking along +z; calves a little slimmer than in the original, whose legs end like boots. */
@@ -41,6 +43,8 @@ function shape() {
 }
 
 const near = (map, x, y, z) => map.get(`${x},${y},${z}`);
+/** How far from the line of the arm its sleeve may reach; what lies further out belongs to the body. */
+export const sleeveReach = s => mix(0.1, 0.062, smooth(ARM.wrist - 0.05, ARM.wrist, s));
 /** Weights by region, then smoothed along the skin, so that joints bend softly. */
 function weigh({ position, index }) {
   const n = position.length / 3, B = BONES.length, w = new Float32Array(n * B), of = Object.fromEntries(BONES.map((b, i) => [b.name, i]));
@@ -71,10 +75,16 @@ export function body() {
   };
   /** The same for cloth: what lies on the trunk never follows an arm that hangs beside it, and a sleeve never stays behind. long: how far the sleeves reach along the arm. */
   const trunk = new Set(['hips', 'spine', 'chest', 'neck', 'thighL', 'thighR'].map(boneIndex)), limb = new Set(['armL', 'foreL', 'handL', 'fingersL', 'thumbL', 'armR', 'foreR', 'handR', 'fingersR', 'thumbR'].map(boneIndex));
+  const LEGS = ['thigh', 'shin', 'foot', 'toes'].map(n => [boneIndex(n + 'L'), boneIndex(n + 'R')]);
   const clothAt = (p, long = 9) => {
-    const w = weightsAt(p), s = alongArm(p), a = Math.max(armSide(p), offArm(p) - 0.062, s - long - 0.012), y = p[1], side = p[0] < 0 ? 'R' : 'L', body_ = smooth(-0.004, 0.012, a) * smooth(0.885, 0.83, y), sleeve = smooth(0.0, -0.014, a) * smooth(0.02, 0.06, s); let gone = 0;
-    for (let i = 0; i < B; i++) { const k = limb.has(i) ? body_ : trunk.has(i) ? sleeve : 0; if (k) { gone += w[i] * k; w[i] *= 1 - k; } } if (gone < 1e-4) return w; const give = (name, k) => { w[boneIndex(name)] += gone * k; };
-    if (sleeve > body_) { const t = smooth(ARM.elbow - 0.03, ARM.elbow + 0.03, s), u = smooth(ARM.wrist - 0.015, ARM.wrist + 0.02, s); give('arm' + side, 1 - t); give('fore' + side, t * (1 - u)); give('hand' + side, t * u); }
+    const w = weightsAt(p); if (p[1] < 0.545) { const own = p[0] < 0 ? 1 : 0, k = smooth(0.545, 0.48, p[1]); for (const pair of LEGS) { const move = w[pair[1 - own]] * k; w[pair[1 - own]] -= move; w[pair[own]] += move; } } // a trouser leg never follows the other one
+    const s = alongArm(p), a = Math.max(armSide(p), offArm(p) - sleeveReach(s), s - long - 0.02), y = p[1], side = p[0] < 0 ? 'R' : 'L'; let have = 0, all = 0; for (let i = 0; i < B; i++) { if (limb.has(i)) have += w[i]; if (limb.has(i) || trunk.has(i)) all += w[i]; } if (all < 1e-4) return w; have /= all;
+    // Over the shoulder cloth moves like the skin. Below the armhole each side has its own surface: the side of the body stays, the sleeve goes along, and only close to the armhole both share the way, so that it opens softly.
+    const high = mix(mix(have, 0, smooth(-0.004, 0.012, a) * smooth(0.885, 0.83, y)), 1, smooth(0.0, -0.014, a) * smooth(0.02, 0.06, s)), share = 0.5 * smooth(ARMHOLE - 0.065, ARMHOLE + 0.005, y) * smooth(0.055, 0.0, Math.abs(a)), low = a < 0 ? 1 - share : share, want = mix(low, high, smooth(ARMHOLE, ARMHOLE + 0.035, y));
+    if (Math.abs(want - have) < 1e-3) return w;
+    // What one side gives up the other takes over, spread along its own bones.
+    const from = want > have ? trunk : limb, rest = want > have ? 1 - have : have, cut = Math.abs(want - have) / rest; let gone = 0; for (const i of from) { gone += w[i] * cut; w[i] *= 1 - cut; } const give = (name, k) => { w[boneIndex(name)] += gone * k; };
+    if (want > have) { const t = smooth(ARM.elbow - 0.03, ARM.elbow + 0.03, s), u = smooth(ARM.wrist - 0.015, ARM.wrist + 0.02, s); give('arm' + side, 1 - t); give('fore' + side, t * (1 - u)); give('hand' + side, t * u); }
     else if (y < 0.68) { const t = smooth(0.58, 0.68, y); give('hips', 1 - t); give('spine', t); } else { const t = smooth(0.68, 0.8, y); give('spine', 1 - t); give('chest', t); } return w;
   };
   return { ...m, weights, grid, weightsAt, clothAt };

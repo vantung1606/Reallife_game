@@ -38,6 +38,7 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 - 1.214 lô trong seed là địa chính ban đầu (1.024 lô bắc sông, 190 lô ở khu Nam Sông từ seed 0017); mô hình 3D của thành phố phải dựng theo tọa độ này.
 - `starter_plots` là các lô để cấp cho người mới, `starter_grants` ghi mỗi tài khoản nhận một lần và không sửa được. `homes` là cấp và màu của căn nhà, `character_furniture` là từng món đồ người chơi sở hữu.
 - `home_layouts` chỉ có dòng cho tầng mà chủ nhà đã sửa tường; tầng khác dùng phòng mẫu theo cấp. `home_works` là lần nâng cấp: tiền trả lúc bắt đầu, `homes.level` chỉ đổi khi xong. Giá và thời gian nằm trong `home_levels`.
+- `clothing_items.vip` là món chỉ bán bằng kim cương; `sold_until` là ngày cuối còn bán (giờ Việt Nam), ai đã có thì giữ. `fashion_collections` và `fashion_collection_items` là các bộ sưu tập, `fashion_purchases` là lịch sử mua. Bảng do `Tools/art/chibi/seed.mjs` viết ra; khi `0025` đã lên máy chủ thì mẫu mới phải vào seed mới.
 - `home_styles` là các kiểu nhà; giá và phút tính cho một tầng. `work_speedups` ghi mỗi lần tăng tốc, gắn với đúng một dòng `gem_entries` loại `speed`, chỉ được thêm. `guide_progress` không có dòng nghĩa là chưa xem.
 - `developments` là từng lần xây trên một lô; công trình đang đứng là dòng mới nhất chưa có `replaced_at`. `land_parcels.founded_as` giữ loại khu ban đầu để tính giá sau khi đổi quy hoạch.
 - `city_days` có một dòng cho mỗi ngày trong game. Tiền của thành phố nằm trong sổ cái như mọi tài khoản khác; không có cột ngân sách riêng.

@@ -24,6 +24,6 @@ export function assemble(pieces: Piece[], level: number, hidden: ReadonlySet<str
   g.setIndex(points > 65535 ? new BufferAttribute(Uint32Array.from(index), 1) : new BufferAttribute(Uint16Array.from(index), 1)); g.boundingSphere = new Sphere(new Vector3(0, 0.75, 0), 1.3); return g;
 }
 function triangles(s: Shape, hidden: ReadonlySet<string>, gone: Uint8Array | null, at: number, out: number[]) {
-  const take = (from: number, n: number) => { for (let i = from; i < from + n; i += 3) { const a = s.index[i], b = s.index[i + 1], c = s.index[i + 2]; if (gone && (gone[a] || gone[b] || gone[c])) continue; out.push(at + a, at + b, at + c); } };
+  const take = (from: number, n: number) => { for (let i = from; i < from + n; i += 3) { const a = s.index[i], b = s.index[i + 1], c = s.index[i + 2]; if (gone && gone[a] && gone[b] && gone[c]) continue; /* a triangle across the line stays, or a hole would open under the edge of a shirt */ out.push(at + a, at + b, at + c); } };
   if (s.regions) for (const [name, from, n] of s.regions) { if (!hidden.has(name)) take(from, n); } else take(0, s.index.length);
 }
