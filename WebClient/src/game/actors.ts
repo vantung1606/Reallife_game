@@ -9,7 +9,8 @@ import { Umbrellas } from '../world/umbrellas';
 import type { ActorState, ServerMessage } from '../net/socket';
 import { MOTIONS } from '../people/motions';
 import type { Room } from '../world/interior';
-import { lieDown } from './bed';
+import { bedNear, lieDown } from './bed';
+import { Blankets } from '../world/blankets';
 import { touches } from './pick';
 
 const DRY = new Set(['walk', 'idle', 'idle2', 'talk']);   // what people do with an umbrella in their hand
@@ -34,8 +35,8 @@ interface Actor { id: number; busy?: boolean; name: string; npc: boolean; key?: 
 /** Everyone else in view: other players and residents, as sent by the server. */
 export class Actors {
   readonly object = new Group(); private readonly all = new Map<number, Actor>(); private readonly waiting: Actor[] = []; private busy = false; private turn = 0; private readonly palm = new Vector3();
-  readonly umbrellas = new Umbrellas(); /** Rain falls on those who are outside. */ rains = false; /** The room everybody is in, if it is not the street. */ room: Room | null = null;
-  constructor(private readonly pack: People, private readonly labels: HTMLElement, private readonly height: (x: number, z: number) => number) {}
+  readonly umbrellas = new Umbrellas(); private readonly blankets = new Blankets(); /** Rain falls on those who are outside. */ rains = false; /** The room everybody is in, if it is not the street. */ room: Room | null = null;
+  constructor(private readonly pack: People, private readonly labels: HTMLElement, private readonly height: (x: number, z: number) => number) { this.object.add(this.blankets.object); }
   get count() { return this.all.size; }
   /** Factor for the distances at which people lose detail and disappear. */
   reach = 1; /** Metres beyond which nobody is drawn. */ sight = Infinity; private readonly ranks = new Map<number, number>();
@@ -89,7 +90,7 @@ export class Actors {
     this.busy = false;
   }
   update(now: number, dt: number, camera: PerspectiveCamera, player: Vector3, wide: boolean, riders: ReadonlyMap<number, Rider>, bicycles?: BicycleView) {
-    this.umbrellas.begin(); void this.prepare(player); if (++this.turn % 10 === 0) this.rank(camera.position); const p = new Vector3(), at = now - DELAY;
+    this.umbrellas.begin(); this.blankets.begin(); void this.prepare(player); if (++this.turn % 10 === 0) this.rank(camera.position); const p = new Vector3(), at = now - DELAY;
     for (const a of this.all.values()) {
       const s = a.samples; if (!a.ready || !s.length) continue;
       let i = s.length - 1; while (i > 0 && s[i].at > at) i--; const from = s[i], to = s[i + 1] ?? from, t = to === from ? 0 : Math.min(1, Math.max(0, (at - from.at) / (to.at - from.at))), x = from.x + (to.x - from.x) * t, z = from.z + (to.z - from.z) * t;
@@ -99,13 +100,15 @@ export class Actors {
       const onBike = from.motion === 'bike' ? bicycles?.riderInfo(a.id) ?? null : null; if (from.motion === 'bike' && !onBike) { a.body.object.visible = false; a.label.hidden = true; continue; }
       const lift = hopHeight(now - a.hopped); if (!inCar && !lift) this.tread(a, speed, dt, player, camera); animate(a.body, lift ? (speed > 2 ? 'leap' : 'jump') : onBike ? 'idle' : now - a.struck < 0.5 && speed < 0.5 ? 'punch' : from.motion, speed); a.body.postPose = onBike ? p => poseBicycleRider(a.body, p, onBike) : null;
       if (seat) sitInCar(a.body, seat); else if (onBike) attachRiderToBike(a.body, onBike.rig); else if (from.motion !== 'lie' || !lieDown(a.body.object, this.room, x, this.height(x, z), z, a.body.height)) { a.body.object.position.set(x, this.height(x, z) + lift, z); a.body.object.rotation.set(0, a.yaw, 0); }
-      const px = player.x - x, pz = player.z - z, close = Math.hypot(px, pz); a.body.look = close < 4.5 && close > 0.4 && from.motion !== 'sit' && !onBike ? { yaw: Math.atan2(Math.sin(Math.atan2(px, pz) - a.yaw), Math.cos(Math.atan2(px, pz) - a.yaw)), pitch: 0 } : null; if (a.body.mood !== a.mood) a.body.mood = a.mood; if (a.npc) a.mood = a.until ? 'happy' : a.usual; { const rank = this.ranks.get(a.id) ?? 99, k = this.reach, level = far < (a.body.level === 0 ? 9.6 : 9) && rank < FULL * k ? 0 : far < 30 * k && rank < 24 * k ? 1 : 2; a.body.setLod(level, false, level < 2 && far < 26 * k && rank < SHADOWS * k); }
+      if (from.motion === 'lie') { const bed = bedNear(this.room, x, z); if (bed?.[0] === 'hospitalbed') this.blankets.add(bed[1], this.height(x, z), bed[2], bed[3] * Math.PI / 2); }
+      const px = player.x - x, pz = player.z - z, close = Math.hypot(px, pz); a.body.look = close < 4.5 && close > 0.4 && from.motion !== 'sit' && from.motion !== 'lie' && !onBike ? { yaw: Math.atan2(Math.sin(Math.atan2(px, pz) - a.yaw), Math.cos(Math.atan2(px, pz) - a.yaw)), pitch: 0 } : null; if (a.body.mood !== a.mood) a.body.mood = a.mood; if (a.npc) a.mood = a.until ? 'happy' : a.usual; { const rank = this.ranks.get(a.id) ?? 99, k = this.reach, level = far < (a.body.level === 0 ? 9.6 : 9) && rank < FULL * k ? 0 : far < 30 * k && rank < 24 * k ? 1 : 2; a.body.setLod(level, false, level < 2 && far < 26 * k && rank < SHADOWS * k); }
       // Distant people are animated less often.
       a.skipped += dt; if (onBike || far < 25 || a.skipped > (far < 60 ? 0.045 : 0.09)) { a.body.update(a.skipped); a.skipped = 0; }
       a.body.hold = this.rains && !inCar && !onBike && DRY.has(from.motion) && (!a.npc || a.id % 8 !== 3); if (a.body.hold && far < 70 && a.body.hand(this.palm)) this.umbrellas.add(this.palm, a.yaw, a.id, speed > 0.3);
       if (a.until && now > a.until) { a.until = 0; a.bubble.hidden = true; }
-      p.set(x, a.body.object.position.y + a.body.height + 0.22, z).project(camera); const show = far < (a.npc ? 9 : 40) || (a.until > 0 && far < 45); a.label.hidden = !show || p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1;
+      p.set(x, a.body.object.position.y + (from.motion === 'lie' ? 0.75 : a.body.height + 0.22), z).project(camera); const show = far < (a.npc ? 9 : 40) || (a.until > 0 && far < 45); a.label.hidden = !show || p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1;
       if (!a.label.hidden) a.label.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
     }
+    this.blankets.end();
   }
 }
