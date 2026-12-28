@@ -535,7 +535,7 @@ export class Game {
   /** again: a new drawing of the same visit; the view and the floor stay. */
   startBuilding(home: Home, catalogue: Catalogue, again = false): BuildSession | null {
     const index = this.map.lots.findIndex(l => l.parcelId === home.parcelId), lot = this.map.lots[index]; if (!lot?.building || this.car || !this.city) return null; const old = again ? this.building : null, floor = old ? old.floor : this.room?.mine ? this.room.floor ?? 0 : 0; if (old) this.stage?.dispose(); else this.stopBuilding(); this.stopEmote();
-    const { building: b } = lot; this.ownState ??= [index, home.level, home.look.wall, home.look.roof, home.look.door, home.look.fence, home.work?.level ?? 0, lot.building?.owner ?? '']; this.inside?.dispose(); this.inside = null; this.sky.indoors = false; this.city.hide(lot.code);
+    const { building: b } = lot; this.ownState ??= [index, home.level, home.look.wall, home.look.roof, home.look.door, home.look.fence, home.work?.level ?? 0, lot.building?.owner ?? '', home.style]; this.inside?.dispose(); this.inside = null; this.sky.indoors = false; this.city.hide(lot.code);
     const stage = this.stage = new BuildStage(siteOf(b), this.city.surface); this.world.add(stage.object); this.input.building = true;
     const session: BuildSession = new BuildSession(home, catalogue, index, stage, { camera: this.view.camera, owner: lot.building.owner ?? '', centre: () => { const c = this.view.centre!; return stage.toLocal(c.x, c.z); }, preview: h => this.city.showHome(h ?? this.ownState!), look: side => { this.city.hide(side === 'inside' ? lot.code : ''); this.surveyHome(side, home.level); } }, floor);
     this.building = session; if (old) { const at = this.view.place; if (old.side === 'outside') session.show('outside'); if (old.home.level === home.level) this.view.survey(this.plotOf(home.level), at, at.yaw, at.pitch, at.distance); } else this.surveyHome('inside', home.level); return session;
@@ -555,6 +555,8 @@ export class Game {
   /** The same while walking, for a drawer: the player stays in the free part of the picture. */
   coverWalk(bottom: number, right: number) { this.view.cover.bottom = Math.min(bottom, innerHeight * 0.6); this.view.cover.right = right; }
   /** A small picture of a piece of furniture. */
+  /** A small picture of a whole house in one of the styles, in the colours of the drawing. */
+  housePicture(style: number, level: number, look: { wall: number; roof: number; door: number }): Promise<string> { return this.portrait(`house:${style}:${level}:${look.wall}:${look.roof}:${look.door}`); }
   portrait(kind: string, color = 0): Promise<string> { this.portraits ??= new Portraits(this.city.surface, this.sky.studioLight); return this.portraits.of(kind, color); }
   private frameBuilding(now: number, dt: number) {
     const w = this.input.read(this.view.yaw), v = this.view; v.pan(dt, w.x, w.z, w.pace); if (this.settled) this.motion.update(dt, { x: 0, z: 0 }, 0, i => this.socket?.send({ t: 'i', ...i })); this.self!.object.visible = false; v.update(dt, this.subject(0)); this.frameWorld(now, dt, false);

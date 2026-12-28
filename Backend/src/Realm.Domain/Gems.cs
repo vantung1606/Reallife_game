@@ -43,6 +43,12 @@ public static class Gems
         var turn = (int)(Week(now).From.ToUnixTimeSeconds() / (7 * 86_400)); var others = All.Length - Always;
         return [.. All.Take(Always), All[Always + 2 * turn % others], All[Always + (2 * turn + 1) % others]];
     }
+    /// <summary>The shares of the remaining time that diamonds can take away; 100 finishes the work at once.</summary>
+    public static readonly int[] Shares = [25, 50, 75, 100];
+    private const double SecondsPerGem = 120, DearWork = 1_000_000;
+    /// <summary>One diamond buys two minutes, and only one minute at the dearest buildings (10.000 RC and more). At least one diamond.</summary>
+    public static int SpeedUp(double seconds, long price, int percent) => Math.Max(1, (int)Math.Ceiling(Math.Round(Math.Max(0, seconds) / SecondsPerGem * (1 + Math.Min(1, price / DearWork)) * percent / 100, 6)));
+
     /// <summary>What an outfit costs in diamonds.</summary>
     public static int For(long cents) => (int)((cents + Rate - 1) / Rate);
 }

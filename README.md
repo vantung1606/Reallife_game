@@ -35,6 +35,7 @@ Sau đó chạy `Tools\dev.ps1 setup` một lần: tạo `.env` với mật kh�
 | Vào nhà, làm một ca, nhận lương, mua suất ăn | `node Tools\tests\work.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
 | Xe cộ, dừng xe, hỏi chuyện cư dân | `node Tools\tests\street.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
 | Xây và sửa nhà | `Tools\dev.ps1 start -BuildSeconds 20`, rồi `node Tools\tests\build.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
+| Nhà nhiều tầng, kiểu nhà, kim cương, hướng dẫn | `Tools\dev.ps1 start -BuildSeconds 900`, rồi `node Tools\tests\tall.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
 | Quy hoạch và xây trên đất của mình | `Tools\dev.ps1 start -BuildSeconds 20 -VoteSeconds 25`, rồi `node Tools\tests\plan.mjs anh- chrome` (thêm `phone` để thử khung điện thoại) |
 | Thành phố tự lớn lên | `Tools\dev.ps1 start -DaySeconds 2 -BuildSeconds 4 -VoteSeconds 2`, rồi `node Tools\tests\growth.mjs` |
 | Chân chạm bóng: dẫn, đổi hướng, dừng, sút, đo từng khung hình | `node Tools\tests\touches.mjs anh- chrome` |

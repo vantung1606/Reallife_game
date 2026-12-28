@@ -4,8 +4,8 @@ export type Door = [x: number, z: number];
 export interface Walls { walls: Wall[]; doors: Door[] }
 export interface Placed { kind: string; x: number; z: number; turn: number; color?: number }
 export interface Box { x0: number; z0: number; x1: number; z1: number }
-export const SIDE = 4.2, FRONT = 3.7, THICKNESS = 0.12, DOOR_WIDTH = 1, BODY = 0.3, LEVELS = 5, MAX_ITEMS = 80;
-const GRID = 0.1, POCKET = 1.2, MAX_WALLS = 40, MAX_DOORS = 20, SHAPES = [[1, 0], [1, 3.5], [2, 3.5], [2, 5.5], [3, 5.5]] as const;
+export const SIDE = 4.2, FRONT = 3.7, THICKNESS = 0.12, DOOR_WIDTH = 1, BODY = 0.3, LEVELS = 7, MAX_ITEMS = 80;
+const GRID = 0.1, POCKET = 1.2, MAX_WALLS = 40, MAX_DOORS = 20, SHAPES = [[1, 0], [1, 3.5], [2, 3.5], [2, 5.5], [3, 5.5], [4, 5.5], [5, 5.5]] as const;
 
 /** Width along x and depth along z before turning. Kinds with a zero size do not block the way. */
 export const SIZES: Record<string, readonly [number, number]> = {

@@ -16,7 +16,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Sân bóng mini 5v5: 2 sân, khán đài, lễ tân, cửa hàng, phòng thay đồ, bãi xe; năm kiểu chơi, máy đá cùng, thuê sân theo giờ thật | có; server chạy cả trận, giữ tỉ số, số liệu, tiền thuê và mua, chống đặt trùng. Mất mạng vào lại được trận đang đá | có; bàn phím và cảm ứng, bốn góc máy, xem lại bàn thắng, 7 quả bóng, 20 món. Chưa có việt vị (sân 5 người không dùng), thẻ phạt và thay người giữa trận |
 | Khu Nam Sông: làng 57 nhà, chợ, quán nước, trường; 50 thửa ruộng; khu đô thị mới còn đất trống; khu công nghiệp có nhà máy, cảng và bãi container | có; cư dân ở và làm việc tại đây, trạm taxi ở cả bốn phường | có; lúa xanh, lúa chín, ruộng nước. Ruộng chỉ để ngắm, chưa trồng hay gặt được. Nhà trong làng dùng chung kiểu với khu người mới |
 | Cấp đất và nhà khởi đầu: một lô ngẫu nhiên trong 5 kiểu khu, nhà 4 phòng, 14 món đồ, 2.000 RC, tài khoản ngân hàng | có; mỗi tài khoản một lần, không bán được | có; vào nhà, ngồi, ngủ, bật tắt đèn, mở tủ quần áo |
-| Xây và sửa nhà mình: 5 cấp nhà (thêm gian sau, tầng hai, mái bằng, biệt thự ba tầng), tường, cửa đi, 21 loại đồ, màu sơn, mái, cửa, hàng rào, sàn | có; tính giá, kiểm tra lối đi, va chạm và quyền sở hữu, trả tiền qua sổ cái; nâng cấp mất 8–36 phút thật | có; bản vẽ kéo thả bằng chuột hoặc ngón tay, hoàn tác, xem trước, xem từ trên và ngang, bản nháp được giữ lại; thợ dựng giàn giáo ngoài nhà. Chưa sửa được cửa sổ và cây trong vườn; chưa thấy công nhân đứng làm |
+| Xây và sửa nhà mình: 7 cấp nhà, cao nhất năm tầng, 13 kiểu kiến trúc, tường, cửa đi, 21 loại đồ, màu sơn, mái, cửa, hàng rào, sàn | có; tính giá, kiểm tra lối đi, va chạm và quyền sở hữu, trả tiền qua sổ cái; nâng cấp mất 8–70 phút thật, tăng tốc được bằng kim cương | có; bản vẽ kéo thả bằng chuột hoặc ngón tay, hoàn tác, xem trước, xem từ trên và ngang, bản nháp được giữ lại; thợ dựng giàn giáo ngoài nhà. Chưa sửa được cửa sổ và cây trong vườn; chưa thấy công nhân đứng làm |
 | Ngân hàng: gửi, rút, chuyển khoản, lịch sử, thu chi 7 ngày | có | có |
 | Máy quay: theo sau, mắt nhân vật, điện ảnh, bay trên thành phố, bốn góc khi ngồi xe, tùy chỉnh được lưu | không cần | có; thêm máy quay riêng khi xây nhà |
 | Điện thoại trong game | không cần | 18 ứng dụng: Câu cá, Kim cương, Sự kiện, Thành tựu, Kinh doanh, Bạn bè, Tin nhắn, Nhiệm vụ, Ngân hàng, Việc làm, Túi đồ, Mua sắm, Bản đồ, Nhà đất, Thành phố, Xe, Hồ sơ, Cài đặt |
@@ -215,3 +215,15 @@ Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này.
 - Phím L cạnh xe mình giờ chỉ khóa xe, trước đây mở luôn trang Đi chơi. Đứng dậy khỏi ghế khi máy chậm không còn làm mất nút bấm.
 - Kiểm tra: `clinic.mjs` 19/19 trên khung máy tính và điện thoại, `drive.mjs` 12/12 ở vài lần chạy; những lần khác người lái tự động cọ trụ cổng nhà mình, bản trước cũng vậy. Client 192/192, unit test 177/177, integration test 151/153.
 - Hai bài integration `Api_role_lacks_dangerous_rights` trượt từ khi có trang quản trị thành phố: `0036_city_admin.sql` cho tài khoản của server sửa `user_roles` và `taxes`. Cần quyết định giữ quyền đó hay không.
+
+## Nhà nhiều tầng, kiểu nhà, tăng tốc (28/12/2026)
+
+Giai đoạn 1 tới 3 của tài liệu "Advanced home building", cùng phần hướng dẫn cho các tính năng này.
+
+- 12 kiểu nhà mới cộng kiểu nguyên bản, mỗi kiểu dựng được từ một tới năm tầng; xem trước 3D trên chính lô đất, tìm kiếm, nhóm, sắp xếp. Nâng tầng giữ nguyên kiểu, đồ đạc, tường, màu sơn.
+- Cấp 6 và 7 (bốn và năm tầng) có điều kiện về quy hoạch, đất, tường đỡ và cấp người chơi. Lô dưới 700 m² chỉ được bốn tầng.
+- Kim cương: bớt 25, 50, 75% hoặc xong ngay, cho nâng tầng, đổi kiểu nhà và công trình trên đất riêng.
+- Sổ tay trong Menu với bốn hướng dẫn chỉ vào nút thật; tiếp tục, quay lại, bỏ qua, đóng, xem lại; lưu ở server.
+- Sửa lỗi cũ: lên ba tầng thì đồ ở tầng hai chắn chân cầu thang mới không được dời đi.
+- Kiểm tra: `tall.mjs` 23/23 trên khung máy tính và 23/23 ở khung điện thoại 390×844. Chạy Chrome trên Linux, chip đồ họa giả lập, mức hình thấp nhất, nên **chưa đo tốc độ hình**; chưa thử trên điện thoại thật.
+- Chưa làm (giai đoạn 4 tới 8): thêm mẫu nội thất, cây và công cụ sân vườn, 55 loại cây, kho, gara và nhiều xe, hồ bơi, tầng hầm, gara tích hợp, chọn riêng kiểu cửa, cột, lan can. Vật liệu xây dựng mới là bảng kê tính trong giá, chưa phải món hàng phải mua. Giá và thời gian các cấp mới chưa cân bằng bằng số liệu người chơi thật.

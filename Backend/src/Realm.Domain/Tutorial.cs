@@ -62,7 +62,7 @@ public static class Tutorial
         [
             new("ui:build", "Mở bản vẽ nhà mình", "Ở trong nhà thì nhấn B. Ở đâu cũng được thì mở Menu, chọn Nhà đất, bấm Xây và sửa nhà.", "Mở Menu, chọn Nhà đất, chạm Xây và sửa nhà."),
             new("furnish", "Sắm thêm một món đồ", "Chọn một món, kéo tới chỗ ưng ý rồi bấm Làm luôn. Cây cảnh trong nhóm Trang trí là rẻ nhất."),
-            new("ui:levels", "Xem nhà lớn lên sẽ ra sao", "Trong bản vẽ, chọn Nâng cấp rồi bấm vào từng cấp để ngắm trước.")
+            new("ui:levels", "Xem nhà lớn lên sẽ ra sao", "Trong bản vẽ, chọn Nâng tầng rồi bấm vào từng cấp để ngắm trước.")
         ])
     ];
     public static readonly HashSet<string> ScreenFacts = Missions.SelectMany(m => m.Steps).Select(s => s.Fact).Where(f => f.StartsWith("ui:")).ToHashSet();

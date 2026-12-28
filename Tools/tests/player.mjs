@@ -18,11 +18,11 @@ export function fund(name, cents) { const password = /^REALM_OWNER_PASSWORD=(.*)
 export function record(name, sql) { const password = /^REALM_OWNER_PASSWORD=(.*)$/m.exec(readFileSync(root + '.env', 'utf8'))[1].trim(); execFileSync(root + '.runtime/pgsql/bin/psql.exe', ['-h', '127.0.0.1', '-p', '5433', '-U', 'realm_owner', '-d', city(), '-v', 'ON_ERROR_STOP=1', '-v', 'who=' + name, '-q'], { env: { ...process.env, PGPASSWORD: password }, input: 'SET search_path = realm, public; ' + sql }); }
 /** light: the plainest picture, for a second player who is only there to be met. expected: browser errors that the scenario causes on purpose. */
 export async function play(prefix, channel = 'chrome', screen = 'desktop', light = false, expected = null) {
-const url = (process.env.REALM_URL ?? 'http://127.0.0.1:8090') + '/?stats', browser = await chromium.launch({ channel, headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const url = (process.env.REALM_URL ?? 'http://127.0.0.1:8090') + '/?stats', browser = await chromium.launch({ channel, headless: true, args: process.platform === 'win32' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await (await browser.newContext({ locale: 'vi-VN', ...(screen === 'phone' ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 720 } }) })).newPage(), problems = [], results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(ok ? 'ok  ' : 'FAIL', name, detail); }, shot = n => p.screenshot({ path: prefix + n + '.png' });
 p.setDefaultTimeout(90000);
-if (light) { await p.setViewportSize({ width: 800, height: 600 }); await p.addInitScript(() => localStorage.setItem('realm.quality', 'low')); }
+if (light) { if (screen !== 'phone') await p.setViewportSize({ width: 800, height: 600 }); await p.addInitScript(() => localStorage.setItem('realm.quality', 'low')); }
 p.on('pageerror', e => problems.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !m.text().includes('409') && !expected?.test(m.text())) problems.push(m.text().slice(0, 300)); });
 /** Steers with the W key along a path found on the room's own furniture list. */
 async function rise() { await p.evaluate(() => { window.realm.input.walk = true; }); await p.keyboard.down('KeyW'); await p.waitForFunction(() => window.realm.emote !== 'sit', null, { timeout: 3000 }); await p.keyboard.up('KeyW'); await p.waitForTimeout(400); }

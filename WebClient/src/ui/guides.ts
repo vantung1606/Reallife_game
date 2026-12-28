@@ -1,0 +1,37 @@
+/** The handbook: every guide is a walk through the screen it explains. The codes are known to the server (GuideBook.Codes), which remembers how far a player came. */
+export interface GuideStep { /** Value of data-coach of the thing to point at; without it, or while it is not there, the card stands in the middle. */ at?: string; /** The page of the drawing board that has to be open. */ tab?: string; title: string; text: string; /** Goes on by itself when the thing is pressed. */ press?: boolean }
+export interface GuideText { code: string; title: string; about: string; steps: GuideStep[] }
+
+export const GUIDES: GuideText[] = [
+  { code: 'build', title: 'Dùng bản vẽ nhà', about: 'Kê đồ, xoay, dời, hoàn tác và trả tiền.', steps: [
+    { at: 'tabs', title: 'Các mục của bản vẽ', text: 'Mỗi mục lo một việc: đồ đạc, tường cửa, màu sơn, bên ngoài, kiểu nhà, nâng tầng và tiến độ.' },
+    { at: 'goods', tab: 'things', title: 'Chọn một món đồ', text: 'Chọn nhóm phòng rồi chạm vào món bạn thích. Món đó hiện ngay trong nhà, chưa mất tiền.', press: true },
+    { at: 'piece', title: 'Dời, xoay, cất', text: 'Kéo món đồ trên sàn để dời. Các nút ở đây để xoay, thêm một cái, cất kho hoặc bán.' },
+    { at: 'undo', title: 'Đổi ý thì hoàn tác', text: 'Hai nút này lùi lại hoặc làm lại từng bước.' },
+    { at: 'pay', title: 'Trả tiền khi đã ưng', text: 'Tổng tiền hiện ở cuối bảng. Bấm Làm luôn thì mới trả tiền. Thoát ra mà chưa trả thì bản vẽ được giữ lại.' }
+  ] },
+  { code: 'style', title: 'Đổi kiểu nhà', about: 'Mười ba kiểu kiến trúc, xem trước 3D rồi mới gọi thợ.', steps: [
+    { at: 'tab-style', title: 'Mở mục Kiểu nhà', text: 'Chạm vào đây để xem các kiểu nhà.', press: true },
+    { at: 'style-find', tab: 'style', title: 'Tìm kiểu bạn thích', text: 'Gõ tên, chọn nhóm hoặc sắp theo giá.' },
+    { at: 'style-list', tab: 'style', title: 'Chạm để xem trước', text: 'Căn nhà ngoài kia đổi ngay sang kiểu bạn chạm, đúng số tầng và màu sơn của bạn. Xem trước không mất tiền.', press: true },
+    { at: 'angles', tab: 'style', title: 'Ngắm từ mọi phía', text: 'Kéo trên màn hình để xoay, hai ngón hoặc lăn chuột để phóng. Các nút này đổi nhanh góc nhìn.' },
+    { at: 'style-order', tab: 'style', title: 'Gọi thợ', text: 'Giá và thời gian tính theo số tầng. Đồ đạc, tường và màu sơn trong nhà giữ nguyên.' }
+  ] },
+  { code: 'floor', title: 'Nâng tầng', about: 'Từ nhà một tầng lên năm tầng: điều kiện, vật liệu, tiến độ.', steps: [
+    { at: 'tab-level', title: 'Mở mục Nâng tầng', text: 'Chạm vào đây để xem các cấp nhà.', press: true },
+    { at: 'level-next', tab: 'level', title: 'Xem thiết kế tầng mới', text: 'Chạm vào cấp kế tiếp. Căn nhà ngoài kia hiện đúng dáng sẽ xây, theo kiểu nhà bạn đang có.', press: true },
+    { at: 'level-checks', tab: 'level', title: 'Kiểm tra điều kiện', text: 'Dấu tích là đã đạt. Dòng đỏ cho biết còn thiếu gì và phải làm gì. Dòng cuối báo trước thứ nào trong nhà phải dời.' },
+    { at: 'level-materials', tab: 'level', title: 'Vật liệu', text: 'Thợ mang vật liệu tới, tiền đã nằm trong giá.' },
+    { at: 'level-order', tab: 'level', title: 'Xác nhận', text: 'Bấm nút này là trả tiền và thợ bắt đầu dựng giàn giáo. Bạn cứ đi chơi hoặc thoát game, thợ vẫn làm.' },
+    { at: 'tab-works', title: 'Theo dõi tiến độ', text: 'Mục này cho biết còn bao lâu và cho dùng kim cương nếu bạn muốn xong sớm.' }
+  ] },
+  { code: 'speed', title: 'Tăng tốc bằng kim cương', about: 'Rút ngắn thời gian xây, xem giá và số dư trước khi đồng ý.', steps: [
+    { at: 'tab-works', title: 'Mở mục Tiến độ', text: 'Công trình đang xây nằm ở đây.', press: true },
+    { at: 'speed-meter', tab: 'works', title: 'Thời gian còn lại', text: 'Thanh này chạy theo giờ của máy chủ, nên vẫn đúng khi bạn thoát ra rồi quay lại.' },
+    { at: 'speed-options', tab: 'works', title: 'Chọn mức tăng tốc', text: 'Bớt 25%, 50%, 75% thời gian còn lại, hoặc xong ngay. Càng gần xong thì càng rẻ.' },
+    { title: 'Xem kỹ rồi mới trả', text: 'Trước khi trừ kim cương, game luôn hỏi lại và cho biết bạn có bao nhiêu, tốn bao nhiêu, còn bao nhiêu. Kim cương kiếm được từ nhiệm vụ tuần và nhiệm vụ ngày.' }
+  ] }
+];
+/** The guide that opens by itself with a page of the drawing board. */
+export const GUIDE_OF: Record<string, string> = { things: 'build', style: 'style', level: 'floor', works: 'speed' };
+export const STATUS_NAMES = { new: 'Chưa xem', active: 'Đang xem dở', done: 'Đã xem', skipped: 'Đã bỏ qua' } as const;

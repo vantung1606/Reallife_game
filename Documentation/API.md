@@ -35,10 +35,14 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | POST | `/business/{id}/price`, `/staff`, `/close` | `{code, price}`; `{staff}`; đóng cửa, hoàn quỹ và nửa tiền hàng |
 | GET | `/addresses/search?q=&owner=&page=&limit=` | không phân biệt dấu; `owner` chỉ tìm người cho phép công khai |
 | GET | `/characters/{id}/home` | nhà khởi đầu: lô đất, khu, cấp nhà, cổng, đồ đạc; `null` nếu chưa có |
-| GET | `/world/home-catalogue` | năm cấp nhà, đồ đạc và giá |
+| GET | `/world/home-catalogue` | bảy cấp nhà, 13 kiểu nhà, đồ đạc và giá |
 | POST | `/characters/{id}/home/design` | bản vẽ của một tầng: đồ, tường, cửa, màu; server tự tính giá, cần `Idempotency-Key` |
 | POST | `/characters/{id}/home/upgrade` | `{expectedPrice}`, cần `Idempotency-Key`; nhà lên cấp khi thợ làm xong |
-| GET | `/characters/{id}/bank?before=` | số tài khoản, số dư, thu chi 7 ngày, 50 giao dịch |
+| GET | `/characters/{id}/home/works` | cấp kế tiếp với từng điều kiện (đạt hay chưa, thiếu gì, cách khắc phục), vật liệu, và lịch sử xây kèm các lần tăng tốc |
+| POST | `/characters/{id}/home/style` | `{style, expectedPrice}`, cần `Idempotency-Key`; đổi kiểu nhà, xong theo giờ thật |
+| GET, POST | `/characters/{id}/home/speed`, `/characters/{id}/estate/{parcel}/speed` | xem giá, hoặc dùng kim cương: `{percent: 25, 50, 75 hoặc 100, expectedGems, endsAt}`, cần `Idempotency-Key`. `endsAt` là giờ xong đang hiện; đã đổi thì trả `409 work_changed` và không trừ gì |
+| GET, PUT | `/characters/{id}/guides`, `/guides/{code}` | sổ tay hướng dẫn: `{status: active, done hoặc skipped, step}` |
+| GET | `/characters/{id}/bank?before= | số tài khoản, số dư, thu chi 7 ngày, 50 giao dịch |
 | POST | `/characters/{id}/bank/deposit`, `/withdraw` | `{amount}` tính bằng xu, cần `Idempotency-Key` |
 | POST | `/characters/{id}/bank/transfer` | `{accountNumber, amount, note}`, cần `Idempotency-Key` |
 | GET | `/characters/{id}/vehicle` | bốn mẫu xe đang bán, xe của nhân vật (vị trí, khóa, giá bán lại) hoặc `null` |
