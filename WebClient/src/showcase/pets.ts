@@ -1,0 +1,13 @@
+// All breeds side by side, for looking at shapes and movements: ?motion=walk&breed=corgi&yaw=0.8&speed=1.2&t=0.4 (t freezes a moment; without it they move).
+import { ACESFilmicToneMapping, Color, DirectionalLight, GridHelper, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer } from 'three';
+import { BREEDS, type BreedCode } from '../pets/breeds';
+import { furMaterial, loadPets } from '../pets/model';
+import { Pet, type PetMotion } from '../pets/pet';
+
+const ask = new URLSearchParams(location.search), one = ask.get('breed') as BreedCode | null, motion = (ask.get('motion') ?? 'stand') as PetMotion, speed = Number(ask.get('speed') ?? 0), yaw = Number(ask.get('yaw') ?? 0.7), still = ask.get('t'), canvas = document.querySelector('canvas')!, renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); renderer.shadowMap.enabled = true; renderer.toneMapping = ACESFilmicToneMapping;
+const scene = new Scene(), camera = new PerspectiveCamera(26, innerWidth / innerHeight, 0.05, 50), sun = new DirectionalLight('#fff2e0', 2.6); scene.background = new Color('#cfe3da'); sun.position.set(2, 4, 3); sun.castShadow = true; sun.shadow.camera.left = sun.shadow.camera.bottom = -3; sun.shadow.camera.right = sun.shadow.camera.top = 3; sun.shadow.mapSize.set(2048, 2048); scene.add(sun, new HemisphereLight('#ffffff', '#b9c9a8', 1.5));
+const floor = new Mesh(new PlaneGeometry(20, 20).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: '#b9cfa6', roughness: 1 })); floor.receiveShadow = true; scene.add(floor, new GridHelper(20, 80, '#8fae80', '#a5bf95'));
+const models = await loadPets(), coat = furMaterial(), list = one ? [one] : [...BREEDS], pets = list.map((b, i) => { const p = new Pet(b, models.get(b)!, coat), row = Math.floor(i / 5); p.motion = b === 'parrot' && motion !== 'fly' ? 'perch' : motion; p.object.position.set(one ? 0 : (i % 5 - 2) * 0.92, 0, one ? 0 : row * 1.05 - 0.5); p.object.rotation.y = yaw; scene.add(p.object); return p; });
+if (one) { const s = pets[0].tall; camera.position.set(0, s * 1.1, 4.4 * s + 0.35); camera.lookAt(0, s * 0.5, 0); } else { camera.position.set(0, 2.1, 6.4); camera.lookAt(0, 0.25, 0); }
+const draw = () => { renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.render(scene, camera); };
+if (still !== null) { for (let k = 0; k < Number(still) * 60 + 90; k++) for (const p of pets) p.update(1 / 60, speed); draw(); document.title = 'ready'; } else { let last = performance.now(); renderer.setAnimationLoop(t => { const dt = Math.min(0.05, (t - last) / 1000); last = t; for (const p of pets) p.update(dt, speed); draw(); }); }

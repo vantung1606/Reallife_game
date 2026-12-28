@@ -25,6 +25,7 @@ using Realm.Api.Growth;
 using Realm.Api.Homes;
 using Realm.Api.Jobs;
 using Realm.Api.Land;
+using Realm.Api.Pets;
 using Realm.Api.Safety;
 using Realm.Api.Realtime;
 using Realm.Api.Social;
@@ -47,7 +48,7 @@ if (settings.Redis is { Length: > 0 } redisAddress) builder.Services.AddSingleto
 else builder.Services.AddSingleton<IEphemeralStore, MemoryStore>();
 builder.Services.AddSingleton(services => WorldMap.LoadAsync(services.GetRequiredService<NpgsqlDataSource>()).GetAwaiter().GetResult());   // once, at startup
 builder.Services.AddSingleton(services => HomeRegistry.LoadAsync(services.GetRequiredService<NpgsqlDataSource>(), services.GetRequiredService<WorldMap>()).GetAwaiter().GetResult());
-builder.Services.AddSingleton<Clinic>().AddSingleton<Festivals>().AddSingleton<Incidents>().AddSingleton<EmergencyService>();
+builder.Services.AddSingleton<Clinic>().AddSingleton<Festivals>().AddSingleton<Incidents>().AddSingleton<EmergencyService>().AddSingleton<Police>().AddSingleton<Brawls>().AddSingleton<PoliceDesk>().AddSingleton<Crashes>().AddSingleton<Repairs>().AddSingleton<Walks>().AddSingleton<PetService>();
 builder.Services.AddSingleton<WorldServer>().AddHostedService(services => services.GetRequiredService<WorldServer>());
 builder.Services.AddSingleton<CityState>().AddSingleton<Developments>().AddSingleton<Proposals>().AddSingleton<CityOffice>().AddHostedService(services => services.GetRequiredService<CityOffice>());
 builder.Services.AddSingleton<Shops>().AddSingleton<ShopService>().AddSingleton<ShopOffice>().AddHostedService(services => services.GetRequiredService<ShopOffice>());
@@ -119,7 +120,7 @@ var api = app.MapGroup("/api/v1");
 api.MapAuth();
 api.MapCharacters();
 api.MapWorld();
-api.MapJobs(); api.MapGet("/characters/{id:guid}/health", async (Guid id, Clinic clinic, WorldServer world, HttpContext h) => Reply.Ok(await clinic.PageAsync(h.User.UserId(), id, world.Playing(id)))); api.MapGoods(); api.MapGardens(); api.MapFarms(); api.MapShops(); api.MapSocial(); api.MapGrowth(); api.MapJourney(); api.MapGems(); api.MapFavourites(); api.MapEmergency(); api.MapFishing(); api.MapFootball(); api.MapRacing();
+api.MapJobs(); api.MapGet("/characters/{id:guid}/health", async (Guid id, Clinic clinic, WorldServer world, HttpContext h) => Reply.Ok(await clinic.PageAsync(h.User.UserId(), id, world.Playing(id)))); api.MapGoods(); api.MapGardens(); api.MapFarms(); api.MapShops(); api.MapSocial(); api.MapGrowth(); api.MapJourney(); api.MapGems(); api.MapFavourites(); api.MapEmergency(); api.MapPolice(); api.MapRepairs(); api.MapPets(); api.MapFishing(); api.MapFootball(); api.MapRacing();
 api.MapHomes(); api.MapSpeedUps(); Realm.Api.Tutorials.GuideEndpoints.MapGuides(api);
 api.MapBank();
 api.MapVehicles(); api.MapTravel();

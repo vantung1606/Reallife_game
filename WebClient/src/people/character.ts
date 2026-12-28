@@ -5,11 +5,13 @@ import { dress, type Dressed } from './dress';
 import { Face, type Mood } from './face';
 import { numberIn, numberOf, sizeOf, type CharacterLook } from './look';
 import { personMaterial, printNumber } from './material';
-import { MOTIONS } from './motions';
+import { jab, MOTIONS } from './motions';
 import { Pose, Puppet } from './pose';
 import type { People } from './people';
 
 export type { CharacterLook } from './look';
+/** Seconds a punch takes. */
+export const JAB = 0.5;
 const FADE = 0.2, still = (from: number, to: number, dt: number, quick: number) => from + (to - from) * (1 - Math.exp(-dt * quick));
 
 /** One living person: body, hair and clothes as one mesh on the common skeleton. */
@@ -22,10 +24,10 @@ export class Character {
   private build = 0; private lod = 0; private shadow = true; private hollow = { value: 0 }; private current = 'idle'; private time = Math.random() * 20; private phase = 0; private rate = 1; private fading = 0; private fade = 0.2; private feeling: Mood = 'calm'; private fetching = false;
   private readonly sway = { x: 0, z: 0, vx: 0, vz: 0 }; private readonly last = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, known: false }; private readonly id: { neck: number; head: number; tail: number; tail2: number; hand: number; left: number };
 
-  /** Hips and one leg: the right, the left. */ private readonly legs: number[][];
+  /** Hips and one leg: the right, the left. */ private readonly legs: number[][]; private readonly upper: number[];
   constructor(private readonly people: People, private readonly detail: 'high' | 'low' = 'low') {
     const { rig } = people, { root, bones, skeleton } = rig.skeleton(); this.bones = bones; this.skeleton = skeleton; this.figure.add(root); this.object.add(this.figure); this.puppet = new Puppet(rig); this.shown = new Pose(bones.length); this.wanted = new Pose(bones.length); this.from = new Pose(bones.length);
-    this.id = { neck: rig.index('neck'), head: rig.index('head'), tail: rig.index('tail'), tail2: rig.index('tail2'), hand: rig.index('handR'), left: rig.index('handL') }; this.legs = ['R', 'L'].map(s => ['hips', 'thigh' + s, 'shin' + s, 'foot' + s].map(n => rig.index(n))); if (detail === 'low') this.lod = 1;
+    this.id = { neck: rig.index('neck'), head: rig.index('head'), tail: rig.index('tail'), tail2: rig.index('tail2'), hand: rig.index('handR'), left: rig.index('handL') }; this.upper = ['spine', 'chest', 'neck', 'head', ...['R', 'L'].flatMap(s => ['arm' + s, 'fore' + s, 'hand' + s, 'fingers' + s, 'thumb' + s])].map(n => rig.index(n)); this.legs = ['R', 'L'].map(s => ['hips', 'thigh' + s, 'shin' + s, 'foot' + s].map(n => rig.index(n))); if (detail === 'low') this.lod = 1;
   }
 
   /** Dresses and shapes the person. The old look stays until the new one is there. */
@@ -68,6 +70,9 @@ export class Character {
   /** Where a hand is in the world, whatever it does: 1 the left, -1 the right. */
   palm(side: 1 | -1, out: Vector3) { return this.bones[side > 0 ? this.id.left : this.id.hand].getWorldPosition(out); }
 
+  /** Where the left shoulder is in the world, for a bird to sit on. */
+  shoulder(out: Vector3) { return this.bones[this.people.rig.index('armL')].getWorldPosition(out); }
+
   /** Where the hips are, in the space of the object. */
   hips(out: Vector3) { return out.copy(this.bones[0].position).multiply(this.figure.scale); }
 
@@ -78,12 +83,16 @@ export class Character {
   /** Height and width of the person against the common skeleton. */ get size() { return this.figure.scale; }
   /** Where a foot is in the world: the ankle and the ball of the foot. */ ankle(side: 1 | -1, out: Vector3, toes = false) { return this.bones[this.people.rig.index((toes ? 'toes' : 'foot') + (side > 0 ? 'L' : 'R'))].getWorldPosition(out); }
 
+  /** A punch on top of whatever the body does; the hands take turns. Seconds into it, or null. */ private blow: number | null = null; private fist: 1 | -1 = 1;
+  strike() { this.blow = 0; this.fist = this.fist > 0 ? -1 : 1; }
+  get striking() { return this.blow !== null; }
   update(dt: number) {
     if (!this.mesh) return; const m = MOTIONS[this.current], p = this.puppet.begin(this.wanted); this.time += dt; if (this.pin !== null) this.phase = this.pin / m.long; else this.phase += dt * this.rate / m.long; const u = m.loop ? this.phase % 1 : Math.min(1, this.phase); m.play(p, u, m.loop ? this.time : this.phase * m.long);
+    if (this.blow !== null) { this.blow += dt; if (this.blow >= JAB) this.blow = null; else jab(p, this.blow / JAB, this.fist); }
     this.grip = still(this.grip, this.hold ? 1 : 0, dt, 7); if (this.grip > 0.02) p.hand(-1, 0.15, 0.8, 0.17, { elbow: [0.6, -1, -0.5], fingers: [-0.5, 0.1, 0.85], palm: [-0.85, 0, -0.5], curl: 0.9 });
     const f = this.foot, sc = this.figure.scale; if (f.w > 0.001) p.meet(f.side, f.x / sc.x, f.y / sc.y, f.z / sc.z, f.w, f.pitch, f.yaw);
     if (this.postPose) { this.postPose(p, dt); this.shown.copy(this.wanted); }
-    else if (this.fading > 0) { this.fading -= dt; const k = 1 - Math.max(0, this.fading) / this.fade; this.shown.copy(this.from); this.shown.mix(this.wanted, k * k * (3 - 2 * k)); if (f.w > 0.001) this.shown.mixSome(this.wanted, this.legs[f.side > 0 ? 1 : 0], f.w); /* a foot that meets something does not wait for the change of movements */ } else this.shown.copy(this.wanted);
+    else if (this.fading > 0) { this.fading -= dt; const k = 1 - Math.max(0, this.fading) / this.fade; this.shown.copy(this.from); this.shown.mix(this.wanted, k * k * (3 - 2 * k)); if (f.w > 0.001) this.shown.mixSome(this.wanted, this.legs[f.side > 0 ? 1 : 0], f.w); /* a foot that meets something does not wait for the change of movements */ if (this.blow !== null) this.shown.mixSome(this.wanted, this.upper, 0.85); } else this.shown.copy(this.wanted);
     this.glance(dt); this.trail(dt); this.shown.show(this.bones, this.people.rig.at[0]); if (this.lod < 2 && this.face) { this.face.mood = this.felt(); this.face.talking = !!m.talks; this.face.update(dt); }
   }
   /** Turns the head, and the eyes a little further, towards something. */

@@ -84,10 +84,13 @@ export class FollowCamera {
     else if (this.mode === 'cinema') { fov = SHOTS[this.shot][3]; this.film(dt, s); }
     else if (this.mode === 'sky' || this.mode === 'build') this.fly(dt);
     else this.follow(dt, s);
+    if (this.jolt > 0.004) { this.tremble += dt; const k = this.jolt * 0.16, t = this.tremble * 47; this.camera.position.x += Math.sin(t) * k; this.camera.position.y += Math.sin(t * 1.37 + 1) * k * 0.7; this.camera.position.z += Math.cos(t * 1.13) * k; this.camera.rotateZ(Math.sin(t * 0.8) * k * 0.12); this.jolt *= Math.exp(-dt * 6.5); this.stayInside(); }
     const near = this.mode === 'eyes' ? 0.05 : this.mode === 'sky' || this.shown > 60 ? this.shown * 0.03 : 0.08; if (Math.abs(this.camera.near - near) > near * 0.05 || Math.abs(this.camera.fov - fov) > 0.01) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     const slid = this.slid, ease = 1 - Math.exp(-dt * 10); for (const k of ['right', 'bottom'] as const) { slid[k] += (this.cover[k] - slid[k]) * ease; if (Math.abs(slid[k] - this.cover[k]) < 0.5) slid[k] = this.cover[k]; }
     const { right, bottom: low, top } = this.mode === 'build' ? this.inset : slid, bottom = low - top, v = this.camera.view; if (right || bottom) { if (!v?.enabled || v.offsetX !== right / 2 || v.offsetY !== bottom / 2 || v.fullWidth !== innerWidth || v.fullHeight !== innerHeight) this.camera.setViewOffset(innerWidth, innerHeight, right / 2, bottom / 2, innerWidth, innerHeight); } else if (v?.enabled) this.camera.clearViewOffset();
   }
+  /** A blow is felt: a short tremble that dies away, as strong as the player likes the view to shake. */
+  shake(hard: number) { this.jolt = Math.max(this.jolt, Math.min(1, hard / 12) * Math.min(1, this.settings.shake + 0.25)); } private jolt = 0; private tremble = 0;
   private aim(yaw: number, pitch: number) { return this.direction.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); }
   private sway(pace: number) { return pace > 1 ? this.settings.shake * (pace - 1) : 0; }
 

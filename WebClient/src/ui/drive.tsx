@@ -8,9 +8,10 @@ const ICONS = { camera: 'M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 
 export function Dashboard({ game }: { game: Game }) {
   const [car, setCar] = useState<CarInfo | null>(null), [speed, setSpeed] = useState(0); useEffect(() => game.on('car', setCar), []);
   useEffect(() => { if (!car) return; const t = setInterval(() => setSpeed(game.carSpeed), 100); return () => clearInterval(t); }, [!!car]);
+  const [level, setLevel] = useState(0); useEffect(() => { const t = setInterval(() => setLevel(game.street.level), 500); return () => clearInterval(t); }, []);
   if (!car) return null; const kmh = Math.round(Math.abs(speed) * 3.6), driver = car.seat === 'driver';
   return <section class={driver ? 'drive' : 'drive guest'} aria-label="Trong xe">
-    <div class="speed"><b>{kmh}</b><span>km/h</span>{driver && <i aria-label="Số">{speed < -0.1 ? 'R' : kmh ? 'D' : 'P'}</i>}</div>
+    <div class="speed"><b>{kmh}</b><span>km/h</span>{driver && <i aria-label="Số">{speed < -0.1 ? 'R' : kmh ? 'D' : 'P'}</i>}{driver && level > 0 && <span class={`dents l${level}`}>{['', 'Xước nhẹ', 'Hỏng vừa', 'Hỏng nặng', 'Cần kéo xe'][level]}</span>}</div>
     <div class="tools">
       <button aria-label="Đổi góc máy" title="Đổi góc máy (V)" onClick={() => game.nextCarView()}><Icon d={ICONS.camera} /></button>
       {driver && <button aria-label="Bấm còi" title="Còi (H)" onClick={() => game.honk()}><Icon d={ICONS.horn} /></button>}

@@ -18,6 +18,10 @@ public sealed class OwnedCar(int id, Guid key, Guid owner, Lot? home, CarModel m
     public int Color { get; } = color;
     public DrivenCar Body { get; } = new(model);
     public bool Locked = true;
+    /// <summary>What is broken, what the car cost new, and until when it stands in the garage being repaired.</summary>
+    public CarDamage Damage { get; init; } = new(); public long Price { get; init; } = 45_000; public DateTimeOffset? RepairUntil;
+    /// <summary>The car drives as well as its parts allow.</summary>
+    public void Tune() => (Body.TopLeft, Body.PullLeft, Body.Drift) = (Damage.Top, Damage.Pull, Damage.Drift);
     public Client? Driver, Passenger;
     /// <summary>Seconds without moving or being steered.</summary>
     public double Idle;
@@ -48,15 +52,17 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
     /// <summary>Everyone on foot in the open city, as of the last step.</summary>
     public IReadOnlyList<Walker> People { get; set; } = [];
     public event Action<OwnedCar>? Horn;
+    /// <summary>A car has run against something: the blow, and its speed before.</summary>
+    public event Action<OwnedCar, (double Speed, double X, double Z), double>? Struck;
 
-    private sealed record Row { public Guid Id { get; init; } public int Number { get; init; } public Guid CharacterId { get; init; } public string ModelCode { get; init; } = ""; public int Color { get; init; } public double X { get; init; } public double Z { get; init; } public double Yaw { get; init; } public bool IsLocked { get; init; } public Guid? HomeParcel { get; init; } }
+    private sealed record Row { public Guid Id { get; init; } public int Number { get; init; } public Guid CharacterId { get; init; } public string ModelCode { get; init; } = ""; public int Color { get; init; } public double X { get; init; } public double Z { get; init; } public double Yaw { get; init; } public bool IsLocked { get; init; } public short[] Damage { get; init; } = []; public DateTime? RepairUntil { get; init; } public long Price { get; init; } public Guid? HomeParcel { get; init; } }
     public async Task LoadAsync()
     {
         await using var db = await source.OpenConnectionAsync();
-        foreach (var r in await db.QueryAsync<Row>("SELECT v.id, v.number, v.character_id, v.model_code, v.color::int, v.x, v.z, v.yaw, v.is_locked, g.parcel_id AS home_parcel FROM vehicles v JOIN characters c ON c.id = v.character_id LEFT JOIN starter_grants g ON g.user_id = c.user_id WHERE v.category = 'car' AND v.sold_at IS NULL AND c.deleted_at IS NULL")) Put(Make(r.Number, r.Id, r.CharacterId, r.HomeParcel is { } p && map.Find(p) is { } i ? map.Lots[i] : null, r.ModelCode, r.Color, new(r.X, r.Z, r.Yaw), r.IsLocked));
+        foreach (var r in await db.QueryAsync<Row>("SELECT v.id, v.number, v.character_id, v.model_code, v.color::int, v.x, v.z, v.yaw, v.is_locked, v.damage, v.repair_until, m.price, g.parcel_id AS home_parcel FROM vehicles v JOIN vehicle_models m ON m.code = v.model_code JOIN characters c ON c.id = v.character_id LEFT JOIN starter_grants g ON g.user_id = c.user_id WHERE v.category = 'car' AND v.sold_at IS NULL AND c.deleted_at IS NULL")) Put(Make(r.Number, r.Id, r.CharacterId, r.HomeParcel is { } p && map.Find(p) is { } i ? map.Lots[i] : null, r.ModelCode, r.Color, new(r.X, r.Z, r.Yaw), r.IsLocked, r.Price, [.. r.Damage.Select(d => (int)d)], r.RepairUntil is { } until ? new DateTimeOffset(DateTime.SpecifyKind(until, DateTimeKind.Utc)) : null));
         Refresh();
     }
-    private static OwnedCar Make(int number, Guid id, Guid owner, Lot? home, string model, int color, Spot at, bool locked) { var c = new OwnedCar(number, id, owner, home, CarModel.Of(model), color) { Locked = locked }; (c.Body.X, c.Body.Z, c.Body.Yaw) = (at.X, at.Z, at.Yaw); return c; }
+    private static OwnedCar Make(int number, Guid id, Guid owner, Lot? home, string model, int color, Spot at, bool locked, long price, int[]? damage = null, DateTimeOffset? repair = null) { var c = new OwnedCar(number, id, owner, home, CarModel.Of(model), color) { Locked = locked, Price = price, Damage = new(damage), RepairUntil = repair }; c.Tune(); (c.Body.X, c.Body.Z, c.Body.Yaw) = (at.X, at.Z, at.Yaw); return c; }
     private void Put(OwnedCar car) => cars[car.Owner] = car;
 
     /// <summary>Runs something on the simulation loop, where cars may be read and changed.</summary>
@@ -68,7 +74,7 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
         requests.Enqueue(() => { try { answer.SetResult(question()); } catch (Exception e) { answer.SetException(e); } });
         return answer.Task.WaitAsync(TimeSpan.FromSeconds(5));
     }
-    public Task AddAsync(int number, Guid id, Guid owner, Lot? home, string model, int color, Spot at) => Ask(() => { Put(Make(number, id, owner, home, model, color, at, true)); Refresh(); return true; });
+    public Task AddAsync(int number, Guid id, Guid owner, Lot? home, string model, int color, Spot at, long price) => Ask(() => { Put(Make(number, id, owner, home, model, color, at, true, price)); Refresh(); return true; });
     /// <summary>Building work starts here: parked cars go home.</summary>
     public void Clear(Rect? ground)
     {
@@ -105,6 +111,7 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
     {
         var b = car.Body; double x = b.X, z = b.Z, yaw = b.Yaw, was = b.Speed; var backwards = was < 0 || (was == 0 && pedal < 0);
         b.Step(steer, pedal, handbrake, b.RoomFor(People, backwards), (px, pz, r) => { var (ax, az) = Traffic.PushOut(px, pz, r, car.Id); return map.Resolve(ax, az, r); }, Weather.Grip);
+        if (b.Blow.Speed > Crash.Notable) Struck?.Invoke(car, b.Blow, was);
         // The last word: no movement that would touch somebody who stood free before.
         if (was != 0 || b.Speed != 0) foreach (var p in People) if (Math.Abs(p.X - b.X) < 5 && Math.Abs(p.Z - b.Z) < 5 && b.Covers(p.X, p.Z, 0.25)) { (b.X, b.Z, b.Yaw, b.Speed) = (x, z, yaw, 0); break; }
         car.Braking = handbrake || (pedal < 0 && was > 0) || (pedal > 0 && was < 0); if (x != b.X || z != b.Z) car.Unsaved = true;
@@ -122,9 +129,10 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
         if (Near(c) is not { } car) return false; var mine = car.Owner == c.CharacterId;
         if (!mine && car.Locked) return false;   // somebody else's locked car is only an object in the street
         if (Math.Abs(car.Body.Speed) > StopToLeave) return true;
+        if (car.RepairUntil is not null) { c.Send(new { t = "notice", text = "Thợ đang sửa xe, đợi xong rồi hãy lên." }); return true; }
         if (mine && car.Driver is null) car.Driver = c; else if (!mine && car.Passenger is null) car.Passenger = c; else { c.Send(new { t = "notice", text = "Xe đã đủ người." }); return true; }
         c.Car = car; c.Emote = null; c.Rise = null; c.Inputs.Clear(); car.Idle = 0; var m = car.Body.Model;
-        c.Send(new { t = "car", id = car.Id, seat = mine ? "driver" : "passenger", model = Array.IndexOf(CarModel.All, m), top = m.Top, pull = m.Pull, x = car.Body.X, z = car.Body.Z, yaw = car.Body.Yaw, speed = car.Body.Speed, steer = car.Body.Steer }); return true;
+        c.Send(new { t = "car", id = car.Id, seat = mine ? "driver" : "passenger", model = Array.IndexOf(CarModel.All, m), top = m.Top * car.Body.TopLeft, pull = m.Pull * car.Body.PullLeft, drift = car.Body.Drift, d = car.Damage.Parts, x = car.Body.X, z = car.Body.Z, yaw = car.Body.Yaw, speed = car.Body.Speed, steer = car.Body.Steer }); return true;
     }
     public void Leave(Client c)
     {
@@ -167,6 +175,13 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
     }
     public void SoundHorn(Client c) { if (c.Car is { } car && car.Driver == c && Environment.TickCount64 - car.LastHorn > 700) { car.LastHorn = Environment.TickCount64; Horn?.Invoke(car); } }
 
+    /// <summary>The mechanics have the car: nobody sits in it until they are done.</summary>
+    public void Rest(OwnedCar car, DateTimeOffset until) { Empty(car); car.RepairUntil = until; }
+    /// <summary>A free place in the yard of the repair garage.</summary>
+    public Spot? Bay(Lot lot, CarModel model, int self)
+    {
+        if (lot.Building is not { } b) return null; double z = b.Facing > 0 ? b.Footprint.Z1 + 5.2 : b.Footprint.Z0 - 5.2, yaw = b.Facing > 0 ? 0 : Math.PI; for (var x = (lot.Bounds.X0 + lot.Bounds.X1) / 2; x < lot.Bounds.X1 - 2; x += 3.4) foreach (var at in new[] { x, lot.Bounds.X0 + lot.Bounds.X1 - x }) if (Fits(new(at, z, yaw), model, self)) return new(at, z, yaw); return null;
+    }
     // --- places to stand
     /// <summary>The place beside a starter house, nose to the street. The client leaves an opening in the fence there.</summary>
     public static Spot Yard(Lot lot, CarModel model)
