@@ -129,6 +129,7 @@ Sau khi gộp với quán bar và siêu xe của phiên song song, chạy lại 
 
 ## BUG
 
+- Bài thử `The_map_ends_with_the_open_streets…` chỉ đạt khi chạy cả bộ; chạy riêng hoặc chạy lẫn vài bài thì trượt và kéo bài khác trượt theo, vì nó đổi trạng thái đường phố trong cơ sở dữ liệu thử.
 - Bài thử `Litter_is_collected_once…` thỉnh thoảng trượt khi chạy chung: người máy đi thẳng, kẹt vào đồ trong công viên khi rác rơi chỗ khó. Lỗi của bài thử.
 - `drive.mjs` và `plan.mjs` dừng giữa chừng vì bài thử cũ, không phải vì game.
 
