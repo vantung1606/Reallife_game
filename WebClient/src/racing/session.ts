@@ -49,7 +49,7 @@ class RaceView {
 export class Racing {
   rooms: Listed[] = []; room: RoomView | null = null; invite: Invite | null = null; paper: Paper | null = null; shout: Shout | null = null; me: { id: number; index: number } | null = null; readonly cockpit = new Cockpit(); readonly lens = new RaceLens(); readonly effects = new RaceEffects(); busy = false;
   private world: World | null = null; private readonly views = new Map<number, RaceView>(); private readonly waiting = new Map<number, LineUp>(); private racers: Racers | null = null; private own: OwnRacer | null = null; private spec: CarSpec | null = null; private state: OwnState | null = null; private told = 0; private counted = 9; private readonly voice: RaceVoice; private body: Character | null = null; private lastBlow = 0; private stuck = 0; private readonly group = new Group();
-  constructor(private readonly links: Links) { this.voice = new RaceVoice(links.sound); links.place.object.add(this.effects.object, this.group); this.lens.mode = this.cockpit.taste.view; this.lens.shake = this.cockpit.taste.shake; }
+  constructor(private readonly links: Links) { this.cockpit.onView = () => { if (this.me) this.nextView(); }; this.voice = new RaceVoice(links.sound); links.place.object.add(this.effects.object, this.group); this.lens.mode = this.cockpit.taste.view; this.lens.shake = this.cockpit.taste.shake; }
 
   // ---- What the server tells ----------------------------------------------------------------------------------------
   receive(m: RacingMessage, now: number) {
@@ -99,7 +99,7 @@ export class Racing {
   close() { this.paper = null; this.links.changed(); }
   nextView() { this.lens.next(); this.cockpit.save({ view: this.lens.mode }); this.links.changed(); }
   taste(t: Partial<Cockpit['taste']>) { this.cockpit.save(t); this.lens.shake = this.cockpit.taste.shake; this.lens.mode = this.cockpit.taste.view; this.links.changed(); }
-  key(code: string, down: boolean): boolean { if (!this.me) return false; if (this.cockpit.key(code, down)) return true; if (!down) return false; if (code === 'KeyC' || code === 'KeyV') this.nextView(); else if (code === 'KeyR') this.reset(); else return false; return true; }
+  key(code: string, down: boolean): boolean { if (!this.me) return false; if (this.cockpit.key(code, down)) return true; if (!down) return false; if (code === 'KeyR') this.reset(); else return false; return true; }
   get track() { return this.me ? this.views.get(this.me.id)?.track ?? null : null; }
   /** Where the player is while driving. */
   get where() { const v = this.me && this.views.get(this.me.id), c = v?.cars[this.me!.index], o = this.own?.ready ? this.own.view : null; return o ?? (c?.last ? { x: c.last.x, y: c.last.y, z: c.last.z, yaw: c.last.yaw } : null); }

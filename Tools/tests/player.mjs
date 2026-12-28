@@ -21,7 +21,7 @@ export const gpu = [`--use-angle=${process.env.REALM_ANGLE ?? 'd3d11'}`, '--enab
 /** light: the plainest picture, for a second player who is only there to be met. expected: browser errors that the scenario causes on purpose. */
 export async function play(prefix, channel = 'chrome', screen = 'desktop', light = false, expected = null) {
 const url = (process.env.REALM_URL ?? 'http://127.0.0.1:8090') + '/?stats', browser = await chromium.launch({ channel, headless: true, args: gpu });
-const p = await (await browser.newContext({ locale: 'vi-VN', ...(screen === 'phone' ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : screen === 'landscape' ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 720 } }) })).newPage(), problems = [], results = [];
+const p = await (await browser.newContext({ locale: 'vi-VN', ...(screen === 'phone' ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : screen === 'landscape' ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : screen === 'tablet' ? { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { viewport: { width: 1280, height: 720 } }) })).newPage(), problems = [], results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(ok ? 'ok  ' : 'FAIL', name, detail); }, shot = n => p.screenshot({ path: prefix + n + '.png' });
 p.setDefaultTimeout(90000);
 if (light) { await p.setViewportSize({ width: 800, height: 600 }); await p.addInitScript(() => localStorage.setItem('realm.quality', 'low')); }
