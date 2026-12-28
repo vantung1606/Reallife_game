@@ -95,4 +95,21 @@ public sealed partial class WorkTests
         foreach (var l in new[] { Map.Lots.First(q => q.Building?.Style == "tower"), Map.Lots.First(q => q.Kind == "mall" && q.Building is not null), Map.Lots.First(q => q.Kind == "casino" && q.Building is not null), Map.Lots.First(q => q.Kind == "police" && q.Building is not null) }) { var (b, _, _) = await ArriveAsync(l); using var _x = b; await b.EnterAsync(l); }
         var (bot, _, _) = await ArriveAsync(Map.Lots.First(q => q.Building?.Style == "house" && !q.Starter)); using var _b = bot; await bot.SendAsync(new { t = "u" }); Assert.Contains("khóa", (await bot.UntilAsync("notice")).GetProperty("text").GetString());
     }
+
+    [Fact]
+    public async Task A_player_builds_a_hotel_and_others_pay_him_for_the_night()
+    {
+        // The largest plot for sale on business land.
+        var owner = await realm.RegisterAsync(); var c = await RealmFixture.CreateCharacterAsync(owner); await GiveAsync(c, 90_000_000); var rows = (await owner.Http.GetAsync("/api/v1/city/lots").DataAsync()).EnumerateArray().ToArray(); var type = BuildingType.Of("hotel")!; var works = Get<Realm.Api.City.Developments>(); var rule = new ZoneRule("C1", 40, 80);
+        var (lot, best) = rows.Select((r, i) => (r, l: Map.Lots[i])).Where(x => x.r[0].GetInt32() == 0 && x.r[2].ValueKind == JsonValueKind.Number && x.l.Zone is "C1" or "O1" && x.l.Kind == "lot" && !Realm.Api.City.Developments.Protected(x.l) && x.l.Site is null).Select(x => (x.l, Realm.Api.City.CityOffice.Best(works.PlotOf(x.l), rule with { Code = x.l.Zone }, type))).First(x => x.Item2 is not null);
+        var listing = (await owner.Http.GetAsync($"/api/v1/parcels/{lot.ParcelId}").DataAsync()).GetProperty("listing"); await PostAsync(owner, $"/listings/{listing.GetProperty("id").GetGuid()}/purchase", new { characterId = c, expectedPrice = listing.GetProperty("price").GetInt64() }).DataAsync();
+        var (g, _) = best!.Value; const int floors = 6; Set("Realm:BuildSeconds", "1"); var path = $"/characters/{c}/estate/{lot.ParcelId}/build"; await PostAsync(owner, path, new { type = "hotel", floors, x0 = g.X0, z0 = g.Z0, x1 = g.X1, z1 = g.Z1, expectedPrice = LandRules.Cost(type, g, floors) }).DataAsync();
+        var index = Map.IndexOf(lot.ParcelId); await UntilAsync(() => Map.Lots[index].Building?.Style == "hotel", "The hotel was not finished."); lot = Map.Lots[index]; Assert.Equal("hotel", lot.Kind);
+        // It is in everybody's list, and a guest books, goes up and sleeps there.
+        var (bot, guest, d) = await ArriveAsync(lot); using var _b = bot; Assert.Contains((await guest.Http.GetAsync($"/api/v1/characters/{d}/suites").DataAsync()).GetProperty("houses").EnumerateArray(), h => h.GetProperty("parcel").GetGuid() == lot.ParcelId && h.GetProperty("hotel").GetBoolean());
+        var kind = Get<SuiteBook>().KindOf(index, 301)!; var (his, mine) = (await CashAsync(c), await CashAsync(d)); await DoAsync(guest, d, lot, 301, new { @do = "book", days = 3, expected = 3 * kind.Price }).DataAsync(); Assert.Equal(mine - 3 * kind.Price, await CashAsync(d)); Assert.Equal(his + 3 * kind.Price * 9 / 10, await CashAsync(c));
+        await KnockAsync(bot, lot, 301); Assert.Equal(301, await InsideAsync(bot));
+        // Nobody pulls the house down over a sleeping guest.
+        await PostAsync(owner, path, new { type = "office", floors, x0 = g.X0, z0 = g.Z0, x1 = g.X1, z1 = g.Z1, expectedPrice = 900_000_000 }).FailsAsync(409, "inhabited"); Assert.Equal(0m, await RealmFixture.ScalarAsync<decimal>("SELECT sum(balance) FROM ledger_accounts"));
+    }
 }
