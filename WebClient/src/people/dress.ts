@@ -18,7 +18,7 @@ export function wornBy(look: CharacterLook): Map<KitSlot, Worn> {
 }
 const LOW = new WeakMap<Part, number>();
 /** Height of the lower edge of something. */
-function edge(p: Part): number { let y = LOW.get(p); if (y === undefined) { const s = p.levels[1]; y = 9; for (let i = 0; i < s.points; i++) if (Math.abs(s.position[i * 3]) < 0.2) y = Math.min(y, s.position[i * 3 + 1]); LOW.set(p, y); } return y; }
+function edge(p: Part): number { if (p.edge !== null) return p.edge; let y = LOW.get(p); if (y === undefined) { const s = p.levels[1]; y = 9; for (let i = 0; i < s.points; i++) if (Math.abs(s.position[i * 3]) < 0.2) y = Math.min(y, s.position[i * 3 + 1]); LOW.set(p, y); } return y; }
 const below = (y: number) => (p: Vector3) => p.y < y;
 
 /** Fetches what a look needs. near: with the finest shapes. */
