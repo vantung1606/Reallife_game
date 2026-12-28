@@ -9,10 +9,10 @@ Vỏ lo những việc trang web trong ứng dụng không tự làm được: x
 Cần JDK 17 trở lên và Android SDK 35 (`ANDROID_HOME`).
 
 ```
-./gradlew assembleRelease -PnovaServer=https://ten-mien-cua-ban
+./gradlew assembleRelease
 ```
 
-Kết quả: `app/build/outputs/apk/release/app-release.apk`. Bỏ `-PnovaServer` thì ứng dụng hỏi địa chỉ một lần khi mở lần đầu. Mỗi lần phát hành tăng `versionCode`.
+Kết quả: `app/build/outputs/apk/release/app-release.apk`. Địa chỉ game (`https://realm.uno`) nằm ở `novaServer` trong `gradle.properties`. Mỗi lần phát hành tăng `versionCode`.
 
 ## Khóa ký
 
