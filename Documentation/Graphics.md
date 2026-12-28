@@ -143,9 +143,9 @@ Máy đo không có chip đồ họa, nên không có số hình/giây thật. S
 
 | Cảnh | Tam giác mỗi hình: cũ, mới | Giá trị màu lệch quá 2 (trên 2.073.600) |
 |---|---|---|
-| Công viên ban ngày, mức Vừa | 784.000, 683.000 | 2.137, tối đa 20/255 |
-| Chiều muộn, bóng dài, mức Vừa | 925.000, 803.000 | 0 |
-| Đám đông, mức Vừa | 913.000, 763.000 | 168, tối đa 26/255 |
+| Công viên ban ngày, mức Vừa | 668.000, 607.000 | 307, tối đa 18/255 |
+| Chiều muộn, bóng dài, mức Vừa | 941.000, 692.000 | 218, tối đa 30/255 |
+| Đám đông, mức Vừa | 773.000, 538.000 | 119, tối đa 24/255 |
 | Ban ngày, mức Cao nhất | 1.354.000, 642.000 | 54, tối đa 21/255 |
 | Ban đêm, mức Cao nhất | 1.721.000, 1.062.000 | 18, tối đa 16/255 |
 
