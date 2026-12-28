@@ -2,6 +2,11 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Siêu xe chạy phố
+
+- Siêu Kẹo của khu đua (`apex0`) bán ở mục Ô tô, giá 7.500 RC như trong khu đua, chạy tối đa 90 km/h ngoài phố. Dùng chung mẫu 3D `racing/shapes.ts`; `Tools/art/build-vehicles.mjs` gói vào `vehicles.bin`.
+- Tệp: `DrivenCar.cs`, `Seeds/0029_street_supercar.sql`, `cars/bodies.ts`, `driving.ts`. Theo yêu cầu chỉ biên dịch và xem hình, chưa chạy thử lái trong game.
+
 ## 29/12/2026: Quán bar Nova
 
 **Đã làm**

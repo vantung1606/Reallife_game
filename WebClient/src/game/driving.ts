@@ -1,7 +1,7 @@
 import { STEP } from './prediction';
 
 /** The order of CarModel.All on the server. kind is the size in VEHICLES. */
-export const CAR_MODELS = [{ code: 'hatch', kind: 0 }, { code: 'sedan', kind: 0 }, { code: 'suv', kind: 1 }, { code: 'van', kind: 2 }] as const;
+export const CAR_MODELS = [{ code: 'hatch', kind: 0 }, { code: 'sedan', kind: 0 }, { code: 'suv', kind: 1 }, { code: 'van', kind: 2 }, { code: 'apex0', kind: 0 }] as const;
 export const MAX_STEER = 0.6;
 const STEER_RATE = 2.2, BRAKE = 8, HANDBRAKE = 9, REVERSE_TOP = 4, REVERSE_PULL = 2.2;
 export interface CarState { x: number; z: number; yaw: number; speed: number; steer: number }
