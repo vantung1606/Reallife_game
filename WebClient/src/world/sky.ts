@@ -9,14 +9,14 @@ const REFRESH = 10;
 const UNDER_ROOF = new Vector3(0.28, 1, 0.2).normalize(), LAMP = new Color().setRGB(1, 0.94, 0.85);
 export class Sky {
   readonly sun = new DirectionalLight('#fff', 3.4); now: Daylight = daylight(600);
-  private readonly fill = new HemisphereLight('#fff', '#fff', 0.75); private readonly direction = new Vector3(); private readonly dome: Mesh<SphereGeometry, ShaderMaterial>; private readonly studio = new Scene(); private readonly pmrem: PMREMGenerator; private reflected = -1e9; private reflection: WebGLRenderTarget | null = null;
+  private readonly fill = new HemisphereLight('#fff', '#fff', 0.75); private readonly direction = new Vector3(); /** Where shadows fall from: follows the sun in steps too small to see, so that shadows of houses can be kept for a while. */ private readonly cast = new Vector3(); private readonly dome: Mesh<SphereGeometry, ShaderMaterial>; private readonly studio = new Scene(); private readonly pmrem: PMREMGenerator; private reflected = -1e9; private reflection: WebGLRenderTarget | null = null;
   private readonly uniforms = { sun: { value: new Vector3() }, zenith: { value: new Color() }, haze: { value: new Color() }, time: { value: 0 }, night: { value: 0 }, day: { value: 1 }, cover: { value: 0 }, flash: { value: 0 }, mist: { value: 0 } };
   /** What the sky looked like when reflections were last drawn. */ private mirrored = 0; private readonly air = { fog: 0, rain: 0 };
   /** Fixed daylight for the character studio. */
   readonly studioLight: Texture;
   constructor(private readonly scene: Scene, renderer: WebGLRenderer, shadowSize: number) {
     this.dome = new Mesh(new SphereGeometry(1, 32, 20), new ShaderMaterial({
-      side: BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: this.uniforms,
+      side: BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
       vertexShader: 'varying vec3 dir; void main() { dir = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }',
       fragmentShader: `varying vec3 dir; uniform vec3 sun, haze, zenith; uniform float time, night, day, cover, flash, mist;
         float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -49,7 +49,8 @@ export class Sky {
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` }));
-    this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.studio.add(this.dome.clone()); this.pmrem = new PMREMGenerator(renderer);
+    // At the far end of the depths and after everything solid: clouds are dear, and most of the sky is behind houses and trees.
+    this.dome.frustumCulled = false; this.dome.renderOrder = 8; this.studio.add(this.dome.clone()); this.pmrem = new PMREMGenerator(renderer);
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(shadowSize, shadowSize); this.sun.shadow.normalBias = 0.05; this.sun.shadow.bias = -0.0004;
     scene.fog = new Fog('#fff', 120, 1500); scene.add(this.dome, this.sun, this.sun.target, this.fill); this.setTime(600); this.studioLight = this.pmrem.fromScene(this.studio, 0.02).texture;
   }
@@ -75,8 +76,8 @@ export class Sky {
     const cam = this.sun.shadow.camera;
     if (cam.right !== radius) { cam.left = cam.bottom = -radius; cam.right = cam.top = radius; cam.near = 1; cam.far = 420; cam.updateProjectionMatrix(); }
     // Snap to whole shadow texels: otherwise edges shimmer while walking.
-    const step = radius * 2 / this.sun.shadow.mapSize.x * 8, x = Math.round(focus.x / step) * step, z = Math.round(focus.z / step) * step;
-    this.sun.target.position.set(x, 0, z); this.sun.position.copy(this.direction).multiplyScalar(200).add(this.sun.target.position);
+    const texels = radius * 2 / this.sun.shadow.mapSize.x * 8, step = texels * Math.max(1, Math.round(radius / 40 / texels)), x = Math.round(focus.x / step) * step, z = Math.round(focus.z / step) * step;
+    this.sun.target.position.set(x, 0, z); if (this.cast.angleTo(this.direction) > 0.0022) this.cast.copy(this.direction); this.sun.position.copy(this.cast).multiplyScalar(200).add(this.sun.target.position);
     const fog = this.scene.fog as Fog; // Seen from high above, mist lies over the city instead of hiding it.
     const { fog: mist, rain } = this.air, clear = (1 - mist) ** 2 * (1 - 0.45 * rain); fog.near = (2 + 118 * clear) + altitude * 2; fog.far = (75 + 1425 * clear * (1 - 0.4 * rain)) + altitude * (5 + 6 * mist);
   }
