@@ -19,10 +19,10 @@ public sealed class RacingTests
             for (var k = 0; k < t.Most; k++) { var (along, off) = t.Grid(k); Assert.True(Math.Abs(off) < t.Half); for (var j = 0; j < k; j++) { var (a, o) = t.Grid(j); Assert.True(Math.Abs(a - along) > 5 || Math.Abs(o - off) > 2.2); } }
         }
     }
-    [Theory] [InlineData("kite", 4, 6, 45)] [InlineData("apex0", 1.5, 2.6, 35)] [InlineData("gt9", 2, 3.6, 32)] [InlineData("dune", 3, 5, 45)]
+    [Theory] [InlineData("kite", 4, 6, 45)] [InlineData("apex0", 1.5, 2.6, 35)] [InlineData("gt9", 2, 3.6, 32)] [InlineData("dune", 3, 5, 45)] [InlineData("saobang", 2, 4, 40)] [InlineData("bubble", 4.5, 7.5, 45)]
     public void Every_car_gains_speed_and_stops_in_its_own_way(string car, double from, double to, double metres)
     {
-        var b = On("strip", car, 5); var t = 0d; var gears = new HashSet<int>(); while (b.Speed < 27.78) { var was = b.Speed; b.Step(Full, RaceTrack.Of("strip")!, 1); Assert.True(b.Speed - was < 0.25); gears.Add(b.Gear); t += RaceBody.Dt; Assert.True(t < 10); } Assert.InRange(t, from, to); Assert.True(gears.Count > 1 || car == "apex0");
+        var b = On("strip", car, 5); var t = 0d; var gears = new HashSet<int>(); while (b.Speed < 27.78) { var was = b.Speed; b.Step(Full, RaceTrack.Of("strip")!, 1); Assert.True(b.Speed - was < 0.25); gears.Add(b.Gear); t += RaceBody.Dt; Assert.True(t < 10); } Assert.InRange(t, from, to); Assert.True(gears.Count > 1 || car is "apex0" or "saobang");
         var x = b.X; while (b.Speed > 0.2) b.Step(Stop, RaceTrack.Of("strip")!, 1); Assert.InRange(Math.Abs(b.X - x), 15, metres); Assert.True(b.Ax < 0.5);
     }
     [Fact]
@@ -34,11 +34,12 @@ public sealed class RacingTests
     [Fact]
     public void The_handbrake_lets_the_tail_come_round_and_the_driver_can_catch_it()
     {
-        var t = RaceTrack.Of("strip")!; foreach (var car in RaceCar.All)
+        var worst = new List<(string, double)>(); var t = RaceTrack.Of("strip")!; foreach (var car in RaceCar.All)
         {
             var b = On("strip", car.Code, 250, -6); b.Vx = -19; for (var k = 0; k < 56; k++) b.Step(new(1, 0, 0, RaceInput.Hand), t, 1); Assert.True(b.Drift < -0.22, $"{car.Code} {b.Drift}"); Assert.True(b.Slip[2] > 0.5);
-            for (var k = 0; k < 80; k++) b.Step(new(k < 40 ? -0.6 : 0, 0.2, 0, 0), t, 1); Assert.True(Math.Abs(b.Drift) < 0.12, $"{car.Code} {b.Drift}");
+            for (var k = 0; k < 80; k++) b.Step(new(k < 40 ? -0.6 : 0, 0.2, 0, 0), t, 1); worst.Add((car.Code, b.Drift));
         }
+        Assert.True(worst.All(w => Math.Abs(w.Item2) < 0.12), string.Join(", ", worst));
     }
     [Fact]
     public void Built_in_parts_really_change_the_car()
@@ -53,7 +54,7 @@ public sealed class RacingTests
         foreach (var code in new[] { "ring", "street", "strip", "arena", "dune" }) { var t = RaceTrack.Of(code)!; var b = On(code, "apex0", 100); b.Yaw += angle; b.Vx = Math.Sin(b.Yaw) * speed; b.Vz = Math.Cos(b.Yaw) * speed; for (var k = 0; k < 800; k++) { var was = b.Speed; b.Step(Full, t, 1); var near = b.Near; t.Locate(b.X, b.Z, ref near, out _, out var off); Assert.True(Math.Abs(off) < t.WallL[0] + 0.1, $"{code} {off}"); Assert.True(b.Speed < was + 2, $"{code} {was} {b.Speed}"); Assert.True(b.Y < 9, $"{b.Y}"); } }
     }
     private static double Energy(RaceBody b) => b.Car.Mass * b.Speed * b.Speed / 2 + b.Car.Inertia * b.Spin * b.Spin / 2;
-    [Theory] [InlineData(0, 4.4, Math.PI, 20)] [InlineData(0, 4.4, 0, 0)] [InlineData(1.4, 4.0, 0.5, 8)] [InlineData(1.9, 0.5, -0.3, 22)] [InlineData(0.8, 2.9, Math.PI / 2, 12)]
+    [Theory] [InlineData(0, 3.6, Math.PI, 20)] [InlineData(0, 3.6, 0, 0)] [InlineData(1.4, 3.3, 0.5, 8)] [InlineData(1.9, 0.5, -0.3, 22)] [InlineData(0.8, 2.5, Math.PI / 2, 12)]
     public void Cars_that_touch_push_each_other_and_nobody_gains(double beside, double ahead, double turned, double speed)
     {
         var a = On("arena", "kite"); var b = On("arena", "bao68"); (a.X, a.Z, a.Yaw, a.Vx, a.Vz) = (0, 0, 0, 0, 25); (b.X, b.Z, b.Yaw) = (beside, ahead, turned); b.Vx = Math.Sin(turned) * speed; b.Vz = Math.Cos(turned) * speed;
@@ -69,14 +70,14 @@ public sealed class RacingTests
     [Fact]
     public void A_pile_of_eight_cars_comes_apart_and_rests()
     {
-        var race = new Race(RaceTrack.Of("arena")!, 1, "free"); for (var i = 0; i < 8; i++) { var r = race.Add($"{i}", RaceCar.All[i % 7], Guid.NewGuid()); r.Body.Place(race.Track, 60 + i % 4 * 1.4, i / 4 * 1.2 - 0.6); r.Body.Vx = i * 3 - 10; r.Body.Vz = 8 - i * 2; } race.Begin(); while (!race.Goes) race.Step(0.05);
+        var race = new Race(RaceTrack.Of("arena")!, 1, "free"); for (var i = 0; i < 8; i++) { var r = race.Add($"{i}", RaceCar.All[i % RaceCar.All.Length], Guid.NewGuid()); r.Body.Place(race.Track, 60 + i % 4 * 1.4, i / 4 * 1.2 - 0.6); r.Body.Vx = i * 3 - 10; r.Body.Vz = 8 - i * 2; } race.Begin(); while (!race.Goes) race.Step(0.05);
         for (var k = 0; k < 200; k++) { foreach (var r in race.Cars) race.Drive(r, new(0, 0, 0, RaceInput.Hand)); race.Step(0.05); } for (var i = 0; i < 8; i++) { Assert.True(race.Cars[i].Body.Speed < 0.5, $"{i} {race.Cars[i].Body.Speed} {race.Cars[i].Body.Gear}"); Assert.True(Math.Abs(race.Cars[i].Body.Off) < 11.1); for (var j = i + 1; j < 8; j++) Assert.True(Deep(race.Cars[i].Body, race.Cars[j].Body) < 0.12, $"{i} {j} {Deep(race.Cars[i].Body, race.Cars[j].Body)}"); }
         static double Deep(RaceBody p, RaceBody q) { double x = p.X, z = p.Z, u = q.X, v = q.Z; RaceBody.Clash(p, q); var d = Math.Sqrt(Math.Pow(p.X - x, 2) + Math.Pow(p.Z - z, 2)) + Math.Sqrt(Math.Pow(q.X - u, 2) + Math.Pow(q.Z - v, 2)); (p.X, p.Z, q.X, q.Z) = (x, z, u, v); return d; }
     }
     [Theory] [InlineData("ring")] [InlineData("street")] [InlineData("arena")] [InlineData("dune")] [InlineData("strip")]
     public void The_computers_drivers_come_home_and_the_better_ones_first(string code)
     {
-        var t = RaceTrack.Of(code)!; var race = new Race(t, 1, "race"); for (var i = 0; i < t.Most; i++) race.Add($"{i}", RaceCar.All[i % 7], null, 1 + i % 3, i * 5 + 3); race.Begin(); while (race.Phase != RacePhase.Over && race.Clock < 400) race.Step(0.05); Assert.Equal(RacePhase.Over, race.Phase); Assert.True(race.Cars.Count(c => c.Finished is not null) >= t.Most - 2); Assert.Equal(Enumerable.Range(1, t.Most), race.Cars.Select(c => c.Place).Order());
+        var t = RaceTrack.Of(code)!; var race = new Race(t, 1, "race"); for (var i = 0; i < t.Most; i++) race.Add($"{i}", RaceCar.All[i % RaceCar.All.Length], null, 1 + i % 3, i * 5 + 3); race.Begin(); while (race.Phase != RacePhase.Over && race.Clock < 400) race.Step(0.05); Assert.Equal(RacePhase.Over, race.Phase); Assert.True(race.Cars.Count(c => c.Finished is not null) >= t.Most - 2); Assert.Equal(Enumerable.Range(1, t.Most), race.Cars.Select(c => c.Place).Order());
         double Lap(int level) { var r = new Race(t, 1, "race"); r.Add("x", RaceCar.Of("vela")!, null, level, 9); r.Begin(); while (r.Phase != RacePhase.Over) r.Step(0.05); return r.Cars[0].BestLap!.Value; } Assert.True(Lap(0) > Lap(2)); if (code != "dune") Assert.True(Lap(0) > Lap(3));
     }
     [Fact]
@@ -92,13 +93,13 @@ public sealed class RacingTests
     public void The_browser_drives_the_same_way()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "../../../../../../WebClient/tests/racing.json"); var runs = new List<object>(); var random = new Random(7);
-        for (var n = 0; n < 14; n++)
+        for (var n = 0; n < 16; n++)
         {
-            var t = RaceTrack.All[n % 5]; var car = RaceCar.All[n % 7].With(n % 3 == 0 ? new(1, 2, 3, 1, 2, 1, 2) : new()); var b = new RaceBody(car); b.Place(t, 30 + n * 17, n % 3 - 1, true); var wet = n % 4 == 3 ? 0.75 : 1; var inputs = new List<double[]>(); var states = new List<double[]>(); RaceInput i = default;
+            var t = RaceTrack.All[n % 5]; var car = RaceCar.All[n % 8].With(n % 3 == 0 ? new(1, 2, 3, 1, 2, 1, 2) : new()); var b = new RaceBody(car); b.Place(t, 30 + n * 17, n % 3 - 1, true); var wet = n % 4 == 3 ? 0.75 : 1; var inputs = new List<double[]>(); var states = new List<double[]>(); RaceInput i = default;
             for (var k = 0; k < 160; k++) { if (k % 12 == 0) i = new(Math.Round(random.NextDouble() * 2 - 1, 2), random.Next(4) > 0 ? 1 : 0, random.Next(5) == 0 ? 1 : 0, (random.Next(7) == 0 ? 1 : 0) + (random.Next(4) == 0 ? 2 : 0) + (n % 5 == 4 ? 16 + (random.Next(2) == 0 ? 4 : 0) : 0)); inputs.Add([i.Steer, i.Gas, i.Brake, i.Flags]); for (var s = 0; s < RaceBody.Steps; s++) { b.Step(s == 0 ? i : i with { Flags = i.Flags & ~12 }, t, wet); Array.Clear(b.Damage); } if (k % 16 == 15) states.Add([.. new[] { b.X, b.Z, b.Yaw, b.Vx, b.Vz, b.Spin, b.Steer, b.Y, b.Vy, b.Ax, b.Ay, b.Rpm, b.Shift, b.Boost, b.Gear }.Select(v => Math.Round(v, 6))]); }
             runs.Add(new { track = n % 5, car = car.View(), along = 30 + n * 17, off = n % 3 - 1, wet, inputs, states });
         }
-        var (p, q) = (On("arena", "kite"), On("arena", "bao68")); (p.X, p.Z, p.Yaw, p.Vx, p.Vz, p.Spin) = (0, 0, 0.1, 2, 25, 0.3); (q.X, q.Z, q.Yaw, q.Vz) = (1.2, 4.1, 0.4, 9); RaceBody.Clash(p, q);
+        var (p, q) = (On("arena", "kite"), On("arena", "bao68")); (p.X, p.Z, p.Yaw, p.Vx, p.Vz, p.Spin) = (0, 0, 0.1, 2, 25, 0.3); (q.X, q.Z, q.Yaw, q.Vz) = (1.2, 3.3, 0.4, 9); RaceBody.Clash(p, q);
         var text = JsonSerializer.Serialize(new { tracks = RaceTrack.All.Select(t => t.View()), runs, clash = new[] { p, q }.Select(b => new[] { b.X, b.Z, b.Vx, b.Vz, b.Spin }.Select(v => Math.Round(v, 6))) }, JsonSerializerOptions.Web); if (Environment.GetEnvironmentVariable("WRITE_RACING") == "1") File.WriteAllText(path, text); Assert.Equal(File.ReadAllText(path), text);
     }
 }

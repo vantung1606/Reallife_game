@@ -64,7 +64,8 @@ export class Body {
       along -= sign * Math.min(roll[k] * load, Math.abs(vl) * keep); if (front) [along, across] = [along * dc - across * ds, along * ds + across * dc]; fx += along; fy += across; turn += a * across - b * along;
     }
     fx -= c.drag * (1 + 0.3 * D[0]) * u * Math.abs(u); fy -= c.drag * 2.2 * w * Math.abs(w); if (!this.flies) { fx -= m * G * slopeF; fy -= m * G * slopeR; }
-    const au = fx / m, aw = fy / m; this.ax += (au - this.ax) * DT * 9; this.ay += (aw - this.ay) * DT * 9; this.spin += (turn / this.inertia - this.spin * (this.flies ? 0.2 : 0.7)) * DT;
+    const lean = Math.atan2(w, u), deep = !this.flies && u > 0 && Math.sqrt(v2 + w * w) > 5 && lean * this.spin < 0 ? clamp(Math.abs(lean) - 0.38, 0, 0.6) * c.counter * 22 : 0;
+    const au = fx / m, aw = fy / m; this.ax += (au - this.ax) * DT * 9; this.ay += (aw - this.ay) * DT * 9; this.spin += (turn / this.inertia - this.spin * ((this.flies ? 0.2 : 0.7) + deep)) * DT;
     this.vx += (sin * au - cos * aw) * DT; this.vz += (cos * au + sin * aw) * DT; this.x += this.vx * DT; this.z += this.vz * DT; this.yaw -= this.spin * DT; if (this.yaw > Math.PI) this.yaw -= 2 * Math.PI; else if (this.yaw < -Math.PI) this.yaw += 2 * Math.PI;
     const target = Math.min(c.redline * 1.03, this.shift > 0 ? turns : rev * (1 + Math.min(0.35, wheel * 0.2))); this.rpm += (target - this.rpm) * Math.min(1, DT * 14);
     if (gas === 0 && brake === 0 && this.speed < 0.12) this.vx = this.vz = this.spin = 0;

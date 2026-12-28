@@ -7,9 +7,9 @@ using Realm.Domain.Racing;
 
 namespace Realm.Api.Racing;
 
-public sealed record StyleRequest(int Color, int Rim, int Wing);
+public sealed record StyleRequest(int Color, int Rim, int Wing, int? Decal = null, int? Charm = null);
 /// <summary>A car as it goes to the start: with what is built in, how it looks and what is broken.</summary>
-public sealed record Entry(RaceCar Car, int Color, int Rim, int Wing, double[] Damage, bool Owned);
+public sealed record Entry(RaceCar Car, int Color, int Rim, int Wing, double[] Damage, bool Owned, int Decal = 0, int Charm = 0);
 /// <summary>A race that is over, as the simulation saw it.</summary>
 public sealed record RaceResult(Guid Id, Race Race, bool Cup, int Level, DateTimeOffset Started);
 /// <summary>What one player got out of a race.</summary>
@@ -21,10 +21,10 @@ public sealed class RacingService(NpgsqlDataSource source, ILogger<RacingService
     public const int RentMinutes = 60, FullPrizes = 12; private const int Board = 10;
     private sealed record Row
     {
-        public string Model { get; init; } = ""; public int Color { get; init; } public int Rim { get; init; } public int Wing { get; init; } public int Engine { get; init; } public int Brakes { get; init; } public int Tyres { get; init; } public int Suspension { get; init; } public int Gearbox { get; init; } public int Nitro { get; init; } public int[] Damage { get; init; } = [];
+        public string Model { get; init; } = ""; public int Color { get; init; } public int Rim { get; init; } public int Wing { get; init; } public int Decal { get; init; } public int Charm { get; init; } public int Engine { get; init; } public int Brakes { get; init; } public int Tyres { get; init; } public int Suspension { get; init; } public int Gearbox { get; init; } public int Nitro { get; init; } public int[] Damage { get; init; } = [];
         public Tune Tune => new(Engine, Brakes, Tyres, Suspension, Gearbox, Nitro, Wing); public double[] Broken => [.. Damage.Select(d => d / 100.0)];
     }
-    private const string Columns = "model, color::int, rim::int, wing::int, engine::int, brakes::int, tyres::int, suspension::int, gearbox::int, nitro::int, damage::int[] AS damage";
+    private const string Columns = "model, color::int, rim::int, wing::int, decal::int, charm::int, engine::int, brakes::int, tyres::int, suspension::int, gearbox::int, nitro::int, damage::int[] AS damage";
     private static Task LockAsync(NpgsqlConnection db, Guid id) => db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @id FOR UPDATE", new { id });
     private static void Check(string key) { if (key.Length is < 8 or > 100) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-100 characters."); }
     private static async Task<int> LevelAsync(NpgsqlConnection db, Guid id) => Race.LevelOf((double)await db.ExecuteScalarAsync<decimal>("SELECT coalesce((SELECT value FROM character_stats WHERE character_id = @id AND stat_key = 'racing_xp'), 0)", new { id }));
@@ -51,7 +51,7 @@ public sealed class RacingService(NpgsqlDataSource source, ILogger<RacingService
             {
                 var own = mine.GetValueOrDefault(c.Code); var tuned = own is null ? c : c.With(own.Tune); return new
                 {
-                    c.Code, c.Name, c.Class, c.About, c.Price, c.Rent, c.Level, c.Drive, loan = c.Code == RaceCar.Loan, owned = own is not null, until = rented.TryGetValue(c.Code, out var u) ? u : (DateTime?)null, color = own?.Color ?? DefaultColor(c.Code), rim = own?.Rim ?? 0, wing = own?.Wing ?? 0, damage = own?.Damage ?? [0, 0, 0, 0],
+                    c.Code, c.Name, c.Class, c.About, c.Price, c.Rent, c.Level, c.Drive, loan = c.Code == RaceCar.Loan, owned = own is not null, until = rented.TryGetValue(c.Code, out var u) ? u : (DateTime?)null, color = own?.Color ?? DefaultColor(c.Code), rim = own?.Rim ?? 0, wing = own?.Wing ?? 0, decal = own?.Decal ?? 0, charm = own?.Charm ?? 0, damage = own?.Damage ?? [0, 0, 0, 0],
                     parts = Tune.Parts.Select(p => new { part = p, step = own?.Tune.Of(p) ?? 0, price = own is not null && own.Tune.Of(p) < 3 ? Tune.Price(c, p, own.Tune.Of(p) + 1) : (long?)null }), repair = own is null ? 0 : c.Repair(own.Broken),
                     facts = new { power = Math.Round(tuned.Power), mass = c.Mass, top = Math.Round(tuned.Top * 3.6), grip = Math.Round(tuned.Grip * 100), brake = Math.Round(tuned.Brake * 100), loose = Math.Round(tuned.Loose * 100), shift = Math.Round(tuned.Shift * 1000), nitro = Math.Round(tuned.Nitro, 1) }
                 };
@@ -59,12 +59,12 @@ public sealed class RacingService(NpgsqlDataSource source, ILogger<RacingService
             boards = RaceTrack.All.Select(t => new { track = t.Code, rows = best.Where(b => b.track == t.Code).Select(b => new { b.rank, b.name, b.model, best = Math.Abs((int)b.best), b.mine }) }), last = last.Select(l => new { l.track, l.mode, endedAt = l.ended_at, l.place, l.cars, timeMs = l.time_ms, bestLapMs = l.best_lap_ms, l.score, l.reward, l.model })
         };
     }
-    public static int DefaultColor(string model) => RaceCar.IndexOf(model) switch { 0 => 5, 1 => 1, 2 => 2, 3 => 0, 4 => 4, 5 => 8, _ => 9 };
+    public static int DefaultColor(string model) => RaceCar.IndexOf(model) switch { 0 => 0, 1 => 2, 2 => 1, 3 => 11, 4 => 5, 5 => 3, 6 => 7, _ => 4 };
 
     /// <summary>The car somebody may start with, or a reason why not.</summary>
     public async Task<Entry> EntryAsync(Guid id, string model)
     {
-        var car = Model(model); await using var db = await source.OpenConnectionAsync(); if (await CarAsync(db, id, model) is { } own) return new(car.With(own.Tune), own.Color, own.Rim, own.Wing, own.Broken, true);
+        var car = Model(model); await using var db = await source.OpenConnectionAsync(); if (await CarAsync(db, id, model) is { } own) return new(car.With(own.Tune), own.Color, own.Rim, own.Wing, own.Broken, true, own.Decal, own.Charm);
         if (model != RaceCar.Loan && !await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM racing_rentals WHERE character_id = @id AND model = @model AND until > now())", new { id, model })) throw AppException.Conflict("not_yours", $"Bạn chưa có {car.Name}. Hãy mua hoặc thuê trước."); return new(car, DefaultColor(model), 0, 0, [0, 0, 0, 0], false);
     }
 
@@ -91,8 +91,8 @@ public sealed class RacingService(NpgsqlDataSource source, ILogger<RacingService
     });
     public Task StyleAsync(Guid userId, Guid id, string model, StyleRequest r, string key, string? ip) => PayAsync(userId, id, key, ip, "racing.style", async db =>
     {
-        var car = Model(model); if (r.Color is < 0 or >= RaceCar.Colors || r.Rim is < 0 or >= RaceCar.Rims || r.Wing is < 0 or >= RaceCar.Wings) throw AppException.Invalid("Không có kiểu này."); var own = await CarAsync(db, id, model) ?? throw AppException.Conflict("not_yours", "Chỉ đổi được xe của mình."); if ((own.Color, own.Rim, own.Wing) == (r.Color, r.Rim, r.Wing)) throw AppException.Conflict("same", "Xe đang như vậy rồi.");
-        return (RaceCar.Style, "purchase", $"Đổi màu, mâm, cánh gió {car.Name}", _ => db.ExecuteAsync("UPDATE racing_cars SET color = @Color, rim = @Rim, wing = @Wing WHERE character_id = @id AND model = @model", new { id, model, r.Color, r.Rim, r.Wing }));
+        var car = Model(model); if (r.Color is < 0 or >= RaceCar.Colors || r.Rim is < 0 or >= RaceCar.Rims || r.Wing is < 0 or >= RaceCar.Wings || r.Decal is < 0 or >= RaceCar.Decals || r.Charm is < 0 or >= RaceCar.Charms) throw AppException.Invalid("Không có kiểu này."); var own = await CarAsync(db, id, model) ?? throw AppException.Conflict("not_yours", "Chỉ đổi được xe của mình."); int decal = r.Decal ?? own.Decal, charm = r.Charm ?? own.Charm; if ((own.Color, own.Rim, own.Wing, own.Decal, own.Charm) == (r.Color, r.Rim, r.Wing, decal, charm)) throw AppException.Conflict("same", "Xe đang như vậy rồi.");
+        return (RaceCar.Style, "purchase", $"Đổi màu, tem, phụ kiện {car.Name}", _ => db.ExecuteAsync("UPDATE racing_cars SET color = @Color, rim = @Rim, wing = @Wing, decal = @decal, charm = @charm WHERE character_id = @id AND model = @model", new { id, model, r.Color, r.Rim, r.Wing, decal, charm }));
     });
     public Task RepairAsync(Guid userId, Guid id, string model, string key, string? ip) => PayAsync(userId, id, key, ip, "racing.repair", async db =>
     {

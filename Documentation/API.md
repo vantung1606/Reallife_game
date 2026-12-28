@@ -110,7 +110,7 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `POST .../farm/works`, `.../works/{id}/upgrade`, `.../works/{id}/scrap` | Xây (`kind`, `plot`, `cell`), nâng cấp, tháo dỡ công trình |
 | `POST .../farm/quests/{code}/claim`, `PUT .../farm/name` | Nhận thưởng nhiệm vụ, đổi tên nông trại |
 | `GET /admin/farm`, `PATCH /admin/farm/crops/{code}`, `.../land/{kind}`, `.../works/{kind}/{level}` | Quản trị giá đất, hạt giống, nông sản, thời gian lớn, công trình; cần lý do, ghi nhật ký, có hiệu lực ngay |
-| `GET /characters/{id}/racing` | Cấp tay đua, bảy xe với giá, hư hỏng và nâng cấp, kỷ lục, các cuộc đua gần đây |
-| `POST .../racing/cars/{code}/...` | Mua, thuê, sửa, nâng cấp, sơn xe đua. Phải đứng ở Racing World và không ngồi trong xe; cần `Idempotency-Key` |
+| `GET /characters/{id}/racing` | Cấp tay đua, tám xe với giá, hư hỏng và nâng cấp, kỷ lục, các cuộc đua gần đây |
+| `POST .../racing/cars/{code}/...` | Mua, thuê, sửa, nâng cấp, đổi màu, mâm, cánh gió, tem (`decal`), phụ kiện (`charm`). Phải đứng ở Racing World và không ngồi trong xe; cần `Idempotency-Key` |
 | WebSocket `rc`, `rd` | `rc`: lập, vào, chỉnh phòng, sẵn sàng, bắt đầu, về giữa đường, rời. `rd`: vô lăng, ga, phanh, nút. Server trả `races`, `rroom`, `rinvite`, `rin`, `rl`, `rf`, `rm`, `re`, `rend` |
 | WebSocket `door` | Server mở cửa trước của nhà cho người được vào, kèm các phòng phía sau; `lot: -1` là đóng lại |

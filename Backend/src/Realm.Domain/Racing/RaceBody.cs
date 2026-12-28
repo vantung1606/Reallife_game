@@ -92,7 +92,9 @@ public sealed class RaceBody(RaceCar car)
         }
         // --- air and slopes
         fx -= c.Drag * (1 + 0.3 * Damage[0]) * u * Math.Abs(u); fy -= c.Drag * 2.2 * w * Math.Abs(w); if (!Flies) { fx -= m * G * slopeF; fy -= m * G * slopeR; }
-        double au = fx / m, aw = fy / m; Ax += (au - Ax) * Dt * 9; Ay += (aw - Ay) * Dt * 9; Spin += (turn / c.Inertia - Spin * (Flies ? 0.2 : 0.7)) * Dt;
+        // A short car would spin round before anybody can catch it: what turns it deeper into a slide is held back more and more.
+        double lean = Math.Atan2(w, u), deep = !Flies && u > 0 && Math.Sqrt(v2 + w * w) > 5 && lean * Spin < 0 ? Math.Clamp(Math.Abs(lean) - 0.38, 0, 0.6) * c.Counter * 22 : 0;
+        double au = fx / m, aw = fy / m; Ax += (au - Ax) * Dt * 9; Ay += (aw - Ay) * Dt * 9; Spin += (turn / c.Inertia - Spin * ((Flies ? 0.2 : 0.7) + deep)) * Dt;
         Vx += (sin * au - cos * aw) * Dt; Vz += (cos * au + sin * aw) * Dt; X += Vx * Dt; Z += Vz * Dt; Yaw -= Spin * Dt; if (Yaw > Math.PI) Yaw -= 2 * Math.PI; else if (Yaw < -Math.PI) Yaw += 2 * Math.PI;
         var target = Math.Min(c.Redline * 1.03, Shift > 0 ? turns : rev * (1 + Math.Min(0.35, wheel * 0.2))); Rpm += (target - Rpm) * Math.Min(1, Dt * 14);
         if (gas == 0 && brake == 0 && Speed < 0.12) { Vx = Vz = Spin = 0; }

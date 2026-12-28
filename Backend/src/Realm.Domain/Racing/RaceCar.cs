@@ -20,13 +20,14 @@ public sealed record RaceCar(string Code, string Name, string Class, string Abou
     /// <summary>In the order in which the browser counts them.</summary>
     public static readonly RaceCar[] All =
     [
-        new("kite", "Nova Kite", "Sport Coupe", "Hai cửa, cân đối, dễ lái. Xe cho người mới.", 1320, 330, 7200, [3.6, 2.15, 1.5, 1.15, 0.93, 0.76], 3.9, 1, 0.2, 0.42, 0.55, 1.12, 1.03, 0.62, 1.25, 0.47, 0.52, 2.55, 1.54, 4.3, 1.82, 0.33, 0.6, true, true, 0.8, 60_000, 600, 1),
-        new("bao68", "Bão 68", "Muscle Car", "Động cơ lớn, đuôi xe rất dễ văng. Mạnh khi tăng tốc và drift.", 1620, 640, 6200, [2.95, 1.95, 1.4, 1.08, 0.85, 0.68], 3.55, 1, 0.26, 0.52, 0.35, 1.06, 0.94, 0.6, 1.12, 0.54, 0.54, 2.75, 1.6, 4.8, 1.94, 0.35, 0.68, true, false, 0.72, 95_000, 900, 2),
-        new("dune", "Dune X", "Off-road", "Gầm cao, giảm xóc dài. Mạnh nhất trên đất và sỏi.", 1480, 520, 6500, [3.8, 2.4, 1.7, 1.28, 1.0, 0.82], 4.1, 2, 0.22, 0.62, 0.3, 1.02, 1.0, 0.94, 1.12, 0.62, 0.5, 2.8, 1.78, 4.35, 2.06, 0.43, 0.66, true, true, 0.75, 110_000, 1_000, 3),
-        new("vela", "Vela GT", "Supercar", "Thấp, rộng, động cơ đặt giữa. Bám đường tốt ở tốc độ cao.", 1420, 640, 8400, [3.1, 2.1, 1.57, 1.24, 1.02, 0.84], 3.95, 1, 0.12, 0.44, 1.35, 1.25, 1.05, 0.55, 1.4, 0.42, 0.43, 2.65, 1.66, 4.52, 1.98, 0.35, 0.58, true, true, 0.74, 240_000, 2_000, 4),
-        new("saobang", "Sao Băng", "Supercar", "Dẫn động bốn bánh, ra khỏi cua rất nhanh.", 1510, 690, 8200, [3.15, 2.12, 1.57, 1.22, 1.0, 0.81], 3.85, 2, 0.11, 0.45, 1.2, 1.24, 1.06, 0.68, 1.38, 0.43, 0.45, 2.62, 1.68, 4.55, 2.0, 0.35, 0.58, true, true, 0.76, 320_000, 2_500, 6),
-        new("gt9", "Nova GT-9", "Racing Car", "Xe đua thật: cánh gió lớn, lốp đua, phanh rất gắt.", 1240, 610, 8600, [2.9, 2.05, 1.6, 1.3, 1.1, 0.94], 4.0, 1, 0.07, 0.58, 2.9, 1.42, 1.05, 0.5, 1.75, 0.38, 0.46, 2.7, 1.7, 4.65, 2.02, 0.35, 0.55, false, false, 0.7, 420_000, 3_200, 8),
-        new("apex0", "Apex Zero", "Hypercar", "Cánh gió chủ động, thân carbon. Nhanh nhất khu đua.", 1380, 1050, 8800, [2.75, 1.95, 1.5, 1.2, 0.98, 0.79], 3.6, 2, 0.08, 0.43, 2.1, 1.34, 1.06, 0.55, 1.6, 0.4, 0.44, 2.7, 1.7, 4.68, 2.04, 0.355, 0.56, true, true, 0.76, 750_000, 4_500, 10)
+        new("kite", "Mini Bi", "Xe mini", "Nhỏ, tròn, mui trắng. Cân đối và dễ lái, xe cho người mới.", 980, 245, 7200, [3.6, 2.15, 1.5, 1.15, 0.93, 0.76], 4.25, 1, 0.2, 0.31, 0.41, 1.12, 1.04, 0.62, 1.25, 0.47, 0.52, 2.25, 1.40, 3.46, 1.76, 0.36, 0.6, true, true, 0.8, 60_000, 600, 1),
+        new("bao68", "Retro 68", "Xe đua cổ điển", "Mui trần, chắn bùn phồng. Đuôi xe rất dễ văng, hợp để drift.", 1050, 415, 6200, [2.95, 1.95, 1.4, 1.08, 0.85, 0.68], 3.85, 1, 0.26, 0.34, 0.23, 1.07, 0.95, 0.6, 1.12, 0.46, 0.53, 2.38, 1.40, 3.92, 1.86, 0.38, 0.68, true, false, 0.72, 95_000, 900, 2),
+        new("dune", "Gấu Bùn", "Xe địa hình", "Bánh lớn, gầm cao, giảm xóc dài. Mạnh nhất trên đất và sỏi.", 1350, 475, 6500, [3.8, 2.4, 1.7, 1.28, 1.0, 0.82], 4.48, 2, 0.22, 0.56, 0.27, 1.02, 1.0, 0.94, 1.12, 0.6, 0.5, 2.22, 1.52, 3.6, 1.9, 0.47, 0.66, true, true, 0.75, 110_000, 1_000, 3),
+        new("vela", "Kẹo Sport", "Xe thể thao", "Thấp và gọn, bám đường tốt khi chạy nhanh.", 1080, 487, 8400, [3.1, 2.1, 1.57, 1.24, 1.02, 0.84], 4.18, 1, 0.12, 0.335, 1.03, 1.25, 1.05, 0.55, 1.4, 0.4, 0.44, 2.3, 1.44, 3.72, 1.84, 0.37, 0.58, true, true, 0.74, 240_000, 2_000, 4),
+        new("saobang", "Tia Điện", "Xe điện", "Một số duy nhất, kéo bốn bánh. Bốc ngay khi đạp ga, gần như không ồn.", 1400, 800, 16000, [1.0], 8.5, 2, 0.02, 0.4, 1.1, 1.22, 1.06, 0.68, 1.38, 0.38, 0.49, 2.52, 1.42, 3.66, 1.82, 0.38, 0.58, true, true, 0.76, 320_000, 2_500, 6),
+        new("gt9", "Kart Chớp", "Xe kart", "Bé nhất, nhẹ nhất, đổi hướng tức thì. Bị xe lớn đụng thì văng xa.", 420, 207, 8600, [2.9, 2.05, 1.6, 1.3, 1.1, 0.94], 2.97, 1, 0.07, 0.2, 0.98, 1.42, 1.07, 0.5, 1.75, 0.27, 0.46, 1.66, 1.32, 2.64, 1.52, 0.26, 0.5, false, false, 0.7, 420_000, 3_200, 8),
+        new("apex0", "Siêu Kẹo", "Siêu xe hoạt hình", "Rất rộng, rất thấp, máy đặt sau dưới nắp kính. Nhanh nhất khu đua.", 1250, 951, 8800, [2.75, 1.95, 1.5, 1.2, 0.98, 0.79], 3.95, 2, 0.08, 0.39, 1.9, 1.34, 1.06, 0.55, 1.6, 0.38, 0.45, 2.46, 1.64, 4.0, 2.06, 0.39, 0.56, true, true, 0.76, 750_000, 4_500, 10),
+        new("bubble", "Bong Bóng", "Xe bong bóng", "Quả trứng có kính, mắt ếch trên nắp. Chậm nhưng quay đầu trong nháy mắt.", 640, 150, 7000, [3.6, 2.15, 1.5, 1.15, 0.93], 3.95, 1, 0.22, 0.28, 0.2, 1.12, 1.1, 0.66, 1.2, 0.46, 0.5, 1.84, 1.24, 2.92, 1.64, 0.33, 0.66, true, true, 0.82, 40_000, 400, 1)
     ];
     public static int IndexOf(string code) => Array.FindIndex(All, c => c.Code == code);
     public static RaceCar? Of(string code) => All.FirstOrDefault(c => c.Code == code);
@@ -42,7 +43,7 @@ public sealed record RaceCar(string Code, string Name, string Class, string Abou
     public long Repair(double[] damage) => (long)Math.Ceiling(Price * 0.02 * damage.Sum() / 100) * 100;
     /// <summary>Another colour, other rims or another wing.</summary>
     public const long Style = 1_500;
-    public const int Colors = 12, Rims = 4, Wings = 4;
+    public const int Colors = 12, Rims = 4, Wings = 4, Decals = 6, Charms = 6;
     /// <summary>What a browser needs to predict how the car drives.</summary>
     public object View() => new { Code, Name, Class, Mass, Torque, Redline, Gears, Final, Drive, Shift, Drag, Down, Grip, Rear, Loose, Brake, Height, Front, Base, Track, Length, Width, Radius, Lock, Abs, Traction, Counter, Nitro };
     /// <summary>Highest power in kilowatts.</summary>
