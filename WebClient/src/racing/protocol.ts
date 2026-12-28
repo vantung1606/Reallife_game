@@ -5,7 +5,7 @@ export const PHASE = { Grid: 0, Countdown: 1, Run: 2, Over: 3 } as const;
 /** A room in the list everybody sees. */
 export interface Listed { id: number; track: string; mode: RaceMode; host: string | null; open: boolean; playing: boolean; players: number; most: number; cup: boolean }
 export interface RoomView { id: number; track: string; mode: RaceMode; host: string; laps: number; level: number; rivals: number; open: boolean; cup: boolean; playing: boolean; seats: { who: string; name: string; car: string; color: number; ready: boolean }[] }
-export interface Entrant { name: string; key: string | null; model: number; color: number; rim: number; wing: number }
+export interface Entrant { name: string; key: string | null; model: number; color: number; rim: number; wing: number; decal: number; charm: number }
 export interface LineUp { id: number; track: string; mode: RaceMode; laps: number; show: boolean; wet: number; cars: Entrant[] | null }
 /** One moment of a race. k: twelve numbers for every car: place in centimetres, direction in thousandths, height, speed in twentieths, wheel and slip, revolutions, flags, way in decimetres, place and lap, damage by digits. */
 export interface Frame { id: number; i: number; c: number; p: number; k: number[] }

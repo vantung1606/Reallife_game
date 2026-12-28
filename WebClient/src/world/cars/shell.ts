@@ -61,7 +61,13 @@ export class Part {
     const at = (j: number, q: number): V3 => { const g = q / sides * Math.PI * 2; return [profile[j][0], Math.cos(g) * profile[j][1], Math.sin(g) * profile[j][1]]; }, slope = (a: number, b: number) => { const dx = profile[b][0] - profile[a][0], dr = profile[b][1] - profile[a][1], l = Math.hypot(dx, dr) || 1; return [-dr / l, dx / l]; };
     for (let j = 0; j + 1 < profile.length; j++) for (let q = 0; q < sides; q++) { const n = (e: number, g0: number): V3 => { const s = smooth ? slope(Math.max(0, e - 1), Math.min(profile.length - 1, e + 1)) : slope(j, j + 1), g = g0 / sides * Math.PI * 2; return [s[0], s[1] * Math.cos(g), s[1] * Math.sin(g)]; }; this.face([at(j, q), at(j, q + 1), at(j + 1, q + 1), at(j + 1, q)], typeof k === 'function' ? k(j) : k, [n(j, q), n(j, q + 1), n(j + 1, q + 1), n(j + 1, q)]); }
   }
-  append(o: Part) { const first = this.p.length / 3; for (const [to, from] of [[this.p, o.p], [this.n, o.n], [this.s, o.s]]) for (const v of from) to.push(v); for (const j of o.i) this.i.push(first + j); }
+  /** A flat bar with rounded back through points that say which way is sideways and how wide it is there; x is its front. */
+  tubeFlat(path: readonly { p: V3; s: V3; w: number }[], thick: number, k: Look) {
+    const N = 6, rows = path.map(({ p, s, w }) => Array.from({ length: N + 1 }, (_, j) => { const g = j / N * Math.PI, c = Math.cos(g), h = Math.sin(g); return { p: [p[0] + h * thick, p[1] + s[1] * w * c, p[2] + s[2] * w * c] as V3, n: unit([h / thick, s[1] * c / w, s[2] * c / w]) }; }));
+    for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < N; j++) { const q = [rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]], f = cross(sub(q[1].p, q[0].p), sub(q[2].p, q[0].p)); if (f[0] * q[0].n[0] + f[1] * q[0].n[1] + f[2] * q[0].n[2] + f[0] * q[2].n[0] + f[1] * q[2].n[1] + f[2] * q[2].n[2] < 0) q.reverse(); this.face(q.map(v => v.p), k, q.map(v => v.n)); }
+    const end = rows[rows.length - 1].map(v => v.p); this.face(end, k); this.face([...end].reverse(), k);
+  }
+  append(o: Part, move?: (p: V3) => V3, turn?: (n: V3) => V3) { const first = this.p.length / 3, put = (to: number[], from: number[], f?: (v: V3) => V3) => { if (f) for (let j = 0; j < from.length; j += 3) to.push(...f([from[j], from[j + 1], from[j + 2]])); else for (const v of from) to.push(v); }; put(this.p, o.p, move); put(this.n, o.n, turn); put(this.s, o.s); for (const j of o.i) this.i.push(first + j); }
   /** The triangles with equal corners joined. */
   weld(): Mesh {
     const known = new Map<string, number>(), position: number[] = [], normal: number[] = [], looks: number[] = [], index: number[] = [], small = (v: number) => Math.round(v * 127);

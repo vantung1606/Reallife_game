@@ -122,7 +122,7 @@ export class Game {
   private racerPictures: RacerPictures | null = null; /** A picture of a racing car. */
   carPicture(d: Dress): Promise<string> { return (this.racerPictures ??= new RacerPictures(this.sky.studioLight)).of(d); }
   /** Puts the own cars into the garage of Racing World, for everybody to see how proud one is. */
-  showGarage(cars: readonly { code: string; color: number; rim: number; wing: number }[]) { const order = ['kite', 'bao68', 'dune', 'vela', 'saobang', 'gt9', 'apex0']; this.city.racing?.cars(cars.map(c => ({ model: order.indexOf(c.code), color: c.color, rim: c.rim, wing: c.wing }))); }
+  showGarage(cars: readonly { code: string; color: number; rim: number; wing: number; decal: number; charm: number }[]) { const order = ['kite', 'bao68', 'dune', 'vela', 'saobang', 'gt9', 'apex0', 'bubble']; this.city.racing?.cars(cars.map(c => ({ model: order.indexOf(c.code), color: c.color, rim: c.rim, wing: c.wing, decal: c.decal, charm: c.charm }))); }
   /** Racing World; null where the city has none. */ racing: Racing | null = null;
   /** Metres to Racing World; 0 in it. */
   get toRacing() { const b = this.map.racing?.bounds; return b ? awayFrom(b, this.player.x, this.player.z) : Infinity; }
