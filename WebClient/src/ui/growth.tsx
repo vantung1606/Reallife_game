@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Game } from '../game/game';
 import type { Api, Feat, Growth } from '../net/api';
 import type { Achieved, LevelInfo } from '../net/socket';
+import { Failed, Loading } from './window/states';
 
 const GROUPS: Record<string, string> = { start: 'Những ngày đầu', work: 'Nghề nghiệp', money: 'Tiền bạc', home: 'Nhà và xe', land: 'Đất đai', business: 'Kinh doanh', people: 'Con người', city: 'Thành phố', play: 'Vui chơi' };
 const count = (n: number) => n.toLocaleString('vi-VN');
@@ -28,7 +29,7 @@ export function FeatNews({ game, wait, onOpen }: { game: Game; /** Something els
 export function Feats({ game, api, id }: { game: Game; api: Api; id: string }) {
   const [g, setG] = useState<Growth | null>(null), [group, setGroup] = useState<string>('earned'), [error, setError] = useState(''), [busy, setBusy] = useState(false), load = () => api.growth(id).then(setG, e => setError(e.message));
   useEffect(() => { void load(); return game.on('feat', () => void load()); }, []);
-  if (!g) return error ? <p class="error">{error}</p> : <p>Đang tải…</p>;
+  if (!g) return error ? <Failed text={error} /> : <Loading />;
   const earned = g.feats.filter(f => f.earnedAt).sort((a, b) => b.earnedAt!.localeCompare(a.earnedAt!)), titles = earned.filter(f => f.title), list = group === 'earned' ? earned : g.feats.filter(f => f.group === group);
   const wear = async (code: string | null) => { setBusy(true); setError(''); try { await api.wearTitle(id, code); setG({ ...g, title: code }); } catch (e) { setError((e as Error).message); } setBusy(false); };
   return <><div class="rank"><b>Cấp {g.level}</b><span>{g.next === null ? `${count(g.xp)} điểm` : `${count(g.xp)}/${count(g.next)} điểm`}</span><div class="meter"><i style={{ transform: `scaleX(${levelPart(g)})` }} /></div><small>Đi làm, học nghề và đạt thành tựu đều cho điểm.</small></div>

@@ -5,6 +5,7 @@ import type { Button, MatchHud } from '../../football/session';
 import type { Game } from '../../game/game';
 import { type Api } from '../../net/api';
 import { Icon } from '../mobile/icons';
+import { useLayer } from '../window/window';
 import './football.css';
 import { useFootball } from './parts';
 import { Report } from './report';
@@ -25,7 +26,8 @@ export function MatchScreen({ game, api, id, mobile, onArrange }: { game: Game; 
   const f = useFootball(game), [h, setH] = useState<MatchHud | null>(null); useEffect(() => game.on('match', setH), []); const [report, setReport] = useState<string | null>(null), ended = f?.ended;
   // Whoever has won wants to see the paper fall first.
   useEffect(() => { if (!ended) { setReport(null); return; } const t = setTimeout(() => setReport(ended.match), f!.me ? 3000 : 0); return () => clearTimeout(t); }, [ended?.match]);
-  if (!f) return null; return <>{f.me && h && <Match game={game} h={h} mobile={mobile} onArrange={onArrange} />}{report && <section class="match-end" aria-label="Kết quả trận đấu"><div class="sheet"><Report api={api} id={id} match={report} xp={ended?.xp} /><div class="row">{f.room?.host === id && !f.room.playing && <button class="primary" onClick={() => f.start()}>Đá trận nữa</button>}<button onClick={() => f.seen()}>{f.room ? 'Về phòng' : 'Đóng'}</button>{f.room && <button onClick={() => { f.seen(); f.leave(); }}>Rời sân</button>}</div></div></section>}</>;
+  useLayer('match-end', !!report, () => f?.seen(), { outside: false });
+  if (!f) return null; return <>{f.me && h && <Match game={game} h={h} mobile={mobile} onArrange={onArrange} />}{report && <section class="match-end" aria-label="Kết quả trận đấu"><div class="sheet"><button class="shut" aria-label="Đóng" title="Đóng (Esc)" onClick={() => f.seen()}><Icon name="close" /></button><Report api={api} id={id} match={report} xp={ended?.xp} /><div class="row">{f.room?.host === id && !f.room.playing && <button class="primary" onClick={() => f.start()}>Đá trận nữa</button>}<button onClick={() => f.seen()}>{f.room ? 'Về phòng' : 'Đóng'}</button>{f.room && <button onClick={() => { f.seen(); f.leave(); }}>Rời sân</button>}</div></div></section>}</>;
 }
 
 function Match({ game, h, mobile, onArrange }: { game: Game; h: MatchHud; mobile: boolean; onArrange: () => void }) {

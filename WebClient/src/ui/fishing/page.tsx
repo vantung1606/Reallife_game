@@ -8,6 +8,7 @@ import './fishing.css';
 import { Portrait, Stars, useFishing } from './parts';
 import { shareTrophy } from './share';
 import { feedsNow, heavyText, hoursText, longText, RARITY, seasonText, WATERS, waterText } from './words';
+import { Failed, Loading } from '../window/states';
 
 export type FishingTab = 'places' | 'basket' | 'book' | 'stall' | 'ranks';
 interface Props { game: Game; api: Api; id: string; name: string; start?: FishingTab; onGuide: (t: Target) => void; onChange: () => void; onClose: () => void }
@@ -18,7 +19,7 @@ const TABS: [FishingTab, string][] = [['places', 'Chỗ câu'], ['basket', 'Gi�
 export function FishingPage(p: Props) {
   const { game, api, id } = p, { data, error, load } = useFishing(game, api, id), [tab, setTab] = useState<FishingTab>(p.start ?? 'places'), [near, setNear] = useState(false);
   useEffect(() => { const look = () => { const at = nearestPier(game.map, game.player.x, game.player.z); setNear(!!at && at.far <= AT_STALL); }; look(); const t = setInterval(look, 1000); return () => clearInterval(t); }, []);
-  if (!data) return error ? <p class="error" role="alert">{error}</p> : <p>Đang tải…</p>;
+  if (!data) return error ? <Failed text={error} /> : <Loading />;
   const toStall = () => { const at = nearestPier(game.map, game.player.x, game.player.z); if (at) { p.onGuide({ label: at.pier.name, position: { x: at.pier.x, z: at.pier.z } }); p.onClose(); } }, inner: Inner = { ...p, data, load, near, toStall }, kinds = data.book.filter(b => b.caught).length;
   return <><div class="rank angler-level"><b>Cấp câu cá {data.level}</b><span>{data.next === null ? `${data.xp} điểm` : `${data.xp}/${data.next} điểm`}</span><div class="meter"><i style={{ transform: `scaleX(${data.next === null ? 1 : (data.xp - data.from) / (data.next - data.from)})` }} /></div></div>
     <div class="groups" role="tablist" aria-label="Câu cá">{TABS.map(([k, n]) => <button role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}{k === 'basket' && data.basket.length > 0 ? ` ${data.basket.length}` : k === 'book' ? ` ${kinds}/${data.book.length}` : ''}</button>)}</div>

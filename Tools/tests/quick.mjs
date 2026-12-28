@@ -3,7 +3,7 @@
 import { place, play } from './player.mjs';
 const [prefix, channel, screen = 'phone'] = process.argv.slice(2), { p, check, shot, leave, enter, run } = await play(prefix, channel, screen), wait = ms => p.waitForTimeout(ms), touch = screen === 'phone';
 const at = () => p.evaluate(() => { const { x, z } = window.realm.player; return { x, z, home: window.realm.home, room: !!window.realm.room }; }), cash = () => p.evaluate(async () => { const g = window.realm; return g && document.querySelector('.cash').textContent.replace(/\s/g, ' '); });
-const menu = async () => { await p.locator('.drawer.away').waitFor({ state: 'detached' }); await p.getByRole('button', { name: /^Menu/ }).first().click(); await p.locator('.launcher').waitFor(); await wait(350); };
+const menu = async () => { await p.locator('.drawer.away').waitFor({ state: 'detached' }); await p.getByRole('button', { name: /^Quản lý/ }).first().click(); await p.locator('.launcher').waitFor(); await wait(350); };
 const share = selector => p.evaluate(s => [...document.querySelectorAll(s)].reduce((a, e) => { const r = e.getBoundingClientRect(); return a + r.width * r.height; }, 0) / innerWidth / innerHeight, selector);
 await run(async name => {
   if (touch) await p.setViewportSize({ width: 844, height: 390 }); await wait(1500); await shot('city');

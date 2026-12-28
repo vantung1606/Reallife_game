@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Game } from '../game/game';
 import { money } from '../net/api';
+import { Empty } from './window/states';
 
 export interface Notice { id: number; at: string; text: string; /** An app of the phone that shows more. */ app?: 'friends' | 'messages' | 'feats' | 'bank' | 'events' | 'quests' | 'city' }
 /** Everything the city told this player since they came in, newest first. */
@@ -18,6 +19,6 @@ export function useNotices(game: Game) {
 }
 export function Notices({ notices, onOpen }: { notices: ReturnType<typeof useNotices>; onOpen: (app: NonNullable<Notice['app']>) => void }) {
   useEffect(() => notices.read(), [notices.list]);
-  if (!notices.list.length) return <p>Chưa có tin nào từ lúc bạn vào thành phố.</p>;
+  if (!notices.list.length) return <Empty>Chưa có tin nào từ lúc bạn vào thành phố.</Empty>;
   return <ul class="rows notices">{notices.list.map(n => <li key={n.id}><span>{n.text}<small>{n.at}</small></span>{n.app && <button onClick={() => onOpen(n.app!)}>Xem</button>}</li>)}</ul>;
 }

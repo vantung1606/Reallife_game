@@ -7,7 +7,9 @@ import { hearAnyway, loudAnyway, switchable } from '../game/speaker';
 import { Handling } from './mobile/handling';
 import { ScreenChoices } from './mobile/screen-help';
 import { Handbook } from './coach';
-import { Drawer } from './mobile/drawer';
+import { BuildHub } from './buildhub';
+import { PATHS } from './mobile/icons';
+import { Window } from './window/window';
 import { Notices, type useNotices } from './notices';
 import { Picture } from './picture';
 import { money, type Api, type CharacterDetail, type Home, type Parcel, type Wallet, type Work } from '../net/api';
@@ -32,8 +34,9 @@ import { FishingPage, type FishingTab } from './fishing/page';
 import { GardenPage } from './garden';
 import { FootballPage, type FootballTab } from './football/page';
 import { RacingPage, type RacingTab } from './racing/page';
+import { Empty, Failed, Loading } from './window/states';
 
-export type AppName = 'handbook' | 'health' | 'reports' | 'racing' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'handbook' | 'racing' | 'build' | 'health' | 'reports' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are in the menu, sorted by what a player wants to do. */
 const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; color: string; icon: string }[]][] = [
   ['Đi lại', [
@@ -82,12 +85,13 @@ const APPS = GROUPS.flatMap(g => g[1]);
 interface Props { /** The page about fishing that is open first. */ fishing?: FishingTab; /** The page about racing that is open first. */ racing?: RacingTab; /** The page about football that is open first, and the pitch it is about. */ football?: { tab: FootballTab; pitch: number }; journey: JourneyState; /** Where the page of the tasks begins. */ chapter: JourneyTab; favourites: Favourites; /** Moves the buttons of the touch screen. */ onArrange?: () => void; /** On a touch screen: the phone itself, or one of its pages as a panel of its own. */ touch?: 'phone' | 'panel'; onCover?: (bottom: number, right: number) => void; notices: ReturnType<typeof useNotices>; contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** The missions of the first days. */ onLessons: () => void; /** Opens the drawing board of the own house. */ /** guide: a guide of the handbook to begin with. */ onBuild: (guide?: string) => void; onLeave: () => void }
 
 export function Phone(p: Props) {
-  const { app, onApp } = p, here = app === 'lift' ? { name: 'Thang máy' } : app === 'reports' ? { name: 'Báo cáo' } : APPS.find(a => a.id === app), chat = app === 'messages' && p.person?.chat ? p.person : null, social = { game: p.game, api: p.api, id: p.me.character.id, contacts: p.contacts };
+  const { app, onApp } = p, here = app === 'lift' ? { name: 'Thang máy' } : app === 'reports' ? { name: 'Báo cáo' } : app === 'build' ? { name: 'Xây dựng' } : APPS.find(a => a.id === app), chat = app === 'messages' && p.person?.chat ? p.person : null, social = { game: p.game, api: p.api, id: p.me.character.id, contacts: p.contacts };
   const first = useRef(app), back = chat ? () => p.onPerson(null) : p.touch === 'panel' ? (app === first.current ? undefined : () => onApp(first.current)) : here ? () => onApp('home') : undefined;
   const [trouble, setTrouble] = useState(''), open = (a: (typeof APPS)[number]['id']) => { if (a === 'city') p.onCity(); else if (a === 'clothes') p.onWardrobe(); else if (a === 'go-home') p.api.goHome(p.me.character.id).then(p.onClose, e => setTrouble((e as Error).message)); else onApp(a); };
   const page = <div class={here ? 'page' : 'launcher'} key={app}>
       {trouble && app === 'home' && <p class="error" role="alert">{trouble}</p>}
       {app === 'home' && GROUPS.map(([title, apps]) => <section key={title} class="group"><h3>{title}</h3><div class="apps">{apps.map(a => <button key={a.id} class="app" onClick={() => open(a.id)}><svg viewBox="0 0 24 24" style={{ background: a.color }}><path d={a.icon} /></svg>{a.name}{(n => n > 0 && <b class="badge">{n}</b>)(p.contacts.list.reduce((n, c) => n + (a.id === 'messages' ? c.unread : a.id === 'friends' && c.state === 'incoming' ? 1 : 0), a.id === 'notices' ? p.notices.fresh : a.id === 'quests' ? rewards(p.journey.view) : 0))}</button>)}</div></section>)}
+      {app === 'build' && <BuildHub home={p.home} onHome={() => p.onBuild()} onCity={p.onCity} />}
       {app === 'quests' && <JourneyPage journey={p.journey} tab={p.chapter} game={p.game} api={p.api} id={p.me.character.id} quest={p.quest} onChange={p.onChange} onGems={() => onApp('gems')} onClose={p.onClose} onGo={g => (g === 'home' ? p.onBuild() : g === 'city' ? p.onCity() : g === 'food' ? onApp('shop') : g !== 'talk' && g !== 'guide' && onApp(g))} />}
       {app === 'bank' && <Bank onCash={() => p.game.saw('ledger')} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} />}
       {app === 'friends' && <Friends {...social} onOpen={q => { p.onPerson(q); p.onClose(); }} />}
@@ -117,18 +121,13 @@ export function Phone(p: Props) {
       {app === 'handbook' && <Handbook api={p.api} id={p.me.character.id} onOpen={p.onBuild} onLessons={() => p.onLessons()} />}
       {app === 'settings' && <Settings onReports={() => onApp('reports')} api={p.api} id={p.me.character.id} onClose={p.onClose} onTaxi={() => onApp('taxi')} touch={!!p.touch} onArrange={p.onArrange} game={p.game} onLeave={p.onLeave} />}
     </div>;
-  if (p.touch) return <Drawer key={p.touch} kind={p.touch === 'phone' ? 'phone handset' : 'phone'} tall={app === 'map' || app === 'fishing' || app === 'football' || app === 'racing' || app === 'garden'} title={chat ? chat.name : here?.name ?? 'Menu'} status={p.touch === 'phone' ? <><time>{p.clock}</time><span>NOVA Mobile</span></> : undefined} onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : p.touch === 'phone' ? 'Về màn hình chính' : undefined} onBack={back} onCover={p.onCover}>{page}</Drawer>;
-  return <section class="phone" aria-label="Menu"><div class="screen">
-    <div class="status"><time>{p.clock}</time><span>NOVA Mobile</span></div>
-    {here ? <header><button class="back" aria-label={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onClick={() => (chat ? p.onPerson(null) : onApp('home'))}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button><h2>{chat ? chat.name : here.name}</h2></header> : null}
-    {page}
-    <button class="bar" aria-label="Đóng menu" onClick={p.onClose} />
-  </div></section>;
+  const look = APPS.find(a => a.id === app), mark = chat ? { d: PATHS.chat, color: '#3a7ca5' } : look ? { d: look.icon, color: look.color } : app === 'build' ? { d: PATHS.build, color: '#a4572c' } : { d: PATHS.grid, color: '#6b4a30' }, large = app === 'map' || app === 'fishing' || app === 'football' || app === 'racing' || app === 'garden';
+  return <Window id="app" kind={here ? 'phone' : 'phone home'} title={chat ? chat.name : here?.name ?? 'Quản lý'} mark={mark} tall={large} wide={large || app === 'home'} foldable onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onBack={back} onCover={p.onCover}>{page}</Window>;
 }
 
 function Jobs({ api, me, game, onGuide, onClose }: Props) {
   const [work, setWork] = useState<Work | null>(null), [error, setError] = useState(''); useEffect(() => { api.work(me.character.id).then(setWork, e => setError(e.message)); }, []);
-  if (!work) return error ? <p class="error">{error}</p> : <p>Đang tải…</p>;
+  if (!work) return error ? <Failed text={error} /> : <Loading />;
   const go = (code: string, title: string) => { const { x, z } = game.player, near = game.map.lots.filter(l => l.building && WORKPLACES[code]?.(l)).map(l => { const f = l.building!.footprint, at = { x: (f.x0 + f.x1) / 2, z: l.building!.facing > 0 ? f.z1 + 1.5 : f.z0 - 1.5 }; return { at, d: Math.hypot(at.x - x, at.z - z) }; }).sort((a, b) => a.d - b.d)[0]; if (near) { onGuide({ label: title, position: near.at }); onClose(); } };
   return <><p>Bậc nghề {work.level}{work.nextLevelXp !== null && `, ${work.xp}/${work.nextLevelXp} điểm để lên bậc`}. Hôm nay đã làm {work.shiftsToday}/{work.maxShifts} ca.</p><ul class="rows">{work.jobs.map(j => <li key={j.code}><span>{j.title}<small>{j.about}</small><small>{money(j.wage)} một ca, {j.tasks} việc, tốn {j.energyCost} thể lực</small>{j.minLevel > work.level && <small class="error">Cần bậc nghề {j.minLevel}</small>}</span><button onClick={() => go(j.code, j.title)}>Chỉ đường</button></li>)}</ul><small>Tới nơi, vào trong rồi bấm “Vào ca”. Làm đúng ngay lần đầu được thưởng tới {work.care}% lương.</small></>;
 }
@@ -150,7 +149,7 @@ function Profile({ game, api, me, wallet, home, onWardrobe, onApp }: Props) {
 function Search({ api, onPick }: { api: Api; onPick: (p: Parcel) => void }) {
   const [query, setQuery] = useState(''), [page, setPage] = useState(1), [found, setFound] = useState<{ data: Parcel[]; total: number } | null>(null), [error, setError] = useState('');
   useEffect(() => { if (query.trim().length < 2) { setFound(null); return; } let live = true; const t = setTimeout(() => api.search(query.trim(), page).then(r => { if (live) { setFound(r); setError(''); } }, e => live && setError(e.message)), 250); return () => { live = false; clearTimeout(t); }; }, [query, page]);
-  return <><input autofocus type="search" placeholder="Số nhà, tên đường, bệnh viện…" value={query} onInput={e => { setQuery(e.currentTarget.value); setPage(1); }} />{error && <p class="error">{error}</p>}{found && (found.data.length ? <><ul class="rows">{found.data.map(p => <li key={p.parcelId}><button onClick={() => onPick(p)}><span>{p.placeName ?? p.address.split(',').slice(0, 1)}<small>{p.address}</small></span>{p.listing && <b>{money(p.listing.price)}</b>}</button></li>)}</ul><div class="pages"><button disabled={page === 1} onClick={() => setPage(page - 1)}>Trước</button><span>{page} / {Math.ceil(found.total / 8)}</span><button disabled={page * 8 >= found.total} onClick={() => setPage(page + 1)}>Sau</button></div></> : <p>Không có địa chỉ nào khớp. Thử tên đường ngắn hơn.</p>)}</>;
+  return <><input autofocus type="search" placeholder="Số nhà, tên đường, bệnh viện…" value={query} onInput={e => { setQuery(e.currentTarget.value); setPage(1); }} />{error && <p class="error">{error}</p>}{found && (found.data.length ? <><ul class="rows">{found.data.map(p => <li key={p.parcelId}><button onClick={() => onPick(p)}><span>{p.placeName ?? p.address.split(',').slice(0, 1)}<small>{p.address}</small></span>{p.listing && <b>{money(p.listing.price)}</b>}</button></li>)}</ul><div class="pages"><button disabled={page === 1} onClick={() => setPage(page - 1)}>Trước</button><span>{page} / {Math.ceil(found.total / 8)}</span><button disabled={page * 8 >= found.total} onClick={() => setPage(page + 1)}>Sau</button></div></> : <Empty>Không có địa chỉ nào khớp. Thử tên đường ngắn hơn.</Empty>)}</>;
 }
 
 const FLAGS = [['invertY', 'Đảo chiều lên xuống'], ['auto', 'Tự xoay theo hướng đi'], ['collision', 'Tránh tường khi ở ngoài trời']] as const;

@@ -2,6 +2,8 @@ import { useEffect, useReducer, useRef, useState } from 'preact/hooks';
 import type { Game } from '../game/game';
 import { forgetDraft, requestsFor, resaleOf, type Look, type Piece } from '../build/draft';
 import type { BuildSession, Tool } from '../build/session';
+import { PATHS } from './mobile/icons';
+import { Window } from './window/window';
 import type { Quest } from '../net/socket';
 import { ApiError, money, type Api, type Catalogue, type GuideRow, type Home, type HomeOffice } from '../net/api';
 import { HOUSE_MODELS } from '../world/cottages';
@@ -66,7 +68,7 @@ export function BuildMode({ game, api, id, balance, quest, guide: wanted, onHome
       {(changed || dragging) && <footer data-coach="pay">{problem ? <p class="error">{s.draft.floors.length > 1 && `${floorName(problem.floor)}: `}{problem.text}</p> : <p>{[cost.bought && `đồ mới ${money(cost.bought)}`, cost.walls && `tường, cửa ${money(cost.walls)}`, cost.paint && `sơn sửa ${money(cost.paint)}`, cost.sold && `bán đồ được ${money(cost.sold)}`].filter(Boolean).join(', ') || 'Thay đổi này không mất tiền.'}</p>}
         <div class="row"><button disabled={busy} onClick={() => s.discard()}>Bỏ bản vẽ</button><button class="primary" disabled={busy || dragging || !!problem || cost.total > balance} onClick={confirm}>{cost.total > balance ? `Còn thiếu ${money(cost.total - balance)}` : cost.total > 0 ? `Làm luôn, trả ${money(cost.total)}` : cost.total < 0 ? `Làm luôn, nhận ${money(-cost.total)}` : 'Làm luôn'}</button></div></footer>}
     </div>
-    {leaving && <div class="ask" role="alertdialog" aria-label="Bản vẽ chưa làm"><p>Bản vẽ chưa làm. Bạn có thể giữ lại để lần sau vẽ tiếp.</p><div class="row"><button onClick={() => setLeaving(false)}>Vẽ tiếp</button><button onClick={() => { forgetDraft(s.home.parcelId); onClose(); }}>Bỏ bản vẽ</button><button class="primary" onClick={onClose}>Giữ lại và thoát</button></div></div>}
+    {leaving && <Window id="leave-build" layer="dialog" title="Bản vẽ chưa làm" mark={{ d: PATHS.build, color: '#c27c1c' }} onClose={() => setLeaving(false)} footer={<><button class="primary" onClick={onClose}>Giữ lại và thoát</button><button onClick={() => { forgetDraft(s.home.parcelId); onClose(); }}>Bỏ bản vẽ</button></>}><p>Bạn có thể giữ bản vẽ lại để lần sau vẽ tiếp.</p></Window>}
   </section>;
 }
 

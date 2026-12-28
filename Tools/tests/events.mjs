@@ -4,7 +4,7 @@
 import { place, play } from './player.mjs';
 const { p, check, shot, walk, visit, leave, enter, run } = await play(...process.argv.slice(2)), fps = async () => { await p.waitForTimeout(2500); return p.evaluate(() => { const d = window.realm.diagnostics; return `${d.fps} fps, ${d.calls} calls, ratio ${d.ratio.toFixed(2)}`; }); };
 const page = p.locator('.phone .page'), look = view => p.evaluate(v => Object.assign(window.realm.view, v), view);
-const app = async name => { if (!await p.locator('.phone').count()) await p.getByRole('button', { name: /^Menu/ }).click(); for (let k = 0; k < 3 && !await p.locator('.launcher').count(); k++) await p.locator('.phone .back').click(); await p.locator('.app', { hasText: name }).click(); };
+const app = async name => { if (!await p.locator('.phone').count()) await p.getByRole('button', { name: /^Quản lý/ }).click(); for (let k = 0; k < 3 && !await p.locator('.launcher').count(); k++) await p.locator('.phone .back').click(); await p.locator('.app', { hasText: name }).click(); };
 
 const scenes = {
   async music(name, now) {
@@ -29,6 +29,6 @@ const scenes = {
 await run(async name => {
   await p.waitForFunction(() => window.realm.festival, null, { timeout: 10000 }); const now = await p.evaluate(() => window.realm.festival.now); check('a festival is on', !!now, now?.title ?? '');
   await app('Sự kiện'); await page.locator('.tonight').waitFor({ timeout: 6000 }); await p.waitForTimeout(500); await shot('app'); check('the phone tells what is on', (await page.locator('.tonight h3').textContent()) === now.title);
-  if (now.place) { await page.getByRole('button', { name: 'Chỉ đường' }).click(); await p.waitForTimeout(1500); await shot('guide'); check('it shows the way', await p.getByText(now.title + ': còn').count() > 0); } else await p.locator(':is(.bar, .phone .shut)').click();
+  if (now.place) { await page.getByRole('button', { name: 'Chỉ đường' }).click(); await p.waitForTimeout(1500); await shot('guide'); check('it shows the way', await p.getByText(now.title + ': còn').count() > 0); } else await p.locator('.phone .shut').click();
   await scenes[now.kind](name, now);
 }, null);

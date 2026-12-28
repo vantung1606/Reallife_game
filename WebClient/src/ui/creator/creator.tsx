@@ -12,6 +12,7 @@ import { CATEGORIES, FEELINGS, MOTIONS, ONCE, type CategoryId } from './choices'
 import { begin, choose, type Draft, kindOf, redo, sameLook, start, surprise, tidy, undo, type History } from './draft';
 import { Choice, type Closet, type Tag } from './fields';
 import { Pic, type IconName } from './icons';
+import { useLayer } from '../window/window';
 import { SavedLooks } from './saved';
 import './creator.css';
 
@@ -49,6 +50,7 @@ export function Creator({ game, api, purpose }: { game: Game; api: Api; purpose:
   const born = (e: Event) => { e.preventDefault(); if (purpose.kind !== 'new') return; const f = new FormData(e.currentTarget as HTMLFormElement); void finish(async () => { const c = await api.createCharacter({ name: String(f.get('name')).trim(), age: Number(f.get('age')), displayGender: draft.gender, appearance: tidy(draft.appearance), items: draft.items }); purpose.onDone(c.character.id); }); };
   const save = () => { if (purpose.kind === 'own') void finish(async () => { await purpose.onSave({ ...draft, appearance: tidy(draft.appearance), items: [...draft.items] }); purpose.onClose(); }); };
   const leave = () => { if (purpose.kind === 'new') purpose.onCancel?.(); else if (changed) setOpen('leave'); else purpose.onClose(); };
+  useLayer('wardrobe', !fresh, leave, { outside: false });
   const key = useRef(crypto.randomUUID()), buy = async (code: string, tag: Tag, withGems: boolean) => { setBusy(true); setError(''); try { await api.buyOutfit(own, code, withGems, withGems ? tag.gems : tag.price, key.current); key.current = crypto.randomUUID(); await stock(); if (purpose.kind === 'own') purpose.onSpent(); } catch (e) { setError((e as Error).message); if (!(e instanceof ApiError && e.status === 0)) key.current = crypto.randomUUID(); } setBusy(false); };
 
   const title = fresh ? 'Tạo nhân vật' : 'Tủ đồ', canLeave = purpose.kind === 'own' || !!purpose.onCancel, done = <button type="button" class="cc-big" disabled={busy || !stage || !fresh && (!changed || unpaid.length > 0)} onClick={() => (fresh ? setOpen('name') : save())}><Pic name="check" />{fresh ? 'Hoàn tất' : 'Lưu lại'}</button>;

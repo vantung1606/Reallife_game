@@ -92,13 +92,18 @@ const MESSAGES: Record<string, string> = {
 };
 const KEY = 'realm.session';
 
+/** How many orders (anything but a question) wait for their answer. */
+let underway = 0;
+export const sending = () => underway > 0;
+
 /** Talks to the REST API. The short-lived access token stays in memory; only the rotating refresh token is kept for the next visit. */
 export class Api {
   private access = '';
   private renewing: Promise<boolean> | null = null;
   onSignedOut: () => void = () => {};
 
-  private async send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; json: { success: boolean; data: unknown; error: { code: string; message: string } | null; meta: { total: number } | null } }> {
+  private async send(...a: Parameters<Api['ask']>): ReturnType<Api['ask']> { if (a[0] === 'GET') return this.ask(...a); underway++; try { return await this.ask(...a); } finally { underway--; } }
+  private async ask(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; json: { success: boolean; data: unknown; error: { code: string; message: string } | null; meta: { total: number } | null } }> {
     let r: Response;
     try { r = await fetch(`/api/v1${path}`, { method, headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(this.access ? { Authorization: `Bearer ${this.access}` } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }); }
     catch { throw new ApiError(0, 'offline', MESSAGES.offline); }

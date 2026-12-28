@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Api, Complaint } from '../net/api';
 import { REASONS } from './social';
+import { Loading } from './window/states';
 
 /** A new password for one's own account. */
 export function Password({ api }: { api: Api }) {
@@ -25,7 +26,7 @@ export function Complaints({ api }: { api: Api }) {
   const [list, setList] = useState<Complaint[] | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState('');
   const load = () => api.reports().then(setList, e => setError((e as Error).message)); useEffect(() => { void load(); }, []);
   const close = async (r: Complaint, justified: boolean) => { setBusy(r.id); setError(''); try { await api.closeReport(r.id, justified); } catch (e) { setError((e as Error).message); } await load(); setBusy(''); };
-  return <>{error && <p class="error" role="alert">{error}</p>}{!list ? !error && <p>Đang tải…</p> : !list.length ? <p>Không có báo cáo nào đang chờ.</p> : <ul class="rows">{list.map(r => <li key={r.id}>
+  return <>{error && <p class="error" role="alert">{error}</p>}{!list ? !error && <Loading /> : !list.length ? <p>Không có báo cáo nào đang chờ.</p> : <ul class="rows">{list.map(r => <li key={r.id}>
     <span>{r.reported}<small>{REASONS.find(q => q[0] === r.category)?.[1] ?? r.category}{r.total > 1 && `, đã bị báo ${r.total} lần`}</small>{r.reason && <small>“{r.reason}”</small>}<small>{r.reporter} báo lúc {new Date(r.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</small></span>
     <span class="row"><button disabled={!!busy} onClick={() => void close(r, true)}>Đúng</button><button disabled={!!busy} onClick={() => void close(r, false)}>Bỏ qua</button></span>
   </li>)}</ul>}</>;

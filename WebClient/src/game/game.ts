@@ -225,7 +225,12 @@ export class Game {
     const give = this.photoWanted; if (!give) return; this.photoWanted = null; this.renderer.setPixelRatio(Math.min(2, devicePixelRatio)); this.renderer.setSize(innerWidth, innerHeight, false); this.draw();
     const from = this.renderer.domElement, c = document.createElement('canvas'); c.width = from.width; c.height = from.height; c.getContext('2d')!.drawImage(from, 0, 0); this.resize(); give(c);
   }
+  /** Asked before a short touch on the picture does anything. */ aside: (() => boolean) | null = null;
+  /** What open windows forbid the player to move. */ holdControls(h: 'none' | 'stick' | 'all') { this.input.lock = h; }
+  /** The residents in the same room. */ get present() { return this.room ? this.actors.present() : []; }
+  /** The plot of the building the player is in. */ get lotHere(): Lot | null { const r = this.room; if (!r) return null; const x = (r.x0 + r.x1) / 2, z = (r.z0 + r.z1) / 2; return this.map.lots.find(l => { const f = l.building?.footprint; return f && x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1; }) ?? null; }
   private bindInput() {
+    this.input.onAside = () => this.aside?.() ?? false;
     this.input.controls = loadControls(); this.input.onStick = s => this.emit('stick', s); this.input.onKeyUp = code => { this.racing?.key(code, false); const b = this.buttons[code]; if (b && this.football?.me) this.football.release(b); }; this.input.onDouble = () => { if (this.mode === 'play' && !this.table && !this.football?.me && !this.racing?.me) this.quick(); };
     this.input.onTurn = (dx, dy) => { if (this.football?.me || this.racing?.me) return; if (this.dressing) this.dressing.rotate(dx, dy); else { this.view.turn(dx, dy); if (this.mode === 'play' && (this.turned += Math.abs(dx)) > 250) { this.turned = 0; this.saw('look'); } } }; this.input.onZoom = s => { if (this.dressing) this.dressing.zoom(s); else if (this.football?.me) { const l = this.football.lens; l.near = Math.min(1.5, Math.max(0.7, l.near + s * 0.06)); } else this.view.zoom(s); };
     this.input.onGrab = (x, y, finger) => this.table?.grab(x, y, finger) ?? false; this.input.onDrag = (x, y) => this.table?.dragTo(x, y); this.input.onDrop = () => this.table?.drop(); this.input.onSlide = (dx, dy) => this.view.slide(dx, dy);

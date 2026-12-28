@@ -57,9 +57,21 @@ Server gửi kiểu nhà cho mọi lô trống, nhưng nhà chỉ được dựn
 - `planner.ts` giữ phương án đang vẽ, mẫu xem trước và lớp màu trên bản đồ. Mẫu xem trước đi qua đúng `buildLot` mà thành phố dùng, nên thứ nhìn thấy là thứ sẽ mọc lên. Mỗi thay đổi là một bước hoàn tác được (`drafts.ts`); một lần kéo thanh trượt hay kéo nhà chỉ tính một bước. Bản vẽ dở nằm trong trình duyệt, khóa `realm.townplan.<mã lô>`, và chỉ mất khi bấm "Thôi" hoặc đã khởi công.
 - `world/sites.ts` dựng công trường theo tiến độ. `city.ts` thay từng lô mà không dựng lại cả khu.
 
-## Điện thoại (`src/ui/phone.tsx`)
+## Cửa sổ (`src/ui/window`)
 
-Mỗi ứng dụng là một component trong khung điện thoại. Chỉ thêm biểu tượng khi ứng dụng đã làm được việc thật.
+Mọi cửa sổ đi qua một khung và một bộ quản lý. **Không tự dựng popup mới**: dùng `Window`, hoặc `useLayer` cho thứ nhỏ không có khung.
+
+- `manager.ts`: mỗi lúc một cửa sổ. `page` là trang trong Quản lý, `card` nói về một người, thửa đất hay nơi đang đứng, `dialog` là câu hỏi phải trả lời trước. Mở cái mới thì cái cũ đóng; cái đã thu nhỏ chờ thành thẻ (`Chips`).
+- `window.tsx`: từ dưới lên khi điện thoại dựng dọc, bên cạnh khi nằm ngang, ở giữa trên máy tính (kéo bằng tiêu đề, đổi cỡ ở góc). Tiêu đề, nút đóng, tab và hàng nút dưới đứng yên, chỉ phần giữa cuộn.
+- Không có lớp phủ sau cửa sổ. Chạm ra ngoài đi thẳng vào khung cảnh, `Input` hỏi `Windows.outside()`. Đang gửi tiền hoặc có chữ chưa gửi trong form thì cửa sổ chỉ rung, không đóng.
+- Cửa sổ mở thì cần điều khiển nghỉ (`input.lock = 'stick'`), camera vẫn xoay được; hộp hỏi thì khóa cả hai. Đóng là trả lại hết.
+- `states.tsx`: đang tải, lỗi, không có gì.
+- `workplace.tsx`: một cửa sổ cho mọi nơi làm việc. Lần đầu vào thì tự mở, lần sau chỉ hiện thẻ.
+- Kiểm tra: `tests/windows.test.ts` và `node Tools/tests/windows.mjs <ảnh-> [390x844]`.
+
+## Quản lý, trước là điện thoại (`src/ui/phone.tsx`)
+
+Mỗi ứng dụng là một component trong `Window`. Chỉ thêm biểu tượng khi ứng dụng đã làm được việc thật.
 
 ## Việc làm, nhu cầu và túi đồ
 

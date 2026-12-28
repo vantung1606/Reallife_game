@@ -6,6 +6,7 @@ import { Portrait } from './fishing/parts';
 import './fishing/fishing.css';
 import './garden.css';
 import type { Target } from './map';
+import { Failed, Loading } from './window/states';
 
 type Tab = 'beds' | 'seeds' | 'sell';
 interface Props { game: Game; api: Api; id: string; onGuide: (t: Target) => void; onChange: () => void; onClose: () => void }
@@ -20,7 +21,7 @@ export const wants = (v: BedView | null) => !v ? 'Đang trống' : v.ripe ? 'Ch�
 export function GardenPage(p: Props) {
   const { game, api, id } = p, [data, setData] = useState<GardenInfo | null>(null), [error, setError] = useState(''), [, turn] = useState(0), load = () => api.garden(id).then(d => { setData(d); setError(''); }, e => setError((e as Error).message)), [tab, setTab] = useState<Tab>(emptyHere(game) ? 'seeds' : 'beds');
   useEffect(() => { void load(); const off = [game.on('bag', () => void load()), game.on('garden', () => turn(n => n + 1))], t = setInterval(() => turn(n => n + 1), 1000); return () => { off.forEach(f => f()); clearInterval(t); }; }, []);
-  if (!data) return error ? <p class="error" role="alert">{error}</p> : <p>Đang tải…</p>;
+  if (!data) return error ? <Failed text={error} /> : <Loading />;
   const toGarden = () => { const at = game.gardenPlace; if (at) { p.onGuide({ label: 'Vườn nhà', position: at }); p.onClose(); } }, inner: Inner = { ...p, data, load, toGarden }, carried = data.crops.reduce((n, c) => n + c.quantity, 0);
   return <><div class="rank angler-level garden-level"><b>Cấp làm vườn {data.level}</b><span>{data.next === null ? `${data.xp} điểm` : `${data.xp}/${data.next} điểm`}</span><div class="meter"><i style={{ transform: `scaleX(${data.next === null ? 1 : (data.xp - data.from) / (data.next - data.from)})` }} /></div></div>
     <div class="groups" role="tablist" aria-label="Vườn nhà">{TABS.map(([k, n]) => <button role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}{k === 'sell' && carried > 0 ? ` ${carried}` : ''}</button>)}</div>

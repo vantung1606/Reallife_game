@@ -5,6 +5,7 @@ import { money, type Api, type Go, type JourneyView } from '../net/api';
 import { Gem } from './gems';
 import { Icon, type IconName } from './mobile/icons';
 import { Quests } from './quest';
+import { Loading } from './window/states';
 
 /** These figures are counted in cents. */
 const IN_MONEY = new Set(['saving', 'wages']), count = (n: number) => n.toLocaleString('vi-VN'), touch = matchMedia('(pointer: coarse)').matches;
@@ -51,7 +52,7 @@ export function JourneyPage({ journey, tab: first = 'day', game, api, id, quest,
   const go = (g: Go) => (g === 'guide' ? setTab('guide') : g === 'talk' ? onClose() : onGo(g));
   return <><div class="tabs" role="tablist">{TABS.map(([k, n]) => <button role="tab" key={k} aria-selected={tab === k} onClick={() => { setTab(k); setError(''); setNote(''); }}>{n}</button>)}</div>
     {note && <p class="note" role="status">{note}</p>}{error && <p class="error" role="alert">{error}</p>}
-    {tab === 'guide' ? <Quests game={game} quest={quest} onClose={onClose} /> : !j ? <p>Đang tải…</p> : tab === 'day'
+    {tab === 'guide' ? <Quests game={game} quest={quest} onClose={onClose} /> : !j ? <Loading /> : tab === 'day'
       ? <Today j={j} busy={busy} onGo={go} onGems={onGems} onTask={(code, name) => void take(code, async () => `${name}: +${money(await api.claimDaily(id, code))}.`)} onBonus={() => void take('bonus', async () => `Xong cả ngày. Bạn nhận ${await api.claimDailyBonus(id)} kim cương.`)} onPath={() => setTab('path')} />
       : <Path j={j} busy={busy} onGo={go} onFinish={c => void take(c.code, async () => { const paid = await api.finishChapter(id, c.code), next = j.path[j.at + 1]; return `Xong chương ${c.name}, +${money(paid)}.${next ? ` Chương tiếp theo: ${next.name}.` : ' Bạn đã là kiến trúc sư trưởng của Nova City.'}`; })} />}
   </>;
