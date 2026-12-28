@@ -12,7 +12,7 @@ public static partial class InteriorPlan
     public static bool HasDoors(Lot l, int floor) => floor >= (l.Kind == "hotel" ? 2 : 1);
 
     /// <summary>Walls along both sides of a corridor. Behind them are the flats; stairs and lift open into it on the right.</summary>
-    private static (double Back, double Front, double Right) Hallway(double x, double z) { var back = -z + 1.4 + Run + 0.95; return (back, back + 3.1, x - 2 * Lane - 0.75); }
+    private static (double Back, double Front, double Right) Hallway(double x, double z) { var back = -z + 1.4 + Run + 0.95; return (back, back + 3.1, x - 2 * Lane - 1.25); }
     /// <summary>Where the doors of one floor are: the middle of each along the corridor, and whether it leads to the side of the street.</summary>
     private static IEnumerable<(int Door, double At, bool Street)> Doors(double x, double z, int count)
     {

@@ -170,3 +170,8 @@ HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): tha
 - Server gửi mỗi cú đánh một lần (`bh`: chỗ và vận tốc). `flight.ts` tính lại đường bay bằng đúng phép tính của `Shuttle.cs`; `tests/badminton.json` do server ghi, hai bên cùng kiểm.
 - Tin nhắn: client gửi `bd` (`open`, `join`, `leave`, `hit`, `pause`, `go`, `again`, `invite`); server gửi `bcourts`, `bplay`, `bm`, `bh`, `bs`, `be`, `binvite`, `bend`, và `lap` cho đường chạy.
 
+## Căn hộ, khách sạn, casino
+
+- `ui/suites.tsx`: tòa nhà, từng căn, căn của tôi, thẻ chuông cửa. Máy chủ mở trang bằng tin `open` với `panel` là `suites` hoặc `suite` (`tab` là lô đất, `pitch` là số căn) và `casino` (`tab` là trò).
+- `ui/casino.tsx`: hình ảnh chỉ chạy sau khi máy chủ đã trả kết quả. `ui/primer.tsx`: bài hướng dẫn ngắn đầu trang, dùng được cho mọi trang có bài trong `guides.ts`.
+- `world/interior.ts`: cửa căn hộ, tranh, hộp thư và biển số treo trên vách nào thì ẩn cùng vách đó. Căn hộ chỉ có cửa sổ và ban công ở mặt trước.

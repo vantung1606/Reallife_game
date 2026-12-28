@@ -73,7 +73,7 @@ public sealed class Interior(string style, string name, string? job, bool isPriv
     /// <summary>+1 or -1 when somebody on the stairs belongs to the next floor by now, otherwise 0.</summary>
     public int Passing(double x, double z) { foreach (var f in flights) if (f.At(x, z) is { } t && (f.By > 0 ? t > 0.5 : t < 0.38)) return f.By; return 0; }
     /// <summary>Lets everybody use the seats, and upstairs also books and screens. On the ground floor the chairs belong to the people who live and work here.</summary>
-    internal void UseSeats() { Aside = 0; UseFurniture([.. placed.Where(p => p.Kind is "sofa" or "bench" || Floor > 0 && p.Kind is "chair" or "tv" or "shelf")], true); }
+    internal void UseSeats() { Aside = 0; UseFurniture([.. placed.Where(p => p.Kind is "sofa" or "bench" || Floor > 0 && p.Kind is "chair" or "tv" or "shelf").Where(p => { var (px, pz) = World(p.X, p.Z); return !Held.Any(h => Math.Abs(h.X - px) + Math.Abs(h.Z - pz) < 1.2); })], true); }
     /// <summary>Adds the spots from which a person can use the furniture of a home; call when everything is in place.</summary>
     /// <param name="apart">Leave out a spot that somebody at the next piece would stand on.</param>
     internal void UseFurniture(IReadOnlyList<PlacedItem> list, bool apart = false)

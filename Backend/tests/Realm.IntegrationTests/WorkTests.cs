@@ -48,7 +48,7 @@ public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITe
             if (room.Job is not null && room.Stations.Count(s => s.Action == "work") < 3) problems.Add($"{lot.Code} {room.Style} has too little work");
             foreach (var i in room.Items) if (i.X < b.X0 || i.X > b.X1 || i.Z < b.Z0 || i.Z > b.Z1) problems.Add($"{lot.Code} {room.Style} {b.Width:0.0}x{b.Depth:0.0}: {i.Kind} is in the wall");
             var reached = Walk.Explore(room, x, z);
-            foreach (var s in room.Stations) if (!reached.Keys.Any(c => room.StationAt(x + c.Item1 * 0.15, z + c.Item2 * 0.15) == s)) problems.Add($"{lot.Code} {room.Style} {b.Width:0.0}x{b.Depth:0.0}: cannot reach {s.Id} {s.Label}");
+            foreach (var s in room.Stations) if (!reached.Keys.Any(c => room.StationAt(x + c.Item1 * 0.15, z + c.Item2 * 0.15) == s)) problems.Add($"{lot.Code} {room.Style} {b.Width:0.0}x{b.Depth:0.0}: cannot reach {s.Id} {s.Label} at {s.X - (b.X0 + b.X1) / 2:0.0},{s.Z - (b.Z0 + b.Z1) / 2:0.0}: {string.Join(" ", room.Stations.Select(q => $"{q.Id}{q.Action}"))}");
         }
         Assert.True(problems.Count == 0, $"{problems.Count} problems\n" + string.Join('\n', problems.Take(15)));
     }

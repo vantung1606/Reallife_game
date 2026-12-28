@@ -36,7 +36,8 @@ public sealed class Population
         int[] All(Func<Lot, bool> which) => lots.Select((l, i) => (l, i)).Where(p => which(p.l)).Select(p => p.i).ToArray();
         // People keep the home they had when the city was founded unless something else stands there now.
         cottages = First(l => l.Building?.Style == "cottage" && !l.Starter); houses = First(l => l.Building?.Style == "house"); flats = First(l => l.Building?.Style == "apartment"); dwellings = All(l => Dwelling(l) && !l.Starter); parks = All(l => l.Kind == "park");
-        posts = All(l => l.Name is not null && l.Building is not null); workplaces = All(l => l.Building?.Style is "shophouse" or "tower" or "industrial" or "school" or "mall" or "hospital" or "civic");
+        posts = All(l => l.Name is not null && l.Building is { Style: not ("hotel" or "casino") });   // those two have people of their own (Realtime/Indoors)
+        workplaces = All(l => l.Building?.Style is "shophouse" or "tower" or "industrial" or "school" or "mall" or "hospital" or "civic");
         cafes = All(l => l.Kind == "cafe" || l.Kind == "lot" && l.Building?.Style == "shophouse"); shops = All(l => l.Kind is "shop" or "mall");
         added = All(l => Dwelling(l) && !l.Starter).Where(i => !Dwelling(founded[i]) || lots[i].Building!.Floors > founded[i].Building!.Floors + 1).Select(i => (i, Math.Clamp(lots[i].Building!.Footprint.Width * lots[i].Building!.Footprint.Depth * lots[i].Building!.Floors / 1e6, 0.002, 0.01))).ToArray();
     }

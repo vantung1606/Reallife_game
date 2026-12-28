@@ -2,6 +2,27 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Chung cư, khách sạn, casino, người trong các tòa nhà
+
+**Đã làm**
+
+- 27 tòa chung cư có sẵn nay vào được: sảnh có quầy quản lý, thang máy, thang bộ, hành lang, cửa đánh số (0501 là tầng 5, căn 1). Thuê 1, 7, 30 ngày thật có cọc, hoặc mua có giấy chứng nhận; gia hạn, trả nhà, rao bán, cho thuê lại, phí điện nước và quản lý, đổi phong cách, nâng nội thất. Năm loại căn, từ studio tới penthouse, có đồ dùng được và ban công.
+- Khách sạn Sao Mai trên Đại lộ Nova: năm hạng phòng, một đêm là một ngày trong thành phố (48 phút). Người chơi xây được khách sạn trên đất C1, O1, E1; tiền phòng về ví chủ sau thuế 10%.
+- Quyền ra vào: người ở, người có chìa, khách được mời, hoặc ai cũng vào được khi mở cửa đón khách. Người lạ chỉ bấm chuông. Nhà ở riêng đóng với người ngoài; cửa hàng, văn phòng, tòa nhà công cộng mở cho mọi người.
+- Lỗi "đã thuê, đã mua vẫn không vào được": trước đây cả tòa chung cư là một căn nhà đóng kín. Nay mỗi căn là một không gian riêng, có bài thử thuê xong là vào được.
+- Casino Ánh Trăng: chip phát miễn phí mỗi ngày, không mua được bằng tiền hay kim cương, không đổi ra gì. Máy kéo, roulette, xúc xắc, xì dách, poker (nhiều người chơi chung bàn, hàng xóm ngồi ghế trống). Mỗi ván 10–500 chip, 200 ván một ngày, có tỷ lệ thắng và lịch sử.
+- Bệnh viện có bệnh nhân và y tá đi kiểm tra; đồn công an có phòng giam với người bị tạm giữ; sảnh, hành lang, nhà hàng có lễ tân, bảo vệ, lao công, hàng xóm đi lại. Chỉ tầng có người chơi mới có họ.
+- Cầu lông: đang trong pha cầu thì chạy nhanh hơn (đi 3,2, chạy 6, bứt tốc 7,4 m/s) và với xa hơn (2 m).
+- Vào sảnh lớn thì máy quay nhìn từ bên cạnh, không còn bị tóc nhân vật che hết. Ba bài hướng dẫn lần đầu (chung cư, khách sạn, casino) có nút BỎ QUA, xem lại trong Sổ tay.
+
+**Tệp chính.** `Realm.Domain/Suites.cs`, `Casino.cs`; `Realm.Api/Homes/SuiteBook.cs`, `SuiteService.cs`; `Realm.Api/World/InteriorSuites.cs`; `Realm.Api/Realtime/Indoors.cs`; `Realm.Api/Casino/`; `Database/Migrations/0046_suites.sql`, `0047_casino.sql`; `Database/Seeds/0028_hotel_casino.sql`; `WebClient/src/ui/suites.tsx`, `casino.tsx`, `primer.tsx`; `Tools/tests/suites.mjs`, `casino.mjs`.
+
+**Kiểm thử.** Với cơ sở dữ liệu, chạy toàn bộ: 203/203 (thuê, mua, bốn người tranh một căn, bấm năm lần trả một lần, hết hạn trả cọc, người lạ bị chặn, chip cộng trừ khớp từng ván). Luật và số liệu: 264/264, gồm tỷ lệ thắng của từng trò đúng bằng con số hiện ra. Trình duyệt 313/313. Trong game: căn hộ 12/12 trên máy tính và điện thoại, khách sạn, bệnh viện, công an, casino vào được trên máy tính; các trò casino 11/11 trên điện thoại; cầu lông 12/12 có cả hai người chơi.
+
+**Lỗi đã sửa trong lúc làm.** Cửa căn hộ che máy quay khi tường đã ẩn; lối ra thang bộ ở hành lang quá hẹp; ghế trong phòng giam mời người ngoài ngồi. Hai bài thử quyền cơ sở dữ liệu đã cũ từ khi có trang quản trị (0036): chúng đặt mọi thuế về 0 và làm ba bài khác trượt theo; đã đổi sang câu lệnh vẫn bị cấm.
+
+**Còn thiếu.** Nhà để xe dưới chung cư; đặt từng món đồ trong căn hộ (hiện chọn theo phong cách và mức); mời bạn dự tiệc bằng thiệp; khách thuê trong khách sạn của người chơi hiện chỉ là người chơi khác. Chưa thử trên điện thoại thật và chưa đo FPS với card đồ họa.
+
 ## 28/12/2026: Trung tâm thương mại Nova Plaza
 
 - Mảnh đất công còn trống gần giữa Đại lộ Nova thành Nova Plaza: siêu thị ở tầng trệt (mua đồ, suất ăn, việc làm), nội thất, khu ăn uống, khu giải trí, có thang máy và cầu thang. Dùng lại tòa nhà và các tầng đã có trong mã.

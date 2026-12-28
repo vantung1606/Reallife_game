@@ -112,6 +112,13 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `POST .../vehicle/repair` `{fast, expectedCost}`, `POST .../vehicle/repair/tow` | Sửa khi xe ở gara; kéo xe về gara. Cần `Idempotency-Key`; giá đổi giữa chừng thì bị từ chối |
 | `GET /characters/{id}/vehicle/fuel` | Xăng còn (phần trăm, lít, quãng đường), giá một lít, xe có đứng cạnh cột bơm không |
 | `POST .../vehicle/fuel` `{to, expectedCost, can}` | Đổ tới mức `to` (phần trăm) ở cột bơm; `can: true` là gọi mang xăng tới khi còn dưới 15%. Cần `Idempotency-Key` |
+| `GET /characters/{id}/suites` | Căn của tôi, các chung cư và khách sạn, hợp đồng đã xong |
+| `GET .../suites/{parcel}` và `.../{parcel}/{code}` | Mọi căn của một tòa; một căn với giá, hợp đồng, chìa khóa (chỉ người ở thấy) |
+| `POST .../suites/{parcel}/{code}` `{do, expected, days, price, on, name, style}` | `do`: buy, rent, book, extend, end, sell, let, fees, lock, key, style, upgrade. Cần `Idempotency-Key`; `expected` là giá người chơi đã thấy |
+| `POST .../{code}/ring`, `/look`, `/admit` `{guest}` | Bấm chuông, xem phòng trống 5 phút, mở cửa cho khách 30 phút |
+| `GET /characters/{id}/casino`, `POST .../gift` | Chip, giới hạn, tỷ lệ, lịch sử; nhận chip mỗi ngày |
+| `POST .../casino/play` `{game, bets}` | Máy kéo, roulette, xúc xắc. Cùng `Idempotency-Key` thì trả lại đúng ván cũ |
+| `POST .../casino/blackjack`, `/poker` `{do, bet}` | deal, hit, stand, double; sit, call, raise, fold, leave. Bàn poker báo qua tin `poker` |
 | `GET /travel/bus`; `POST /characters/{id}/travel/bus` `{line}` | Giờ xe buýt; chờ chuyến tới của một tuyến, `line: null` là thôi chờ. Tiền vé trừ khi xe chạy |
 | `GET /characters/{id}/pets`, `POST .../pets` `{breed, name}` | Thú cưng của mình và mười giống; nhận nuôi khi đang ở Trung tâm Thú cưng, cần `Idempotency-Key` |
 | `POST .../pets/{pet}/name`, `/companion`, `/care`, `/walk`, `DELETE .../pets/walk` | Đặt tên, chọn bạn đồng hành, chăm sóc (`feed`, `water`, `wash`, `play`, `stroke`, `rest`), dắt đi dạo, gọi về |

@@ -177,9 +177,9 @@ public class GameTests(RealmFixture realm)
     [InlineData("DELETE FROM ledger_entries")]
     [InlineData("UPDATE property_transactions SET price = 1")]
     [InlineData("DELETE FROM audit_logs")]
-    [InlineData("INSERT INTO user_roles(user_id, role_code) SELECT id, 'admin' FROM users LIMIT 1")]
+    [InlineData("UPDATE user_roles SET role_code = 'admin'")]
     [InlineData("INSERT INTO land_parcels SELECT * FROM land_parcels LIMIT 1")]
-    [InlineData("UPDATE taxes SET rate_bps = 0")]
+    [InlineData("DELETE FROM taxes")]
     [InlineData("CREATE TEMP TABLE ledger_entries (transaction_id uuid, amount bigint)")]
     [InlineData("INSERT INTO character_stat_changes(character_id, stat_key, new_value) SELECT id, 'speed', 1 FROM characters LIMIT 1")]
     public async Task Api_role_lacks_dangerous_rights(string sql)

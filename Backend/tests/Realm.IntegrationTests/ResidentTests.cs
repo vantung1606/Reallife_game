@@ -41,7 +41,7 @@ public sealed class ResidentTests(RealmFixture realm, ITestOutputHelper output)
     public void Every_counter_and_chair_can_be_reached_on_foot()
     {
         var map = realm.App.Services.GetRequiredService<WorldMap>(); var missing = new List<string>(); var seats = 0;
-        foreach (var lot in map.Lots.Where(l => l.Building is { Style: not ("cottage" or "house" or "apartment") }))
+        foreach (var lot in map.Lots.Where(l => l.Building is { Style: not ("cottage" or "house" or "apartment" or "hotel" or "casino") }))
         {
             var room = InteriorPlan.For(lot); var list = RoomWays.For(room); seats += list.Count; if (list.All(p => p.Use != "staff")) missing.Add($"{lot.Code} {lot.Kind} {room.Style} {room.Bounds.Width:0.0}x{room.Bounds.Depth:0.0}");
             foreach (var p in list) for (var i = 1; i < p.Way.Count - 1; i++) { var (a, b) = (p.Way[i - 1], p.Way[i]); for (var t = 0d; t <= 1; t += 0.05) { double x = a.X + (b.X - a.X) * t, z = a.Z + (b.Z - a.Z) * t; var (rx, rz) = room.Resolve(x, z, 0.2); Assert.True(Math.Abs(rx - x) + Math.Abs(rz - z) < 0.02, $"{lot.Code} {p.Use}"); } }
