@@ -474,7 +474,7 @@ export class Game {
   private locked = true;
   private setLocked(locked: boolean) { if (this.locked === locked) return; this.locked = locked; this.emit('lock', locked); if (this.car?.seat === 'driver') { this.car = { ...this.car, locked }; this.emit('car', this.car); } }
   private board(m: Extract<ServerMessage, { t: 'car' }>) {
-    if (m.d) this.street.damage = m.d; const kind = CAR_MODELS[m.model ?? 0].kind, size = VEHICLES[kind], id = m.id; this.pilot.stop(); this.pickUp(null); this.setCar({ id, seat: m.seat!, locked: this.locked }); this.emote = ''; this.sound.door();
+    if (m.d) this.street.damage = m.d; const kind = (CAR_MODELS[m.model ?? 0] ?? CAR_MODELS[1]).kind, size = VEHICLES[kind], id = m.id; this.pilot.stop(); this.pickUp(null); this.setCar({ id, seat: m.seat!, locked: this.locked }); this.emote = ''; this.sound.door();
     if (m.seat === 'driver') this.driving = new Driving({ x: m.x, z: m.z, yaw: m.yaw, speed: m.speed ?? 0, steer: m.steer ?? 0 }, { length: size.length, width: size.width, top: m.top!, pull: m.pull!, drift: m.drift, grip: GRIP[this.weather.kind] }, (x, z, r) => this.outside.resolve(...pushOut(x, z, this.traffic.solid(id), r), r), () => this.actors.walkers());
     this.view.ride(this.view.carView, this.carSubject());
   }
