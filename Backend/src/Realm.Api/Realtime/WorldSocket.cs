@@ -18,7 +18,7 @@ public static class WorldSocket
     private const int MaxMessage = 1024, MaxMessagesPerSecond = 60;
     private sealed record PlayerRow { public Guid UserId { get; init; } public string? TitleCode { get; init; } public string Name { get; init; } = ""; public string Gender { get; init; } = ""; public string Appearance { get; init; } = "{}"; public string[] Items { get; init; } = []; public double? LastX { get; init; } public double? LastZ { get; init; } public decimal Energy { get; init; } public decimal Health { get; init; } public decimal[] Needs { get; init; } = []; }
 
-    public static void MapWorldSocket(this WebApplication app) => app.Map("/ws", async (HttpContext http, string? ticket, IEphemeralStore store, NpgsqlDataSource source, WorldServer world, WorldMap map, HomeService homes, TutorialService tutorial, Clinic clinic, SocialService social, ILogger<WorldServer> logger) =>
+    public static void MapWorldSocket(this WebApplication app) => app.Map("/ws", async (HttpContext http, string? ticket, IEphemeralStore store, NpgsqlDataSource source, WorldServer world, WorldMap map, HomeService homes, TutorialService tutorial, Clinic clinic, Safety.Police police, SocialService social, ILogger<WorldServer> logger) =>
     {
         if (!http.WebSockets.IsWebSocketRequest) throw AppException.Invalid("This address accepts WebSocket connections only.");
         // Browsers always send Origin; refusing other sites stops them from using a visitor's connection.
@@ -42,7 +42,7 @@ public static class WorldSocket
         client.Muted = await social.MutedAsync(client.CharacterId);
         if (!world.Join(client)) { await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "full", CancellationToken.None); return; }
         var sending = SendLoop(client);
-        try { await tutorial.OpenAsync(client); await clinic.RemindAsync(client); await ReceiveLoop(client, world, tutorial, http.RequestAborted); }
+        try { await tutorial.OpenAsync(client); await clinic.RemindAsync(client); await police.ReturnAsync(client); await ReceiveLoop(client, world, tutorial, http.RequestAborted); }
         catch (Exception e) when (e is WebSocketException or OperationCanceledException or JsonException or InvalidOperationException) { logger.LogInformation("Connection ended: {Reason}", e.GetType().Name); }
         finally { await world.LeaveAsync(client); await sending; }
     }).AllowAnonymous();
@@ -81,6 +81,10 @@ public static class WorldSocket
                 case "i" when Number(m, "q") is { } q && Number(m, "x") is { } x && Number(m, "z") is { } z && Number(m, "p") is >= 0 and <= 3 and var p:
                     c.Inputs.Enqueue(new((int)Math.Clamp(q, 0, int.MaxValue), Math.Clamp(x, -1, 1), Math.Clamp(z, -1, 1), (int)p)); break;
                 case "j" when c.Commands.Count < 4: c.Commands.Enqueue("jump"); break;
+                case "p" when Number(m, "yaw") is { } swing: c.Swings = swing; break;
+                case "yield" when c.Commands.Count < 4: c.Commands.Enqueue("yield"); break;
+                case "post" when c.Commands.Count < 4 && Number(m, "x") is { } px && Number(m, "z") is { } pz: c.Commands.Enqueue(FormattableString.Invariant($"post:{px}:{pz}")); break;
+                case "pet" when c.Commands.Count < 4 && Text(m, "a") is { } order && Pets.Walks.Orders.Contains(order): c.Commands.Enqueue("pet:" + order); break;
                 case "u" when c.Commands.Count < 4: c.Commands.Enqueue("use"); break;
                 case "w" when c.Commands.Count < 4 && m.TryGetProperty("a", out var a) && a.ValueKind == JsonValueKind.String && a.GetString() is "start" or "stop" or "courier": c.Commands.Enqueue(a.GetString()!); break;
                 case "answer" when c.Commands.Count < 4 && m.TryGetProperty("picks", out var picks) && picks.ValueKind == JsonValueKind.Array && picks.GetArrayLength() <= 12 && picks.EnumerateArray().All(p => p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out _)): c.Commands.Enqueue("answer:" + string.Join(',', picks.EnumerateArray().Select(p => p.GetInt32()))); break;

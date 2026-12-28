@@ -17,7 +17,7 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Guests guests, Shops shops, Festivals festivals, Angling angling, Gardens gardens, Matches matches, Races races, Clinic clinic, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Guests guests, Shops shops, Festivals festivals, Angling angling, Gardens gardens, Matches matches, Races races, Clinic clinic, Safety.Police police, Crashes crashes, Pets.Walks walks, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     /// <summary>The space of a building is its lot's number plus one; each floor above adds this much.</summary>
@@ -53,11 +53,13 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void Handle(Client c, string command)
     {
         if (command.StartsWith("answer:")) { Answer(c, command[7..]); return; } if (command.StartsWith("take:")) { Take(c, command[5..]); return; }
+        if (command.StartsWith("post:")) { var at = command[5..].Split(':'); crashes.Post(c, double.Parse(at[0], System.Globalization.CultureInfo.InvariantCulture), double.Parse(at[1], System.Globalization.CultureInfo.InvariantCulture)); return; } if (command.StartsWith("pet:")) { walks.Command(c, command[4..]); return; }
         if (command.StartsWith("floor:")) { Ride(c, int.Parse(command[6..])); return; }
         if (command.StartsWith("bench:")) { Rest(c, command[6..]); return; }
         switch (command)
         {
             case "use": Use(c); break;
+            case "yield": police.Yield(c); break;
             case "lock": garage.ToggleLock(c); break;
             case "jump": c.Hops = true; break;
             case "horn": garage.SoundHorn(c); break;
@@ -72,7 +74,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
 
     private void Use(Client c)
     {
-        var a = c.Actor; if (c.Activity is not null || a.Line is not null || c.Pitch is not null || c.Race is not null) return;
+        var a = c.Actor; if (c.Activity is not null || a.Line is not null || c.Pitch is not null || c.Race is not null || c.Cuffed) return;
         if (c.Car is not null) { garage.Leave(c); return; }
         if (c.Bike is not null) { bicycles.Leave(c); return; }
         if (c.Room is not { } room) { if (Deliver(c) || garage.TryEnter(c) || bicycles.TryMount(c) || Tidy(c) || gardens.Use(c, Working(c)) || races.Use(c) || matches.Use(c, (s, seconds, motion, done) => Begin(c, new(-1, s.Action, c.Actor.X, c.Actor.Z, s.Yaw, s.Label), seconds, motion, done))) return; if (map.Lots.Any(l => l.Building is { } b && InteriorPlan.AtFront(b, a.X, a.Z))) Enter(c); else if (map.TaxiStands.Any(s => Taxi.Distance(s.X, s.Z, a.X, a.Z) <= Taxi.AtStand)) c.Send(new { t = "open", panel = "taxi" }); else if (angling.ByWater(a)) c.Send(new { t = "open", panel = "fishing" }); return; }
@@ -88,6 +90,8 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
             if (clinic.Use(c, s, Begin, Run)) return;
             if (s.Action == "sit") { var seat = room.Seat(s); (a.X, a.Z, a.Yaw) = seat; c.Rise = (s.X, s.Z); c.Emote = "sit"; c.Inputs.Clear(); c.Send(new { t = "seat", x = seat.X, z = seat.Z, yaw = seat.Yaw, rise = new[] { s.X, s.Z } }); tutorial.Note(c, "sit"); return; }
             if (s.Action is "up" or "down") { Climb(c, s.Action == "up" ? 1 : -1); return; }
+            if (s.Action is "police" or "pets" or "garage") { c.Send(new { t = "open", panel = s.Action }); return; }
+            if (c.Held is not null && s.Action is "lift" or "up" or "down") { c.Send(new { t = "notice", text = "Bạn đang bị tạm giữ, chưa đi đâu được." }); return; }
             if (s.Action == "lift") { c.Send(new { t = "open", panel = "lift" }); return; }
             if (s.Action == "wardrobe" && c.OwnsRoom) { c.Send(new { t = "open", panel = "wardrobe" }); return; }
             if (s.Action == "light") { SwitchLight(c); tutorial.Note(c, "light"); return; }
@@ -233,9 +237,15 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
             c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, walk = true, room = (object?)null }); tutorial.Note(c, "leave");
         }
     }
-    /// <summary>Back to the pavement in front of the door.</summary>
-    public void Leave(Client c)
+    /// <summary>Into the waiting room of the station, whatever the door was before.</summary>
+    public void Lodge(Client c, int lot)
     {
+        var b = map.Lots[lot].Building!; var room = Room(lot + 1); (c.Actor.X, c.Actor.Z) = ((b.Footprint.X0 + b.Footprint.X1) / 2, b.Facing > 0 ? b.Footprint.Z1 + 1.2 : b.Footprint.Z0 - 1.2); Move(c, room, lot + 1, false); if (room.Stations.FirstOrDefault(s => s.Action == "police") is { } desk) { var (x, z) = room.Resolve(desk.X, desk.Z + room.Front * 2.2); (c.Actor.X, c.Actor.Z) = (x, z); Show(c, room, false); }
+    }
+    /// <summary>Back to the pavement in front of the door. led: by the police, so nobody asks.</summary>
+    public void Leave(Client c, bool led = false)
+    {
+        if (c.Held is not null && !led) { c.Send(new { t = "notice", text = "Bạn đang bị tạm giữ. Nộp phạt ở quầy rồi mới được về." }); return; }
         if (c.Shift?.Job.Code != Courier) Settle(c); var a = c.Actor; (a.X, a.Z) = (c.DoorX, c.DoorZ); a.Space = 0; a.Yaw = c.Room!.Front > 0 ? 0 : Math.PI; c.Room = null; c.Threshold = null; c.Rise = null; c.OwnsRoom = false; c.Inputs.Clear();
         c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); tutorial.Note(c, "leave");
     }

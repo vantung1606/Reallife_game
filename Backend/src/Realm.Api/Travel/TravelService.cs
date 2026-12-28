@@ -55,6 +55,7 @@ public sealed class TravelService(NpgsqlDataSource source, WorldMap map, WorldSe
     private (double X, double Z) Ready(Guid characterId)
     {
         if (world.WhereIs(characterId) is not { } at) throw AppException.Conflict("not_playing", "Bạn cần đang ở trong thành phố.");
+        if (world.Kept(characterId) is { } kept) throw AppException.Conflict("held", kept);
         return world.Working(characterId) ? throw AppException.Conflict("on_shift", "Bạn đang trong ca làm. Làm xong hoặc nghỉ ca rồi hãy đi.") : at;
     }
     private async Task<Lot?> HomeOfAsync(NpgsqlConnection db, Guid characterId) => await db.ExecuteScalarAsync<Guid?>("SELECT g.parcel_id FROM starter_grants g JOIN homes h ON h.parcel_id = g.parcel_id JOIN characters c ON c.user_id = g.user_id WHERE c.id = @characterId", new { characterId }) is { } parcel ? map.Lots[map.IndexOf(parcel)] : null;
