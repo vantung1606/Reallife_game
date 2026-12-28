@@ -1,4 +1,5 @@
-// Writes Database/Seeds/0018_chibi_people.sql from the tables of the client (people/look.ts, people/wardrobe.ts).
+// Writes Database/Seeds/0018_chibi_people.sql and 0025_vip_fashion.sql from the tables of the client (people/look.ts, people/wardrobe.ts, people/collections.ts).
+// A seed that a database has seen can never change: once 0025 is out, new VIP pieces go into a new file.
 // node Tools/art/chibi/seed.mjs      WebClient/tests/people.test.ts makes sure that both stay the same.
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -7,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = fileURLToPath(new URL('../../../', import.meta.url)), web = `${root}WebClient`;
 const { createServer } = await import(pathToFileURL(createRequire(`${web}/package.json`).resolve('vite')).href);
 const vite = await createServer({ root: web, configFile: false, logLevel: 'error', server: { middlewareMode: true, watch: null }, optimizeDeps: { noDiscovery: true } });
-const { PARAMETERS, DYES } = await vite.ssrLoadModule('/src/people/look.ts'), { GARMENTS, HAIR, itemCode } = await vite.ssrLoadModule('/src/people/wardrobe.ts'); await vite.close();
+const { PARAMETERS, DYES } = await vite.ssrLoadModule('/src/people/look.ts'), { GARMENTS, HAIR, itemCode } = await vite.ssrLoadModule('/src/people/wardrobe.ts'), { COLLECTIONS } = await vite.ssrLoadModule('/src/people/collections.ts'); await vite.close();
 
 const text = s => `'${s.replaceAll("'", "''")}'`, list = all => `ARRAY[${all.map(q => (typeof q === 'number' ? q : text(q))).join(',')}]`;
 const dyed = name => { const i = DYES.findIndex(d => d[0] === name); if (i < 0) throw new Error(name); return i; }, cut = code => { const i = HAIR.findIndex(h => h.code === code); if (i < 0) throw new Error(code); return i; };
@@ -15,7 +16,7 @@ const dyed = name => { const i = DYES.findIndex(d => d[0] === name); if (i < 0) 
 const all = (...codes) => codes.flatMap(c => { const q = GARMENTS.find(g => g.code === c); if (!q) throw new Error(c); return q.hues.map((_, i) => itemCode(q, i)); });
 
 const parameters = PARAMETERS.map(p => `(${[text(p.key), text(p.category), text(p.unit), p.min, p.max, p.usual, p.step].join(',')})`).join(',\n');
-const clothes = GARMENTS.flatMap(q => q.hues.map((hue, i) => `(${[text(itemCode(q, i)), text(q.slot), text(`${q.name} ${hue[0]}`), q.price, q.way === 'free', q.way === 'shop'].join(',')},'final')`)).join(',\n');
+const clothes = GARMENTS.filter(q => q.way !== 'vip').flatMap(q => q.hues.map((hue, i) => `(${[text(itemCode(q, i)), text(q.slot), text(`${q.name} ${hue[0]}`), q.price, q.way === 'free', q.way === 'shop'].join(',')},'final')`)).join(',\n');
 
 /** What somebody paid for or earned before, and what it is now: never worth less. */
 const NOW = {
@@ -95,3 +96,14 @@ INSERT INTO character_clothing(character_id, item_code) SELECT character_id, ite
 INSERT INTO character_outfit_items(outfit_id, character_id, item_code) SELECT outfit_id, character_id, item_code FROM worn_now;
 `;
 writeFileSync(`${root}Database/Seeds/0018_chibi_people.sql`, sql); console.log(`${PARAMETERS.length} parameters, ${clothes.split('\n').length} clothes, ${(sql.length / 1024).toFixed(0)} KB`);
+
+// VIP fashion. A garment that only limited collections have is sold as long as they are.
+const vip = GARMENTS.filter(q => q.way === 'vip'), until = q => { const all = COLLECTIONS.filter(c => c.items.some(i => i.startsWith(`${q.code}-`))); return all.length && all.every(c => c.until) ? all.map(c => c.until).sort().at(-1) : null; }, day = d => (d ? text(d) : 'NULL');
+writeFileSync(`${root}Database/Seeds/0025_vip_fashion.sql`, `-- VIP pieces and collections. Written by Tools/art/chibi/seed.mjs from WebClient/src/people/wardrobe.ts and collections.ts.
+INSERT INTO clothing_items(code, slot, name, reference_price, vip, sold_until, asset_status) VALUES
+${vip.flatMap(q => q.hues.map((hue, i) => `(${[text(itemCode(q, i)), text(q.slot), text(`${q.name} ${hue[0]}`), q.price, true, day(until(q))].join(',')},'final')`)).join(',\n')};
+INSERT INTO fashion_collections(code, name, about, rarity, style, worn_by, sold_until, sort_order) VALUES
+${COLLECTIONS.map((c, i) => `(${[text(c.code), text(c.name), text(c.about), text(c.rarity), text(c.style), text(c.of), day(c.until), i + 1].join(',')})`).join(',\n')};
+INSERT INTO fashion_collection_items(collection_code, item_code, sort_order) VALUES
+${COLLECTIONS.flatMap(c => c.items.map((item, i) => `(${[text(c.code), text(item), i + 1].join(',')})`)).join(',\n')};
+`);

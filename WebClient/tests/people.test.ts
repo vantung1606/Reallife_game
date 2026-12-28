@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { assemble } from '../src/people/assemble';
 import { buildOf } from '../src/people/build';
 import { CAST } from '../src/people/cast';
+import { COLLECTIONS } from '../src/people/collections';
 import { dress, wornBy } from '../src/people/dress';
 import { Face, MOODS, type Mood } from '../src/people/face';
 import { BROW_STYLES, EYE_STYLES, FACE_SHAPES, LASH_STYLES, MOUTH_STYLES, numberIn, numberOf, PARAMETERS, sizeOf, skinOf, type CharacterLook } from '../src/people/look';
@@ -20,14 +21,23 @@ const look = (more: Partial<CharacterLook> = {}): CharacterLook => ({ gender: 'f
 describe('the table of what can be chosen', () => {
   it('is the same in the database (node Tools/art/chibi/seed.mjs)', () => {
     const rows = [...seed.matchAll(/^\('([a-z_]+-\d+)','(\w+)','([^']+)',(\d+),(true|false),(true|false),'final'\)/gm)].map(r => ({ code: r[1], slot: r[2], name: r[3], price: +r[4], free: r[5] === 'true', sale: r[6] === 'true' }));
-    expect(rows).toEqual([...ITEMS.values()].map(i => ({ code: i.code, slot: i.of.slot, name: i.name, price: i.price, free: i.of.way === 'free', sale: i.of.way === 'shop' })));
+    expect(rows).toEqual([...ITEMS.values()].filter(i => i.of.way !== 'vip').map(i => ({ code: i.code, slot: i.of.slot, name: i.name, price: i.price, free: i.of.way === 'free', sale: i.of.way === 'shop' })));
     const numbers = [...seed.matchAll(/^\('([a-z]+\.[a-z_]+)','(\w+)','(\w+)',(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),([\d.]+)\)/gm)].map(r => [r[1], r[2], r[3], ...r.slice(4, 8).map(Number)]);
     expect(numbers).toEqual(PARAMETERS.map(p => [p.key, p.category, p.unit, p.min, p.max, p.usual, p.step]));
+  });
+  it('has the same VIP pieces and collections as the database', () => {
+    const vip = readFileSync('../Database/Seeds/0025_vip_fashion.sql', 'utf8'), rows = [...vip.matchAll(/^\('(vip_[a-z_]+-\d+)','(\w+)','([^']+)',(\d+),true,(?:NULL|'([\d-]+)'),'final'\)/gm)].map(r => ({ code: r[1], slot: r[2], name: r[3], price: +r[4] })); expect(rows).toEqual([...ITEMS.values()].filter(i => i.of.way === 'vip').map(i => ({ code: i.code, slot: i.of.slot, name: i.name, price: i.price })));
+    const sets = [...vip.matchAll(/^\('(\w+)','([^']+)','([^']+)','(rare|epic|legendary|limited)','(\w+)','(\w+)',(?:NULL|'([\d-]+)'),(\d+)\)/gm)].map(r => [r[1], r[2], r[3], r[4], r[5], r[6], r[7]]); expect(sets).toEqual(COLLECTIONS.map(c => [c.code, c.name, c.about, c.rarity, c.style, c.of, c.until]));
+    const inside = [...vip.matchAll(/^\('(\w+)','(vip_[a-z_]+-\d+)',(\d+)\)/gm)].map(r => `${r[1]} ${r[2]}`); expect(inside).toEqual(COLLECTIONS.flatMap(c => c.items.map(i => `${c.code} ${i}`)));
+  });
+  it('has collections that can be worn: every place once, something above and below, and a main piece of their own', () => {
+    expect(COLLECTIONS.length).toBeGreaterThanOrEqual(15); const main = COLLECTIONS.map(c => ITEMS.get(c.items.find(i => ['top', 'dress'].includes(ITEMS.get(i)!.of.slot))!)!.of.code); expect(new Set(main).size).toBe(COLLECTIONS.length);
+    for (const c of COLLECTIONS) { const slots = c.items.map(i => ITEMS.get(i)!.of.slot); expect(new Set(slots).size, c.code).toBe(slots.length); expect(slots.includes('dress') !== (slots.includes('top') && slots.includes('bottom')), c.code).toBe(true); expect(c.items.every(i => ITEMS.get(i)!.of.way === 'vip'), c.code).toBe(true); expect(slots).toContain('footwear'); }
   });
   it('has plenty of hair and clothes, and a shape and a picture for each of them', () => {
     expect(HAIR.length).toBeGreaterThanOrEqual(20); expect(GARMENTS.filter(g => ['top', 'bottom', 'dress'].includes(g.slot)).length).toBeGreaterThanOrEqual(30); expect(new Set(GARMENTS.map(g => g.code)).size).toBe(GARMENTS.length); expect(new Set(HAIR.map(h => h.code)).size).toBe(HAIR.length);
     for (const { code } of [...HAIR, ...GARMENTS]) for (const end of ['bin', 'near.bin']) expect(existsSync(`${folder}/${code}.${end}`), `${code}.${end}`).toBe(true);
-    const small = new Set(readdirSync(`${folder}/small`)), wanted = [...[...ITEMS.keys()], ...HAIR.map((_, i) => `hair-${i}`), ...([['shape', FACE_SHAPES], ['eye', EYE_STYLES], ['lash', LASH_STYLES], ['brow', BROW_STYLES], ['mouth', MOUTH_STYLES]] as const).flatMap(([n, l]) => l.map((_, i) => `${n}-${i}`))].map(n => `${n}.webp`);
+    const small = new Set(readdirSync(`${folder}/small`)), wanted = [...[...ITEMS.keys()], ...COLLECTIONS.map(c => `set-${c.code}`), ...HAIR.map((_, i) => `hair-${i}`), ...([['shape', FACE_SHAPES], ['eye', EYE_STYLES], ['lash', LASH_STYLES], ['brow', BROW_STYLES], ['mouth', MOUTH_STYLES]] as const).flatMap(([n, l]) => l.map((_, i) => `${n}-${i}`))].map(n => `${n}.webp`);
     expect(wanted.filter(f => !small.has(f))).toEqual([]);
   });
   it('gives newcomers something for every part of the body, but no uniforms and nothing that is for sale', () => {

@@ -2,7 +2,7 @@ import { BROW_STYLES, DYES, EYE_STYLES, EYES, FACE_SHAPES, LASH_STYLES, MOUTH_ST
 import type { Slot } from '../../people/wardrobe';
 import type { IconName } from './icons';
 
-export type CategoryId = 'face' | 'hair' | 'outfit' | 'extra' | 'body' | 'color';
+export type CategoryId = 'vip' | 'face' | 'hair' | 'outfit' | 'extra' | 'body' | 'color';
 /** Ways to choose: from pictures, from colors, with a slider, or a thing to wear. */
 export type Field = { kind: 'pictures'; key: string; folder: string; names: readonly string[] } | { kind: 'colors'; key: string; title: string; colors: readonly (readonly [name: string, color: string])[]; none?: string } | { kind: 'slider'; key: string; title: string; low: string; high: string } | { kind: 'wear'; slots: Slot[] } | { kind: 'hair' } | { kind: 'build' };
 /** close: the camera looks at the face. */
@@ -18,6 +18,8 @@ const SKIN_NAMES = ['Trắng sứ', 'Trắng hồng', 'Sáng', 'Tự nhiên', 'V
 export const SKIN_COLORS = SKIN_STEPS.map((v, i) => [SKIN_NAMES[i], skinOf({ 'skin.tone': v })] as const);
 const skin: Field = { kind: 'colors', key: 'skin.tone', title: 'Màu da', colors: SKIN_COLORS }, blush = slider('skin.blush', 'Má hồng', 'Nhạt', 'Đậm'), freckles = slider('skin.freckles', 'Tàn nhang', 'Không', 'Nhiều');
 
+/** The collections have a page of their own (vip.tsx), only for people who live here already. */
+export const VIP: Category = { id: 'vip', name: 'VIP', icon: 'gem', sections: [{ id: 'sets', name: 'Bộ sưu tập', close: false, fields: [] }] };
 export const CATEGORIES: readonly Category[] = [
   { id: 'face', name: 'Khuôn mặt', icon: 'face', sections: [
     { id: 'eyes', name: 'Mắt', close: true, fields: [pictures('face.eye_style', 'eye', EYE_STYLES), iris, slider('face.eye_size', 'Cỡ mắt', 'Nhỏ', 'To'), slider('face.eye_spacing', 'Khoảng cách', 'Gần', 'Xa'), slider('face.eye_tilt', 'Đuôi mắt', 'Cụp', 'Xếch'), slider('face.eye_height', 'Vị trí', 'Thấp', 'Cao')] },

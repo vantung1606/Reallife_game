@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact';
 /** Drawn with one round pen; a soft fill of the same color gives them body. */
 const Icon = ({ children }: { children: ComponentChildren }) => <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">{children}</svg>;
 const ICONS = {
+  gem: <><path class="f" d="M7.500 4.500h9l4 5.500-8.500 10L3.500 10z" /><path d="M3.500 10h17M9 10l3 10 3-10-3-5.500z" /></>, compare: <><path class="f" d="M12 4v16H5.500A1.500 1.500 0 0 1 4 18.500v-13A1.500 1.500 0 0 1 5.500 4z" /><path d="M12 4h6.500A1.500 1.500 0 0 1 20 5.500v13a1.500 1.500 0 0 1-1.500 1.500H12M12 2.500v19" /></>,
   face: <><circle class="f" cx="12" cy="12" r="8.6" /><path d="M9 10.4v1M15 10.4v1M8.8 14.6c1.8 1.9 4.6 1.9 6.4 0" /></>,
   hair: <><path class="f" d="M4.6 13.4C3.4 6.8 7.4 3.4 12 3.4s8.6 3.4 7.4 10c-.5 2.6.3 4.2 1 5.4-1.9.5-3.4-.2-4-1.6.4-2.4.2-4.7-.6-6.6-2 .6-5 .4-7.6-1.2-.3 2.6-.9 4-1.4 5.1-.2 1.7.3 2.9-.1 3.9-1.5.2-2.5-.9-2.1-5z" /></>,
   outfit: <path class="f" d="M8.4 4 3.3 7l1.9 4 2-.9V20h9.600v-9.900l2 .9 1.9-4-5.1-3c-.6 1.7-1.9 2.6-3.6 2.600S9 5.7 8.4 4z" />,

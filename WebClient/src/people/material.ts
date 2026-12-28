@@ -6,7 +6,7 @@ import { FACE_PARS } from './face-shader';
 export const faceUniforms = () => ({
   uEye: { value: new Vector4(0.049, 0.054, 0.086, 0.07) }, uEyeForm: { value: new Vector4(0.5, 0.6, 0.12, 1.124) }, uGaze: { value: new Vector4(0, 0, 1, 1) }, uIrisSize: { value: new Vector4(0.79, 0.98, 0.44, 1) }, uLash: { value: new Vector4(0.1, 0.8, 2, 0.6) },
   uIris: { value: new Color('#3b2016') }, uIrisLight: { value: new Color('#a8683c') }, uLashColor: { value: new Color('#2a1a18') }, uBrowColor: { value: new Color('#4a3024') }, uBrow: { value: new Vector4(0.022, -0.06, 0.0042, 0.03) }, uBrowForm: { value: new Vector4(0.006, 0, 0, 0.5) },
-  uMouth: { value: new Vector4(0.021, 0.0075, 0, 1.024) }, uMouthForm: { value: new Vector4(0, 0, 1, 1) }, uCheek: { value: new Vector4(0.5, 0, 0, 0) }, uBlush: { value: new Color('#ff9a8c') }, uLips: { value: new Color('#a24a42') }, /** Vest and shorts that everybody wears under the clothes. */ uUnder: { value: new Color('#f3efe8') }, /** Number on the shirt, and its color. */ uNumber: { value: new Vector4(0, 1, 1, 1) }
+  uMouth: { value: new Vector4(0.021, 0.0075, 0, 1.024) }, uMouthForm: { value: new Vector4(0, 0, 1, 1) }, uCheek: { value: new Vector4(0.5, 0, 0, 0) }, uBlush: { value: new Color('#ff9a8c') }, uLips: { value: new Color('#a24a42') }, /** Vest and shorts that everybody wears under the clothes. */ uUnder: { value: new Color('#f3efe8') }, /** 1 with a dress that leaves the shoulders free: no vest above it. */ uBare: { value: 0 }, /** Number on the shirt, and its color. */ uNumber: { value: new Vector4(0, 1, 1, 1) }
 });
 /** The ten digits next to each other, for numbers on shirts; drawn when the first shirt needs them. */
 const digits: { value: CanvasTexture | null } = { value: null };
@@ -33,7 +33,7 @@ vPaint = vec4(toLinear(paint.rgb), paint.a); vPaint2 = vec4(toLinear(paint2.rgb)
   vTrunk = 1.0; vAxisX = normalMatrix * vec3(1.0, 0.0, 0.0); vAxisY = normalMatrix * vec3(0.0, 1.0, 0.0); vAxisZ = normalMatrix * vec3(0.0, 0.0, 1.0);
 #endif`;
 const FRAGMENT_PARS = /* glsl */`
-uniform vec3 uUnder; uniform vec4 uNumber; uniform sampler2D uDigits; varying vec4 vPaint; varying vec4 vPaint2; varying vec2 vPlace; varying vec3 vRest; varying vec3 vRestNormal; varying vec3 vAxisX; varying vec3 vAxisY; varying vec3 vAxisZ; flat varying float vStuff; varying float vLight; varying float vTrunk;
+uniform vec3 uUnder; uniform float uBare; uniform vec4 uNumber; uniform sampler2D uDigits; varying vec4 vPaint; varying vec4 vPaint2; varying vec2 vPlace; varying vec3 vRest; varying vec3 vRestNormal; varying vec3 vAxisX; varying vec3 vAxisY; varying vec3 vAxisZ; flat varying float vStuff; varying float vLight; varying float vTrunk;
 ${FACE_PARS}
 /** How much of the number covers a place: x to the right of the reader and y up, in heights of a digit from the middle. */
 float numberAt(vec2 at) {
@@ -61,16 +61,17 @@ float relief(float kind) {
 const COLOR = /* glsl */`
 vec3 seenFrom = normalize(vViewPosition); vec3 toEye = vec3(dot(seenFrom, normalize(vAxisX)), dot(seenFrom, normalize(vAxisY)), dot(seenFrom, normalize(vAxisZ))); vec2 eyeBend = vec2(0.0); float eyeGloss = 0.0, strand = 0.0; vec3 cloth = vPaint.rgb;
 float nearness = smoothstep(4.5, 1.2, length(vViewPosition));
-if (is(0.0) && vRest.y < 0.96 && vRest.y > 0.44) { float ux = abs(vRest.x), uy = vRest.y, suit = min(aa(0.5 - vTrunk), aa(0.462 - uy)); if (uy > 0.76) suit = min(suit, aa(ux - 0.1)); suit = min(suit, max(aa(uy - 0.868 - 0.5 * max(0.0, -vRest.z - 0.02)), min(aa(abs(ux - 0.066) - 0.017), aa(uy - 0.945)))); suit = min(suit, 1.0 - aa(abs(uy - 0.60) - 0.0012) * 0.35); cloth = mix(cloth, uUnder, suit); }
+if (is(0.0) && vRest.y < 0.96 && vRest.y > 0.44) { float ux = abs(vRest.x), uy = vRest.y, suit = min(aa(0.5 - vTrunk), aa(0.462 - uy)); if (uy > 0.76) suit = min(suit, aa(ux - 0.1)); suit = min(suit, max(aa(uy - 0.868 - 0.5 * max(0.0, -vRest.z - 0.02)), min(aa(abs(ux - 0.066) - 0.017), aa(uy - 0.945)))); suit = min(suit, 1.0 - aa(abs(uy - 0.60) - 0.0012) * 0.35); if (uBare > 0.5) suit = min(suit, aa(uy - 0.8)); cloth = mix(cloth, uUnder, suit); }
 if (is(1.0) || is(0.0)) { if (vRest.y > 0.98 && vRestNormal.z > 0.05 && vRest.z > 0.04) { vec4 seenFace = faceAt(vRest.xy, toEye, cloth, eyeBend, eyeGloss); cloth = seenFace.rgb; } }
 else if (is(2.0)) { float thin = fwidth(vPlace.x); strand = sin(vPlace.x * 9.0 + 0.7) * 0.45 * smoothstep(0.35, 0.08, thin) + sin(vPlace.x * 23.0 + 1.3) * 0.35 * smoothstep(0.14, 0.03, thin) + sin(vPlace.x * 51.0 + 4.0) * 0.2 * smoothstep(0.06, 0.013, thin); cloth = mix(vPaint.rgb, vPaint2.rgb, smoothstep(0.35, 1.0, vPlace.y)); cloth *= 1.0 + 0.16 * strand; cloth *= 0.80 + 0.20 * smoothstep(0.0, 0.32, vPlace.y); }
 else cloth = patterned(vPaint.rgb, vPaint2.rgb, vPaint2.a);
 if (uNumber.x > 0.5 && is(12.0) && vTrunk > 0.5 && vRest.y > 0.63 && vRest.y < 0.84) cloth = mix(cloth, uNumber.yzw, vRestNormal.z < 0.0 && vRest.z < 0.0 ? numberAt(vec2(-vRest.x, vRest.y - 0.742) / 0.118) : vRest.z > 0.03 ? numberAt(vec2(vRest.x, vRest.y - 0.692) / 0.058) : 0.0);
 if (is(5.0)) cloth *= 0.93 + 0.12 * sin((onCloth().x + onCloth().y) * 1500.0) * smoothstep(0.0013, 0.0005, fwidth(onCloth().x) + fwidth(onCloth().y)) + 0.09 * sin(vRest.y * 60.0 + sin(vRest.x * 50.0));
+if (is(17.0)) { vec2 q = onCloth(), g = vec2(q.x * 150.0 + 0.5 * mod(floor(q.y * 170.0), 2.0), q.y * 170.0); float far_ = smoothstep(0.75, 0.2, max(fwidth(g.x), fwidth(g.y))), big = fract(sin(dot(floor(g / 5.0), vec2(12.9898, 78.233))) * 43758.5453), one = fract(sin(dot(floor(g), vec2(39.346, 11.135))) * 24634.6345); vec2 e = abs(fract(g) - 0.5); cloth *= mix(0.94 + 0.12 * big, 0.62 + 0.8 * one - 0.35 * smoothstep(0.36, 0.5, max(e.x, e.y)), far_); }
 if (is(9.0)) cloth *= 0.90 + 0.16 * abs(sin(vPlace.y * 94.2478)) * nearness;
 diffuseColor.rgb = cloth;`;
 const ROUGH = /* glsl */`
-float roughnessFactor = roughness; if (is(0.0) || is(1.0)) roughnessFactor = mix(0.62, 0.06, eyeGloss); else if (is(2.0)) roughnessFactor = 0.46; else if (is(3.0)) roughnessFactor = 0.88; else if (is(4.0) || is(11.0)) roughnessFactor = 0.96; else if (is(5.0)) roughnessFactor = 0.84; else if (is(6.0)) roughnessFactor = 0.42; else if (is(7.0)) roughnessFactor = 0.5; else if (is(8.0)) roughnessFactor = 0.28; else if (is(10.0)) roughnessFactor = 0.08; else if (is(12.0)) roughnessFactor = 0.38; else if (is(14.0)) roughnessFactor = 0.93; else if (is(15.0)) roughnessFactor = 1.0; else if (is(16.0)) roughnessFactor = 0.3; else if (is(17.0)) roughnessFactor = 0.24; else roughnessFactor = 0.72;`;
+float roughnessFactor = roughness; if (is(0.0) || is(1.0)) roughnessFactor = mix(0.62, 0.06, eyeGloss); else if (is(2.0)) roughnessFactor = 0.46; else if (is(3.0)) roughnessFactor = 0.88; else if (is(4.0) || is(11.0)) roughnessFactor = 0.96; else if (is(5.0)) roughnessFactor = 0.84; else if (is(6.0)) roughnessFactor = 0.42; else if (is(7.0)) roughnessFactor = 0.5; else if (is(8.0)) roughnessFactor = 0.28; else if (is(10.0)) roughnessFactor = 0.08; else if (is(12.0)) roughnessFactor = 0.38; else if (is(14.0)) roughnessFactor = 0.93; else if (is(15.0)) roughnessFactor = 1.0; else if (is(16.0)) roughnessFactor = 0.4; else if (is(17.0)) roughnessFactor = 0.24; else roughnessFactor = 0.72;`;
 const NORMAL = /* glsl */`
 if (eyeGloss > 0.0) normal = normalize(mix(normal, normalize(normalize(vAxisZ) + normalize(vAxisX) * eyeBend.x + normalize(vAxisY) * (eyeBend.y + 0.12)), 0.85 * min(1.0, eyeGloss)));
 #ifdef GL_OES_standard_derivatives

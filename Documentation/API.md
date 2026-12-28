@@ -16,7 +16,9 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | GET | `/characters/{id}` | ngoại hình và 15 chỉ số |
 | PUT | `/characters/{id}/look` | đổi ngoại hình và đồ đang mặc trong một lần; chỉ mặc được đồ mình có |
 | GET | `/characters/{id}/wardrobe` | |
-| GET, PUT, DELETE | `/character-creator/looks`, `/character-creator/looks/{place}` | sáu chỗ lưu kiểu nhân vật của tài khoản |
+| GET, PUT, DELETE | `/character-creator/looks`, `/character-creator/looks/{place}` | sáu chỗ lưu kiểu nhân vật của tài khoản, có tên tùy chọn (tối đa 24 ký tự) |
+| GET | `/characters/{id}/fashion` | bộ sưu tập VIP, món đã có, giá các món còn thiếu, lịch sử mua |
+| POST | `/characters/{id}/fashion/{code}` | mua mọi món còn thiếu của một bộ: `expected` là giá kim cương đã thấy, cần `Idempotency-Key`. Món lẻ mua qua `/characters/{id}/outfits/shop`; món VIP chỉ nhận kim cương |
 | GET | `/characters/{id}/wallet?before=` | số dư và 50 bút toán gần nhất |
 | GET | `/characters/{id}/work` | danh sách nghề, bậc cần có, bậc nghề, số ca đã làm hôm nay |
 | GET | `/characters/{id}/contacts` | bạn bè, lời mời, người đang chặn, tin cuối và số tin chưa đọc |

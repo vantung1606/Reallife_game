@@ -1,6 +1,7 @@
 // Draws the small pictures for lists of clothes, hair and faces from the real models. Opened by Tools/art/chibi/pictures.mjs, never by players.
 import { Box3, type BufferGeometry, Mesh, NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { assemble } from '../people/assemble';
+import { COLLECTIONS } from '../people/collections';
 import { paintOf } from '../people/dress';
 import { Character, type CharacterLook } from '../people/character';
 import { faceUniforms, personMaterial } from '../people/material';
@@ -30,4 +31,9 @@ async function head(kind: string, n: number): Promise<string> {
   // Skin alone, without the sky around it, needs more light than cloth.
   renderer.toneMappingExposure = kind === 'hair' ? 1.32 : 1.62; const url = picture(); renderer.toneMappingExposure = CLOTH; scene.remove(person.object); return url;
 }
-Object.assign(window, { shoot: (name: string) => { const [, kind, n] = /^(hair|shape|eye|lash|brow|mouth)-(\d+)$/.exec(name) ?? []; return kind ? head(kind, +n) : item(name); }, everything: [...ITEMS.keys()] }); document.title = 'ready';
+/** set-code: somebody in a whole VIP collection. */
+async function wholeSet(code: string): Promise<string> {
+  const c = COLLECTIONS.find(q => q.code === code)!, her = c.of === 'girl' || c.of === 'all' && COLLECTIONS.indexOf(c) % 2 === 1; await person.setLook({ gender: her ? 'female' : 'male', items: [...c.items], appearance: { 'hair.style': her ? [22, 20, 24, 18][COLLECTIONS.indexOf(c) % 4] : [4, 1, 6, 2][COLLECTIONS.indexOf(c) % 4], 'hair.dye': her ? 2 : 1, 'skin.tone': 0.18, 'skin.blush': 0.4, 'face.lash_style': her ? 1 : 0, 'face.eye_style': her ? 0 : 7, 'face.brow_style': her ? 0 : 3 } });
+  person.play('idle', 0); person.look = null; person.update(0.3); person.settleFace(); scene.add(person.object); person.object.updateMatrixWorld(true); look(new Box3(new Vector3(-0.3, 0, -0.2), new Vector3(0.3, 1.58, 0.2)), 0.14, 0.03, 1.0); renderer.toneMappingExposure = 1.4; const url = picture(); renderer.toneMappingExposure = CLOTH; scene.remove(person.object); return url;
+}
+Object.assign(window, { shoot: (name: string) => { if (name.startsWith('set-')) return wholeSet(name.slice(4)); const [, kind, n] = /^(hair|shape|eye|lash|brow|mouth)-(\d+)$/.exec(name) ?? []; return kind ? head(kind, +n) : item(name); }, everything: [...ITEMS.keys(), ...COLLECTIONS.map(c => `set-${c.code}`)] }); document.title = 'ready';

@@ -338,3 +338,13 @@ Khu đất nông nghiệp phía tây làng, vào bằng cổng trên phố Bến
 **Kết quả 28/12**, sau khi gộp với GPS mới (`main` `b596a36`): unit test 228/228, client 268/268, integration 175/177 (hai bài `Api_role_lacks_dangerous_rights` như trước), `farm.mjs` 17/17 trên máy tính và 17/17 trên khung điện thoại. Trước lần gộp đó: `windows.mjs` 390×844 46/46; `garden.mjs` 11/12, vì trang Vườn nhà nay mở ở mục Hạt giống khi đứng trước luống trống còn bài thử đợi mục Luống. `A_day_of_three_hundred_residents` nằm sát ngưỡng 2,5 lần, có thể trượt dù không đổi gì.
 
 Nông trại kín cây khoảng 250 đến 450 nghìn tam giác, 104 đến 214 lệnh vẽ. **Chưa đo FPS trên máy có card đồ họa và điện thoại thật.**
+
+## Thời trang VIP (28/12/2026)
+
+**Đã có**
+- Sửa nền tảng quần áo: 34 trong 44 món có màng vải nối tay với hông, nay 0 trên toàn bộ 89 món đo được. Sửa cùng đợt: háng quần, bo cổ, ve vest, quai áo ba lỗ, đầu gối xuyên váy dài, hoa thêu bay khỏi áo dài.
+- 38 mẫu VIP (79 màu), 18 bộ sưu tập, trong đó hai bộ bán có hạn. Mục VIP nằm trong phòng thử đồ: mặc thử, so với bộ đang mặc, hỏi lại trước khi trừ kim cương, lịch sử mua, đặt tên mẫu đã lưu, hướng dẫn 5 bước.
+
+**Chưa làm**: nạp tiền thật chỉ mở khi cấu hình tài khoản SePay. Giá là giá đề xuất. Trang quản trị mẫu 3D, hướng dẫn theo địa điểm và nightclub chưa bắt đầu.
+
+**Kết quả**: unit test 231/231, client 285/285, `vip.mjs` 21/21 trên điện thoại, máy tính và màn ngang, `creator.mjs` 22/22, `gems.mjs` 8/8 (nạp tiền ở trạng thái đóng). Integration còn trượt `Api_role_lacks_dangerous_rights` (hai bài) như trước và `A_race_is_driven_to_the_end_and_pays_once`, bài này trượt cả trên `main` `8149ef5`. `A_day_of_three_hundred_residents` lúc đạt lúc trượt. **Chưa đo FPS trên máy có card đồ họa và điện thoại thật.**

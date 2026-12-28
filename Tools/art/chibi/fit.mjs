@@ -45,6 +45,6 @@ export function measure(name, matrices) {
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), j = args.indexOf('--json'), file = j >= 0 ? args.splice(j, 2)[1] : null, matrices = POSES.map(([n, f]) => [n, bones(f)]), made = new Set(readdirSync(dir)), rows = GARMENTS.filter(g => (args.length ? args.some(a => g.code.includes(a)) : ['top', 'dress', 'bottom'].includes(g.slot)) && made.has(`${g.code}.near.bin`)).map(g => measure(g.code, matrices));
-  console.table(rows); console.log(`${POSES.length} poses, ${rows.length} garments, ${rows.filter(r => r.web).length} with cloth between arm and body, ${rows.filter(r => r.left).length} with a sleeve that stays behind`); if (file) writeFileSync(file, JSON.stringify(rows, null, 1));
+  console.table(rows); console.log(`${POSES.length} poses, ${rows.length} garments, ${rows.filter(r => r.web).length} with cloth between arm and body, ${rows.filter(r => r.left).length} with a sleeve that stays behind`); if (rows.some(r => r.web || r.left || r.stretch > 9)) process.exitCode = 1; /* such a garment must not go on sale */ if (file) writeFileSync(file, JSON.stringify(rows, null, 1));
 }
 await vite.close();

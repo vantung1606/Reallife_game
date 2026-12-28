@@ -34,7 +34,7 @@ export class Character {
     const first = !this.mesh, { tall, wide } = sizeOf(look.appearance), p = this.puppet; p.girl = look.gender === 'male' ? 0 : 1; p.seed = numberOf(JSON.stringify(look.appearance)); p.scale = tall; this.height = this.people.rig.tall * tall;
     const head = numberIn(look.appearance, 'body.head_ratio'); this.bones[this.id.head].scale.set(head / Math.sqrt(wide), head, head / Math.sqrt(wide)); this.figure.scale.set(tall * wide, tall, tall * wide);
     if (this.face) this.face.draw(look.appearance); else { this.face = new Face(look.appearance); this.material = personMaterial(this.face.uniforms, this.hollow); }
-    this.face.uniforms.uUnder.value.set(dressed.under); printNumber(this.face.uniforms, this.shirt, dressed.print); for (const g of this.levels) g?.dispose(); this.levels = []; this.dressed = dressed; this.person = look; const shape = this.shape(near ? this.lod : Math.max(1, this.lod));
+    this.face.uniforms.uUnder.value.set(dressed.under); this.face.uniforms.uBare.value = dressed.bare ? 1 : 0; printNumber(this.face.uniforms, this.shirt, dressed.print); for (const g of this.levels) g?.dispose(); this.levels = []; this.dressed = dressed; this.person = look; const shape = this.shape(near ? this.lod : Math.max(1, this.lod));
     if (this.mesh) this.mesh.geometry = shape; else { const m = this.mesh = new SkinnedMesh(shape, this.material!); m.bind(this.skeleton, new Matrix4()); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = this.shadow; this.figure.add(m); }
     if (first) { this.play(this.current, 0); this.update(0); this.settleFace(); }
   }

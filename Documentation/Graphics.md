@@ -120,3 +120,20 @@ Cùng cách đo: Intel UHD Graphics, 1280×720, Chrome chạy ẩn, bản đã �
 - Kệ hàng trong tủ kính là hình vẽ, không phải đồ vật thật. Phần lớn cửa hàng trên phố lớn chỉ để ngắm.
 - Xe: chưa có hành khách, cửa chưa mở được.
 - Đổ bóng nhiều tầng, khử răng cưa theo thời gian và hiệu ứng hậu kỳ ngoài bóng góc khuất chưa có.
+
+## Quần áo: dựng, đo và soi
+
+Mẫu cắt nằm trong `Tools/art/chibi`: `clothes.mjs` là đồ thường, `luxe.mjs` là đồ VIP. Mỗi món là một khối đo theo khoảng cách tới thân người ở tư thế buông tay, rồi được dựng thành lưới và gắn xương.
+
+**Lỗi dính nách** đến từ đó: vải dày hơn nửa khe giữa tay và hông thì hai mặt vải nhập làm một. Sửa ở ba chỗ:
+- `armhole` và `crotch` trong `tailor.mjs` chừa khe thật dưới nách và giữa hai ống quần.
+- `sleeveReach` trong `body.mjs` quyết định vải nào thuộc tay áo.
+- `clothAt` trong `body.mjs` chia trọng số theo từng bên, chỉ hòa vào nhau sát lỗ nách.
+
+**Quy trình cho một món mới**
+1. Viết mẫu, chạy `node Tools/art/chibi/build.mjs <tên>`.
+2. `node Tools/art/chibi/fit.mjs <tên>` đo trên bộ xương thật ở 67 tư thế. `web` (vải nối tay với hông) và `left` (tay áo không theo tay) phải bằng 0. Công cụ kết thúc bằng mã lỗi 1 nếu không đạt.
+3. Soi bằng mắt: `/showcase.html?m=raise,spread,bow,sprint,sit&sets=1&u=0,0.5&v=front&wear=<món,món>/<món,món>`. Phép đo không thấy hết: chân xuyên váy, mảnh vải lơ lửng và cổ áo rách chỉ lộ khi nhìn.
+4. Thêm vào `wardrobe.ts`, chạy `seed.mjs` và `pictures.mjs`.
+
+Chất liệu nằm trong `material.ts`: màu, độ nhám, kim loại và vân nổi được tính trong shader, không dùng tệp ảnh. Đồ VIP có thêm len dạ, nhung, lụa và kim sa.
