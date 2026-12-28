@@ -216,6 +216,15 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
         foreach (var at in new[] { arm, 0, -arm }) if (!Free(s.X + Math.Sin(s.Yaw) * at, s.Z + Math.Cos(s.Yaw) * at, r, self)) return false;
         return true;
     }
+    /// <summary>Bays in front of a tall house or a hotel, on both sides of the way to its door; painted the same way by WebClient/src/world/buildings.ts.</summary>
+    public static IEnumerable<Spot> Bays(Lot lot)
+    {
+        if (lot.Building is not { Style: "apartment" or "hotel" } b) yield break; var f = b.Footprint; double mid = (f.X0 + f.X1) / 2, line = b.Facing > 0 ? f.Z1 : f.Z0, street = b.Facing > 0 ? lot.Bounds.Z1 - line : line - lot.Bounds.Z0; if (street < BayDepth + 1.2) yield break;
+        for (var k = 0; ; k++) { var off = BayFrom + k * BayWidth; if (mid + off + BayWidth / 2 > lot.Bounds.X1 - 0.6 && mid - off - BayWidth / 2 < lot.Bounds.X0 + 0.6) yield break; foreach (var s in new[] { 1, -1 }) if (mid + s * off + BayWidth / 2 <= lot.Bounds.X1 - 0.6 && mid + s * off - BayWidth / 2 >= lot.Bounds.X0 + 0.6) yield return new(mid + s * off, line + b.Facing * (1 + BayDepth / 2), b.Facing > 0 ? 0 : Math.PI); }
+    }
+    public const double BayWidth = 2.9, BayDepth = 5.2, BayFrom = 5.2;
+    /// <summary>A free bay of a house, or null when all are taken.</summary>
+    public Spot? BlockBay(Lot lot, CarModel model, int self) { foreach (var s in Bays(lot)) if (Fits(s, model, self)) return s; return null; }
     public Spot HomeSpot(Lot? home, CarModel model, int self) { if (home is null) return Kerb(WorldMap.SpawnX, WorldMap.SpawnZ, model, self) ?? new(WorldMap.SpawnX, WorldMap.SpawnZ + 5, Math.PI / 2); var yard = Yard(home, model); return Fits(yard, model, self) ? yard : Kerb(yard.X, yard.Z, model, self) ?? yard; }
     /// <summary>The nearest free place at the kerb, away from junctions and out of the way of traffic.</summary>
     public Spot? Kerb(double x, double z, CarModel model, int self)

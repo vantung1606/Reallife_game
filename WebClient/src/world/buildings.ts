@@ -155,6 +155,14 @@ function industrial(s: Site) {
 /** A plain round window with a thick frame. */
 function porthole(b: Builder, f: Frame, c: number, y: number, r: number) { const ring = (d: number) => Array.from({ length: 16 }, (_, j) => { const q = j / 16 * 6.283; return f.at(c + Math.cos(q) * r, y + Math.sin(q) * r, d); }); b.face(ring(0.03), SURFACE.glass, rgb(0x9fd3e2)); b.tube([...ring(0.05), ring(0.05)[0]], Array(17).fill(0.11), 6, SURFACE.plain, WHITE); b.block(f, c - 0.035, c + 0.035, y - r, y + r, 0.03, 0.09, SURFACE.plain, WHITE, 'flr'); b.block(f, c - r, c + r, y - 0.035, y + 0.035, 0.03, 0.09, SURFACE.plain, WHITE, 'ftb'); }
 
+/** Parking bays on both sides of the way to the door, where Garage.Bays puts cars. False where the yard is too shallow. */
+function bays(b: Builder, front: number, whole: { x0: number; x1: number; z1: number }, near: boolean) {
+  const W = 2.9, D = 5.2, F = 5.2, z0 = front + 1, z1 = z0 + D; if (whole.z1 - front < D + 1.2) return false; const line = (u0: number, u1: number, a: number, c: number) => b.face([[u0, 0.135, c], [u1, 0.135, c], [u1, 0.135, a], [u0, 0.135, a]], SURFACE.plain, WHITE);
+  for (const s of [1, -1]) { let n = 0; while (s > 0 ? F + n * W + W / 2 <= whole.x1 - 0.6 : -F - n * W - W / 2 >= whole.x0 + 0.6) n++; if (!n) continue; const a = s > 0 ? F - W / 2 : -F - (n - 1) * W - W / 2, e = a + n * W; b.face([[a, 0.125, z1], [e, 0.125, z1], [e, 0.125, z0], [a, 0.125, z0]], SURFACE.asphalt, rgb(0xb9b4b8)); for (let k = 0; k <= n; k++) line(a + k * W - 0.05, a + k * W + 0.05, z0, z1); line(a, e, z0, z0 + 0.1); if (!near) continue;
+    for (let k = 0; k < n; k++) b.box(a + k * W + 0.7, a + (k + 1) * W - 0.7, 0.12, 0.26, z0 + 0.35, z0 + 0.5, SURFACE.plain, HONEY); const px = s > 0 ? F - W / 2 - 0.35 : -F + W / 2 + 0.35; b.lathe(px, z1 - 0.3, [[0.05, 0.1], [0.05, 2.1]], 10, SURFACE.metal, WHITE); b.box(px - 0.32, px + 0.32, 2.05, 2.7, z1 - 0.34, z1 - 0.26, SURFACE.plain, rgb(0x3f7fc0)); const f = new Frame(px, z1 - 0.26, 1, 0); b.block(f, -0.14, -0.05, 2.15, 2.6, 0, 0.015, SURFACE.plain, WHITE, 'f'); b.block(f, -0.05, 0.13, 2.52, 2.6, 0, 0.015, SURFACE.plain, WHITE, 'f'); b.block(f, -0.05, 0.13, 2.33, 2.41, 0, 0.015, SURFACE.plain, WHITE, 'f'); b.block(f, 0.07, 0.15, 2.36, 2.57, 0, 0.015, SURFACE.plain, WHITE, 'f'); }
+  return true;
+}
+
 /** Fences, hedges and planting between the pavement and the building. z runs toward the street. */
 function forecourt(s: Site, style: string, whole: { x0: number; x1: number; z1: number }) {
   const { b, w, random } = s, street = whole.z1 - 0.4, left = whole.x0 + 0.5, right = whole.x1 - 0.5;
@@ -186,7 +194,7 @@ export function buildLot(lot: Lot, near: boolean, stage?: Stage): Builder {
     default: throw new Error(`Unknown building style ${i.style}`);
   }
   if (lot.made) { const whole = localBounds(lot, i); yard(b, whole, i.style, d); if (i.style === 'house') { const c = Math.max(whole.x0 + 3.5, -w * 0.17); b.face([[c - 1.3, 0.115, whole.z1], [c + 1.3, 0.115, whole.z1], [c + 1.3, 0.115, d / 2 - 3], [c - 1.3, 0.115, d / 2 - 3]], SURFACE.plaza, rgb(0xffffff)); } }
-  if (near) forecourt({ ...s, random: randomFrom(i.seed + 9) }, i.style, localBounds(lot, i));
+  const parks = (i.style === 'apartment' || i.style === 'hotel') && bays(b, d / 2, localBounds(lot, i), near); if (near && !parks) forecourt({ ...s, random: randomFrom(i.seed + 9) }, i.style, localBounds(lot, i));
   return b;
 }
 

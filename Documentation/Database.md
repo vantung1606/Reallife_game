@@ -67,6 +67,6 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 
 `vehicles.fuel`: phần trăm bình xăng, 0–100, mặc định 100. Giá và mức hao nằm trong `Realm.Domain/PetrolGround.cs` và `CarModel`.
 
-`suites`, `suite_ownership`, `suite_leases`, `suite_keys`: căn hộ và phòng khách sạn. Tòa nào có những căn nào tính từ `Realm.Domain/Suites.cs`; bảng chỉ giữ những gì người chơi đã làm. Hai chỉ mục duy nhất bảo đảm mỗi căn một chủ và một người thuê. Tiền cọc nằm ở `CITY_TREASURY` tới khi hết hợp đồng.
+`suites`, `suite_ownership`, `suite_leases`, `suite_keys`: căn hộ và phòng khách sạn. Tòa nào có những căn nào tính từ `Realm.Domain/Suites.cs`; bảng chỉ giữ những gì người chơi đã làm. Hai chỉ mục duy nhất bảo đảm mỗi căn một chủ và một người thuê. `suites.items` là đồ chủ nhà đã tự kê (trống là còn như lúc nhận nhà), `suites.layout` tăng mỗi lần lưu. Tiền cọc nằm ở `CITY_TREASURY` tới khi hết hợp đồng.
 
 `casino_chips`, `casino_rounds`: chip và từng ván. Không bảng nào nối với `ledger_*` hay kim cương, và phải giữ như vậy. Ván còn dở khi máy chủ tắt được trả lại chip lúc khởi động.

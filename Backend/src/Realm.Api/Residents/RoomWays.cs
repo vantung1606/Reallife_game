@@ -28,16 +28,20 @@ public static class RoomWays
         return list;
     }
 
+    /// <summary>From one free place in a room to another.</summary>
+    public static List<Footstep>? Between(Interior room, double x, double z, double toX, double toZ) => new Floor(room, (x, z)).To(toX, toZ);
     /// <summary>Finds ways in one room again and again.</summary>
     public static Func<double, double, List<Footstep>?> Guide(Interior room) { var walk = new Floor(room); return (x, z) => walk.To(x, z); }
 
     private sealed class Floor
     {
         private readonly Interior room; private readonly int wide, deep; private readonly int[] back; private readonly double[] far;
-        public Floor(Interior room)
+        private readonly (double X, double Z) origin;
+        public Floor(Interior room, (double X, double Z)? from = null)
         {
+            origin = from ?? room.Inside;
             this.room = room; var b = room.Bounds; (wide, deep) = ((int)(b.Width / Grid) + 1, (int)(b.Depth / Grid) + 1); back = new int[wide * deep]; far = new double[wide * deep]; Array.Fill(far, double.MaxValue);
-            var (sx, sz) = room.Inside; var start = Cell(sx, sz); far[start] = 0; back[start] = -1; var queue = new PriorityQueue<int, double>(); queue.Enqueue(start, 0);
+            var (sx, sz) = origin; var start = Cell(sx, sz); far[start] = 0; back[start] = -1; var queue = new PriorityQueue<int, double>(); queue.Enqueue(start, 0);
             while (queue.TryDequeue(out var n, out var d))
             {
                 if (d > far[n]) continue; int x = n % wide, z = n / wide;
@@ -57,7 +61,7 @@ public static class RoomWays
         public List<Footstep>? To(double x, double z)
         {
             var goal = -1; var best = 1.0; for (var i = 0; i < far.Length; i++) { if (far[i] == double.MaxValue) continue; var p = At(i); var d = Math.Sqrt(Math.Pow(p.X - x, 2) + Math.Pow(p.Z - z, 2)) + far[i] * 0.002; if (d < best) (goal, best) = (i, d); }
-            if (goal < 0) return null; var path = new List<(double X, double Z)>(); for (var n = goal; n >= 0; n = back[n]) path.Add(At(n)); path.Reverse(); path[0] = room.Inside;
+            if (goal < 0) return null; var path = new List<(double X, double Z)>(); for (var n = goal; n >= 0; n = back[n]) path.Add(At(n)); path.Reverse(); path[0] = origin;
             var way = new List<Footstep> { new(path[0].X, path[0].Z) }; var at = 0;   // pull the string tight
             while (at < path.Count - 1) { var to = path.Count - 1; while (to > at + 1 && !Clear(path[at], path[to])) to--; way.Add(new(path[to].X, path[to].Z)); at = to; }
             way.Add(new(x, z)); return way;
