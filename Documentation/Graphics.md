@@ -115,7 +115,8 @@ Cùng cách đo: Intel UHD Graphics, 1280×720, Chrome chạy ẩn, bản đã �
 
 ## Còn thiếu
 
-- Tóc là dải lưới, chưa bay theo gió hay chuyển động. Tóc xoăn ngắn nhìn sát vẫn thấy ô lưới.
+- Tóc dựng bằng `Tools/art/chibi/hair.mjs` và `styles.mjs`. Mỗi vùng (mái, đỉnh, hai bên, gáy) là một tấm liền có rãnh lọn (`Groom.sheet`), không phải nhiều lọn rời, nên đỉnh đầu mượt và không hở. Tấm trên phải cao hơn tấm dưới ít nhất khoảng 1 cm (`lift`), nếu không hai tấm cắt vào nhau. Phần tóc bị che kín được bỏ trước khi giảm lưới (`seen`), nhờ vậy nhìn xa hay đội mũ không lộ đốm tối. Dựng lại: `node Tools/art/chibi/build.mjs toc_`, rồi `pictures.mjs hair-` cho ảnh chọn.
+- Còn hạn chế: tóc dài đung đưa theo hai xương sau đầu, chưa va chạm với vai và lưng; ở mức xa nhất, nhìn phóng to vẫn thấy cạnh lưới.
 - Quần áo chưa có nếp nhăn thay đổi theo tư thế.
 - Kệ hàng trong tủ kính là hình vẽ, không phải đồ vật thật. Phần lớn cửa hàng trên phố lớn chỉ để ngắm.
 - Xe: chưa có hành khách, cửa chưa mở được.
