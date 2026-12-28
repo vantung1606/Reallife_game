@@ -29,7 +29,7 @@ public sealed partial class WorkTests
     [Fact]
     public async Task A_drawing_is_paid_for_and_applied_as_a_whole()
     {
-        var (p, c, home) = await OwnerAsync(); var cash = await CashAsync(c); var key = Guid.NewGuid().ToString(); var catalogue = await p.Http.GetAsync("/api/v1/world/home-catalogue").DataAsync(); Assert.True(catalogue.GetProperty("items").GetArrayLength() >= 20); Assert.Equal(5, catalogue.GetProperty("levels").GetArrayLength());
+        var (p, c, home) = await OwnerAsync(); var cash = await CashAsync(c); var key = Guid.NewGuid().ToString(); var catalogue = await p.Http.GetAsync("/api/v1/world/home-catalogue").DataAsync(); Assert.True(catalogue.GetProperty("items").GetArrayLength() >= 20); Assert.Equal(7, catalogue.GetProperty("levels").GetArrayLength()); Assert.Equal(13, catalogue.GetProperty("styles").GetArrayLength());
         var draw = new Drawing(home, 0); draw.Items.Add(Drawing.New("picture", -2.6, -0.11)); draw.Walls.Add([-4.2, 1.7, -2.2, 1.7]); draw.Wall = (draw.Wall + 1) % 8;
         var plant = Piece(home, "plant"); draw.Items.RemoveAll(i => i.ToString()!.Contains(plant.GetProperty("id").GetString()!)); draw.Sell = [plant.GetProperty("id").GetGuid()]; draw.Cost = 4000 + 3000 + 4000 - 1750;
         await BuildAsync(p, c, "design", draw.Body()).FailsAsync(409, "bad_design");   // the armchair stands in the way of the new wall

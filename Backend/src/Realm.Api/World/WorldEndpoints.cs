@@ -48,6 +48,14 @@ public static class WorldEndpoints
             var data = new Envelope(true, new { map.Wards, map.Roads, lots = map.Founded, map.Lakes, map.TaxiStands, map.Walls, map.Waters, map.Bridges, map.Stacks, map.Sea, sports = Sports(), racing = Realm.Domain.Racing.RacingGround.View(), piers = map.Piers.Select(p => new { p.Name, p.Kind, p.Decks, p.Boat, p.X, p.Z, p.Yaw }), town = map.Limits with { Z1 = WorldMap.TownZ }, limits = map.Limits, spawn = new { x = WorldMap.SpawnX, z = WorldMap.SpawnZ } }, null);
             using var bytes = new MemoryStream(); using (var gzip = new GZipStream(bytes, CompressionLevel.SmallestSize, true)) JsonSerializer.Serialize(gzip, data, JsonSerializerOptions.Web); return bytes.ToArray();
         }
+        // Doors, gates and the stops of taxis: the way finder of the client reads the same places as the taxis.
+        (int Version, byte[] Data) kept = (-1, []);
+        api.MapGet("/world/places", (PlaceRegistry registry, HttpContext http) =>
+        {
+            var (version, all) = registry.All(); var held = kept; static double[] At(Stop s) => [Math.Round(s.X, 2), Math.Round(s.Z, 2)];
+            if (held.Version != version) kept = held = (version, JsonSerializer.SerializeToUtf8Bytes(new Envelope(true, all.Select(p => new { p.Id, p.Kind, center = At(p.Center), entrance = At(p.Entrance), facing = Math.Round(p.Facing, 3), p.Entry, drop = At(p.Drop), spare = p.Spare.Select(At), p.Access, others = p.Others.Select(At) }), null), JsonSerializerOptions.Web));
+            var tag = $"\"{version}-{all.Count}\""; http.Response.Headers.ETag = tag; http.Response.Headers.CacheControl = "no-cache"; return http.Request.Headers.IfNoneMatch == tag ? Results.StatusCode(304) : Results.Bytes(held.Data, "application/json");
+        }).AllowAnonymous();
         api.MapGet("/addresses/search", async (string? q, string? owner, int? page, int? limit, NpgsqlDataSource source, HttpContext http) =>
         {
             var size = Math.Clamp(limit ?? 20, 1, MaxPageSize);

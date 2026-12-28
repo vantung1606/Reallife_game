@@ -78,7 +78,7 @@ public sealed class GemService(NpgsqlDataSource source, TopUps topUps, TimeProvi
         try { return await db.ExecuteAsync("INSERT INTO gem_entries(user_id, character_id, amount, kind, key) VALUES (@userId, @characterId, @amount, @kind, @key) ON CONFLICT (user_id, kind, key) DO NOTHING", new { userId, characterId, amount, kind, key }) == 1; }
         catch (PostgresException e) when (e.ConstraintName == "ck_enough_gems") { throw AppException.Conflict("insufficient_gems", "Bạn không đủ kim cương."); }
     }
-    private static async Task<int> BalanceAsync(NpgsqlConnection db, Guid userId) => await db.ExecuteScalarAsync<int?>("SELECT balance FROM gem_wallets WHERE user_id = @userId", new { userId }) ?? 0;
+    internal static async Task<int> BalanceAsync(NpgsqlConnection db, Guid userId) => await db.ExecuteScalarAsync<int?>("SELECT balance FROM gem_wallets WHERE user_id = @userId", new { userId }) ?? 0;
 
     private static async Task<Outfit[]> ForSaleAsync(NpgsqlConnection db, Guid id)
     {
@@ -113,7 +113,7 @@ public sealed class GemService(NpgsqlDataSource source, TopUps topUps, TimeProvi
 
 public static class GemEndpoints
 {
-    private static string Key(HttpContext h) => h.Request.Headers["Idempotency-Key"].ToString() is { Length: >= 8 and <= 80 } key ? key : throw AppException.Invalid("Header 'Idempotency-Key' must have 8-80 characters.");
+    internal static string Key(HttpContext h) => h.Request.Headers["Idempotency-Key"].ToString() is { Length: >= 8 and <= 80 } key ? key : throw AppException.Invalid("Header 'Idempotency-Key' must have 8-80 characters.");
 
     public static void MapGems(this RouteGroupBuilder api)
     {
