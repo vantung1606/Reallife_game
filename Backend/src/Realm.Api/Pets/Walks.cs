@@ -72,7 +72,7 @@ public sealed class Walks(WorldMap map, Garage garage, NpgsqlDataSource source, 
         var a = c.Actor; if (a.Motion is not ("walk" or "jog" or "sprint") || away > 2.8) return false; double own = Own(a.Motion), fx = Math.Sin(a.Yaw), fz = Math.Cos(a.Yaw);
         foreach (var side in new[] { p.Side, -p.Side })
         {
-            double hx = a.X + fx * 0.4 + fz * side * 0.85, hz = a.Z + fz * 0.4 - fx * side * 0.85, tx = hx - p.X, tz = hz - p.Z, left = Math.Sqrt(tx * tx + tz * tz); if (!Free(c, hx, hz) || !Free(c, p.X + tx / 2, p.Z + tz / 2)) continue;
+            double hx = a.X + fx * 0.9 + fz * side * 0.7, hz = a.Z + fz * 0.9 - fx * side * 0.7, tx = hx - p.X, tz = hz - p.Z, left = Math.Sqrt(tx * tx + tz * tz); if (!Free(c, hx, hz) || !Free(c, p.X + tx / 2, p.Z + tz / 2)) continue;
             var speed = Math.Min(p.Breed.Pace * (p.Needs.Rest < 20 ? 0.75 : 1), own * 0.9 + left * 1.8); var go = Math.Min(left, speed * dt); if (left > 1e-6) (p.X, p.Z) = (p.X + tx / left * go, p.Z + tz / left * go);
             p.Side = side; p.Trail.Clear(); p.Still = 0; p.Act = 0; p.Next = 3 + Random.Shared.NextDouble() * 4; p.Circle = 0; Face(p, left > 0.5 ? Math.Atan2(tx, tz) : a.Yaw, dt); speed = go / dt; p.Motion = speed > 3.6 ? "run" : speed > 2.1 ? "trot" : "walk"; Walked(p, go); return true;
         }

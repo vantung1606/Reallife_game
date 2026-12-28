@@ -57,3 +57,7 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 ## Nông trại (0041)
 
 `farms` (mỗi nhân vật một nông trại, `estate` không trùng) → `farm_plots` (đất đã có chủ, khóa chính là số khu) → `farm_cells` (đất và cây từng ô). `farm_works` là công trình, `farm_items` hạt giống và vật tư, `farm_store` nông sản theo loại chất lượng, `farm_counters` và `farm_quest_claims` cho nhiệm vụ, `farm_log` là lịch sử chỉ ghi thêm. Giá nằm ở `farm_crops`, `farm_land_prices`, `farm_work_prices`; quản trị viên sửa được nên seed không ghi đè.
+
+## Đấm, va chạm, thú cưng (0042)
+
+`fines` thêm lý do, tạm giữ và đã chấp hành. `vehicles` thêm hư hỏng và giờ sửa xong. Bảng mới: va chạm xe, thú cưng. Seed `0025` đổi "Bãi đỗ xe Sáng Tạo" thành "Gara Sáng Tạo" và dùng một lô đất trống của thành phố làm "Trung tâm Thú cưng Nova".
