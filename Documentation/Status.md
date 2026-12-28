@@ -1,4 +1,4 @@
-# Trạng thái (27/12/2026)
+# Trạng thái (28/12/2026)
 
 Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi lại trong thành phố 3D, nhận một mảnh đất và căn nhà đầu tiên, gặp và trò chuyện với người khác, dùng điện thoại, gửi và chuyển tiền ngân hàng, tìm địa chỉ, mua và bán đất, đổi trang phục, vào trong nhà, tự xây và sửa nhà mình, đi làm nhận lương, qua đường có xe chạy, hỏi chuyện cư dân.
 
@@ -215,3 +215,46 @@ Riêng việc vẽ xe tốn khoảng 2–4 ms mỗi khung hình trên máy này.
 - Phím L cạnh xe mình giờ chỉ khóa xe, trước đây mở luôn trang Đi chơi. Đứng dậy khỏi ghế khi máy chậm không còn làm mất nút bấm.
 - Kiểm tra: `clinic.mjs` 19/19 trên khung máy tính và điện thoại, `drive.mjs` 12/12 ở vài lần chạy; những lần khác người lái tự động cọ trụ cổng nhà mình, bản trước cũng vậy. Client 192/192, unit test 177/177, integration test 151/153.
 - Hai bài integration `Api_role_lacks_dangerous_rights` trượt từ khi có trang quản trị thành phố: `0036_city_admin.sql` cho tài khoản của server sửa `user_roles` và `taxes`. Cần quyết định giữ quyền đó hay không.
+
+## Racing World (28/12/2026)
+Khu đua xe nằm phía tây thành phố, đi bộ hoặc taxi tới cổng x −36, z 101 đến 129. Ứng dụng "Đua xe" trong điện thoại mở cùng một trang.
+
+**Tệp chính**
+
+| Phần | Tệp |
+|---|---|
+| Luật, vật lý, đường, đối thủ máy | `Backend/src/Realm.Domain/Racing/*` |
+| Mua, thuê, nâng cấp, sửa, trả thưởng | `Backend/src/Realm.Api/Racing/*`, `Database/Migrations/0039_racing.sql` |
+| Phòng đua, 20 nhịp một giây | `Backend/src/Realm.Api/Realtime/Races.cs` |
+| Vẽ, dự đoán, camera, điều khiển, âm thanh | `WebClient/src/racing/*` |
+| Trang đăng ký, garage, bảng trong lúc đua | `WebClient/src/ui/racing/*` |
+| Mô hình xe dựng sẵn | `Tools/art/build-racers.mjs` ra `WebClient/public/assets/world/racers.bin` |
+
+**Kiến trúc.** Trình duyệt chỉ gửi vô lăng, ga, phanh và nút. Máy chủ chạy cùng một mô hình bốn bánh (bước 12,5 ms) và là nơi quyết định vị trí, vòng, hư hỏng, thứ hạng, tiền. Trình duyệt chạy trước cùng phép tính (`physics.ts` là bản sao của `RaceBody.cs`, khóa bằng `WebClient/tests/racing.json`) rồi sửa theo máy chủ.
+
+**Đã có.** 7 xe; 5 đường (Nova Ring 1,65 km, Phố Đêm 0,92 km, Đấu trường Drift 0,42 km, Đồi Cát 0,86 km, Đường Tốc Độ 400 m); đua, tính giờ, drift, chạy tự do; 4 mức đối thủ; phòng tối đa 8 xe (đường thẳng 4 xe), mời bạn, xem từ khán đài; hộp số tự động hoặc tay, phanh tay, tăng tốc phụ; hư hỏng 4 phía làm xe yếu đi; mua, thuê, 6 loại nâng cấp, sơn, mâm, cánh gió, sửa xe; 5 góc nhìn; bàn phím, nút chạm, nghiêng máy; tiếng máy tổng hợp theo vòng tua. Người về sau được chờ thêm 45 giây hoặc 90% thời gian của người thắng, lấy số lớn hơn.
+
+**Chưa làm hoặc làm giản lược.** Phòng 12 và 16 xe; sửa xe trong pit giữa cuộc đua; thân xe móp bằng shader chứ không biến dạng lưới, không rơi mảnh; không có gương chiếu hậu thật; không có xem lại cuộc đua; mô hình là low-poly tự dựng, không có xe thương hiệu thật.
+
+**Đo được** (Chrome vẽ bằng CPU, máy không có GPU, nên fps chỉ để so sánh; chưa đo trên điện thoại thật)
+
+| Cảnh | Xe | fps | Lệnh vẽ | Tam giác |
+|---|---|---|---|---|
+| Đường Tốc Độ, điện thoại ngang | 1 | 19 | 31 | 89 nghìn |
+| Đường Tốc Độ, điện thoại ngang | 4 | 11 | 49 | 253 nghìn |
+| Nova Ring, máy tính | 4 | 14 | 115 | 204 nghìn |
+| Nova Ring, máy tính | 8 | 19 | 111 | 251 nghìn |
+
+Một bước mô phỏng 8 xe trên máy chủ mất tối đa 0,024 ms.
+
+**Kiểm tra gian lận** (`RacingTests` trên máy chủ thật): gửi nhanh gấp ba, tự nhận về đích, tự nhận tiền, mua trùng khóa, mua khi chưa đủ cấp, vào phòng người khác: đều không được lợi. Phần thưởng của một cuộc đua chỉ trả một lần.
+
+**Chạy thử**: `node Tools/tests/racing.mjs <ảnh> chrome desktop|phone|landscape ring|street|arena|dune|strip`, `RIVALS=0..7` đổi số đối thủ; `node Tools/tests/garage.mjs <ảnh> chrome phone`.
+
+## Nhà: cửa mở, đi thẳng vào (28/12/2026)
+- Cửa trước tự mở khi chủ nhà hoặc khách được mời tới gần. Bước qua ngưỡng là vào trong: không cắt cảnh, không nhảy vị trí, camera đi theo qua cửa. Người không được phép vẫn gặp cửa đóng. Nút E vẫn dùng được, nhân vật tự bước qua cửa.
+- Luật lối đi: `Realm.Domain/Doorway.cs` và `WebClient/src/world/doorway.ts` giống nhau. Máy chủ gửi `door` khi mở cửa và `room` với `walk: true` khi bước qua. Phần vẽ: `porch.ts` (cánh cửa), `game.ts` (`frameHouse` chọn vẽ vỏ nhà hay phòng theo chỗ của camera).
+- Người đứng ngoài chưa thấy cửa nhà người khác mở ra, chỉ thấy người đó đi vào. Tòa nhà công cộng, chung cư và cửa hàng vẫn vào bằng nút.
+- 5 kiểu nhà mới (Ba gian, Nhà gỗ, Nhà kính, Lâu đài nhỏ, Nhà kho đỏ). Chủ nhà cấp 1 và 2 đổi giữa 14 kiểu trong Sửa nhà, mục Bên ngoài, giá 250 RC. Cột `homes.house_model`, 0 là kiểu ban đầu nên nhà cũ không đổi.
+- 12 món đồ mới: ghế bành, bàn trà, lò sưởi, bể cá, cây thông, piano, bàn trang điểm, bồn tắm, máy giặt, bàn chơi game, tủ sách cao, máy chạy bộ.
+- Kiểm tra: `node Tools/tests/door.mjs <ảnh> chrome desktop|phone`, `WorkTests.The_owner_walks_through_the_open_door…`, `DoorwayTests`, `doorway.test.ts`.

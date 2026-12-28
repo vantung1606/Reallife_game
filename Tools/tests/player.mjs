@@ -23,6 +23,7 @@ const p = await (await browser.newContext({ locale: 'vi-VN', ...(screen === 'pho
 const check = (name, ok, detail = '') => { results.push(ok); console.log(ok ? 'ok  ' : 'FAIL', name, detail); }, shot = n => p.screenshot({ path: prefix + n + '.png' });
 p.setDefaultTimeout(90000);
 if (light) { await p.setViewportSize({ width: 800, height: 600 }); await p.addInitScript(() => localStorage.setItem('realm.quality', 'low')); }
+if (process.env.WIRE) { const t0 = Date.now(), say = (...a) => console.log('     ws', Date.now() - t0, ...a); p.on('websocket', w => { let n = 0; say('open'); w.on('framereceived', f => { if (n++ < 4) say('got', String(f.payload).slice(0, 60)); }); w.on('close', () => say('closed after', n)); w.on('socketerror', e => say('error', e)); }); p.on('response', r => { if (/tickets/.test(r.url())) say('ticket', r.status()); }); }
 p.on('pageerror', e => problems.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !m.text().includes('409') && !expected?.test(m.text())) problems.push(m.text().slice(0, 300)); });
 /** Steers with the W key along a path found on the room's own furniture list. */
 async function rise() { await p.evaluate(() => { window.realm.input.walk = true; }); await p.keyboard.down('KeyW'); await p.waitForFunction(() => window.realm.emote !== 'sit', null, { timeout: 3000 }); await p.keyboard.up('KeyW'); await p.waitForTimeout(400); }

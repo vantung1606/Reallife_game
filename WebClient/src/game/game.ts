@@ -108,7 +108,7 @@ export class Game {
   get minute() { return this.racing?.track?.of.code === 'street' ? 21.5 * 60 : this.hour !== null ? this.hour * 60 : this.cityTime; }
   private readonly world = new Scene(); private sky!: Sky; private city!: City; private actors!: Actors; private view!: FollowCamera; private motion!: Prediction; private readonly input: Input;
   private mode: 'title' | 'studio' | 'play' = 'title'; private self: Character | null = null; /** The dressing room, while it is open. */ private dressing: Stage | null = null; private faces!: FacePictures; private look: CharacterLook | null = null; private socket: WorldSocket | null = null; private selfId = 0; private emote = ''; private emoteUntil = 0; private shownView: CameraMode = 'follow';
-  private choices = loadGraphics(); private quality = qualityOf(this.choices); private readonly steady = new Steady(1); private corners: Corners | null = null; private last = 0; private frames = 0; private since = 0; private place = ''; private beacon: Mesh | null = null; private settled = false; private readonly ownBubble = document.createElement('div'); private bubbleUntil = 0;
+  private choices = loadGraphics(); private quality = qualityOf(this.choices); private readonly steady = new Steady(1); private corners: Corners | null = null; private last = 0; private frames = 0; private since = 0; place = ''; private beacon: Mesh | null = null; private settled = false; private readonly ownBubble = document.createElement('div'); private bubbleUntil = 0;
   room: Room | null = null; shift: Shift | null = null; private inside: InteriorView | null = null; private outside!: Collision; private streets!: Obstacles; task: Task | null = null; /** Hunger, thirst, hygiene and mood; 100 is best. */ needs = [80, 80, 85, 70]; /** 0 to 100. */ health = 100; exam: ExamState | null = null; private readonly things = new Standing(); private thingsOld = true; private energy = 100; private tired = 20; prompt = ''; private marker: Mesh | null = null; private traffic!: TrafficView; private near: { id: number; name: string; key?: string } | null = null; private talk: Talk | null = null;
   /** Where the player's own car was last known to stand. */
   parked: { x: number; z: number } | null = null; car: CarInfo | null = null; private driving: Driving | null = null;
@@ -183,7 +183,7 @@ export class Game {
   /** What the player chose about the picture. Most of it changes at once; smooth edges and textures after loading the page again. */
   get graphics() { return this.choices; }
   set graphics(g: Graphics) { this.choices = g; saveGraphics(g); this.quality = qualityOf(g); this.steady.reset(this.best); this.applyQuality(); this.resize(); }
-  private linked = false; private readonly pace = new Pace(loadCap(matchMedia('(pointer: coarse)').matches && recommend(readMachine()) === 'low'));
+  /** Connected to the city; a screen that comes later than the news asks for this. */ linked = false; private readonly pace = new Pace(loadCap(matchMedia('(pointer: coarse)').matches && recommend(readMachine()) === 'low'));
   /** At most this many frames a second; 0 is as many as the screen shows. */
   get cap() { return this.pace.cap; } set cap(v: number) { this.pace.cap = v; saveCap(v); this.steady.reset(this.best); this.resize(); }
   private get ratio() { return this.steady.ratio; }
@@ -317,7 +317,7 @@ export class Game {
   private enterView(yaw: number) { this.view.enter(this.holding(this.room), yaw); }
   /** The house whose front door the server opened for this player. While nothing else covers the street, `porch` is its leaf and `rooms` what one sees through it. */
   private door: { lot: Lot; room: Room; way: Doorway; lit: boolean } | null = null; private porch: Porch | null = null; private rooms: InteriorView | null = null; private stroll: { x: number; z: number }[] | null = null;
-  private setDoor(lot: Lot, room: Room, lit: boolean) { this.door = { lot, room, way: new Doorway(room, this.streets, new RoomCollision(room)), lit }; if (!this.table) this.hang(); }
+  private setDoor(lot: Lot, room: Room, lit: boolean) { this.door = { lot, room, way: new Doorway(room, this.streets, new RoomCollision(room)), lit }; this.motion.collision = this.door.way; if (!this.table) this.hang(); }
   /** Puts the leaf in its frame and the rooms behind it. */
   private hang() {
     const d = this.door; if (!d) return; this.city.open(d.lot.code); const tent = modelOf(d.lot.building!) === TENT && (d.lot.building!.level ?? 1) < 3;
@@ -348,8 +348,11 @@ export class Game {
   private walkThrough(): boolean { const w = this.door?.way, p = this.player; if (!w || !this.porch || (this.room && this.room !== this.door!.room && this.room.floor)) return false; const at = (u: number) => ({ x: w.x, z: w.line + w.front * u }), u = w.out(p.z); if (Math.abs(p.x - w.x) > 5 || Math.abs(u) > 4) return false; this.stroll = this.room ? [at(-1.1), at(1.1)] : [at(0.9), at(-1.5)]; return true; }
   private strolling(): { x: number; z: number; pace: number } | null { const to = this.stroll?.[0], p = this.player; if (!to) return null; const dx = to.x - p.x, dz = to.z - p.z, l = Math.hypot(dx, dz); if (l > 0.18) return { x: dx / l, z: dz / l, pace: 1 }; this.stroll!.shift(); if (!this.stroll!.length) this.stroll = null; return this.strolling(); }
   private showRoom(room: Room | null) {
-    if (this.table) { this.room = this.actors.room = room; return; }
-    const kept = this.door, same = !room && !!kept; this.closeDoor(!same); this.inside?.dispose(); this.inside = null; this.room = this.actors.room = room; this.sky.indoors = !!room && room.style !== 'roof'; const lot = room && this.map.lots.find(l => l.building && room.doorX > l.building.footprint.x0 && room.doorX < l.building.footprint.x1 && room.z0 >= l.building.footprint.z0 - 0.01 && room.z1 <= l.building.footprint.z1 + 0.01); this.city.hide(lot?.code ?? '');
+    // The front wall tells which house it is: a house that has just grown may be known here with its old back wall.
+    const street = room && (room.front > 0 ? room.z1 : room.z0), lot = room && this.map.lots.find(({ building: b }) => b && room.doorX > b.footprint.x0 && room.doorX < b.footprint.x1 && b.facing > 0 === room.front > 0 && Math.abs((room.front > 0 ? b.footprint.z1 : b.footprint.z0) - street!) < 0.35);
+    // On the drawing board nothing of the room is drawn, but its walls and its door count from now on.
+    if (this.table) { this.room = this.actors.room = room; if (room) { this.door = null; if (lot && room.style === 'cottage' && !room.floor) this.setDoor(lot, room, this.lit); } return; }
+    const kept = this.door, same = !room && !!kept; this.closeDoor(!same); this.inside?.dispose(); this.inside = null; this.room = this.actors.room = room; this.sky.indoors = !!room && room.style !== 'roof'; this.city.hide(lot?.code ?? '');
     if (room) { this.inside = new InteriorView(room, this.city.surface); this.world.add(this.inside.object); if (lot && room.style === 'cottage') this.city.open(lot.code); if (lot && room.style === 'cottage' && !room.floor) this.setDoor(lot, room, this.lit); } else if (this.door) { this.hang(); this.motion.collision = this.door.way; } else this.city.open(''); this.emit('room', room);
   }
   setTask(task: Task | null) { if (this.task === task) return; this.task = task; this.emit('task', task); }

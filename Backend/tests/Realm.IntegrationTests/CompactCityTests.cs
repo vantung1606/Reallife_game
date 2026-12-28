@@ -35,7 +35,7 @@ public class CompactCityTests(RealmFixture realm)
         try { small = await WorldMap.LoadAsync(realm.App.Services.GetRequiredService<NpgsqlDataSource>()); } finally { await RealmFixture.ExecuteAsync(Owner, "UPDATE streets SET is_open = true"); }
         var whole = realm.App.Services.GetRequiredService<WorldMap>(); Assert.Equal(4, small.Wards.Count); Assert.True(small.Lots.Count < whole.Lots.Count / 3); Assert.Equal(["pond", "river", "sea"], small.Piers.Select(p => p.Kind).Order());
         Assert.All(small.Lots, l => Assert.True(l.Bounds.X0 > small.Limits.X0 && l.Bounds.X1 < small.Limits.X1 && l.Bounds.Z0 > small.Limits.Z0 && l.Bounds.Z1 < WorldMap.TownZ, l.Code));
-        Assert.Null(small.Find(whole.Lots.First(l => l.Code.StartsWith("NVC-D02")).ParcelId)); Assert.Equal((small.Limits.X0, small.Limits.Z0), small.Resolve(-9999, -9999));
+        Assert.Null(small.Find(whole.Lots.First(l => l.Code.StartsWith("NVC-D02")).ParcelId)); var corner = small.Resolve(-9999, -9999); Assert.InRange(corner.X, small.Limits.X0, small.Limits.X0 + 0.4); Assert.Equal(small.Limits.Z0, corner.Z);   // the fence of Racing World stands on the western edge
         foreach (var p in small.Piers) { Assert.True(small.Inside(p.X, p.Z), p.Name); var d = p.Decks[p.Boat ? p.Decks.Count - 2 : p.Decks.Count - 1]; Assert.Equal(p.Kind, small.CastAt((d.X0 + d.X1) / 2, (d.Z0 + d.Z1) / 2, 0, 6.5)!.Value.Kind); }
         // Everybody finds a way to work, and the traffic finds a way through.
         var lives = new Realm.Api.Residents.Population(small); for (var n = 0; n < 150; n++) Assert.NotEmpty(lives.Plan(n, null).Day);
