@@ -84,8 +84,8 @@ var app = builder.Build();
 if (settings.MailDirectory is not null && !app.Environment.IsDevelopment()) app.Logger.LogWarning("No mail server is configured: password reset letters are not sent. Set Realm__SmtpHost, Realm__SmtpPort, Realm__SmtpUser, Realm__SmtpPassword, Realm__SmtpTls and Realm__MailFrom.");
 if (settings.TrustedProxies.Length > 0)
 {
-    // X-Forwarded-For is believed only when the connection comes from a listed proxy network (CIDR).
-    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
+    // The header with the player's address is believed only when the connection comes from a listed proxy network (CIDR).
+    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto, ForwardedForHeaderName = settings.AddressHeader };
     forwarded.KnownProxies.Clear();
     forwarded.KnownIPNetworks.Clear();
     foreach (var network in settings.TrustedProxies) forwarded.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));

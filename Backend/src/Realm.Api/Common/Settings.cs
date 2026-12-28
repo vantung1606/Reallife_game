@@ -5,7 +5,7 @@ namespace Realm.Api.Common;
 
 public sealed record Settings(
     string Database, string? Redis, string? MailDirectory, string JwtKey, string InternalKey, string SmtpHost, int SmtpPort, string MailFrom,
-    bool SmtpTls, string? SmtpUser, string? SmtpPassword, string[] TrustedProxies,
+    bool SmtpTls, string? SmtpUser, string? SmtpPassword, string[] TrustedProxies, string AddressHeader,
     int RequestsPerMinute, int AuthRequestsPerMinute)
 {
     public const string Issuer = "realm-api", Audience = "realm-client";
@@ -19,7 +19,11 @@ public sealed record Settings(
         // Without a mail server, letters are only written to a file on the server: nobody receives them.
         if (c["Realm:SmtpHost"] is not { Length: > 0 }) values["Realm:MailDirectory"] = Path.Combine(Path.GetTempPath(), "realm-mail");
         // Railway's proxies reach the server from this range; without it all players would share one rate limit.
-        if (c["RAILWAY_ENVIRONMENT"] is { Length: > 0 }) values["Realm:TrustedProxies"] = "100.64.0.0/10";
+        if (c["RAILWAY_ENVIRONMENT"] is { Length: > 0 }) {
+            values["Realm:TrustedProxies"] = "100.64.0.0/10";
+            // Railway writes this header itself on every request. With Cloudflare in front it names the player, where X-Forwarded-For names Cloudflare.
+            values["Realm:AddressHeader"] = "X-Real-IP";
+        }
         foreach (var (key, value) in values) if (c[key] is not { Length: > 0 }) c[key] = value;
     }
 
@@ -32,6 +36,7 @@ public sealed record Settings(
             c["Realm:MailDirectory"] is { Length: > 0 } ? "" : Require("Realm:SmtpHost"), c.GetValue("Realm:SmtpPort", 1025), Require("Realm:MailFrom"),
             c.GetValue("Realm:SmtpTls", false), c["Realm:SmtpUser"], c["Realm:SmtpPassword"],
             (c["Realm:TrustedProxies"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            c["Realm:AddressHeader"] is { Length: > 0 } header ? header : "X-Forwarded-For",
             c.GetValue("Realm:RequestsPerMinute", 300), c.GetValue("Realm:AuthRequestsPerMinute", 10));
     }
 }
