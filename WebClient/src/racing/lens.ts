@@ -9,7 +9,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Where the camera behind the car stands and looks, by the shape of the picture: metres behind the tail and above the road, how far ahead and how high it looks, and its angle from top to bottom. */
 export interface Framing { back: number; high: number; ahead: number; aim: number; fov: number }
 const FRAMES: readonly (readonly [aspect: number, f: Framing])[] = [
-  [0.46, { back: 7.4, high: 4.7, ahead: 7.5, aim: 0.9, fov: 74 }], [0.75, { back: 6.6, high: 3.9, ahead: 7, aim: 0.95, fov: 68 }], [1.33, { back: 5.6, high: 3.4, ahead: 6, aim: 0.1, fov: 62 }], [1.78, { back: 5.2, high: 3.3, ahead: 6, aim: 0, fov: 61 }], [2.2, { back: 5, high: 3.3, ahead: 5.5, aim: -0.5, fov: 60 }]
+  [0.46, { back: 7.4, high: 4.7, ahead: 7.5, aim: 0.9, fov: 74 }], [0.75, { back: 6.6, high: 3.9, ahead: 7, aim: 0.95, fov: 68 }], [1.33, { back: 5.6, high: 3.4, ahead: 6, aim: 0.1, fov: 62 }], [1.78, { back: 5.2, high: 3.3, ahead: 6, aim: 0, fov: 61 }], [2.2, { back: 5.2, high: 3.5, ahead: 5.5, aim: -1, fov: 61 }]
 ];
 export function frame(aspect: number): Framing { const a = Math.min(2.2, Math.max(0.46, aspect)); let i = 0; while (i < FRAMES.length - 2 && FRAMES[i + 1][0] < a) i++; const [x, p] = FRAMES[i], [y, q] = FRAMES[i + 1], t = (a - x) / (y - x), m = (k: keyof Framing) => p[k] + (q[k] - p[k]) * t; return { back: m('back'), high: m('high'), ahead: m('ahead'), aim: m('aim'), fov: m('fov') }; }
 /** Five ways to look at the own car. */
@@ -22,6 +22,8 @@ export class RaceLens {
   /** Never inside a barrier. */
   private keep(camera: PerspectiveCamera, track: Track, gap: number) { const p = track.locate(camera.position.x, camera.position.z, track.nearest(camera.position.x, camera.position.z)), edge = track.of.wall - gap; if (Math.abs(p.off) > edge) { const d = p.off - Math.sign(p.off) * edge; camera.position.x += track.tz[p.near] * d; camera.position.z -= track.tx[p.near] * d; } return p; }
   update(dt: number, camera: PerspectiveCamera, s: Seen, track: Track) {
+    // The window at the counter moves the picture aside; on the track the car stands in the middle again.
+    if (camera.view?.enabled) camera.clearViewOffset();
     this.time += dt; const speed = Math.hypot(s.vx, s.vz), sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), at = (x: number, y: number, z: number) => this.to.set(s.x + sin * z + cos * x, BASE + s.y + y, s.z + cos * z - sin * x), jolt = this.jolt * this.shake; this.jolt *= Math.exp(-dt * 6); let fov = 60, look: Vector3; const turn = this.back ? Math.PI : 0;
     if (this.mode === 0) {
       // Behind and above the car, a little towards where it slides; it hangs back when the car speeds up, but only so far that nothing swims.
