@@ -1,4 +1,4 @@
-import { type BatchedMesh, type DirectionalLight, type InstancedMesh, type Light, type Mesh, type Object3D, type PerspectiveCamera, type Scene, UnsignedIntType, DepthFormat, DepthTexture, MeshDepthMaterial, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { type BatchedMesh, type BufferGeometry, type DirectionalLight, type InstancedMesh, type Light, type Mesh, type Object3D, type PerspectiveCamera, type Scene, UnsignedIntType, DepthFormat, DepthTexture, MeshDepthMaterial, type WebGLRenderer, WebGLRenderTarget } from 'three';
 
 /** Pictures in a row in which a thing must not have changed before it counts as standing still, and pictures between two takes that only add things. */
 const STILL = 10, GATHER = 45;
@@ -45,7 +45,8 @@ export class KeptShadows {
     }
     const moving = list.some(k => !k.kept); if (!moving && this.clean) return;
     // The original clears the map first; instead of clearing it, the kept shadows are put there.
-    const { renderer } = this, clear = renderer.clear, fresh = this.clean; renderer.clear = () => { if (!fresh) this.copy(false); }; try { only(k => !k.kept, () => all(lights, scene, camera)); } finally { renderer.clear = clear; } this.clean = !moving;
+    // Somebody seen from close by has eyelashes and seams, of which nothing shows in a shadow: a mesh may name a simpler shape for it (userData.shade).
+    const { renderer } = this, clear = renderer.clear, fresh = this.clean, swapped: [Caster, BufferGeometry][] = []; for (const k of list) { const g = !k.kept && k.mesh.isSkinnedMesh ? (k.mesh.userData.shade as (() => BufferGeometry | null) | undefined)?.() : null; if (g && g !== k.mesh.geometry) { swapped.push([k.mesh, k.mesh.geometry]); k.mesh.geometry = g; } } renderer.clear = () => { if (!fresh) this.copy(false); }; try { only(k => !k.kept, () => all(lights, scene, camera)); } finally { renderer.clear = clear; for (const [m, g] of swapped) m.geometry = g; } this.clean = !moving;
   }
   /** Copies the depths from the map to the store, or back into the map, which is bound for drawing then. */
   private copy(keep: boolean) {
