@@ -12,9 +12,11 @@ const ground = (l: Lot) => l.kind === 'park' ? '#94cf6e' : l.kind === 'farm' ? F
 /** Metres of land and sea around the city that are painted, too. */
 const MARGIN = 130;
 
+/** As far as the map reaches: the city and the farm land west of it. */
+export const mapped = (map: Game['map']): Rect => ({ ...map.limits, x0: Math.min(map.limits.x0, map.farm?.bounds.x0 ?? 0) });
 /** The whole city as a picture, S pixels to the metre. */
 export function drawCity(game: Game, S: number) {
-  const { map } = game, { x0, z0, x1, z1 } = map.limits, base = document.createElement('canvas'), g = base.getContext('2d')!, px = (x: number) => (x - x0 + MARGIN) * S, pz = (z: number) => (z - z0 + MARGIN) * S;
+  const { map } = game, { x0, z0, x1, z1 } = mapped(map), base = document.createElement('canvas'), g = base.getContext('2d')!, px = (x: number) => (x - x0 + MARGIN) * S, pz = (z: number) => (z - z0 + MARGIN) * S;
   base.width = (x1 - x0 + MARGIN * 2) * S; base.height = (z1 - z0 + MARGIN * 2) * S; g.fillStyle = GRASS; g.fillRect(0, 0, base.width, base.height); g.lineJoin = 'round';
   const box = (r: Rect, c: string) => { g.fillStyle = c; g.fillRect(px(r.x0), pz(r.z0), (r.x1 - r.x0) * S, (r.z1 - r.z0) * S); };
   if (map.sea) coast(game, g, base, px, pz);
@@ -25,10 +27,11 @@ export function drawCity(game: Game, S: number) {
   for (const [c, more] of [[EDGE, 2.4], [ROAD, 0]] as const) for (const r of map.roads) { g.strokeStyle = c; g.lineWidth = (r.width + more) * S; g.beginPath(); g.moveTo(px(r.x0), pz(r.z0)); g.lineTo(px(r.x1), pz(r.z1)); g.stroke(); }
   for (const l of map.lots) if (l.grounds?.style === 'lane') box(laneArea(l, l.grounds), ROAD); for (const l of map.lots) if (l.building) box(l.building.footprint, HOUSES[l.building.style] ?? '#c9bda8');
   for (const p of map.piers ?? []) for (const d of p.decks) box(d, WOOD);
+  if (map.farm) { const { farm } = map; for (const e of farm.estates) box(e.area, '#a9cb80'); for (const l of farm.lanes) box(l, ROAD); for (const p of farm.plots) box(p.area, game.farm?.ownerOf(p.id)?.key === game.farm?.me && game.farm?.me ? '#6fae45' : '#d9bd8c'); for (const h of farm.houses) box(h.area, '#e98a66'); for (const r of farm.reserves) box(r.area, '#cfe3a5'); }
   return { base, px, pz };
 }
 /** Sand from the edge of the town down to the sea, which is lighter where it is shallow. */
 function coast({ map }: Game, g: CanvasRenderingContext2D, base: HTMLCanvasElement, px: (x: number) => number, pz: (z: number) => number) {
-  const sea = map.sea!, top = pz(builtArea(map).z1), { x0, x1 } = map.limits; g.fillStyle = SAND; g.fillRect(0, top, base.width, base.height - top);
+  const sea = map.sea!, top = pz(builtArea(map).z1), { x0, x1 } = mapped(map); g.fillStyle = SAND; g.fillRect(0, top, base.width, base.height - top);
   for (const [far, c] of [[0, '#c3edec'], [7, '#a1dfe8'], [26, WATER]] as const) { g.fillStyle = c; g.beginPath(); g.moveTo(0, base.height); for (let x = x0 - MARGIN; x <= x1 + MARGIN; x += 12) g.lineTo(px(x), pz(shoreline(sea, x) + far)); g.lineTo(base.width, base.height); g.fill(); }
 }

@@ -1,4 +1,5 @@
 using Realm.Domain;
+using Realm.Domain.Farming;
 using Realm.Domain.Football;
 using Realm.Domain.Racing;
 
@@ -117,6 +118,16 @@ public sealed class PlaceRegistry(WorldMap map)
             // The gate of Racing World lies beside the westernmost avenue; the boulevard behind it is for cars.
             var w = RacingGround.Bounds; var avenue = map.Roads.Where(r => r.X0 == r.X1).MinBy(r => r.X0)!; Stop gate = new(w.X1 - 1, (RacingGround.Gate0 + RacingGround.Boulevard.Z0) / 2), stop = new(avenue.X0 - avenue.Width / 2 - DropoffResolver.FromKerb, gate.Z);
             if (Make("racing", "racing", new((w.X0 + w.X1) / 2, (w.Z0 + w.Z1) / 2), gate, -Math.PI / 2, "gate", [.. new[] { stop, stop with { Z = stop.Z - 2 }, stop with { Z = stop.Z - 4 }, gate }.Where(s => SafePosition.Stand(map, s) && SafePosition.Walk(map, s, gate))], "road") is { } r) yield return r;
+            // The farm land has lanes of its own: taxis drive through its gate, to the market and to the gate of every farmstead.
+            const double Verge = FarmGround.BoulevardZ + FarmGround.BoulevardHalf + 1.3; Stop yard = new(FarmGround.Bounds.X1 - 14, FarmGround.BoulevardZ + 6);
+            if (Make("farm", "farm", yard with { Z = FarmGround.BoulevardZ }, yard, -Math.PI / 2, "gate", [.. new[] { 0, 3, -3 }.Select(d => new Stop(yard.X + d, Verge)).Where(s => SafePosition.Stand(map, s) && SafePosition.Walk(map, s, new(yard.X, Verge), yard))], "road") is { } land) yield return land;
+            var hall = FarmGround.Houses.First(h => h.Kind == "cho").Area; Stop counter = new((hall.X0 + hall.X1) / 2, hall.Z1 + 1.6); const double Kerb = FarmGround.BoulevardZ - FarmGround.BoulevardHalf - 1.3;
+            if (Make("farm-market", "farm", new(counter.X, (hall.Z0 + hall.Z1) / 2), counter, Math.PI, "counter", [.. new[] { 0, 2, -2 }.Select(d => new Stop(counter.X + d, Kerb)).Where(s => SafePosition.Stand(map, s) && SafePosition.Walk(map, s, counter with { Z = Kerb }, counter))], "road") is { } market) yield return market;
+            foreach (var e in FarmGround.Estates)
+            {
+                Stop front = new(e.GateX, e.Line + e.Front * 1.1);
+                if (Make($"farm-{e.Number}", "farm", new((e.Area.X0 + e.Area.X1) / 2, (e.Area.Z0 + e.Area.Z1) / 2), front, e.Front > 0 ? Math.PI : 0, "gate", [.. new[] { 0, 1.5, -1.5 }.Select(d => front with { X = front.X + d }).Where(s => SafePosition.Stand(map, s) && SafePosition.Walk(map, s, front))], "road") is { } own) yield return own;
+            }
         }
     }
     private static Place? Make(string id, string kind, Stop center, Stop entrance, double yaw, string entry, IReadOnlyList<Stop> stops, string access, IReadOnlyList<Stop>? others = null) => stops.Count == 0 ? null : new(id, kind, center, entrance, yaw, entry, stops[0], access, [.. stops.Skip(1)], others ?? []);

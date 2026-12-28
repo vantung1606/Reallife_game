@@ -29,6 +29,16 @@ export interface Fishing { xp: number; level: number; from: number; next: number
 /** Something that can be grown. seconds: time in moist soil until it is ripe; moist: seconds one watering lasts; quantity: how many are in the bag. */
 export interface CropRow { code: string; name: string; about: string; seedPrice: number; seconds: number; moist: number; least: number; most: number; xp: number; minLevel: number; price: number; quantity: number; picked: number }
 /** sold: what the van paid today; market: what it pays in a day at most. Both in cents. */
+export interface FarmCropRow { code: string; name: string; about: string; family: 'rau' | 'qua' | 'congnghiep' | 'quy'; rarity: number; minLevel: number; seedPrice: number; price: number; seconds: number; moist: number; least: number; most: number; xp: number; harvests: number; again: number; bugs: number; picked: number }
+export interface FarmPlotRow { id: number; name: string; size: number; paid: number; starter: boolean; resale: number; planted: number; works: number; boughtAt: string }
+export interface FarmKind { kind: string; name: string; about: string; wide: number; deep: number; only: number; decor: boolean; levels: { price: number; minutes: number; minLevel: number }[] }
+export interface FarmQuestRow { code: string; title: string; target: number; money: number; xp: number; item: string | null; items: number; done: number; claimed: boolean }
+/** Everything a player sees about the own farm. */
+export interface FarmInfo {
+  id: string; name: string; owner: string; estate: number; xp: number; level: number; title: string; from: number; next: number | null; reward: { level: number; money: number; feed: number } | null; brush: number; area: number; stored: number; capacity: number; sold: number; market: number; stall: number; plots: FarmPlotRow[]; land: { kind: string; name: string; price: number; minLevel: number }[];
+  items: Record<string, number>; supplies: { code: string; name: string; about: string; price: number }[]; store: { crop: string; quality: number; quantity: number; price: number }[]; crops: FarmCropRow[]; works: { id: string; kind: string; level: number; plot: number | null; cell: number | null; readyAt: string; scrap: number }[]; kinds: FarmKind[]; quests: FarmQuestRow[];
+}
+export interface FarmHistory { page: number; pages: number; rows: { kind: string; what: string; quantity: number; amount: number; at: string }[] }
 export interface GardenInfo { xp: number; level: number; from: number; next: number | null; sold: number; market: number; crops: CropRow[] }
 export interface FishRank { place: number; name: string; value: number; species: string | null; mine: boolean }
 /** What taxis cost, in cents, and where they wait. */
@@ -181,6 +191,12 @@ export class Api {
   async travel() { return (await this.call<Travel>('GET', '/travel')).data; }
   async garden(id: string) { return (await this.call<GardenInfo>('GET', `/characters/${id}/garden`)).data; }
   async sellProduce(id: string, code: string, quantity: number, key: string) { return (await this.call<{ paid: number }>('POST', `/characters/${id}/garden/sales`, { code, quantity }, { 'Idempotency-Key': key })).data.paid; }
+  async farm(id: string) { return (await this.call<FarmInfo>('GET', `/characters/${id}/farm`)).data; }
+  /** Everything that changes a farm: plots/3/buy, purchases, works and so on. The key makes a repeated request harmless. */
+  async farmDo(id: string, what: string, key: string, body: unknown = {}) { return (await this.call<FarmInfo>('POST', `/characters/${id}/farm/${what}`, body, { 'Idempotency-Key': key })).data; }
+  async farmSell(id: string, crop: string, quality: number, quantity: number, key: string) { return (await this.call<{ paid: number }>('POST', `/characters/${id}/farm/sales`, { crop, quality, quantity }, { 'Idempotency-Key': key })).data.paid; }
+  async farmName(id: string, name: string) { return (await this.call<{ name: string }>('PUT', `/characters/${id}/farm/name`, { name })).data.name; }
+  async farmHistory(id: string, kind: string, page: number) { return (await this.call<FarmHistory>('GET', `/characters/${id}/farm/history?kind=${kind}&page=${page}`)).data; }
   async racing(id: string) { return (await this.call<RacingInfo>('GET', `/characters/${id}/racing`)).data; }
   /** what: buy, rent, repair, style or parts/engine and so on. */
   async racingCar(id: string, model: string, what: string, key: string, body: unknown = {}) { return (await this.call<RacingInfo>('POST', `/characters/${id}/racing/cars/${model}/${what}`, body, { 'Idempotency-Key': key })).data; }

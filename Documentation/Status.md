@@ -291,3 +291,22 @@ Giai đoạn 1 tới 3 của tài liệu "Advanced home building", cùng phần 
 - `ways.mjs`: 13 loại địa điểm; sau khi gộp với `main` `365b27b`: điện thoại 23/23, máy tính 22/23.
 - **Đang dở**: trên máy tính, bài "without searching again" trượt: GPS tìm lại đường 2 lần khi tự đi qua góc cua (cho phép 1). Chưa rõ nguyên nhân. Xem `navigator.ts` (`update`, `seek`); chạy lại bằng `ONLY=walk node Tools/tests/ways.mjs <ảnh-> chrome desktop`.
 - Thành phố không có vòng xuyến, đường một chiều hay đường bị chặn. Mã đã hỗ trợ và có unit test, chưa thử được trong game. Lái xe theo GPS mới thử bằng test trên bản đồ thật, chưa lái thử trong game.
+
+## Nông trại (28/12/2026)
+
+Khu đất nông nghiệp phía tây làng, vào bằng cổng trên phố Bến Đò, đi bộ, đi xe hay taxi đều được. Không có trang riêng hay cảnh riêng.
+
+- 56 nông trại có hàng rào, mỗi nông trại 5 khu (100 đến 500 m²), và 32 cánh đồng mở. Lần đầu tới, người chơi nhận một khu khởi đầu, hạt giống và phân. Biển trước cổng ghi tên nông trại và chủ; đất trống ghi "ĐẤT CHƯA SỞ HỮU".
+- 20 loại cây, mỗi loại 8 giai đoạn với hình riêng. Dọn cỏ, cuốc, gieo, tưới, bón, nhổ cỏ, trị bệnh, thu hoạch bằng phím E hoặc nút trên màn hình. Cây lớn cả khi thoát game. Mưa tưới giúp; hạn, bão, thiếu phân làm cây yếu, không chết ngay.
+- 30 cấp nông nghiệp, 10 loại công trình, 19 nhiệm vụ, kho có ba loại chất lượng, chợ có hạn mức mua mỗi ngày. Trang quản trị Nông trại sửa giá đất, cây và công trình.
+- Khách vào xem được, không làm được gì trên đất người khác.
+
+**Chưa làm**: chế biến, chăn nuôi và khu đất dự trữ mới có chỗ và biển "SẮP MỞ". Cấp quyền cho người khác làm trên đất mình chưa có. Hết 56 nông trại thì phải tăng `EstateColumns`.
+
+**Chạy thử**: `Tools\dev.ps1 start -Play -FarmPace 60`, rồi `node Tools/tests/farm.mjs <ảnh> chrome desktop|phone`.
+
+**Chỉ đường**: cổng khu, chợ và cổng của 56 nông trại nằm trong `PlaceRegistry`, đường trong khu nằm trong `RoadGraph`, nên GPS và taxi tới tận cổng. `nav.test.ts` thử cả 327 địa điểm. Đổi đất hay đường của khu thì chạy lại `citymap.mjs`.
+
+**Kết quả 28/12**, sau khi gộp với GPS mới (`main` `b596a36`): unit test 228/228, client 268/268, integration 175/177 (hai bài `Api_role_lacks_dangerous_rights` như trước), `farm.mjs` 17/17 trên máy tính và 17/17 trên khung điện thoại. Trước lần gộp đó: `windows.mjs` 390×844 46/46; `garden.mjs` 11/12, vì trang Vườn nhà nay mở ở mục Hạt giống khi đứng trước luống trống còn bài thử đợi mục Luống. `A_day_of_three_hundred_residents` nằm sát ngưỡng 2,5 lần, có thể trượt dù không đổi gì.
+
+Nông trại kín cây khoảng 250 đến 450 nghìn tam giác, 104 đến 214 lệnh vẽ. **Chưa đo FPS trên máy có card đồ họa và điện thoại thật.**

@@ -33,11 +33,12 @@ import { Friends, Letters, Messages, type useContacts } from './social';
 import type { Quest } from '../net/socket';
 import { FishingPage, type FishingTab } from './fishing/page';
 import { GardenPage } from './garden';
+import { FarmPage, type FarmTab } from './farm/page';
 import { FootballPage, type FootballTab } from './football/page';
 import { RacingPage, type RacingTab } from './racing/page';
 import { Failed, Loading } from './window/states';
 
-export type AppName = 'handbook' | 'racing' | 'build' | 'health' | 'reports' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'farm' | 'handbook' | 'racing' | 'build' | 'health' | 'reports' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are in the menu, sorted by what a player wants to do. */
 const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; color: string; icon: string }[]][] = [
   ['Đi lại', [
@@ -50,6 +51,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; colo
     { id: 'quests', name: 'Nhiệm vụ', color: '#8a3b5c', icon: 'M7 4h10v16H7zM10 9h4M10 12.500h4M10 16h2.500' },
     { id: 'gems', name: 'Kim cương', color: '#1f6f9c', icon: 'M7 4h10l4 6-9 11L3 10zM3 10h18M9 10l3 11 3-11-3-6z' },
     { id: 'work', name: 'Việc làm', color: '#b8432a', icon: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16M12 12v2' },
+    { id: 'farm', name: 'Nông trại', color: '#4f8230', icon: 'M3 20h18M5 20v-8l4.500-3.500L14 12v8M8 20v-4h3v4M17 20v-9M17 13c0-2 1-3 3-3.200M17 15.500c0-2-1-3-2.500-3.200M17 11c-1.500-1-1.500-3 0-4.500 1.500 1.500 1.500 3.500 0 4.500' },
     { id: 'business', name: 'Kinh doanh', color: '#6b5a1e', icon: 'M4 9l1.500-5h13L20 9M4 9v1.500a2.500 2.500 0 0 0 5 0 2.500 2.500 0 0 0 5 0 2.500 2.500 0 0 0 6 0V9zM5.500 13v7h13v-7M10 20v-4h4v4' },
     { id: 'bank', name: 'Ngân hàng', color: '#2c6b4f', icon: 'M4 10 12 5l8 5M5 10h14M6.5 10v7M10 10v7M14 10v7M17.5 10v7M4 19h16' }
   ]],
@@ -83,7 +85,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; colo
   ]]
 ];
 const APPS = GROUPS.flatMap(g => g[1]);
-interface Props { /** The page about fishing that is open first. */ fishing?: FishingTab; /** The page about racing that is open first. */ racing?: RacingTab; /** The page about football that is open first, and the pitch it is about. */ football?: { tab: FootballTab; pitch: number }; journey: JourneyState; /** Where the page of the tasks begins. */ chapter: JourneyTab; favourites: Favourites; /** Moves the buttons of the touch screen. */ onArrange?: () => void; /** On a touch screen: the phone itself, or one of its pages as a panel of its own. */ touch?: 'phone' | 'panel'; onCover?: (bottom: number, right: number) => void; notices: ReturnType<typeof useNotices>; contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: Target | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** The missions of the first days. */ onLessons: () => void; /** Opens the drawing board of the own house. */ /** guide: a guide of the handbook to begin with. */ onBuild: (guide?: string) => void; onLeave: () => void }
+interface Props { /** The page about fishing that is open first. */ fishing?: FishingTab; /** The page about racing that is open first. */ racing?: RacingTab; /** The page about the farm that is open first, and the plot it is about. */ farm?: { tab: FarmTab; plot: number | null }; /** The page about football that is open first, and the pitch it is about. */ football?: { tab: FootballTab; pitch: number }; journey: JourneyState; /** Where the page of the tasks begins. */ chapter: JourneyTab; favourites: Favourites; /** Moves the buttons of the touch screen. */ onArrange?: () => void; /** On a touch screen: the phone itself, or one of its pages as a panel of its own. */ touch?: 'phone' | 'panel'; onCover?: (bottom: number, right: number) => void; notices: ReturnType<typeof useNotices>; contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: Target | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** The missions of the first days. */ onLessons: () => void; /** Opens the drawing board of the own house. */ /** guide: a guide of the handbook to begin with. */ onBuild: (guide?: string) => void; onLeave: () => void }
 
 export function Phone(p: Props) {
   const { app, onApp } = p, here = app === 'lift' ? { name: 'Thang máy' } : app === 'reports' ? { name: 'Báo cáo' } : app === 'build' ? { name: 'Xây dựng' } : APPS.find(a => a.id === app), chat = app === 'messages' && p.person?.chat ? p.person : null, social = { game: p.game, api: p.api, id: p.me.character.id, contacts: p.contacts };
@@ -101,6 +103,7 @@ export function Phone(p: Props) {
       {app === 'shop' && <Shop game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'business' && <Business game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'garden' && <GardenPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
+      {app === 'farm' && <FarmPage game={p.game} api={p.api} id={p.me.character.id} start={p.farm?.tab} plot={p.farm?.plot} onGuide={p.onGuide} onTaxi={() => onApp('fun')} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'racing' && <RacingPage game={p.game} api={p.api} id={p.me.character.id} start={p.racing} contacts={p.contacts.list} onGuide={p.onGuide} onTaxi={() => onApp('fun')} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'football' && <FootballPage game={p.game} api={p.api} id={p.me.character.id} start={p.football?.tab} pitch={p.football?.pitch} contacts={p.contacts.list} onGuide={p.onGuide} onTaxi={() => onApp('fun')} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'fishing' && <FishingPage game={p.game} api={p.api} id={p.me.character.id} name={p.me.character.name} start={p.fishing} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
@@ -122,7 +125,7 @@ export function Phone(p: Props) {
       {app === 'handbook' && <Handbook api={p.api} id={p.me.character.id} onOpen={p.onBuild} onLessons={() => p.onLessons()} />}
       {app === 'settings' && <Settings onReports={() => onApp('reports')} api={p.api} id={p.me.character.id} onClose={p.onClose} onTaxi={() => onApp('taxi')} touch={!!p.touch} onArrange={p.onArrange} game={p.game} onLeave={p.onLeave} />}
     </div>;
-  const look = APPS.find(a => a.id === app), mark = chat ? { d: PATHS.chat, color: '#3a7ca5' } : look ? { d: look.icon, color: look.color } : app === 'build' ? { d: PATHS.build, color: '#a4572c' } : { d: PATHS.grid, color: '#6b4a30' }, large = app === 'map' || app === 'taxi' || app === 'fishing' || app === 'football' || app === 'racing' || app === 'garden';
+  const look = APPS.find(a => a.id === app), mark = chat ? { d: PATHS.chat, color: '#3a7ca5' } : look ? { d: look.icon, color: look.color } : app === 'build' ? { d: PATHS.build, color: '#a4572c' } : { d: PATHS.grid, color: '#6b4a30' }, large = app === 'map' || app === 'taxi' || app === 'fishing' || app === 'football' || app === 'racing' || app === 'garden' || app === 'farm';
   return <Window id="app" kind={here ? 'phone' : 'phone home'} title={chat ? chat.name : here?.name ?? 'Quản lý'} mark={mark} tall={large} wide={large || app === 'home'} foldable onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onBack={back} onCover={p.onCover}>{page}</Window>;
 }
 

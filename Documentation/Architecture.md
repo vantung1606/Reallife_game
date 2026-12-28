@@ -159,3 +159,13 @@ Thêm bài: thêm vào cuối danh sách. Thêm loại sự việc: gọi `Note`
 - Thành phố đang chơi là các đường có `streets.is_open`; `WorldMap` suy ra trục đường, ranh giới, nước, bến câu và trạm taxi từ đó. Mã nào tra thửa đất từ cơ sở dữ liệu sang bản đồ phải dùng `WorldMap.Find`, vì thửa có thể nằm ở đường đang đóng. Khi còn dưới 12 lô cho người mới, `open_more_homes` mở thêm một đường nhà ở lúc server khởi động.
 - `Realm.Domain/Racing` giữ toàn bộ cuộc đua như bóng đá: `RaceBody` (bốn bánh, hộp số, va chạm, hư hỏng), `RaceTrack`, `RaceMind` (đối thủ máy), `Race` (vòng, mốc, xếp hạng). `physics.ts` và `track.ts` là bản sao cho xe của mình; sửa một bên thì sửa bên kia và viết lại `WebClient/tests/racing.json`.
 - Cửa nhà: `Doorway` là khe hở trong tường, có ở cả hai bên. `Threshold` trên server chọn tường của phố hay của phòng theo chỗ đứng, và `Activities.Cross` chỉ đổi `Space` khi đã qua ngưỡng, không đổi vị trí.
+
+## Nông trại
+
+- `Realm.Domain/Farming` là luật thuần: `FarmGround` (đất, đường, hàng rào, ô 2,5 m), `FarmPlant` (một cây lớn lên thế nào), `FarmRules` (cấp, giá, công trình, nhiệm vụ). Bản đồ gửi `FarmGround.View()` cho client, nên chỉ có một bộ số.
+- 56 nông trại, mỗi nông trại một hàng rào với 5 khu (100, 150, 200, 300, 500 m²), và 32 cánh đồng mở ai đến trước mua trước. Số của nông trại đi theo cột về phía tây: tăng `EstateColumns` là có thêm đất mà không đổi số của ai.
+- Khóa chính của `farm_plots` là thứ ngăn hai người mua cùng một khu. Mỗi thay đổi khóa hàng `farms` trước, và mọi khoản tiền đi qua sổ cái với khóa chống lặp.
+- Cây không cần ai đang chơi: hàng trong `farm_cells` ghi trạng thái ở một thời điểm (`since`), phần sau tính từ đồng hồ. `farm/plant.ts` là bản sao của `FarmPlant.At`; sửa một bên thì sửa bên kia rồi chạy `REALM_WRITE_CASES=1 dotnet test --filter FarmTests` để viết lại `WebClient/tests/farm.json`.
+- `Realtime/Farms.cs` giữ mọi nông trại trong bộ nhớ, xếp hàng các thay đổi, và chỉ gửi cây của khu đất trong vòng 105 m, mỗi nửa giây nhiều nhất 4 khu. Client chỉ gửi "cuốc", "gieo", "tưới"; server tự xem người chơi đứng trước ô nào và đất của ai.
+- Client: `farm/models.ts` có 20 cây × 8 giai đoạn × 3 mức chi tiết, dựng lần đầu khi cần; `farm/field.ts` vẽ mỗi hình một `InstancedMesh`; `farm/place.ts` dựng đất, nhà, hàng rào, biển tên khi tới gần và trả bộ nhớ khi đi xa.
+- Thêm cây: một dòng trong migration mới cho `farm_crops` và một mục trong `KINDS`. Thêm công trình: `FarmWork.All`, giá trong `farm_work_prices`, hình trong `farm/works.ts` và kích thước trong `WORK_SIZE`.

@@ -302,7 +302,7 @@ public static class AdminSystemEndpoints
         var admin = api.MapGroup("/admin");
         admin.MapAdminSystem();
         admin.MapAdminCity();
-        admin.MapAdminPeopleEconomy();
+        admin.MapAdminPeopleEconomy(); admin.MapAdminFarm();
         admin.MapAdminInfraSafety();
     }
 }
