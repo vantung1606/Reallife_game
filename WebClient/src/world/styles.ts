@@ -1,12 +1,12 @@
 import { Builder, Frame, type V3 } from './builder';
-import { entrance } from './cottage';
+import { DOORWAY, entrance, passage, setBack } from './cottage';
 import { DARK, edges, flatRoof, pane, planter, rectangle, shrub, wall, WHITE, type Random } from './facade';
 import { SURFACE, type Surface } from './material';
 import { ball, blossoms, bush, chimney, COCOA, dormer, gable, gableRoof, hatRoof, HONEY, saddleRoof } from './story';
 import { mix, rgb, type Rgb } from './types';
 
 /** What a house is drawn with. z runs to the street; 0,0 is the middle of the footprint; x and z are half its width and depth. */
-export interface Site { b: Builder; x: number; z: number; near: boolean; random: Random; color: Rgb; tiles: Rgb; door: Rgb }
+export interface Site { b: Builder; x: number; z: number; near: boolean; random: Random; color: Rgb; tiles: Rgb; door: Rgb; /** The front door is a mesh of its own just now. */ open?: boolean }
 /** From one floor to the next, inside and outside. */
 export const STOREY = 3.1;
 const H = STOREY, GLASS = rgb(0x9fd3e2), STONE = rgb(0xd8cbb4), SLATE = rgb(0x59636b), WOOD = mix(HONEY, COCOA, 0.2), LEAVES = rgb(0x86b85a);
@@ -30,12 +30,15 @@ function pierced(b: Builder, f: Frame, length: number, y: number, holes: readonl
 }
 /** The same opening n times, spread evenly between a and e. */
 const row = (a: number, e: number, n: number, width: number, v0: number, v1: number, cols = 2, rows = 1): Hole[] => Array.from({ length: n }, (_, k) => { const c = a + (k + 0.5) * (e - a) / n, h = Math.min(width, (e - a) / n - 0.3) / 2; return { u0: c - h, u1: c + h, v0, v1, cols, rows }; });
-/** A square front door with a narrow pane beside it. */
-function squareDoor(b: Builder, f: Frame, c: number, color: Rgb, trim: Rgb) {
-  b.panel(f, c - 0.72, c + 0.4, 0, 2.4, -0.12, SURFACE.oak, color); b.panel(f, c + 0.44, c + 0.72, 0, 2.4, -0.12, SURFACE.glass, GLASS);
-  for (const [a, e, y0, y1] of [[c - 0.84, c - 0.72, 0, 2.52], [c + 0.72, c + 0.84, 0, 2.52], [c + 0.38, c + 0.46, 0, 2.4], [c - 0.84, c + 0.84, 2.4, 2.52]]) b.block(f, a, e, y0, y1, -0.13, 0.06, SURFACE.plain, trim);
-  b.block(f, c + 0.22, c + 0.28, 0.85, 1.45, -0.12, -0.03, SURFACE.metal, rgb(0xd8d2c4)); b.block(f, c - 0.5, c + 0.5, 0.12, 0.145, 0.16, 0.72, SURFACE.plain, mix(color, WHITE, 0.4));
+/** A square front door in the same opening as the round-topped ones, which the server knows; open: only the frame and the way through the wall. */
+function squareDoor(b: Builder, f: Frame, c: number, color: Rgb, trim: Rgb, open = false) {
+  const { half, low, top, wall } = DOORWAY; if (open) passage(b, f, c, -0.13, -wall); else { b.panel(f, c - half, c + half, 0, low, -0.13, SURFACE.plain, trim); squareLeaf(b, f, c - half, c + half, low, top, color, -0.13); }
+  for (const [a, e, y0, y1] of [[c - 0.84, c - half, 0, top + 0.12], [c + half, c + 0.84, 0, top + 0.12], [c - half, c + half, top, top + 0.12]]) b.block(f, a, e, y0, y1, -0.13, 0.06, SURFACE.plain, trim); b.block(f, c - 0.5, c + 0.5, 0.12, 0.145, 0.16, 0.72, SURFACE.plain, mix(color, WHITE, 0.4));
 }
+/** Boards, a narrow pane and a long handle. */
+export function squareLeaf(b: Builder, f: Frame, u0: number, u1: number, y0: number, y1: number, color: Rgb, d = 0) { b.panel(f, u0, u1, y0, y1, d, SURFACE.oak, color); b.panel(f, u1 - 0.36, u1 - 0.18, y0 + 0.3, y1 - 0.2, d + 0.006, SURFACE.glass, GLASS); b.block(f, u1 - 0.12, u1 - 0.07, 0.85, 1.45, d, d + 0.07, SURFACE.metal, rgb(0xd8d2c4), 'ftblr'); }
+/** The styles with a square front door. */
+export const SQUARE_DOORS: readonly number[] = [2, 4, 5, 6, 7, 10, 11, 12];
 interface Look { skin: (floor: number, side: Side) => Skin; holes: (floor: number, side: Side, length: number) => Hole[]; door: 'arched' | 'square' | 'none'; /** What far houses show instead. */ far?: Rgb }
 /** The four walls of every storey. The front door stands in the middle of the ground floor, as on the server. */
 function shell(s: Site, floors: number, look: Look) {
@@ -46,8 +49,8 @@ function shell(s: Site, floors: number, look: Look) {
     if (side === 'rear' && k === 0) holes = [...holes.filter(h => h.u1 < length / 2 - 0.8 || h.u0 > length / 2 + 0.8), { u0: length / 2 - 0.6, u1: length / 2 + 0.6, v0: 0.1, v1: 2.3, cols: 2 }];
     if (side !== 'front' || k > 0 || look.door === 'none') { pierced(b, frame, length, k * H, holes, skin, random); return; }
     const c = length / 2, gap = 0.9; pierced(b, frame, c - gap, 0, holes.filter(h => h.u1 < c - gap), skin, random); pierced(b, new Frame(gap, z, 1, 0), c - gap, 0, holes.filter(h => h.u0 > c + gap).map(h => ({ ...h, u0: h.u0 - c - gap, u1: h.u1 - c - gap })), skin, random);
-    b.panel(frame, c - gap, c - 0.84, 0, H, 0, skin.surface, skin.color); b.panel(frame, c + 0.84, c + gap, 0, H, 0, skin.surface, skin.color); b.panel(frame, c - 0.84, c + 0.84, 2.45, H, 0, skin.surface, skin.color);
-    if (look.door === 'arched') { b.panel(frame, c - 0.84, c + 0.84, 0, 2.6, -0.13, skin.surface, skin.color); entrance(b, frame, c, random, s.door); } else squareDoor(b, frame, c, s.door, skin.trim);
+    b.panel(frame, c - gap, c - 0.84, 0, H, 0, skin.surface, skin.color); b.panel(frame, c + 0.84, c + gap, 0, H, 0, skin.surface, skin.color); b.panel(frame, c - 0.84, c + 0.84, look.door === 'arched' ? 2.45 : DOORWAY.top, H, 0, skin.surface, skin.color);
+    if (look.door === 'arched') { setBack(b, frame, c, 0.84, 2.6, skin.surface, skin.color, s.open); entrance(b, frame, c, random, s.door, s.open); } else squareDoor(b, frame, c, s.door, skin.trim, s.open);
   });
 }
 /** Sloping planes from a rectangle at one height to a smaller one above it, with a soffit and a fascia: hips, skirts and mansards. */
@@ -182,7 +185,7 @@ function european(s: Site, n: number) {
   const { b, x, z, near, color, tiles, door, random } = s, top = n * H, cream = WHITE, roof = mix(tiles, SLATE, 0.35), out = 1.8, plan = rectangle(-x, -z, x, z), sides = edges(plan), style = { surface: SURFACE.painted, color, bay: 2.6, width: 1.05, sill: 0.6, head: 2.5, trim: cream, flowers: 0.25 } as const;
   if (!near) for (const { frame, length } of sides) b.panel(frame, 0, length, 0, top, 0, SURFACE.farPunched, color);
   else {
-    const [front, right, rear, left] = sides, c = x, gap = 0.9; for (const f of [front.frame, new Frame(gap, z, 1, 0)]) wall(b, f, c - gap, 0, 1, style, random, H); b.panel(front.frame, c - gap, c + gap, 0, H, -0.13, SURFACE.painted, color); for (const [a, e, y0] of [[c - gap, c - 0.84, 0], [c + 0.84, c + gap, 0], [c - 0.84, c + 0.84, 2.45]]) b.panel(front.frame, a, e, y0, H, 0, SURFACE.painted, color); entrance(b, front.frame, c, random, door);
+    const [front, right, rear, left] = sides, c = x, gap = 0.9; for (const f of [front.frame, new Frame(gap, z, 1, 0)]) wall(b, f, c - gap, 0, 1, style, random, H); setBack(b, front.frame, c, 0.84, 2.6, SURFACE.painted, color, s.open); for (const [a, e, y0] of [[c - gap, c - 0.84, 0], [c + 0.84, c + gap, 0], [c - 0.84, c + 0.84, 2.45]]) b.panel(front.frame, a, e, y0, H, 0, SURFACE.painted, color); entrance(b, front.frame, c, random, door, s.open);
     for (let k = 1; k < n; k++) { wall(b, front.frame, 3, k * H, 1, style, random, H); wall(b, new Frame(1.5, z, 1, 0), 3, k * H, 1, style, random, H); wall(b, new Frame(-1.5, z, 1, 0), 3, k * H, 1, { ...style, bay: 3, width: 1.5, sill: 0.1, flowers: 0 }, random, H); }
     for (const q of [right, rear, left]) wall(b, q.frame, q.length, 0, n, style, random, H);
   }

@@ -1,5 +1,5 @@
 import { BatchedMesh, BufferGeometry, Color, Group, type Material, Matrix4, Mesh, type MeshBasicMaterial, type MeshStandardMaterial, type PerspectiveCamera, Vector3 } from 'three';
-import { buildLot } from './buildings';
+import { buildLot, homeYard } from './buildings';
 import { Builder } from './builder';
 import { cityMaterial, SURFACE } from './material';
 import { nightLight } from './night';
@@ -21,6 +21,8 @@ import { beach, seaMesh } from './coast';
 import { Offing } from './offing';
 import { Piers } from './piers';
 import { sportsLawns, SportsPlace } from '../football/place';
+import { RacingPlace } from '../racing/place';
+import type { People } from '../people/people';
 import { builtArea, placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
 
 /** What the drawing code needs to know; made from the player's choices in game/graphics.ts. */
@@ -36,7 +38,7 @@ const TILE = { large: 160, small: 80 };
 const TRIFLE = 1.6, TRIFLES_REACH = 170;
 /** Metres within which buildings exist at all, how much farther for every floor, because towers are seen from afar, and milliseconds a picture may spend on building them. */
 const STANDS = { reach: 340, floor: 22, start: 260, time: 3 };
-interface Near { mesh: Mesh; sign?: Mesh; shops?: Mesh }
+interface Near { mesh: Mesh; /** The garden of a house whose door is in use. */ yard?: Mesh; sign?: Mesh; shops?: Mesh }
 
 /** The visible city. A building gets its light form when the player first comes into its part of the city; full detail is built only nearby and freed later. */
 export class City {
@@ -46,12 +48,17 @@ export class City {
   private readonly farIds = new Map<string, number>();
   private readonly near = new Map<string, Near>(); private readonly plans = new Map<number, BuildingInfo>();
   /** Buildings that exist, and those in parts of the city where nobody has been yet. */ private readonly built: Lot[] = []; private readonly waiting = new Set<Lot>(); private next: Lot[] = [];
-  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights; private petals!: Petals; private piers!: Piers; /** The football ground. */ sports: SportsPlace | null = null; private offing: Offing | null = null; private lastTime = 0;
+  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights; private petals!: Petals; private piers!: Piers; /** The football ground. */ sports: SportsPlace | null = null; /** Racing World, which exists only while somebody is near. */ racing: RacingPlace | null = null; /** For the people who work there. */ people: People | null = null; private offing: Offing | null = null; private lastTime = 0; private raced = 0;
   private material!: Material;
   private readonly last = new Vector3(1e9, 0, 0); private readonly trifles: Mesh[] = [];
   private queue: Lot[] = []; private hidden = ''; private readonly jibs = new Map<string, Mesh>(); private readonly stages = new Map<string, string>(); private ahead = 0; private checked = 0; private tints: ((l: Lot) => Color | null) | null = null;
   /** Takes away the building the player is inside of, so that its rooms can be shown. */
-  hide(code: string) { const show = (c: string, on: boolean) => { const n = this.near.get(c); if (n) n.mesh.visible = on; else if (this.farIds.has(c)) this.far.setVisibleAt(this.farIds.get(c)!, on); const j = this.jibs.get(c); if (j) j.visible = on; }; show(this.hidden, true); this.hidden = code; show(code, false); }
+  hide(code: string) { if (code === this.hidden) return; const show = (c: string, on: boolean) => { const n = this.near.get(c); if (n) n.mesh.visible = on; else if (this.farIds.has(c)) this.far.setVisibleAt(this.farIds.get(c)!, on); const j = this.jibs.get(c); if (j) j.visible = on; }; show(this.hidden, true); this.hidden = code; show(code, false); }
+  private ajar = '';
+  /** Draws this house with an opening in place of its front door, which is then a mesh of its own (see Porch). */
+  open(code: string) { if (this.ajar === code) return; const old = this.ajar; this.ajar = code; for (const c of [old, code]) { const n = this.near.get(c), l = this.map.lots.find(q => q.code === c); if (n && l) { this.drop(c, n); this.raise(l); } } }
+  /** Whether a house is drawn in full detail, which only happens close by. */
+  detailed(code: string) { return this.near.has(code); }
   get surface() { return this.material; }
 
   private constructor(readonly map: WorldMap, private quality: Quality) {
@@ -64,7 +71,7 @@ export class City {
     // Land beyond the built area.
     const land = new Builder(), S = 5000, l = builtArea(map), around = cut({ x0: -S, x1: S, z0: -S, z1: map.sea ? l.z1 : S }, map), earth = (p: readonly (readonly [number, number])[]) => land.face(p.map(([x, z]) => [x, -0.06, z] as const), SURFACE.grass, rgb(0xc4d0b0));
     for (const { r } of around.whole) earth([[r.x0, r.z1], [r.x1, r.z1], [r.x1, r.z0], [r.x0, r.z0]]); for (const { quad } of around.strips) earth(quad); const [river, stream] = map.waters ?? [];
-    if (river) { banks(land, river, -S, l.x0 + 8, 0, -0.06); banks(land, river, l.x1 - 8, S, 0, -0.06); } if (stream && !map.sea) banks(land, stream, l.z1, S, 0, -0.06); if (map.sea) { for (const b of beach(map)) { const m = new Mesh(b.build(), city.material); m.receiveShadow = true; city.object.add(m); } city.offing = new Offing(map, city.material); city.object.add(seaMesh(map), city.offing.object); } city.piers = new Piers(map, city.material, (x, z) => city.height(x, z)); city.object.add(city.piers.object); if (map.sports) { sportsLawns(map.sports, city.plan.lawns, KERB); city.sports = new SportsPlace(map.sports, city.material, KERB, quality.grass); city.sports.shade = quality.shadowRadius > 30; city.object.add(city.sports.object, city.sports.grass); } city.object.add(new Mesh(land.build(), city.material), ...waterMesh(map));
+    if (river) { banks(land, river, -S, l.x0 + 8, 0, -0.06); banks(land, river, l.x1 - 8, S, 0, -0.06); } if (stream && !map.sea) banks(land, stream, l.z1, S, 0, -0.06); if (map.sea) { for (const b of beach(map)) { const m = new Mesh(b.build(), city.material); m.receiveShadow = true; city.object.add(m); } city.offing = new Offing(map, city.material); city.object.add(seaMesh(map), city.offing.object); } city.piers = new Piers(map, city.material, (x, z) => city.height(x, z)); city.object.add(city.piers.object); if (map.sports) { sportsLawns(map.sports, city.plan.lawns, KERB); city.sports = new SportsPlace(map.sports, city.material, KERB, quality.grass); city.sports.shade = quality.shadowRadius > 30; city.object.add(city.sports.object, city.sports.grass); } if (map.racing) { city.racing = new RacingPlace(map.racing, city.material, () => city.people); city.racing.shade = quality.shadowRadius > 30; city.object.add(city.racing.object); } city.object.add(new Mesh(land.build(), city.material), ...waterMesh(map));
     progress(0.35);
     const first = [...city.waiting].filter(l => city.away(l, LOBBY.x, LOBBY.z) < STANDS.start), shapes: BufferGeometry[] = []; let vertices = 0, indices = 0;
     for (const [i, l] of first.entries()) { const g = buildLot(l, false).build(); shapes.push(g); vertices += g.attributes.position.count; indices += g.index!.count; if (i % 24 === 0) { progress(0.35 + 0.45 * i / first.length); await pause(); } }
@@ -87,7 +94,7 @@ export class City {
   private due(x: number, z: number, wide: boolean) { this.next = this.waiting.size ? [...this.waiting].map(l => ({ l, far: this.away(l, x, z) })).filter(q => wide || q.far < STANDS.reach + standing(q.l)!.floors * STANDS.floor).sort((a, b) => a.far - b.far).map(q => q.l) : []; }
   /** Builds what is due for a few milliseconds. True when something new stands. */
   private raiseCity() { if (!this.next.length) return false; const until = performance.now() + STANDS.time; do this.lay(this.next.shift()!); while (this.next.length && performance.now() < until); return true; }
-  private shape(l: Lot, near: boolean) { return buildLot(l, near, l.site ? stageOf(l.site, this.now) : undefined); }
+  private shape(l: Lot, near: boolean) { if (near && l.code === this.ajar && l.building) l = { ...l, building: { ...l.building, open: true } }; return buildLot(l, near, l.site ? stageOf(l.site, this.now) : undefined); }
   /** The server's clock, which decides how far a building site has come. */
   get now() { return Date.now() + this.ahead; }
   set clock(now: number) { this.ahead = now - Date.now(); }
@@ -121,9 +128,9 @@ export class City {
   tint(of: ((l: Lot) => Color | null) | null) { this.tints = of; if (of) for (const [code, n] of [...this.near]) this.drop(code, n); if (of || this.coloured) for (const l of this.built) this.far.setColorAt(this.farIds.get(l.code)!, of?.(l) ?? PLAIN); this.coloured = !!of; this.last.set(1e9, 0, 0); }
   private coloured = false;
   /** Draws a house as its owner has it now, or as it would look. Returns the lot when a house is new there. */
-  showHome([index, level, wall, roof, door, fence, target, owner, build = 0]: HomeState): Lot | null {
-    const l = this.map.lots[index], plan = this.plans.get(index), now = l.building; if (!plan) return null; const next = { ...plan, level, wall, roof, door, fence, target, owner, build, floors: HOME_SHAPES[level - 1].floors, footprint: footprintAt(plan, level) };
-    if (now) { if ((['level', 'wall', 'roof', 'door', 'fence', 'target', 'owner', 'build'] as const).some(k => now[k] !== next[k])) { l.building = next; this.redraw(l); } return null; }
+  showHome([index, level, wall, roof, door, fence, target, owner, house = 0, build = 0]: HomeState): Lot | null {
+    const l = this.map.lots[index], plan = this.plans.get(index), now = l.building; if (!plan) return null; const next = { ...plan, level, wall, roof, door, fence, target, owner, house, build, floors: HOME_SHAPES[level - 1].floors, footprint: footprintAt(plan, level) };
+    if (now) { if ((['level', 'wall', 'roof', 'door', 'fence', 'target', 'owner', 'house', 'build'] as const).some(k => now[k] !== next[k])) { l.building = next; this.redraw(l); } return null; }
     l.building = next; this.waiting.add(l); const f = l.building.footprint, middle = (f.x0 + f.x1) / 2; this.plan.lawns.cover({ ...f, z0: f.z0 - 2.2, z1: f.z1 + 2.2 }); this.plan.lawns.cover({ x0: middle - 0.6, x1: middle + 0.6, z0: l.bounds.z0, z1: l.bounds.z1 }); this.grass.renew(); this.last.set(1e9, 0, 0); return l;
   }
   private redraw(l: Lot) {
@@ -145,7 +152,7 @@ export class City {
 
   /** Call every frame; builds at most one building per call so walking stays smooth. eye: leaves out what is behind it. all: the whole city is looked at, so every building is needed. */
   update(focus: Vector3, time: number, wide: boolean, eye?: PerspectiveCamera, all = wide) {
-    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); for (const r of this.rice) r.update(focus, breeze.sway, !wide); water.tick(time); lightSigns(nightLight.night.value); this.piers.tick(nightLight.night.value); this.sports?.update(focus, time, breeze.sway, wide); this.offing?.tick(time, focus.z, wide); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
+    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); for (const r of this.rice) r.update(focus, breeze.sway, !wide); water.tick(time); lightSigns(nightLight.night.value); this.piers.tick(nightLight.night.value); this.sports?.update(focus, time, breeze.sway, wide); this.racing?.update(focus.x, focus.z, time, Math.min(0.1, Math.max(0, time - this.raced)), wide); this.raced = time; this.offing?.tick(time, focus.z, wide); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
     if (this.petals) { const dt = this.lastTime > 0 ? Math.min(0.1, Math.max(0, time - this.lastTime)) : 0.016; this.lastTime = time; this.petals.points.position.set(focus.x, 0, focus.z); this.petals.points.visible = !wide; this.petals.update(dt, time); }
     if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0)) {
       const fresh = this.last.x > 1e8; this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide, fresh);
@@ -165,13 +172,14 @@ export class City {
 
   private raise(l: Lot) {
     const shape = this.shape(l, true), mesh = new Mesh(shape.build(), this.material); mesh.applyMatrix4(this.matrix(l)); mesh.castShadow = mesh.receiveShadow = true; this.object.add(mesh);
-    const entry: Near = { mesh }, middle = l.shop && shape.boards.length ? shape.boards.reduce((a, b) => Math.hypot(b.at[0], b.at[2] - front(l)) < Math.hypot(a.at[0], a.at[2] - front(l)) ? b : a) : null, boards = shape.boards.filter(b => b !== middle);
+    const garden = l.code === this.ajar && l.building ? new Mesh(homeYard({ ...l, building: { ...l.building, open: true } }).build(), this.material) : undefined; if (garden) { garden.applyMatrix4(this.matrix(l)); garden.castShadow = garden.receiveShadow = true; this.object.add(garden); }
+    const entry: Near = { mesh, yard: garden }, middle = l.shop && shape.boards.length ? shape.boards.reduce((a, b) => Math.hypot(b.at[0], b.at[2] - front(l)) < Math.hypot(a.at[0], a.at[2] - front(l)) ? b : a) : null, boards = shape.boards.filter(b => b !== middle);
     // The shop of a player hangs its own board over the door, in place of the painted one.
     if (boards.length) { entry.shops = signMesh(boards); mesh.add(entry.shops); } if (placeName(l) && l.building) { entry.sign = sign(l); if (middle) { const k = Math.min(1.35, middle.width / entry.sign.geometry.boundingBox!.max.x / 2); entry.sign.position.set(middle.at[0], middle.at[1], middle.at[2] + 0.02); entry.sign.scale.set(k, k, 1); } mesh.add(entry.sign); }
     if (l.building?.owner) { entry.sign = ownerBoard(l.building.owner, `Số ${l.number} · ${l.street}`, NAME_BOARD.wide, NAME_BOARD.high); entry.sign.position.set(0, NAME_BOARD.y, yardOf(l).front - 0.08 + NAME_BOARD.out); mesh.add(entry.sign); }
     mesh.visible = l.code !== this.hidden; this.near.set(l.code, entry); this.far.setVisibleAt(this.farIds.get(l.code)!, false);
   }
-  private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); n.shops?.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, code !== this.hidden); }
+  private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); n.yard?.removeFromParent(); n.yard?.geometry.dispose(); n.shops?.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, code !== this.hidden); }
 }
 
 const PLAIN = new Color(1, 1, 1);

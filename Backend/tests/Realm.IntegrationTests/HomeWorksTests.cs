@@ -46,7 +46,7 @@ public sealed partial class WorkTests
         var during = await BuildAsync(p, c, "style", new { style = 2, expectedPrice = 18_000 }).DataAsync(); Assert.Equal("style", during.GetProperty("work").GetProperty("kind").GetString()); Assert.Equal(0, during.GetProperty("style").GetInt32()); await BuildAsync(p, c, "upgrade", new { expectedPrice = 30_000 }).FailsAsync(409, "already_building");
         async Task<JsonElement> StyledAsync(int style) { for (var i = 0; i < 100; i++) { var h = await HomeAsync(p, c); if (h.GetProperty("style").GetInt32() == style) return h; await Task.Delay(100); } Assert.Fail("The style did not change."); return default; }
         var after = await StyledAsync(2); Assert.Equal(cash - 18_000, await CashAsync(c)); Assert.Equal(home.GetProperty("furniture").ToString(), after.GetProperty("furniture").ToString()); Assert.Equal(home.GetProperty("plans").ToString(), after.GetProperty("plans").ToString()); Assert.Equal(home.GetProperty("look").ToString(), after.GetProperty("look").ToString());
-        Assert.Equal(2, realm.App.Services.GetRequiredService<Realm.Api.Homes.HomeRegistry>().Of(index).Style);
+        await UntilAsync(() => Get<Realm.Api.Homes.HomeRegistry>().Of(index)!.Style == 2, "Others do not see the new style.");
         // The style stays when the house grows, and may be given up again.
         await BuildAsync(p, c, "upgrade", new { expectedPrice = 30_000 }).DataAsync(); await WaitForLevelAsync(p, c, 2); Assert.Equal(2, (await HomeAsync(p, c)).GetProperty("style").GetInt32()); await BuildAsync(p, c, "style", new { style = 0, expectedPrice = 8_000 }).DataAsync(); await StyledAsync(0);
         Assert.Equal(0m, await RealmFixture.ScalarAsync<decimal>("SELECT sum(balance) FROM ledger_accounts"));

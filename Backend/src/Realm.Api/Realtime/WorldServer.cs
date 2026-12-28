@@ -79,6 +79,8 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public volatile bool Talking;
     public volatile bool Gone;
     public double DoorX, DoorZ;
+    /// <summary>The house whose front door stands open for this player, who may walk in and out of it.</summary>
+    internal Threshold? Threshold; internal double DoorRest; internal (int Lot, double Left) Refused; internal bool Knocking;
     public Shift? Shift;
     /// <summary>The car this player sits in.</summary>
     public OwnedCar? Car;
@@ -94,6 +96,8 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public ConcurrentQueue<PitchMove> Moves { get; } = new(); internal int Waits;
     /// <summary>The pitch this player is on and the footballer they steer; and whether the controls go to whoever gets the ball.</summary>
     public (Court Court, int Index)? Pitch; public bool Follows;
+    /// <summary>What the player wants at Racing World, the steps they drive there, and the car they sit in.</summary>
+    public ConcurrentQueue<RaceMove> RaceMoves { get; } = new(); public ConcurrentQueue<DriveInput> Drives { get; } = new(); public (RaceRoom Room, Realm.Domain.Racing.Racer Racer)? Race;
     public ConcurrentQueue<Action> Results { get; } = new();
     // A slow client loses old snapshots instead of growing server memory.
     public Channel<byte[]> Outbox { get; } = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
@@ -118,7 +122,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Matches matches, Conversations conversations, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Festivals festivals, Incidents incidents, Clinic clinic, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Matches matches, Races races, Conversations conversations, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Festivals festivals, Incidents incidents, Clinic clinic, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
     public static readonly double[] Speeds = [0, 1.5, 3.4, 5.8];   // m/s: stand, walk, jog, sprint
@@ -214,7 +218,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             try
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart(); marks.Clear(); void Mark(string what) => marks.Add((what, clock.Elapsed.TotalMilliseconds));
-                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast); Mark("players");
+                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); activities.Approach(c, dt); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); races.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast); races.Tick(clients.Values.ToArray(), dt, Cast); Mark("players");
                 if (tick % 20 == 1) { Look(Weather.At(DateTimeOffset.UtcNow)); if (garage.Weather.Rains) gardens.Rain(DateTimeOffset.UtcNow); Celebrate(DateTimeOffset.UtcNow); } garage.Tick(dt); bicycles.Tick(dt); Mark("cars");
                 if (!clients.IsEmpty)
                 {
@@ -251,7 +255,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     public int? LotOf(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is { Actor.Space: > 0 } c ? Activities.LotOf(c.Actor.Space) : null;
     private void Look(Weather now)
     {
-        if (now == garage.Weather) return; garage.Weather = now; traffic.Pace = now.Pace; residents.Rains = now.Rains; Tell(new { t = "weather", kind = now.Kind });
+        races.Wet = 1 - (1 - now.Grip) * 0.7; if (now == garage.Weather) return; garage.Weather = now; traffic.Pace = now.Pace; residents.Rains = now.Rains; Tell(new { t = "weather", kind = now.Kind });
     }
     /// <summary>Opens and closes festivals, and tells everybody.</summary>
     private void Celebrate(DateTimeOffset now)
@@ -282,7 +286,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     private void Hop(Client c, double dt)
     {
         c.HopRest = Math.Max(0, c.HopRest - dt); if (!c.Hops) return; c.Hops = false;
-        if (c.HopRest > 0 || c.Pitch is not null || c.Car is not null || c.Activity is not null || c.Rise is not null || c.Actor.Line is not null) return;
+        if (c.HopRest > 0 || c.Pitch is not null || c.Race is not null || c.Car is not null || c.Activity is not null || c.Rise is not null || c.Actor.Line is not null) return;
         c.HopRest = HopEvery; var told = new { t = "jump", id = c.Actor.Id }; foreach (var o in clients.Values) if (o != c && o.Known.Contains(c.Actor.Id)) o.Send(told);
     }
     private void Honk(double x, double z) { foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - x) + Math.Abs(c.Actor.Z - z) < HornDistance) c.Send(new { t = "horn", x = Math.Round(x, 1), z = Math.Round(z, 1) }); }
@@ -291,7 +295,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     public Task<bool> BringAsync(Guid characterId, double x, double z, double? yaw) => garage.Ask(() =>
     {
         if (clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is not { } c) return false;
-        if (c.Car is { } car) garage.StepOut(c, car); if (c.Bike is { } bike) bicycles.StepOff(c, bike); matches.Leave(c); activities.Cancel(c); angling.Stop(c); if (c.Room is not null) activities.Leave(c);
+        if (c.Car is { } car) garage.StepOut(c, car); if (c.Bike is { } bike) bicycles.StepOff(c, bike); matches.Leave(c); races.Leave(c); activities.Cancel(c); angling.Stop(c); if (c.Room is not null) activities.Leave(c);
         c.Emote = null; c.Rise = null; c.Inputs.Clear(); var a = c.Actor; (a.X, a.Z) = map.Resolve(x, z); a.Yaw = yaw ?? a.Yaw; a.Motion = "idle";
         c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); return true;
     });
@@ -309,7 +313,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     {
         // Movement is paid for with real time, so sending inputs faster does not move a player faster.
         c.Budget = Math.Min(c.Budget + elapsed / Step, 8);
-        if (c.Car is { } car) { garage.Drive(c, car, elapsed); return; } if (c.Bike is { } bike) { bicycles.Ride(c, bike, elapsed); return; } if (c.Pitch is not null) { Matches.Drive(c); return; }
+        if (c.Car is { } car) { garage.Drive(c, car, elapsed); return; } if (c.Bike is { } bike) { bicycles.Ride(c, bike, elapsed); return; } if (c.Pitch is not null) { Matches.Drive(c); return; } if (c.Race is not null) { Races.Drive(c, elapsed); return; }
         // Clients send nothing while standing still.
         if (c.Inputs.IsEmpty) { c.Quiet += elapsed; if (c.Quiet > 0.25) c.Actor.Motion = c.Emote ?? "idle"; return; }
         c.Quiet = 0;
@@ -322,7 +326,8 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             // Tired people cannot sprint.
             var pace = c.Energy < ShiftPay.Tired ? Math.Min(i.Pace, 2) : i.Pace; var speed = Speeds[pace] * Step / length; double x = c.Actor.X + i.Dx * speed, z = c.Actor.Z + i.Dz * speed;
             if (c.Room is null) { (x, z) = traffic.PushOut(x, z); (x, z) = FestivalGround.PushOut(x, z, festivals.Stage); }
-            var (fromX, fromZ) = (c.Actor.X, c.Actor.Z); (c.Actor.X, c.Actor.Z) = c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z);
+            var (fromX, fromZ) = (c.Actor.X, c.Actor.Z); (c.Actor.X, c.Actor.Z) = c.Threshold is { } door && (c.Room is null || c.Room == door.Room) ? door.Resolve(map, x, z, fromX, fromZ) : c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z);
+            if (c.Threshold is not null) activities.Cross(c);
             if (c.Room?.Passing(c.Actor.X, c.Actor.Z) is { } by and not 0) activities.Pass(c, by);
             tutorial.Note(c, pace == 3 ? "run" : "walk", Math.Sqrt(Math.Pow(c.Actor.X - fromX, 2) + Math.Pow(c.Actor.Z - fromZ, 2)));
             c.Actor.Yaw = Math.Atan2(i.Dx, i.Dz);
@@ -355,7 +360,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
 
     // From inside, people passing the windows are visible; from outside, nobody can look in.
     // Footballers are drawn by the match itself; from the pitch one still sees everybody around it.
-    private static bool Shares(Actor viewer, Actor other) => other.Space == 0 || other.Space == viewer.Space && !Matches.OnPitch(other.Space);
+    private static bool Shares(Actor viewer, Actor other) => other.Space == 0 || other.Space == viewer.Space && !Matches.OnPitch(other.Space) && other.Space != Races.Space;
     private static double Distance(Actor a, Actor b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
 
     private async Task SaveAsync(IReadOnlyCollection<Client> list)

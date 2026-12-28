@@ -34,7 +34,7 @@ export class BuildSession {
 
   private refresh() {
     this.stage.object.visible = this.side === 'inside'; if (this.side === 'inside') this.stage.show(this.level, this.floor, this.plan, this.draft.look, this.picked, !!this.trouble, !!this.live);
-    else { const l = this.draft.look; this.around.preview([this.lot, this.showing || this.level, l.wall, l.roof, l.door, l.fence, this.showing || this.styling !== null ? 0 : this.home.work?.level ?? 0, this.around.owner, this.styling ?? this.home.style]); }
+    else { const l = this.draft.look; this.around.preview([this.lot, this.showing || this.level, l.wall, l.roof, l.door, l.fence, this.showing || this.styling !== null ? 0 : this.home.work?.level ?? 0, this.around.owner, l.house, this.styling ?? this.home.style]); }
     this.onChange();
   }
   private commit(d: Draft) { this.live = null; this.steps = step(this.steps, d); keepDraft(this.home.parcelId, this.base, d); this.refresh(); }

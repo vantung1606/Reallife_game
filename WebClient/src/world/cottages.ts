@@ -1,5 +1,6 @@
 import { Builder, Frame } from './builder';
-import { body, EAVES, entrance, HOME_DOORS, HOME_ROOFS, HOME_WALLS, PORCH, veranda, type Cottage } from './cottage';
+import { body, EAVES, entrance, HOME_DOORS, HOME_ROOFS, HOME_WALLS, PORCH, veranda, type Cottage, DOORWAY, passage } from './cottage';
+import { barn, cabin, glassHouse, keep, threeBays } from './house-models';
 import { edges, flatRoof, pane, planter, rectangle, shrub, wall, WHITE, type Random } from './facade';
 import { SURFACE } from './material';
 import { arch, archFrame, ball, bellGable, blossoms, chimney, COCOA, dome, dormer, flowerBox, gableRoof, hatRoof, HONEY, PETALS, saddleRoof } from './story';
@@ -75,9 +76,9 @@ function terraced(h: Cottage) {
 /** A roof that comes down almost to the grass. */
 function tent(h: Cottage) {
   const { b, x, z, near, tiles, color, timber, door, stone, random } = h, low = 0.9, wood = mix(HONEY, color, 0.45), f = new Frame(-x, z, 1, 0), g = new Frame(-x, z + 0.14, 1, 0);
-  b.box(-x - 0.12, x + 0.12, 0, 0.12, z, z + PORCH, SURFACE.plaza, WHITE); b.box(-1.15, 1.15, 0, 0.06, z + PORCH, z + PORCH + 0.4, SURFACE.plaza, WHITE); b.box(-x, x, 0, low + 0.06, -z, z, SURFACE.oak, wood, 'flrk'); gableRoof(b, -x, x, -z, z, low, 6.2, tiles, SURFACE.oak, wood, near, 0.5); chimney(b, x * 0.5, -z * 0.35, 2.6, 5.7, mix(stone, WHITE, 0.2), near);
+  b.box(-x - 0.12, x + 0.12, 0, 0.12, z, z + PORCH, SURFACE.plaza, WHITE); b.box(-1.15, 1.15, 0, 0.06, z + PORCH, z + PORCH + 0.4, SURFACE.plaza, WHITE); b.box(-x, x, 0, low + 0.06, -z, z, SURFACE.oak, wood, h.open ? 'lrk' : 'flrk'); if (h.open) { for (const [a, e] of [[0, x - DOORWAY.half], [x + DOORWAY.half, x * 2]]) b.panel(f, a, e, 0, low + 0.06, 0, SURFACE.oak, wood); passage(b, g, x, -0.12, -0.14 - DOORWAY.wall); } gableRoof(b, -x, x, -z, z, low, 6.2, tiles, SURFACE.oak, wood, near, 0.5, h.open ? [DOORWAY.half, DOORWAY.top] : undefined); chimney(b, x * 0.5, -z * 0.35, 2.6, 5.7, mix(stone, WHITE, 0.2), near);
   hatRoof(b, -1.35, 1.35, z - 0.2, z + 1.25, 2.72, 0.75, tiles, WHITE, near); for (const s of [-1, 1]) b.lathe(s * 1.12, z + 1, [[0.17, 0.12], [0.12, 0.4], [0.1, 2.3], [0.17, 2.7]], near ? 10 : 5, SURFACE.plain, WHITE); if (!near) { b.panel(f, x - 0.7, x + 0.7, 0.12, 2.4, 0.03, SURFACE.plain, door); for (const s of [-1, 1]) b.panel(f, x + s * 2.05 - 0.45, x + s * 2.05 + 0.45, 0.95, 2.15, 0.03, SURFACE.glass, rgb(0x9fd3e2)); b.panel(f, x - 0.5, x + 0.5, 3.75, 4.9, 0.03, SURFACE.glass, rgb(0x9fd3e2)); return; }
-  entrance(b, g, x, random, door); for (const s of [-1, 1]) nook(b, f, x + s * 2.15, 0.48, 0.95, 2.25, random, tiles); nook(b, f, x, 0.52, 3.75, 5.05, random, tiles); b.block(f, 0.9, 2 * x - 0.9, 2.62, 2.8, 0, 0.1, SURFACE.plain, timber); b.block(f, -0.06, 2 * x + 0.06, 0, 0.5, 0, 0.1, SURFACE.sidewalk, mix(stone, WHITE, 0.6)); pots(h, [-3.5, 3.4]);
+  entrance(b, g, x, random, door, h.open); for (const s of [-1, 1]) nook(b, f, x + s * 2.15, 0.48, 0.95, 2.25, random, tiles); nook(b, f, x, 0.52, 3.75, 5.05, random, tiles); b.block(f, 0.9, 2 * x - 0.9, 2.62, 2.8, 0, 0.1, SURFACE.plain, timber); for (const [a, e] of h.open ? [[-0.06, x - 0.84], [x + 0.84, 2 * x + 0.06]] : [[-0.06, 2 * x + 0.06]]) b.block(f, a, e, 0, 0.5, 0, 0.1, SURFACE.sidewalk, mix(stone, WHITE, 0.6)); pots(h, [-3.5, 3.4]);
   const back = new Frame(x, -z, -1, 0); nook(b, back, x, 0.52, 3.75, 5.05, random);
 }
 /** Two bays with their own gables on both sides of the door. */
@@ -97,11 +98,16 @@ function belled(h: Cottage) {
 }
 
 /** Every shape a small house can have. Which one a plot gets is decided by its number, so that all players see the same street. */
-const SHAPES = [veranda, gabled, hatted, towered, mushroom, terraced, tent, twins, belled] as const;
-export const COTTAGE_SHAPES = SHAPES.length;
-export const shapeOf = (seed: number) => (Math.imul(seed ^ (seed >>> 13), 0x5bd1e995) >>> 16) % SHAPES.length;
+const SHAPES = [veranda, gabled, hatted, towered, mushroom, terraced, tent, twins, belled, threeBays, cabin, glassHouse, keep, barn] as const;
+/** What an owner can choose from, in the order of SHAPES; choice 0 is the house as it was handed over. */
+export const HOUSE_MODELS = ['Như ban đầu', 'Hiên dài', 'Đầu hồi nhọn', 'Mái nón', 'Tháp tròn', 'Cây nấm', 'Vườn trên mái', 'Mái lều', 'Hai chái', 'Chuông', 'Ba gian', 'Nhà gỗ', 'Nhà kính', 'Lâu đài nhỏ', 'Nhà kho đỏ'] as const;
+const GIVEN = 9;
+/** The one whose front door stands a little before its wall. */ export const TENT = SHAPES.indexOf(tent);
+export const COTTAGE_SHAPES = GIVEN;
+export const shapeOf = (seed: number) => (Math.imul(seed ^ (seed >>> 13), 0x5bd1e995) >>> 16) % GIVEN;
+export const modelOf = (i: { seed: number; house?: number }) => i.house ? i.house - 1 : shapeOf(i.seed);
 /** The first home of every newcomer: one storey, a front door in the middle, paint chosen by the owner. */
 export function cottage(b: Builder, i: BuildingInfo, near: boolean, random: Random) {
   const f = i.footprint, any = [random(), random()], color = HOME_WALLS[i.wall ?? Math.floor(any[0] * 8)];
-  SHAPES[shapeOf(i.seed)]({ b, x: (f.x1 - f.x0) / 2, z: (f.z1 - f.z0) / 2, near, random, color, tiles: HOME_ROOFS[i.roof ?? Math.floor(any[1] * 4)], door: HOME_DOORS[i.door ?? 0], timber: mix(HONEY, COCOA, 0.25), stone: mix(color, rgb(0xb98a68), 0.6) });
+  SHAPES[modelOf(i)]({ b, x: (f.x1 - f.x0) / 2, z: (f.z1 - f.z0) / 2, near, random, open: i.open, color, tiles: HOME_ROOFS[i.roof ?? Math.floor(any[1] * 4)], door: HOME_DOORS[i.door ?? 0], timber: mix(HONEY, COCOA, 0.25), stone: mix(color, rgb(0xb98a68), 0.6) });
 }

@@ -10,7 +10,9 @@ const look = (hex: number, rough: number, metal = 0, lamp = 0): Look => { const 
 export const LOOK = {
   paint: look(0xffffff, 0.35), cream: look(0xfff1d8, 0.4), cocoa: look(0x5b463b, 0.6), tyre: look(0x4c423e, 0.85), under: look(0x3b312d, 0.95), honey: look(0xf5bd4f, 0.4), pink: look(0xf59db0, 0.5), leaf: look(0x8fc07a, 0.6), sky: look(0x9fd4ea, 0.12),
   head: look(0xe4f3f7, 0.12, 0, LAMP.head), tail: look(0xe8493c, 0.25, 0, LAMP.tail), left: look(0xff9d3a, 0.25, 0, LAMP.left), right: look(0xff9d3a, 0.25, 0, LAMP.right), reverse: look(0xfffdf6, 0.25, 0, LAMP.reverse), sign: look(0xffc558, 0.4, 0, LAMP.sign),
-  cloth: look(0xc98f66, 0.95), blue: look(0x6fa9d6, 0.95), lining: look(0xf3dfc0, 0.9), panel: look(0xa9795a, 0.75), floor: look(0x86604a, 0.95), screen: look(0x5fb0bf, 0.25, 0, LAMP.dash), glass: look(0xffffff, 0.04), mirror: look(0xcfe8f1, 0.05, 0.4)
+  cloth: look(0xc98f66, 0.95), blue: look(0x6fa9d6, 0.95), lining: look(0xf3dfc0, 0.9), panel: look(0xa9795a, 0.75), floor: look(0x86604a, 0.95), screen: look(0x5fb0bf, 0.25, 0, LAMP.dash), glass: look(0xffffff, 0.04), mirror: look(0xcfe8f1, 0.05, 0.4),
+  // racing cars
+  carbon: look(0x23262b, 0.32, 0.25), gloss: look(0x0c0e11, 0.12, 0.1), rubber: look(0x1c1d1f, 0.9), alloy: look(0x8f979f, 0.26, 0.95), graphite: look(0x3a3e44, 0.3, 0.9), gold: look(0xc79a4a, 0.26, 0.95), steel: look(0x8d9196, 0.34, 0.9), caliper: look(0xd8262c, 0.3, 0.1), chrome: look(0xe2e6ea, 0.08, 1), number: look(0xf4f4f0, 0.35), led: look(0xeef7ff, 0.1, 0, LAMP.head), glow: look(0xff2418, 0.2, 0, LAMP.tail), leather: look(0x2b2523, 0.8), red: look(0xb3202a, 0.7)
 } as const;
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

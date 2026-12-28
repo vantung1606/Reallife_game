@@ -4,6 +4,7 @@ import { forgetDraft, requestsFor, resaleOf, type Look, type Piece } from '../bu
 import type { BuildSession, Tool } from '../build/session';
 import type { Quest } from '../net/socket';
 import { ApiError, money, type Api, type Catalogue, type GuideRow, type Home, type HomeOffice } from '../net/api';
+import { HOUSE_MODELS } from '../world/cottages';
 import { Coach } from './coach';
 import { GUIDE_OF, GUIDES } from './guides';
 import { inline, Levels, Styles, Works } from './house';
@@ -89,6 +90,6 @@ function Swatches({ label, names, colors, value, onPick }: { label: string; name
 function Row({ s, what, title, price, names, colors }: { s: BuildSession; what: keyof Look; title: string; price: number; names: readonly string[]; colors: readonly number[] }) { return <div class="paint-row"><h3>{title}<small>{names[s.draft.look[what]]}{s.draft.look[what] !== s.base.look[what] && `, ${money(price)}`}</small></h3><Swatches label={title} names={names} colors={colors} value={s.draft.look[what]} onPick={k => s.setLook({ [what]: k })} /></div>; }
 function Inside({ s }: { s: BuildSession }) { const p = s.catalogue.prices; return <><Row s={s} what="roomColor" title="Tường trong nhà" price={p.roomPaint} names={HOME_PAINTS.map(q => q.name)} colors={HOME_PAINTS.map(q => q.color)} /><Row s={s} what="floorStyle" title="Sàn" price={p.floorCover} names={HOME_FLOORS.map(q => q.name)} colors={HOME_FLOORS.map(q => q.color)} /><small>Bếp và phòng tắm luôn lát gạch.</small></>; }
 function Outside({ s }: { s: BuildSession }) {
-  const p = s.catalogue.prices; return <><Row s={s} what="wall" title="Tường ngoài" price={p.wallPaint} names={WALL_NAMES} colors={WALL_HEX} /><Row s={s} what="roof" title="Mái" price={p.roofPaint} names={ROOF_NAMES} colors={ROOF_HEX} /><Row s={s} what="door" title="Cửa" price={p.doorPaint} names={DOOR_NAMES} colors={DOOR_HEX} />
+  const p = s.catalogue.prices, small = s.level < 3 && !s.home.style; return <>{small && <div class="paint-row"><h3>Mẫu nhà nguyên bản<small>{HOUSE_MODELS[s.draft.look.house]}{s.draft.look.house !== s.base.look.house && `, ${money(p.house)}`}</small></h3><div class="chips" role="radiogroup" aria-label="Mẫu nhà nguyên bản">{HOUSE_MODELS.map((n, k) => <button key={k} role="radio" aria-checked={s.draft.look.house === k} onClick={() => s.setLook({ house: k })}>{n}</button>)}</div><small>Mẫu này dùng cho nhà cấp 1 và 2 theo kiểu Nguyên bản. Mục Kiểu nhà có thêm 12 kiểu, giữ được khi nâng tầng.</small></div>}<Row s={s} what="wall" title="Tường ngoài" price={p.wallPaint} names={WALL_NAMES} colors={WALL_HEX} /><Row s={s} what="roof" title="Mái" price={p.roofPaint} names={ROOF_NAMES} colors={ROOF_HEX} /><Row s={s} what="door" title="Cửa" price={p.doorPaint} names={DOOR_NAMES} colors={DOOR_HEX} />
     <div class="paint-row"><h3>Hàng rào{s.draft.look.fence !== s.base.look.fence && <small>{money(p.fence)}</small>}</h3><div class="chips" role="radiogroup" aria-label="Hàng rào">{FENCES.map((n, k) => <button key={k} role="radio" aria-checked={s.draft.look.fence === k} onClick={() => s.setLook({ fence: k })}>{n}</button>)}</div></div></>;
 }

@@ -13,8 +13,8 @@ export function snapshot(renderer: WebGLRenderer, scene: Scene, camera: Perspect
   const ratio = renderer.getPixelRatio(), out = renderer.domElement; renderer.setViewport(0, 0, SIZE / ratio, SIZE / ratio); renderer.setScissor(0, 0, SIZE / ratio, SIZE / ratio); renderer.setScissorTest(true); renderer.render(scene, camera); renderer.setScissorTest(false); nightLight.indoors.value = indoors; nightLight.night.value = night;
   const c = document.createElement('canvas'); c.width = c.height = SIZE; c.getContext('2d')!.drawImage(out, 0, out.height - SIZE, SIZE, SIZE, 0, 0, SIZE, SIZE); renderer.setViewport(0, 0, out.width / ratio, out.height / ratio); renderer.setScissor(0, 0, out.width / ratio, out.height / ratio); return c.toDataURL('image/webp', 0.85);
 }
-/** house:<style>:<level>:<wall>:<roof>:<door>, as Game.housePicture writes it. */
-function house(b: Builder, kind: string) { const [build, level, wall, roof, door] = kind.split(':').slice(1).map(Number), depth = (8 + HOME_SHAPES[level - 1].back) / 2; home(b, { style: 'cottage', footprint: { x0: -4.5, x1: 4.5, z0: -depth, z1: depth }, floors: HOME_SHAPES[level - 1].floors, seed: 7919, facing: 1, level, build, wall, roof, door }, true, randomFrom(5)); }
+/** house:<style>:<level>:<wall>:<roof>:<door>:<model>, as Game.housePicture writes it. */
+function house(b: Builder, kind: string) { const [build, level, wall, roof, door, model] = kind.split(':').slice(1).map(Number), depth = (8 + HOME_SHAPES[level - 1].back) / 2; home(b, { style: 'cottage', footprint: { x0: -4.5, x1: 4.5, z0: -depth, z1: depth }, floors: HOME_SHAPES[level - 1].floors, seed: 7919, facing: 1, level, build, wall, roof, door, house: model }, true, randomFrom(5)); }
 /** Small pictures of the real models for lists. One is drawn per frame, in a corner of the screen just before the frame itself covers it. */
 export class Portraits {
   private readonly scene = new Scene(); private readonly camera = new PerspectiveCamera(24, 1, 0.1, 160); private readonly done = new Map<string, Promise<string>>(); private readonly waiting: { kind: string; color: number; give: (url: string) => void }[] = [];
