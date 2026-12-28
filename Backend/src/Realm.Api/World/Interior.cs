@@ -137,7 +137,7 @@ public static partial class InteriorPlan
         {
             "hospital" => ("hospital", "Khoa nội trú", "nurse_aide", 28d, 22d, 4d), "school" => ("school", "Phòng học", "tutor", 26, 19, 4), "mall" or "shop" => ("mall", "Siêu thị", "stocker", lot.Kind == "shop" ? 24 : 28, lot.Kind == "shop" ? 16 : 22, lot.Kind == "shop" ? 4 : 4.4),
             "post_office" => ("post", "Sảnh bưu điện", "mail_sorter", 24, 18, 4), "city_hall" or "court" or "land_registry" or "police" => ("civic", "Phòng tiếp dân", "clerk", 24, 18, 4), "bank" => ("office", "Sàn giao dịch", "office", 26, 20, 4),
-            "utility" => ("factory", "Xưởng kỹ thuật", "packer", 30, 22, 5.2), "bus_station" or "fire_station" or "military" => ("hall", "Sảnh chờ", null, 24, 17, 4),
+            "garage" => ("factory", "Gara sửa xe", null, 28, 16, 5.2), "pet_center" => ("hall", "Trung tâm thú cưng", null, 24, 17, 4), "utility" => ("factory", "Xưởng kỹ thuật", "packer", 30, 22, 5.2), "bus_station" or "fire_station" or "military" => ("hall", "Sảnh chờ", null, 24, 17, 4),
             _ => b.Style switch
             {
                 "cottage" => ("cottage", "Nhà", null, StarterHome.Width, StarterHome.Depth + HomePlan.Back(home.Level), StarterHome.Height), "tower" => ("office", "Văn phòng", "office", 26, 20, 4), "shophouse" => ("cafe", "Quán cà phê", "barista", 22, 15, 4), "industrial" => ("factory", "Nhà xưởng", "packer", 30, 22, 5.2),
@@ -174,10 +174,26 @@ public static partial class InteriorPlan
         var climb = floors.Count > 1; if (climb) Core(room, x, z, floor, floors.Count, height);
         // Small buildings have their stairs on one side, big ones a lounge opposite so that the main room stays in the middle.
         var small = x < 9.5; var inner = small ? climb ? x - Side / 2 : x : x - Side; room.Aside = small && climb ? -Side / 2 : 0;
-        if (floor == 0) Furnish(room, style, inner, z); else FurnishUpper(room, theme, inner, z);
+        if (floor == 0 && lot.Kind == "police") FurnishPolice(room, inner, z); else if (floor == 0 && lot.Kind == "garage") FurnishGarage(room, inner, z); else if (floor == 0 && lot.Kind == "pet_center") FurnishPets(room, inner, z); else if (floor == 0) Furnish(room, style, inner, z); else FurnishUpper(room, theme, inner, z);
         room.Aside = 0; if (!small && theme != "roof") Lounge(room, x, z, climb, style); room.UseSeats(); return room;
     }
 
+    /// <summary>A desk where cases are settled, files behind it, a row of benches to wait on, and officers.</summary>
+    private static void FurnishPolice(Interior r, double x, double z)
+    {
+        for (var at = -x + 1.2; at < x - 2.4; at += 2) r.Put("counter", at, -z + 3.6); for (var at = -x + 1.4; at < x - 1; at += 2.6) { r.Put("shelf", at, -z + 0.35); r.Spot("work", at, -z + 1.2, 2, "Xếp hồ sơ"); }
+        r.Clerk(-1.2, -z + 2.7); r.Medic("desk", 1.6, -z + 2.7); r.Spot("police", 1.6, -z + 4.7, 2, "Xử lý vi phạm"); r.Medic("guard", x - 1, z - 1.4);
+        foreach (var s in new[] { -1, 1 }) { for (var k = 0; k < 3; k++) r.Put("bench", s * (x * 0.55), z - 1.5 - k * 1.5, 2); r.Put("plant", s * (x - 0.4), z - 0.5); r.Put("picture", s * x * 0.5, -z + 0.03); }
+    }
+    private static void FurnishGarage(Interior r, double x, double z)
+    {
+        r.Put("counter", -1, z - 4); r.Put("counter", 1, z - 4); r.Clerk(0, z - 4.9); r.Spot("garage", 0, z - 3, 2, "Sửa xe"); foreach (var s in new[] { -1, 1 }) { r.Put("shelf", s * (x - 0.3), -z + 2, s > 0 ? 3 : 1); r.Put("machine", s * x * 0.6, -z + 1.6); r.Put("crate", s * (x - 1), z - 1.4); r.Put("bench", s * x * 0.5, z - 0.6, 2); }
+    }
+    private static void FurnishPets(Interior r, double x, double z)
+    {
+        r.Put("counter", -1, -z + 2.4); r.Put("counter", 1, -z + 2.4); r.Clerk(0, -z + 1.5); r.Spot("pets", 0, -z + 3.5, 2, "Nhận nuôi thú cưng"); r.Put("shelf", -x * 0.5, -z + 0.3); r.Put("shelf", x * 0.5, -z + 0.3); r.Put("aquarium", x - 1.4, -z + 0.4);
+        foreach (var s in new[] { -1, 1 }) { r.Put("rug", s * x * 0.55, 0.4); r.Put("bench", s * x * 0.55, z - 0.6, 2); r.Put("plant", s * (x - 0.4), z - 0.5); }
+    }
     /// <param name="x">Half the width.</param><param name="z">Half the depth.</param>
     private static void Furnish(Interior r, string style, double x, double z)
     {

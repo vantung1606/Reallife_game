@@ -22,6 +22,17 @@ public sealed class Vehicle(int id, VehicleKind kind, int color)
     internal Piece Way = null!;
     internal bool Granted, Served;
     internal double Blocked, Stuck, Dwell, Aside, AsideTarget, Return;
+    /// <summary>A police car: off the road until it is sent out; with the siren on, others make way for it.</summary>
+    public bool Patrol { get; internal init; }
+    public bool Off { get; internal set; }
+    public bool Siren { get; set; }
+    /// <summary>Where a police car is going, and whether it stands there.</summary>
+    public (Piece Lane, double S)? Goal { get; internal set; }
+    public bool There => Goal is { } g && g.Lane == Piece && Math.Abs(g.S - S) < 3 && Speed < 0.4;
+    internal Dictionary<Piece, double>? Far;
+    /// <summary>Seconds a vehicle stands still after an accident, seconds its driver looks elsewhere, and until the driver may be tempted to again.</summary>
+    public double Hold { get; set; }
+    internal double Dreams, Awake;
 }
 
 /// <summary>City traffic: vehicles keep right and their distance, obey the lights, and stop for people.</summary>
@@ -34,7 +45,14 @@ public sealed class Traffic
     private const double Comfort = 2.5, Hard = 8, Gap = 2.2, PersonGap = 3, TurnSpeed = 5, BusWait = 5, HornAfter = 3, PassAfter = 7, GiveUpAfter = 45, Aside = 1.9;
     private readonly List<Piece> lanes;
     private readonly Random random;
-    public IReadOnlyList<Vehicle> Vehicles { get; }
+    public IReadOnlyList<Vehicle> Vehicles => fleet;
+    private readonly List<Vehicle> fleet;
+    /// <summary>How often a driver does not see a car that stands in the lane, 0 to 1; and those who ran into one during the last step.</summary>
+    public double Careless { get; set; } = 0.05;
+    public List<(Vehicle Who, Body Into, double Speed)> Bumps { get; } = [];
+    /// <summary>The colour that stands for the paint of the police.</summary>
+    public const int PolicePaint = Colors;
+    private const double SirenSpeed = 15.5, SirenPull = 3.4;
     public IReadOnlyList<Piece> Lanes => lanes;
     /// <summary>Vehicles that sounded the horn during the last step.</summary>
     public List<Vehicle> Horns { get; } = [];
@@ -55,25 +73,64 @@ public sealed class Traffic
             }
             passed += lane.Length; lane.Vehicles.Sort((a, b) => b.S.CompareTo(a.S));
         }
-        Vehicles = list;
+        fleet = list;
     }
+
+    /// <summary>Police cars belong to the fleet from the beginning, but are not on the road until they are sent out.</summary>
+    public void AddPatrols(int count) { for (var i = 0; i < count; i++) fleet.Add(new(fleet.Count, Kinds[0], PolicePaint) { Patrol = true, Off = true, Piece = lanes[0], Way = lanes[0].Turns[0] }); }
+    /// <summary>The place in a lane that is closest to somebody.</summary>
+    public (Piece Lane, double S, double Away) Nearest(double x, double z)
+    {
+        var best = (Lane: lanes[0], S: 0d, Away: double.MaxValue);
+        foreach (var l in lanes) { var (a, b) = (l.Start, l.End); double dx = b.X - a.X, dz = b.Z - a.Z, t = Math.Clamp(((x - a.X) * dx + (z - a.Z) * dz) / (dx * dx + dz * dz), 0, 1), away = Math.Sqrt(Math.Pow(a.X + dx * t - x, 2) + Math.Pow(a.Z + dz * t - z, 2)); if (away < best.Away) best = (l, t * l.Length, away); }
+        return best;
+    }
+    /// <summary>Puts a police car on the road where there is room for it. False when somebody is in the way just now.</summary>
+    public bool SendOut(Vehicle v, Piece lane, double s)
+    {
+        s = Math.Clamp(s, v.Kind.Length + 1, lane.Length - 2); if (!v.Off || lane.Vehicles.Any(o => Math.Abs(o.S - s) < 11)) return false; var (x, z) = lane.At(s - v.Kind.Length / 2); if (Others.Any(o => Math.Abs(o.X - x) + Math.Abs(o.Z - z) < 7)) return false;
+        (v.Off, v.Piece, v.Before, v.S, v.Speed, v.Granted, v.Served, v.Blocked, v.Stuck, v.Aside, v.AsideTarget, v.Hold) = (false, lane, null, s, 0, false, false, 0, 0, 0, 0, 0); v.Way = Choose(lane); lane.Vehicles.Add(v); lane.Vehicles.Sort((a, b) => b.S.CompareTo(a.S)); Place(v, 0); return true;
+    }
+    public void TakeOff(Vehicle v) { v.Piece.Vehicles.Remove(v); v.Piece.Occupants.Remove(v); v.Before?.Occupants.Remove(v); v.Way.Occupants.Remove(v); (v.Off, v.Siren, v.Goal, v.Far, v.Before, v.Speed) = (true, false, null, null, null, 0); }
+    /// <summary>From a lane backwards: how many metres every other lane is from its beginning, by the streets.</summary>
+    private Dictionary<Piece, double> Distances(Piece lane)
+    {
+        back ??= lanes.SelectMany(l => l.Turns.Select(t => (To: t.To!, From: l, Long: t.Length + t.To!.Length))).ToLookup(e => e.To); var far = new Dictionary<Piece, double> { [lane] = 0 }; var queue = new PriorityQueue<Piece, double>(); queue.Enqueue(lane, 0);
+        while (queue.TryDequeue(out var at, out var d)) { if (d > far[at]) continue; foreach (var e in back[at]) if (!far.TryGetValue(e.From, out var known) || d + e.Long < known) { far[e.From] = d + e.Long; queue.Enqueue(e.From, d + e.Long); } }
+        return far;
+    }
+    /// <summary>Places on the road from which it is so many metres to drive to a goal, the nearest first.</summary>
+    public IEnumerable<(Piece Lane, double S, double Way)> From(Piece goal, double goalS, double least, double most)
+    {
+        var far = Distances(goal); return lanes.SelectMany(l => Enumerable.Range(0, (int)(l.Length / 25)).Select(k => (Lane: l, S: 12.0 + k * 25))).Where(p => p.S < p.Lane.Length - 4).Select(p => (p.Lane, p.S, Way: p.Lane == goal ? p.S <= goalS ? goalS - p.S : double.MaxValue : far.TryGetValue(p.Lane, out var d) ? p.Lane.Length - p.S + d - goal.Length + goalS : double.MaxValue)).Where(p => p.Way >= least && p.Way <= most).OrderBy(p => p.Way);
+    }
+    /// <summary>Leads a police car along the lanes to a place, by the shortest way.</summary>
+    public void Lead(Vehicle v, Piece lane, double s)
+    {
+        s = Math.Clamp(s, v.Kind.Length + 1, lane.Length - 2); if (v.Goal?.Lane != lane) v.Far = Distances(lane);
+        v.Goal = (lane, s); v.AsideTarget = 0; v.Return = 0; if (v.Piece.From is null && !v.Granted) v.Way = Next(v, v.Piece);
+    }
+    private ILookup<Piece, (Piece To, Piece From, double Long)>? back;
+    private Piece Next(Vehicle v, Piece lane) => v.Far is { } far ? lane.Turns.MinBy(t => t.Length + t.To!.Length + far.GetValueOrDefault(t.To!, 1e9))! : Choose(lane);
+    /// <summary>A siren somewhere behind in the same lane: whoever stands at a red light clears the way as soon as the junction is empty.</summary>
+    private static bool Pressed(Piece lane, double s) { foreach (var v in lane.Vehicles) if (v.Siren && v.S <= s) return true; return false; }
 
     private Piece Choose(Piece lane) { var straight = lane.Turns.Where(t => t.Straight).ToArray(); return straight.Length > 0 && random.NextDouble() < 0.6 ? straight[random.Next(straight.Length)] : lane.Turns[random.Next(lane.Turns.Count)]; }
 
     public void Step(double dt, double cityMinute, IReadOnlyList<Walker> people)
     {
-        Horns.Clear(); if (Others.Any(o => o.InRoad)) people = [.. people, .. Others.Where(o => o.InRoad).SelectMany(o => o.Outline())];
-        foreach (var v in Vehicles) Drive(v, dt, cityMinute, people);
+        Horns.Clear(); Bumps.Clear(); var afoot = people; if (Others.Any(o => o.InRoad)) people = [.. people, .. Others.Where(o => o.InRoad).SelectMany(o => o.Outline())];
+        foreach (var v in fleet) if (!v.Off) Drive(v, dt, cityMinute, people, afoot);
     }
 
-    private void Drive(Vehicle v, double dt, double minute, IReadOnlyList<Walker> people)
+    private void Drive(Vehicle v, double dt, double minute, IReadOnlyList<Walker> people, IReadOnlyList<Walker> afoot)
     {
-        var lane = v.Piece.From is null ? v.Piece : null; double left = v.Piece.Length - v.S, clear = double.MaxValue, wish = lane is null && !v.Piece.Straight ? TurnSpeed : v.Kind.Speed * Pace, push = v.Kind.Acceleration;
+        var lane = v.Piece.From is null ? v.Piece : null; double left = v.Piece.Length - v.S, clear = double.MaxValue, usual = v.Siren ? SirenSpeed * Math.Sqrt(Pace) : v.Kind.Speed * Pace, wish = lane is null && !v.Piece.Straight ? TurnSpeed : usual, pull = v.Siren ? SirenPull : v.Kind.Acceleration, push = pull;
         void Obstacle(double distance, double speed, double keep)
         {
             // Intelligent Driver Model (Treiber, 2000): brakes gently for what is ahead, harder when it gets close.
-            var want = keep + Math.Max(0, v.Speed * 0.9 + v.Speed * (v.Speed - speed) / (2 * Math.Sqrt(v.Kind.Acceleration * Comfort))); var room = Math.Max(0.05, distance);
-            push = Math.Min(push, v.Kind.Acceleration * (1 - Math.Pow(v.Speed / Math.Max(0.1, wish), 4) - want * want / (room * room))); clear = Math.Min(clear, distance - keep * 0.5);
+            var want = keep + Math.Max(0, v.Speed * 0.9 + v.Speed * (v.Speed - speed) / (2 * Math.Sqrt(pull * Comfort))); var room = Math.Max(0.05, distance);
+            push = Math.Min(push, pull * (1 - Math.Pow(v.Speed / Math.Max(0.1, wish), 4) - want * want / (room * room))); clear = Math.Min(clear, distance - keep * 0.5);
         }
         if (lane is not null)
         {
@@ -81,7 +138,8 @@ public sealed class Traffic
             if (!v.Way.Straight) wish = Math.Min(wish, Math.Sqrt(TurnSpeed * TurnSpeed + 2 * 1.6 * Math.Max(0, left)));
             if (v.Kind.Name == "bus" && lane.BusStop is { } stop && !v.Served && stop + v.Kind.Length / 2 - v.S is > -1 and var toStop) { Obstacle(toStop, 0, 0.6); if (toStop < 1.6 && v.Speed < 0.3 && (v.Dwell += dt) > BusWait) (v.Served, v.Dwell) = (true, 0); }
         }
-        push = Math.Min(push, v.Kind.Acceleration * (1 - Math.Pow(v.Speed / wish, 4)));
+        if (lane is not null && v.Goal is { } goal && goal.Lane == lane && goal.S > v.S - 1) { Obstacle(goal.S - v.S, 0, 0.3); if (goal.S - v.S < 16) (v.AsideTarget, v.Return) = (Aside * 0.8, 1e9); }
+        push = Math.Min(push, pull * (1 - Math.Pow(v.Speed / wish, 4)));
         var index = v.Piece.Vehicles.IndexOf(v);
         if (index > 0) { var a = v.Piece.Vehicles[index - 1]; Obstacle(a.S - a.Kind.Length - v.S, a.Speed, Gap); }
         else if (lane is not null)
@@ -104,12 +162,24 @@ public sealed class Traffic
         }
         void Beyond(Piece way, double distance) { if (way.To!.Vehicles is [.., var last]) Obstacle(distance + last.S - last.Kind.Length, last.Speed, Gap); }
 
-        var person = Ahead(v, people);
-        if (person is { } p) { Obstacle(p.Distance, 0, PersonGap); if (v.Speed < 0.4 && p.Distance < 6) Impatient(v, p.Side, dt); }
+        var person = Ahead(v, people); v.Awake -= dt; v.Dreams -= dt;
+        // A driver who looks elsewhere brakes too late for a car that stands in the lane, never for somebody on foot.
+        if (person is { } car && afoot.Count < people.Count && Ahead(v, afoot) is null)
+        {
+            if (v.Awake <= 0 && v.Speed > 3 && !v.Patrol) { v.Awake = 25; if (random.NextDouble() < Careless) v.Dreams = 5; }
+            if (v.Dreams > 0)
+            {
+                if (car.Distance < v.Speed * 0.3) push = Math.Min(push, -5);
+                if (car.Distance <= v.Speed * dt + 0.05) { var into = Others.Where(o => o.InRoad).MinBy(o => Math.Pow(o.X - v.X, 2) + Math.Pow(o.Z - v.Z, 2)); if (into is not null) Bumps.Add((v, into, v.Speed)); (v.Dreams, v.Speed, v.Hold) = (0, 0, 6); clear = 0; }
+                person = null;
+            }
+        }
+        if (v.Hold > 0) { v.Hold -= dt; push = -Hard; }
+        if (person is { } p) { Obstacle(p.Distance, 0, PersonGap); if (v.Speed < 0.4 && p.Distance < 6 && v.Hold <= 0) Impatient(v, p.Side, dt); }
         else { v.Blocked = 0; if (v.AsideTarget != 0 && (v.Return -= dt) < 0 && !Beside(v, people)) v.AsideTarget = 0; }
-        if (v.Aside != v.AsideTarget) { wish = 2; if (v.Speed > wish) push = Math.Min(push, -1.5); }
+        if (v.Aside != v.AsideTarget && !v.Patrol) { wish = 2; if (v.Speed > wish) push = Math.Min(push, -1.5); }
 
-        v.Stuck = v.Speed < 0.3 && v.Piece.From is not null ? v.Stuck + dt : 0; if (v.Stuck > GiveUpAfter && MoveElsewhere(v, people)) return;
+        v.Stuck = v.Speed < 0.3 && v.Piece.From is not null ? v.Stuck + dt : 0; if (v.Stuck > GiveUpAfter && !v.Patrol && MoveElsewhere(v, people)) return;
         var was = v.Speed; v.Speed = Math.Max(0, v.Speed + Math.Max(-Hard, push) * dt);
         var go = Math.Min(v.Speed * dt, Math.Max(0, clear)); if (go < v.Speed * dt) v.Speed = go / dt;
         var before = v.Aside; v.Aside += Math.Clamp(v.AsideTarget - v.Aside, -go * 0.7, go * 0.7);
@@ -142,7 +212,7 @@ public sealed class Traffic
     {
         var lane = v.Piece; var light = Signals.At(minute, lane.NodeX, lane.NodeZ, lane.EastWest);
         // Amber: only those too close to stop comfortably drive on.
-        if (light == Signals.Light.Red || (light == Signals.Light.Amber && left > v.Speed * v.Speed / (2 * 4))) return false;
+        if (!Pressed(lane, v.S) && (light == Signals.Light.Red || (light == Signals.Light.Amber && left > v.Speed * v.Speed / (2 * 4)))) return false;
         // The junction is kept clear: enter only when there is room behind the last vehicle on the other side.
         if (v.Way.To!.Vehicles is [.., var last] && last.S - last.Kind.Length < v.Kind.Length + Gap + 1) return false;
         if (v.Way.Occupants.Any(o => o.Piece != v.Way || o.Way != v.Way) && v.Way.To.Vehicles is [.., var tail] && tail.S - tail.Kind.Length < 2 * v.Kind.Length + 6) return false;
@@ -181,7 +251,7 @@ public sealed class Traffic
         if (v.Before?.From is not null && v.S > v.Kind.Length + 0.5) { v.Before.Occupants.Remove(v); v.Before = null; }
         if (v.S < v.Piece.Length) return;
         var next = v.Piece.From is null ? v.Way : v.Piece.To!; v.S -= v.Piece.Length; v.Piece.Vehicles.Remove(v); v.Before = v.Piece; v.Piece = next; next.Vehicles.Add(v);
-        if (next.From is null) { v.Way = Choose(next); v.Granted = v.Served = false; }
+        if (next.From is null) { v.Way = Next(v, next); v.Granted = v.Served = false; }
     }
 
     /// <summary>Both axles stay on the path, as with a real vehicle in a bend.</summary>
@@ -196,7 +266,7 @@ public sealed class Traffic
     /// <summary>Moves someone on foot, or a circle of a player's car, out of every vehicle's body except the car with the number self. The same rule as pushOut in the client's traffic.ts.</summary>
     public (double X, double Z) PushOut(double x, double z, double radius = 0.35, int self = -1)
     {
-        foreach (var v in Vehicles) (x, z) = Out(x, z, radius, v.Kind, v.X, v.Z, v.Yaw);
+        foreach (var v in fleet) if (!v.Off) (x, z) = Out(x, z, radius, v.Kind, v.X, v.Z, v.Yaw);
         foreach (var o in Others) if (o.Id != self) (x, z) = Out(x, z, radius, o.Kind, o.X, o.Z, o.Yaw);
         return (x, z);
     }

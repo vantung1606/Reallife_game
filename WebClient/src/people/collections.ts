@@ -10,7 +10,7 @@ export type Style = keyof typeof STYLES;
 export interface Collection { code: string; name: string; about: string; rarity: Rarity; style: Style; of: 'all' | 'girl' | 'boy'; items: readonly string[]; until?: string }
 const c = (code: string, name: string, rarity: Rarity, style: Style, of: Collection['of'], about: string, items: string, until?: string): Collection => ({ code, name, about, rarity, style, of, items: items.split(' ').map(i => `vip_${i}`), ...(until && { until }) });
 
-/** The VIP collections. Also the source of Database/Seeds/0025_vip_fashion.sql (Tools/art/chibi/seed.mjs); a test compares both. */
+/** The VIP collections. Also the source of Database/Seeds/0026_vip_fashion.sql (Tools/art/chibi/seed.mjs); a test compares both. */
 export const COLLECTIONS: readonly Collection[] = [
   c('black_luxury', 'Black Luxury', 'legendary', 'luxury', 'all', 'Măng tô len dạ hai hàng nút, ve lớn, len cổ lọ bên trong.', 'mang_to-1 quan_au-1 giay_oxford-1 dong_ho-2'),
   c('old_money', 'Old Money', 'epic', 'casual', 'all', 'Polo dệt kim với áo len buộc hờ trên vai, quần âu ly đứng.', 'polo_len-1 quan_au-3 giay_loafer-1 dong_ho-1'),

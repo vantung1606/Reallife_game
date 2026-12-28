@@ -147,3 +147,11 @@ GPS và taxi đọc chung một sổ địa điểm. **Không lấy tâm lô đ�
 - Kiểm tra: `tests/nav.test.ts` chạy trên thành phố thật trong `tests/city.json.gz` (ghi lại bằng `node Tools/tests/citymap.mjs`), `TravelTests.cs`, `node Tools/tests/ways.mjs <ảnh-> chrome phone|desktop`.
 
 HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): thanh trên cao 32 px, thanh dưới 38 đến 42 px, nút tròn 38 px, bảng ô đất rộng 164 px. Vùng chạm rộng hơn hình nhờ `::after`. Thêm bảng mới thì giữ cỡ này.
+
+## Đấm, công an, xe hỏng, thú cưng (`src/game/street.ts`, `src/pets`)
+
+- `ui/mobile/press.ts`: nút tác dụng ngay khi ngón tay chạm và nhớ ngón nào đang giữ. Không dùng `onClick` cho nút phải bấm lúc tay kia giữ cần, vì trình duyệt không gửi `click` cho ngón thứ hai.
+- `Street` nhận mọi tin của phần này và giao cho `Character.strike`, `TrafficView.dent`, `Wreck` (khói, bụi, mảnh vỡ), `StreetSound` (còi hụ, động cơ, tiếng đấm, tiếng thú, đều tổng hợp bằng Web Audio).
+- Vết móp, trầy, kính nứt, đèn vỡ và sọc xe công an nằm trong shader của `cars/material.ts`, đọc từ thuộc tính `dentState` của từng xe, nên không thêm lệnh vẽ.
+- Thú cưng: `sculpt.ts` và `breeds.ts` nặn hình, `Tools/art/build-pets.mjs` ghi ra `pets.bin` (4,1 MB, chỉ tải khi có thú cưng cần vẽ), `pet.ts` cho chuyển động. Chân đi theo quãng đường thật. `tests/streetlife.test.ts` kiểm tra mười hình khác nhau và không lún đất.
+- `PetStage` vẽ thú cưng trong menu bằng chính renderer của game, mỗi khung hình một ô.

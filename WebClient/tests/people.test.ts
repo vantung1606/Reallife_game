@@ -26,7 +26,7 @@ describe('the table of what can be chosen', () => {
     expect(numbers).toEqual(PARAMETERS.map(p => [p.key, p.category, p.unit, p.min, p.max, p.usual, p.step]));
   });
   it('has the same VIP pieces and collections as the database', () => {
-    const vip = readFileSync('../Database/Seeds/0025_vip_fashion.sql', 'utf8'), rows = [...vip.matchAll(/^\('(vip_[a-z_]+-\d+)','(\w+)','([^']+)',(\d+),true,(?:NULL|'([\d-]+)'),'final'\)/gm)].map(r => ({ code: r[1], slot: r[2], name: r[3], price: +r[4] })); expect(rows).toEqual([...ITEMS.values()].filter(i => i.of.way === 'vip').map(i => ({ code: i.code, slot: i.of.slot, name: i.name, price: i.price })));
+    const vip = readFileSync('../Database/Seeds/0026_vip_fashion.sql', 'utf8'), rows = [...vip.matchAll(/^\('(vip_[a-z_]+-\d+)','(\w+)','([^']+)',(\d+),true,(?:NULL|'([\d-]+)'),'final'\)/gm)].map(r => ({ code: r[1], slot: r[2], name: r[3], price: +r[4] })); expect(rows).toEqual([...ITEMS.values()].filter(i => i.of.way === 'vip').map(i => ({ code: i.code, slot: i.of.slot, name: i.name, price: i.price })));
     const sets = [...vip.matchAll(/^\('(\w+)','([^']+)','([^']+)','(rare|epic|legendary|limited)','(\w+)','(\w+)',(?:NULL|'([\d-]+)'),(\d+)\)/gm)].map(r => [r[1], r[2], r[3], r[4], r[5], r[6], r[7]]); expect(sets).toEqual(COLLECTIONS.map(c => [c.code, c.name, c.about, c.rarity, c.style, c.of, c.until]));
     const inside = [...vip.matchAll(/^\('(\w+)','(vip_[a-z_]+-\d+)',(\d+)\)/gm)].map(r => `${r[1]} ${r[2]}`); expect(inside).toEqual(COLLECTIONS.flatMap(c => c.items.map(i => `${c.code} ${i}`)));
   });

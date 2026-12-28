@@ -281,6 +281,7 @@ public static class BuildingPlan
             "city_hall" or "court" => ("civic", 4, 0.82, 0.6, 9),
             "hospital" => ("hospital", 7, 0.84, 0.6, 9),
             "police" or "fire_station" or "land_registry" or "post_office" or "bus_station" => ("civic", 3, 0.8, 0.55, 8),
+            "garage" => ("industrial", 1, 0.8, 0.42, 14), "pet_center" => ("shophouse", 2, 0.72, 0.5, 6),
             "cafe" or "shop" => ("shophouse", 2, 0.72, 0.6, 5), "bank" => ("tower", 12, 0.7, 0.55, 7), "mall" => ("mall", 4, 0.9, 0.72, 6), "school" => ("school", 4, 0.86, 0.45, 12),
             "utility" => ("industrial", 2, 0.8, 0.55, 8), "military" => ("civic", 3, 0.75, 0.5, 14),
             _ => zone switch

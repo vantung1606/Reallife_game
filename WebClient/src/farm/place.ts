@@ -82,8 +82,8 @@ export class FarmPlace {
   private sign(w: Words, x: number, z: number, wide: number, high: number, foot: number): Group {
     const g = new Group(), b = new Builder(); for (const s of [-1, 1]) b.lathe(s * (wide / 2 - 0.12), 0, [[0.075, 0], [0.065, foot + high + 0.1], [0.02, foot + high + 0.2]], 8, P, w.free ? HONEY : TIMBER); b.box(-wide / 2 - 0.06, wide / 2 + 0.06, foot - 0.06, foot + high + 0.06, -0.05, 0.05, OAK, w.free ? HONEY : TIMBER, 'ftlrkb'); if (!w.free) hatRoof(b, -wide / 2 - 0.25, wide / 2 + 0.25, -0.32, 0.32, foot + high + 0.12, 0.34, TILE, CREAM, false); const frame = new Mesh(b.build(), this.city); frame.castShadow = true; g.add(frame); for (const s of [1, -1]) { const m = board(w, wide, high); m.position.set(0, foot + high / 2, s * 0.056); if (s < 0) m.rotation.y = Math.PI; g.add(m); this.lit.push(m.material); } g.position.set(x, G, z); this.object.add(g); return g;
   }
-  update(x: number, z: number, now: number, dt: number, wide: boolean) {
-    const far = away(this.map.bounds, x, z); this.object.visible = far < 900; if (far > NEAR.ground) { if (this.ground && far > NEAR.drop) this.forget(); return; } if (!this.ground) this.raise(); if (this.work.length) { const until = performance.now() + 3; do this.work.shift()!(); while (this.work.length && performance.now() < until); }
+  update(x: number, z: number, now: number, dt: number, wide: boolean, sight = Infinity) {
+    const far = away(this.map.bounds, x, z); this.object.visible = far < Math.min(900, sight); if (far > Math.min(NEAR.ground, sight + 20)) { if (this.ground && far > NEAR.drop) this.forget(); return; } if (!this.ground) this.raise(); if (this.work.length) { const until = performance.now() + 3; do this.work.shift()!(); while (this.work.length && performance.now() < until); }
     for (const m of this.lit) m.emissiveIntensity = nightLight.night.value * 0.55; if (now - this.looked > 0.4) { this.looked = now; this.look(x, z, wide); } this.serve(x, z, now, dt);
   }
   /** Fences and signs of what is near, drawn again when they change; one at a time, so that walking stays smooth. */

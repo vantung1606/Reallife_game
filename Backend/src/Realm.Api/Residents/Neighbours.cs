@@ -22,6 +22,10 @@ public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic
 
     /// <summary>Somebody has changed clothes: those who see them have to be told.</summary>
     public event Action<Actor>? Dressed;
+    /// <summary>One step of somebody who is upset. False when it is over.</summary>
+    internal Func<Resident, double, bool>? Disturbed { get; set; }
+    /// <summary>Takes up again what they were doing before.</summary>
+    internal void Resume(Resident r) { r.Upset = null; if (r.Stroll is null) Pose(r); }
     public IReadOnlyList<Resident> All => all;
     public Population Population => population;
     public Resident? Find(int actor) => all.Find(r => r.Actor.Id == actor);
@@ -69,6 +73,7 @@ public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic
 
     private void Live(Resident r, double dt, double minute)
     {
+        if (r.Upset is not null) { if (r.Actor.Space != Away && Disturbed?.Invoke(r, dt) == true) return; r.Upset = null; }
         if (r.Attention > 0) { r.Attention -= dt; r.Speaking -= dt; r.Actor.Motion = r.Speaking > 0 ? "talk" : r.Spot >= 0 && r.Stroll is null && Sits(r) ? "sit" : "idle"; if (r.Attention > 0) return; if (r.Stroll is null) Pose(r); }
         if (r.Stroll is { } walk)
         {
@@ -195,7 +200,7 @@ public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic
     private void Settle(Resident r, double minute)
     {
         if (r.Lot >= 0) { Release(r); if (r.Spot >= 0) taken.Remove((r.Lot, r.Spot)); } else if (r.Spot >= 0) taken.Remove((r.Errand.Lot, r.Spot));
-        (r.Stroll, r.Lot, r.Spot, r.Leaving, r.Yard, r.Attention, r.Post, r.Beat) = (null, -1, -1, false, false, 0, null, -1); Dress(r, null); var day = r.Life.Day; var now = r.Life.At(minute); r.Errand = now;
+        r.Upset = null; (r.Stroll, r.Lot, r.Spot, r.Leaving, r.Yard, r.Attention, r.Post, r.Beat) = (null, -1, -1, false, false, 0, null, -1); Dress(r, null); var day = r.Life.Day; var now = r.Life.At(minute); r.Errand = now;
         var k = 0; while (day[k] != now) k++; var before = day[(k + day.Count - 1) % day.Count];
         // The concert went on while nobody watched; whoever had the time to walk there has arrived.
         if (gathering >= 0 && listeners.Contains(r.Number) && Festival.Total(DateTimeOffset.UtcNow) - gathered >= population.Minutes(now.Lot, gathering)) { r.Errand = Wish(r, minute); Arrive(r, true); return; }

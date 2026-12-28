@@ -169,3 +169,12 @@ Thêm bài: thêm vào cuối danh sách. Thêm loại sự việc: gọi `Note`
 - `Realtime/Farms.cs` giữ mọi nông trại trong bộ nhớ, xếp hàng các thay đổi, và chỉ gửi cây của khu đất trong vòng 105 m, mỗi nửa giây nhiều nhất 4 khu. Client chỉ gửi "cuốc", "gieo", "tưới"; server tự xem người chơi đứng trước ô nào và đất của ai.
 - Client: `farm/models.ts` có 20 cây × 8 giai đoạn × 3 mức chi tiết, dựng lần đầu khi cần; `farm/field.ts` vẽ mỗi hình một `InstancedMesh`; `farm/place.ts` dựng đất, nhà, hàng rào, biển tên khi tới gần và trả bộ nhớ khi đi xa.
 - Thêm cây: một dòng trong migration mới cho `farm_crops` và một mục trong `KINDS`. Thêm công trình: `FarmWork.All`, giá trong `farm_work_prices`, hình trong `farm/works.ts` và kích thước trong `WORK_SIZE`.
+
+## Đấm, công an, va chạm, thú cưng
+
+- Luật thuần nằm ở `Realm.Domain`: `Fists.cs` (tầm với, góc, mức khó chịu, tiền phạt, tìm đường đi bộ), `Crash.cs` (sáu bộ phận xe, lỗi thuộc về ai), `Pets.cs` (giống và nhu cầu). Chạy trong vòng lặp thế giới: `Safety/Brawls.cs`, `Safety/Police.cs`, `Vehicles/Crashes.cs`, `Pets/Walks.cs`.
+- Client chỉ gửi "đấm về hướng này". Server tự xét khoảng cách, hướng, tường và thời gian nghỉ giữa hai cú, rồi báo cho người đứng gần.
+- Xe công an là xe của `Traffic`: chạy trên đường thật, xuất phát ngoài tầm nhìn của người chơi, các xe khác nhường đường. Công an xuống xe đi bộ bằng `FootSearch`. Không ai được dịch chuyển trước mắt người chơi, trừ lúc màn hình tối khi về đồn.
+- Tiền phạt, sửa xe, đền bù và nhận nuôi đều qua sổ cái. Mỗi vụ va chạm chỉ thanh toán một lần; nhận bồi thường có giới hạn mỗi ngày để không ai cố ý đâm xe kiếm tiền.
+- Cây, cột đèn chỉ có ở client. Khi xe mình lái đâm vào, client gửi `post` kèm vị trí; server kiểm tra tốc độ và chỗ đứng của xe rồi mới tính hư hỏng.
+- `driving.ts` là bản sao của `DrivenCar.Step`, kể cả xe hỏng (tốc độ tối đa, sức kéo, lệch lái). Sửa một bên thì sửa cả bên kia.

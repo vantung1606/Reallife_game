@@ -62,6 +62,7 @@ Chậm hơn kiểu cũ (45, 44 và 45 hình/giây ở độ phân giải 80%) v�
 
 | Mức | Độ phân giải | Bóng đổ | Ảnh bề mặt | Tầm nhìn chi tiết | Người, xe | Cỏ, mưa | Bóng góc khuất |
 |---|---|---|---|---|---|---|---|
+| Siêu nhẹ | 0,6 | tắt | nhỏ | 65% | 50% | không cỏ | không |
 | Nhẹ máy | 0,75 | 512, gần | nhỏ | 65% | 60% | 50% | không |
 | Vừa | 1 | 1024 | vừa | 100% | 100% | 100% | không |
 | Đẹp | 1,5 | 2048 | nét | 150% | 140% | 140% | không |
@@ -112,6 +113,29 @@ Cùng cách đo: Intel UHD Graphics, 1280×720, Chrome chạy ẩn, bản đã �
 - Mặt đất thành phố được chia ô, phần ngoài khung hình không vẽ. Chi tiết nhỏ hơn 1,6 m trên mặt đất ẩn khi xa quá 170 m.
 - Nhà điều hành, khán đài và hàng rào sân bóng cũng chia mảnh. Ở mức bóng đổ thấp, ghế, cột và đồ nhỏ không đổ bóng.
 - Bộ nhớ: sáu trận liên tiếp (`memory.mjs … 6 match`), sau khi dọn rác giữ ở 34 MB, không tăng.
+
+## Tầm nhìn riêng của từng máy (28/12/2026)
+
+Mỗi máy chỉ vẽ những gì trong `Quality.reach` mét quanh người chơi, dù ở xa có ai hay không. Server và người khác không bị ảnh hưởng.
+
+- `Game.see` tính tầm nhìn mỗi khung hình, đặt `camera.far`, truyền `sight` cho thành phố, cây, sân bóng, khu đua xe, nông trại, xe, người. Sương (`Sky.update`) che mép. Nhìn từ trên cao xa gấp ba; khi đua xe, lái xe, đá bóng có mức tối thiểu riêng.
+- Mức: Siêu nhẹ 80 m, Nhẹ máy 110, Vừa 260, Đẹp 600, Cao nhất toàn thành phố. Chỉnh riêng ở hàng "Tầm nhìn".
+- `Steady` tự hạ từng bậc khi dưới 28 hình/giây trong 3 giây: rút tầm nhìn, rồi tắt bóng đổ và cỏ, rồi mới giảm độ nét. Bậc cuối được nhớ (`realm.relief`).
+- `plain` (bề mặt mức Thấp): bỏ vân nổi, phản chiếu, phòng sau cửa kính. Bầu trời vẽ sau cùng nên phần bị che không tốn gì. Mức bóng Thấp vẽ lại bóng mỗi hai khung.
+
+Đo bằng `Tools/tests/areas.mjs`, khung điện thoại, độ nét 0,75, Chrome vẽ bằng CPU (chỉ để so sánh, chưa đo trên điện thoại thật). Mili giây một hình:
+
+| Khu | Trước, Nhẹ máy | Nay, Siêu nhẹ |
+|---|---|---|
+| Điểm vào game | 260 | 44 |
+| Trung tâm | 243 | 38 |
+| Đại lộ | 188 | 30 |
+| Sân bóng | 163 | 37 |
+| Khu đua xe | 202 | 37 |
+| Nông trại | 125 | 44 |
+| Làng | 258 | 37 |
+
+Nhẹ máy khi chưa tự giảm, ở điểm vào game: 131. Kiểm tra: `Tools/tests/sight.mjs`.
 
 ## Còn thiếu
 

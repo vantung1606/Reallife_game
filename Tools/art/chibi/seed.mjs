@@ -1,4 +1,4 @@
-// Writes Database/Seeds/0018_chibi_people.sql and 0025_vip_fashion.sql from the tables of the client (people/look.ts, people/wardrobe.ts, people/collections.ts).
+// Writes Database/Seeds/0018_chibi_people.sql and 0026_vip_fashion.sql from the tables of the client (people/look.ts, people/wardrobe.ts, people/collections.ts).
 // A seed that a database has seen can never change: once 0025 is out, new VIP pieces go into a new file.
 // node Tools/art/chibi/seed.mjs      WebClient/tests/people.test.ts makes sure that both stay the same.
 import { writeFileSync } from 'node:fs';
@@ -99,7 +99,7 @@ writeFileSync(`${root}Database/Seeds/0018_chibi_people.sql`, sql); console.log(`
 
 // VIP fashion. A garment that only limited collections have is sold as long as they are.
 const vip = GARMENTS.filter(q => q.way === 'vip'), until = q => { const all = COLLECTIONS.filter(c => c.items.some(i => i.startsWith(`${q.code}-`))); return all.length && all.every(c => c.until) ? all.map(c => c.until).sort().at(-1) : null; }, day = d => (d ? text(d) : 'NULL');
-writeFileSync(`${root}Database/Seeds/0025_vip_fashion.sql`, `-- VIP pieces and collections. Written by Tools/art/chibi/seed.mjs from WebClient/src/people/wardrobe.ts and collections.ts.
+writeFileSync(`${root}Database/Seeds/0026_vip_fashion.sql`, `-- VIP pieces and collections. Written by Tools/art/chibi/seed.mjs from WebClient/src/people/wardrobe.ts and collections.ts.
 INSERT INTO clothing_items(code, slot, name, reference_price, vip, sold_until, asset_status) VALUES
 ${vip.flatMap(q => q.hues.map((hue, i) => `(${[text(itemCode(q, i)), text(q.slot), text(`${q.name} ${hue[0]}`), q.price, true, day(until(q))].join(',')},'final')`)).join(',\n')};
 INSERT INTO fashion_collections(code, name, about, rarity, style, worn_by, sold_until, sort_order) VALUES

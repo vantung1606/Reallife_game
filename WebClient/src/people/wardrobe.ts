@@ -1,4 +1,4 @@
-/** Everything there is to wear. The table is also the source of Database/Seeds/0018_chibi_people.sql and, for the VIP pieces, 0025_vip_fashion.sql (Tools/art/chibi/seed.mjs); a test compares both. */
+/** Everything there is to wear. The table is also the source of Database/Seeds/0018_chibi_people.sql and, for the VIP pieces, 0026_vip_fashion.sql (Tools/art/chibi/seed.mjs); a test compares both. */
 export type Slot = 'top' | 'bottom' | 'dress' | 'footwear' | 'hat' | 'glasses' | 'backpack' | 'accessory' | 'watch' | 'jewelry';
 /** free: everybody has it from the first day; shop: for sale; work: worn at work and given as a reward; vip: part of a collection, sold for diamonds only. */
 export type Way = 'free' | 'shop' | 'work' | 'vip';

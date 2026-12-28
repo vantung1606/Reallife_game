@@ -11,7 +11,7 @@ powershell -ExecutionPolicy Bypass -File Tools\dev.ps1 start    # rồi mở htt
 powershell -ExecutionPolicy Bypass -File Tools\dev.ps1 stop     # tắt server và database, giữ nguyên dữ liệu
 ```
 
-Điều khiển: `W A S D` đi lại, `Shift` chạy nhanh, `C` đổi sang đi bộ, `E` vào nhà, ra ngoài và làm việc tại chỗ đang đứng, `T` nói chuyện với cư dân đứng gần, `B` sửa nhà khi đang ở trong nhà mình, `N` mở quy hoạch, kéo chuột để nhìn, lăn chuột để phóng từ gương mặt lên toàn thành phố, bấm vào tòa nhà để xem địa chỉ. Trên điện thoại: kéo ở góc trái dưới để đi, kéo chỗ khác để nhìn, hai ngón để phóng.
+Điều khiển: `W A S D` đi lại, `Shift` chạy nhanh, `Space` nhảy, `X` đấm, `C` đổi sang đi bộ, `E` vào nhà, ra ngoài và làm việc tại chỗ đang đứng, `T` nói chuyện với cư dân đứng gần, `B` sửa nhà khi đang ở trong nhà mình, `N` mở quy hoạch, kéo chuột để nhìn, lăn chuột để phóng từ gương mặt lên toàn thành phố, bấm vào tòa nhà để xem địa chỉ. Trên điện thoại: kéo ở góc trái dưới để đi, kéo chỗ khác để nhìn, hai ngón để phóng.
 
 ## Cài trên máy mới
 
@@ -40,6 +40,7 @@ Sau đó chạy `Tools\dev.ps1 setup` một lần: tạo `.env` với mật kh�
 | Thành phố tự lớn lên | `Tools\dev.ps1 start -DaySeconds 2 -BuildSeconds 4 -VoteSeconds 2`, rồi `node Tools\tests\growth.mjs` |
 | Nông trại: nhận đất, trồng, thu hoạch, mua đất, xây dựng | `Tools\dev.ps1 start -Play -FarmPace 60`, rồi `node Tools\tests\farm.mjs anh- chrome` (thêm `phone` để thử khung điện thoại). Xem riêng mô hình cây: `npm run dev` rồi mở `/farm.html?c=ca_chua,ho_tieu` hoặc `/farm.html?works` |
 | Chân chạm bóng: dẫn, đổi hướng, dừng, sút, đo từng khung hình | `node Tools\tests\touches.mjs anh- chrome` |
+| Nhảy, đấm, công an, va chạm xe, gara, thú cưng | `node Tools\tests\streetlife.mjs anh- chrome phone` (hoặc `landscape`, `desktop`; thêm `controls`, `police`, `crash`, `pets` để chạy riêng từng phần). Xem riêng: `npm run dev` rồi mở `/pets.html`, `/vehicles.html?h=2`. Dựng lại mô hình thú cưng: `node Tools\art\build-pets.mjs` |
 | Màn hình điện thoại | `node Tools\tests\phone.mjs anh-` |
 | Cư dân: công viên, phố, hàng rào | `Tools\dev.ps1 start -Hour 17`, rồi `node Tools\tests\neighbours.mjs anh-` |
 | Cư dân tốn bao nhiêu sức server | `Tools\dev.ps1 start -Residents 1000 -Hour 17`, rồi `node Tools\tests\residents.mjs` |
