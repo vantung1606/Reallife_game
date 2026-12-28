@@ -38,6 +38,10 @@ import { TaskCard } from './task';
 import { News, PersonCard, useContacts } from './social';
 import { Activity, Energy } from './work';
 import { FishingHud } from './fishing/hud';
+import { CourtNote, CourtScreen, LapClock } from './badminton/hud';
+import type { CourtTab } from './badminton/page';
+import { useBadminton } from './badminton/parts';
+import { ParkWelcome } from './park';
 import { FootballInvite, MatchScreen } from './football/hud';
 import type { FootballTab } from './football/page';
 import { useFootball } from './football/parts';
@@ -62,6 +66,7 @@ export function Hud({ game, api, me, items, arrived, onLook, onLeave }: { /** Tr
   const racing = !!useRacing(game)?.me, [paddock, setPaddock] = useState<RacingTab>('race'); useEffect(() => game.on('paddock', t => { setPaddock(tabOf(t)); setWardrobe(false); setParcel(null); setPerson(null); setShell('panel'); windows.unfold('app'); setApp('racing'); }), []); useEffect(() => { if (racing) { setApp(null); setParcel(null); setPerson(null); setWardrobe(false); } }, [racing]);
   const [farm, setFarm] = useState<{ tab: FarmTab; plot: number | null }>({ tab: 'home', plot: null }), openFarm = (tab: FarmTab, plot: number | null = null) => { setFarm({ tab, plot }); setWardrobe(false); setParcel(null); setPerson(null); setShell('panel'); windows.unfold('app'); setApp('farm'); }; useEffect(() => game.on('farmpage', f => openFarm(farmTabOf(f.tab), f.plot)), []); useEffect(() => { if (app !== 'farm') setFarm({ tab: 'home', plot: null }); }, [app]);
   const kicking = !!useFootball(game)?.me, [football, setFootball] = useState<{ tab: FootballTab; pitch: number }>({ tab: 'play', pitch: 0 }); useEffect(() => game.on('ground', g => { setFootball({ tab: g.tab === 'board' ? 'rent' : (g.tab as FootballTab), pitch: Math.max(0, g.pitch) }); setWardrobe(false); setParcel(null); setPerson(null); setShell('panel'); windows.unfold('app'); setApp('football'); }), []);
+  const rallying = !!useBadminton(game)?.playing, [courts, setCourts] = useState<{ tab: CourtTab; court: number }>({ tab: 'play', court: 0 }); useEffect(() => game.on('park', g => { setCourts({ tab: g.tab === 'gear' ? 'gear' : 'play', court: g.court }); setWardrobe(false); setParcel(null); setPerson(null); setShell('panel'); windows.unfold('app'); setApp(g.page); }), []); useEffect(() => { if (rallying) { setApp(null); setParcel(null); setPerson(null); setWardrobe(false); } }, [rallying]);
   useEffect(() => { if (kicking) { setApp(null); setParcel(null); setPerson(null); setWardrobe(false); } }, [kicking]);
   // Closing a conversation closes the card behind it, too.
   useEffect(() => { if (app !== 'messages') setPerson(q => (q?.chat ? null : q)); }, [app]);
@@ -87,7 +92,7 @@ export function Hud({ game, api, me, items, arrived, onLook, onLeave }: { /** Tr
   // Everything stays in place behind the camera and the empty screen, so nothing is forgotten meanwhile.
   const posing = photo && free, dressing = wardrobe && !onVehicle, hidden = bare && mobile && free && !posing;
   return <>{dressing && <Creator game={game} api={api} purpose={{ kind: 'own', id, look: { gender: me.character.displayGender, appearance: me.appearance, items }, onSpent: refresh, onClose: () => setWardrobe(false), first: wardrobe === 'vip' ? 'vip' : undefined, onGems: () => { setWardrobe(false); openPanel('gems'); }, onSave: async look => { const c = await api.changeLook(id, look); onLook(c, look.items); await game.wear(api, id, look); } }} />}
-    <div hidden={dressing} class={`hud${mobile ? ' mobile' : ''}${mobile && drawn ? ' covered' : ''}${building || planning ? ' building' : onVehicle ? ' driving' : ''}${posing ? ' posing' : hidden ? ' bare' : ''}${kicking ? ' playing' : racing ? ' racing' : ''}`}>
+    <div hidden={dressing} class={`hud${mobile ? ' mobile' : ''}${mobile && drawn ? ' covered' : ''}${building || planning ? ' building' : onVehicle ? ' driving' : ''}${posing ? ' posing' : hidden ? ' bare' : ''}${kicking || rallying ? ' playing' : racing ? ' racing' : ''}`}>
     {posing && <PhotoMode game={game} onClose={() => setPhoto(false)} />}{hidden && <button class="round unhide" aria-label="Hiện lại giao diện" onClick={() => setBare(false)}><Icon name="eye" /></button>}
     {building && <BuildMode guide={building.guide} quest={quest} game={game} api={api} id={id} balance={wallet?.balance ?? 0} onHome={setHome} onMoney={() => void refresh()} onClose={() => setBuilding(null)} />}
     {planning && <CityMode game={game} api={api} id={id} balance={wallet?.balance ?? 0} start={planning.start} onMoney={() => void refresh()} onGuide={l => { setPlanning(null); guide({ label: l.name ?? `${l.number} ${l.street}`, position: { x: (l.bounds.x0 + l.bounds.x1) / 2, z: (l.bounds.z0 + l.bounds.z1) / 2 }, id: l.parcelId }); }} onClose={() => setPlanning(null)} />}
@@ -98,6 +103,7 @@ export function Hud({ game, api, me, items, arrived, onLook, onLeave }: { /** Tr
     {free && !dressing && <FishingHud game={game} api={api} id={id} name={me.character.name} onBook={() => (mobile ? openPanel('fishing') : setApp('fishing'))} onCover={cover} />}
     {free && !dressing && <FarmHud game={game} api={api} id={id} onPage={(tab, plot) => openFarm(tab, plot ?? null)} onGuide={guide} />}
     <MatchScreen game={game} api={api} id={id} mobile={mobile} onArrange={() => setArranging(true)} /><TaxiTrip game={game} /><RaceScreen game={game} id={id} mobile={mobile} /><RaceInvite game={game} />
+    <CourtScreen game={game} id={id} mobile={mobile} />{free && !building && !planning && <LapClock game={game} />}<CourtNote game={game} onOpen={() => { setCourts({ tab: 'play', court: game.badminton?.invite?.court ?? 0 }); if (mobile) openPanel('badminton'); else setApp('badminton'); }} />{!app && !welcome && <ParkWelcome game={game} onOpen={() => (mobile ? openPanel('park') : setApp('park'))} />}
     <FootballInvite game={game} onGo={() => { setFootball({ tab: 'play', pitch: 0 }); if (mobile) openPanel('football'); else setApp('football'); }} />
     <TaskCard game={game} onCover={cover} /><FeatNews wait={!!reward} game={game} onOpen={() => { windows.unfold('app'); setApp('feats'); }} />
     {!building && !planning && <Chips />}
@@ -110,7 +116,7 @@ export function Hud({ game, api, me, items, arrived, onLook, onLeave }: { /** Tr
     <FestivalNews game={game} guided={target?.label} onGuide={guide} />{!app && quest?.status !== 'active' && <BuildingNews game={game} onGuide={guide} />}
     <News reading={app === 'messages' && person?.chat ? person.key : undefined} game={game} onOpen={meet} onGuide={guide} />
     {deeds}
-    {app && <Phone farm={farm} racing={paddock} football={football} journey={journey} chapter={chapter} favourites={favourites} onArrange={mobile ? () => { setApp(null); setArranging(true); } : undefined} notices={notices} touch={mobile ? shell : undefined} onCover={cover} contacts={contacts} person={person} onPerson={setPerson} game={game} api={api} me={me} app={app} clock={clock} wallet={wallet} quest={quest} home={home} target={target} onApp={setApp} onClose={() => setApp(null)} onGuide={guide} onParcel={l => { setFromMap(app === 'map'); setParcel(l); }} onChange={refresh} onBuild={openBuild} onLessons={() => { setChapter('guide'); setApp('quests'); }} onCity={() => openCity()} onWardrobe={() => { setApp(null); setWardrobe(true); }} onVip={() => { setApp(null); setWardrobe('vip'); }} onLeave={onLeave} />}
+    {app && <Phone farm={farm} racing={paddock} courts={courts} football={football} journey={journey} chapter={chapter} favourites={favourites} onArrange={mobile ? () => { setApp(null); setArranging(true); } : undefined} notices={notices} touch={mobile ? shell : undefined} onCover={cover} contacts={contacts} person={person} onPerson={setPerson} game={game} api={api} me={me} app={app} clock={clock} wallet={wallet} quest={quest} home={home} target={target} onApp={setApp} onClose={() => setApp(null)} onGuide={guide} onParcel={l => { setFromMap(app === 'map'); setParcel(l); }} onChange={refresh} onBuild={openBuild} onLessons={() => { setChapter('guide'); setApp('quests'); }} onCity={() => openCity()} onWardrobe={() => { setApp(null); setWardrobe(true); }} onVip={() => { setApp(null); setWardrobe('vip'); }} onLeave={onLeave} />}
     {card}
     {!mobile && <Chat game={game} />}<Dashboard game={game} /><BikeDashboard game={game} />
     {!mobile && <div class="emotes" aria-label="Cử chỉ">{EMOTES.map(([k, n], i) => <button key={k} onClick={() => game.playEmote(k)}><kbd>{i + 1}</kbd>{n}</button>)}</div>}

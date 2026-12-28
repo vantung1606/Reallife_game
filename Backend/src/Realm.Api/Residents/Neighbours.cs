@@ -183,7 +183,7 @@ public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic
         if (r.Errand.What == "park")
         {
             var s = ParkOf(r.Lot).Spots[r.Spot]; (a.X, a.Z, a.Yaw) = (s.X, s.Z, s.Yaw); var company = s.Mate >= 0 && taken.Contains((r.Lot, s.Mate));
-            a.Motion = s.Seat ? "sit" : company ? r.Spot < s.Mate ? "talk" : "idle" : r.Number % 2 == 0 ? "phone" : "idle2"; return;
+            a.Motion = s.Does is { } does ? does : s.Seat ? "sit" : company ? r.Spot < s.Mate ? "talk" : "idle" : r.Number % 2 == 0 ? "phone" : "idle2"; return;
         }
         var p = Perches(r.Lot)[r.Spot]; (a.X, a.Z, a.Yaw) = (p.X, p.Z, p.Yaw); a.Motion = p.Use == "staff" && r.Number % 2 == 0 ? "idle2" : p.Motion;
     }
@@ -194,7 +194,7 @@ public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic
     }
     private int Free(int lot, string use) { var list = Perches(lot); var start = list.Count == 0 ? 0 : Random.Shared.Next(list.Count); for (var i = 0; i < list.Count; i++) { var k = (start + i) % list.Count; if (list[k].Use == use && !taken.Contains((lot, k))) return k; } return -1; }
     private List<Perch> Perches(int lot) => perches.TryGetValue(lot, out var list) ? list : perches[lot] = RoomWays.For(roomOf(lot));
-    private Park ParkOf(int lot) => parks.TryGetValue(lot, out var p) ? p : parks[lot] = new(map.Lots[lot], population.Door(lot), map.Lakes);
+    private Park ParkOf(int lot) => parks.TryGetValue(lot, out var p) ? p : parks[lot] = new(map.Lots[lot], population.Door(lot), map.Lakes, map.Park);
 
     /// <summary>Puts somebody where they would be by now: at the place, or on the way there.</summary>
     private void Settle(Resident r, double minute)

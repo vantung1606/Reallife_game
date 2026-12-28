@@ -5,7 +5,7 @@ import { dress, type Dressed } from './dress';
 import { Face, type Mood } from './face';
 import { numberIn, numberOf, sizeOf, type CharacterLook } from './look';
 import { personMaterial, printNumber } from './material';
-import { jab, MOTIONS } from './motions';
+import { jab, MOTIONS, rally } from './motions';
 import { Pose, Puppet } from './pose';
 import type { People } from './people';
 
@@ -76,6 +76,7 @@ export class Character {
   /** Where the hips are, in the space of the object. */
   hips(out: Vector3) { return out.copy(this.bones[0].position).multiply(this.figure.scale); }
 
+  /** Seconds since the movement began. */ get since() { return this.time; }
   /** Seconds into the movement to show instead of letting it run, for one that has to meet something at a moment. */ pin: number | null = null;
   /** Optional procedural pose override (e.g., riding a bicycle with live handlebar/pedal IK). */ postPose: ((p: Puppet, dt: number) => void) | null = null;
   /** A foot on its way to something: the ankle in metres before the body, w how far it is led there. */ readonly foot = { side: 1 as 1 | -1, x: 0, y: 0, z: 0, w: 0, pitch: 0, yaw: 0 };
@@ -85,14 +86,20 @@ export class Character {
 
   /** A punch on top of whatever the body does; the hands take turns. Seconds into it, or null. */ private blow: number | null = null; private fist: 1 | -1 = 1;
   strike() { this.blow = 0; this.fist = this.fist > 0 ? -1 : 1; }
+  /** A stroke with a racket on top of whatever the body does: which one, how far it has come (0 to 1), and whether the shuttle was met. */ private stroke: { kind: number; back: boolean; low: boolean; u: number; met: boolean; waits: number } | null = null; /** Holds a racket ready between strokes. */ racket = false;
+  /** met: the strings meet the shuttle now; otherwise the arm goes back and waits a moment for it. */
+  swing(kind: number, back: boolean, low: boolean, met: boolean) { if (met) this.stroke = { kind, back, low, u: 0.38, met: true, waits: 0 }; else if (!this.stroke) this.stroke = { kind, back, low, u: 0, met: false, waits: 0 }; }
+  get swinging() { return this.stroke !== null; }
+  /** Where an elbow is in the world. */ forearm(side: 1 | -1, out: Vector3) { return this.bones[this.people.rig.index(side > 0 ? 'foreL' : 'foreR')].getWorldPosition(out); }
   get striking() { return this.blow !== null; }
   update(dt: number) {
     if (!this.mesh) return; const m = MOTIONS[this.current], p = this.puppet.begin(this.wanted); this.time += dt; if (this.pin !== null) this.phase = this.pin / m.long; else this.phase += dt * this.rate / m.long; const u = m.loop ? this.phase % 1 : Math.min(1, this.phase); m.play(p, u, m.loop ? this.time : this.phase * m.long);
     if (this.blow !== null) { this.blow += dt; if (this.blow >= JAB) this.blow = null; else jab(p, this.blow / JAB, this.fist); }
+    const k = this.stroke; if (k) { if (!k.met && k.u >= 0.24 && k.waits < 0.4) k.waits += dt; else k.u += dt / (k.kind === 2 ? 0.46 : 0.56); if (k.u >= 1) this.stroke = null; else rally(p, k.u, !k.low, k.back, k.kind === 2); } else if (this.racket) { p.hand(-1, 0.15, 0.84, 0.17, { elbow: [0.9, -0.8, -0.5], fingers: [-0.1, 0.7, 0.7], palm: [-0.9, 0, 0.2], curl: 0.95 }); p.hand(1, 0.17, 0.78, 0.15, { elbow: [0.9, -0.8, -0.4], fingers: [-0.1, 0.4, 0.9], palm: [-0.7, -0.4, 0], curl: 0.25 }); }
     this.grip = still(this.grip, this.hold ? 1 : 0, dt, 7); if (this.grip > 0.02) p.hand(-1, 0.15, 0.8, 0.17, { elbow: [0.6, -1, -0.5], fingers: [-0.5, 0.1, 0.85], palm: [-0.85, 0, -0.5], curl: 0.9 });
     const f = this.foot, sc = this.figure.scale; if (f.w > 0.001) p.meet(f.side, f.x / sc.x, f.y / sc.y, f.z / sc.z, f.w, f.pitch, f.yaw);
     if (this.postPose) { this.postPose(p, dt); this.shown.copy(this.wanted); }
-    else if (this.fading > 0) { this.fading -= dt; const k = 1 - Math.max(0, this.fading) / this.fade; this.shown.copy(this.from); this.shown.mix(this.wanted, k * k * (3 - 2 * k)); if (f.w > 0.001) this.shown.mixSome(this.wanted, this.legs[f.side > 0 ? 1 : 0], f.w); /* a foot that meets something does not wait for the change of movements */ if (this.blow !== null) this.shown.mixSome(this.wanted, this.upper, 0.85); } else this.shown.copy(this.wanted);
+    else if (this.fading > 0) { this.fading -= dt; const k = 1 - Math.max(0, this.fading) / this.fade; this.shown.copy(this.from); this.shown.mix(this.wanted, k * k * (3 - 2 * k)); if (f.w > 0.001) this.shown.mixSome(this.wanted, this.legs[f.side > 0 ? 1 : 0], f.w); /* a foot that meets something does not wait for the change of movements */ if (this.blow !== null || this.stroke) this.shown.mixSome(this.wanted, this.upper, 0.85); } else this.shown.copy(this.wanted);
     this.glance(dt); this.trail(dt); this.shown.show(this.bones, this.people.rig.at[0]); if (this.lod < 2 && this.face) { this.face.mood = this.felt(); this.face.talking = !!m.talks; this.face.update(dt); }
   }
   /** Turns the head, and the eyes a little further, towards something. */

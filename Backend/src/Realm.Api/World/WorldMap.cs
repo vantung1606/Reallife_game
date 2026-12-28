@@ -64,7 +64,8 @@ public sealed class WorldMap
         standing = lots.Select(l => l.Building is not null && !l.Starter).ToArray(); indexes = lots.Select((l, i) => (l.ParcelId, i)).ToDictionary(p => p.ParcelId, p => p.i);
         for (var i = 0; i < lots.Count; i++) if (lots[i].Building is { } b) { Block(b.Footprint, i); foreach (var f in Fence(lots[i])) Block(f, i); }
         TaxiStands = [.. Bays()]; (Waters, Bridges) = Flow(); Sea = Waterway.Between("Biển Nova", true, Limits.X0 - 4, Limits.X1 + 4, SeaZ + SeaHalf, SeaHalf, 7, [.. new[] { 140, seaPier, StreamX, 1240, 1620, 2010 }.Where(x => x < Limits.X1)], 26); Piers = [.. Jetties()]; Stacks = [.. lots.Where(l => l.Kind == "yard").SelectMany(l => Yards.Fill(new(l.Bounds.X0, l.Bounds.Z0, l.Bounds.X1, l.Bounds.Z1), BuildingPlan.Seed(l.Code)))];
-        Walls = [.. Realm.Domain.Football.SportsGround.Walls().Select(Of), .. Realm.Domain.Racing.RacingGround.Walls().Select(Of), .. Realm.Domain.Farming.FarmGround.Walls().Select(Of), .. TaxiStands.SelectMany(Waiting), .. Lakes.SelectMany(Shore).Concat(Wet()).SelectMany(Open), .. Piers.Select(p => Of(p.Stall)), .. Stacks.Select(s => new Rect(s.Ground.X0, s.Ground.Z0, s.Ground.X1, s.Ground.Z1))]; foreach (var r in Walls) Block(r, -1);
+        Park = lots.FirstOrDefault(l => l.Kind == "park" && ParkGround.Fits(new(l.Bounds.X0, l.Bounds.Z0, l.Bounds.X1, l.Bounds.Z1)) && !Lakes.Any(w => w.X > l.Bounds.X0 && w.X < l.Bounds.X1 && w.Z > l.Bounds.Z0 && w.Z < l.Bounds.Z1)) is { } green ? new(green.Name ?? "Công viên", new(green.Bounds.X0, green.Bounds.Z0, green.Bounds.X1, green.Bounds.Z1), ParkGate(green)) : null;
+        Walls = [.. (Park?.Walls ?? []).Select(Of), .. Realm.Domain.Football.SportsGround.Walls().Select(Of), .. Realm.Domain.Racing.RacingGround.Walls().Select(Of), .. Realm.Domain.Farming.FarmGround.Walls().Select(Of), .. TaxiStands.SelectMany(Waiting), .. Lakes.SelectMany(Shore).Concat(Wet()).SelectMany(Open), .. Piers.Select(p => Of(p.Stall)), .. Stacks.Select(s => new Rect(s.Ground.X0, s.Ground.Z0, s.Ground.X1, s.Ground.Z1))]; foreach (var r in Walls) Block(r, -1);
     }
     private void Block(Rect r, int lot)
     {
@@ -178,6 +179,8 @@ public sealed class WorldMap
         return null;
     }
     private IEnumerable<Rect> Wet() => Waters.SelectMany((w, i) => w.Strips(i == 0 ? Limits.X0 - 4 : RiverZ + RiverHalf, i == 0 ? Limits.X1 + 4 : SeaZ + 12, Bridges.Where(b => b.EastWest != w.EastWest).Select(b => w.EastWest ? (b.Deck.X0, b.Deck.X1) : (b.Deck.Z0, b.Deck.Z1)), Bank)).Concat(Sea.Strips(Limits.X0 - 4, Limits.X1 + 4, [], Bank)).Select(Of);
+    /// <summary>The city park with its courts, playground and pond, where the city has room for one.</summary>
+    public ParkGround? Park { get; }
     /// <summary>Things that stand in the way and are no building: the client blocks the same.</summary>
     public IReadOnlyList<Rect> Walls { get; }
     /// <summary>One stand for each ward, on the wide pavement of the avenue at its western side, as far from the crossings as the ward allows.</summary>

@@ -317,7 +317,7 @@ Giai đoạn 1 tới 3 của tài liệu "Advanced home building", cùng phần 
 - Mọi thửa đất (cả các phố chưa mở) và khu công cộng đều có chỗ dừng hợp lệ trước mặt tiền. Ruộng sau dãy nhà vào bằng lối giữa hai nhà. Sân bóng dùng cổng gần đường hơn.
 - Bấm taxi nhiều lần chỉ trả một lần; không trả khách được thì hoàn tiền.
 - `ways.mjs`: 13 loại địa điểm; sau khi gộp với `main` `365b27b`: điện thoại 23/23, máy tính 22/23.
-- **Đang dở**: trên máy tính, bài "without searching again" trượt: GPS tìm lại đường 2 lần khi tự đi qua góc cua (cho phép 1). Chưa rõ nguyên nhân. Xem `navigator.ts` (`update`, `seek`); chạy lại bằng `ONLY=walk node Tools/tests/ways.mjs <ảnh-> chrome desktop`.
+- Lần trượt "without searching again" trên máy tính là do bài thử đếm cả lượt tìm đường của chế độ tự đi; đã sửa bài thử, đạt 11/11.
 - Thành phố không có vòng xuyến, đường một chiều hay đường bị chặn. Mã đã hỗ trợ và có unit test, chưa thử được trong game. Lái xe theo GPS mới thử bằng test trên bản đồ thật, chưa lái thử trong game.
 
 ## Nông trại (28/12/2026)

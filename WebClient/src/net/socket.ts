@@ -11,6 +11,7 @@ import type { BedState, CropInfo } from '../world/gardens';
 import type { StreetMessage, PetState } from './street';
 import type { CellState, FarmCropInfo } from '../farm/plant';
 import type { FarmState, LandPrice } from '../farm/session';
+import type { BadmintonMessage } from '../badminton/protocol';
 import type { FootballMessage } from '../football/protocol';
 /** A shift in progress; station is where the next task waits. */
 export interface Shift { title: string; done: number; total: number; station: number; label: string; wage: number; level: number; /** A parcel: where it goes and how many seconds the way should take. */ target?: { x: number; z: number }; seconds?: number }
@@ -32,7 +33,7 @@ export type ShopState = [lot: number, name: string, style: 'cafe' | 'shop'];
 export interface LevelInfo { level: number; xp: number; from: number; next: number | null }
 export interface Achieved { name: string; about: string; xp: number; title: string | null; gifts: string[] }
 export type ActorState = [id: number, x: number, z: number, yaw: number, motion: string];
-export type ServerMessage = FootballMessage | StreetMessage
+export type ServerMessage = BadmintonMessage | { t: 'lap'; s: number | null; done?: number; time?: number; best?: number; record?: boolean } | FootballMessage | StreetMessage
   | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; needs: number[]; health: number; tired: number; vehicles: [number, number][]; homes: HomeState[]; shops: ShopState[]; weather: WeatherKind; festival: FestivalState; now: number; lots: LotState[]; crops: CropInfo[]; beds: BedState[]; dents?: { id: number; d: number[] }[]; farms: FarmState[]; farmcrops: FarmCropInfo[]; farmland: LandPrice[] }
   | { t: 'farms'; farms: FarmState[] } | { t: 'farmcrops'; crops: FarmCropInfo[]; land: LandPrice[] } | { t: 'plot'; id: number; all: boolean; cells: CellState[] } | { t: 'farmed'; what: string; plot: number; cells: number[]; crop: string | null; picked: number; quality: number; xp: number; total: number }
   | { t: 'farmlevel'; level: number; title: string; money: number; crops: string[] } | { t: 'farmgift'; name: string; size: number; x: number; z: number }
