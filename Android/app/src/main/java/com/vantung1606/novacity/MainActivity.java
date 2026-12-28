@@ -1,6 +1,7 @@
 package com.vantung1606.novacity;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
@@ -8,7 +9,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -32,19 +32,25 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import org.json.JSONObject;
 
 /**
- * The game is the website: this shows it over the whole screen and lends it what a page inside an app does not have by itself,
- * which is turning the phone, saving pictures and the back key. A new version of the game therefore needs no new app.
+ * The game as an app. Its files lie on the phone (Store), the drawing is done by the phone's own web engine, and only the world itself comes from the server.
+ * The app lends the page what it does not have by itself: turning the phone, saving pictures, the back key and a picture that suits the phone.
  */
 public class MainActivity extends Activity {
     /** The page uses :has(), dvh units and WebGL 2; older engines draw it wrongly. */
@@ -69,6 +75,13 @@ public class MainActivity extends Activity {
           HTMLAnchorElement.prototype.click = function () { if (own(this) && !this.isConnected) keep(this); else click.call(this); };
         })();""";
 
+    /** How much is drawn (WebClient/src/game/graphics.ts), as chosen at the first start. Later choices in the game's own settings are left alone. */
+    private static final String[] PICTURES = {
+        "{scale:.8,shadows:0,textures:0,view:.5,reach:90,trees:.5,street:.5,people:.5,cars:.5,grass:0,rain:0,smooth:false,corners:false,steady:true}",
+        "{scale:1,shadows:1,textures:0,view:.5,reach:130,trees:.5,street:.5,people:.5,cars:.5,grass:.5,rain:.5,smooth:true,corners:false,steady:true}",
+        "{scale:1.25,shadows:2,textures:1,view:1,reach:260,trees:1,street:1,people:1,cars:1,grass:1,rain:1,smooth:true,corners:false,steady:true}" };
+    private static final String PICTURE = "(() => { try { if (localStorage.getItem('nova.picture') !== '%1$s') { localStorage.setItem('nova.picture', '%1$s'); localStorage.setItem('realm.graphics', JSON.stringify(%2$s)); localStorage.setItem('realm.pace', '%3$d'); localStorage.removeItem('realm.relief'); } } catch {} })();";
+
     /** What the back key does inside the page: closes the uppermost window, as Escape does on a computer. */
     private static final String ESCAPE = """
         (() => {
@@ -86,6 +99,8 @@ public class MainActivity extends Activity {
     private boolean failed;
     private long backAt = -10_000;
     private byte[] waiting;
+    private Store store;
+    private int turn;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -95,7 +110,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 28) a.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setAttributes(a);
         root = new FrameLayout(this);
-        root.setBackgroundResource(R.color.paper);
+        root.setBackgroundResource(R.color.night);
         setContentView(root);
         // Where the window lies under the bars, the system no longer makes room for the keyboard by itself.
         root.setOnApplyWindowInsetsListener((v, in) -> {
@@ -104,7 +119,7 @@ public class MainActivity extends Activity {
         });
         wide();
         server = BuildConfig.SERVER.isEmpty() ? kept.getString("server", "") : clean(BuildConfig.SERVER);
-        if (server == null || server.isEmpty()) askAddress(); else open();
+        if (server == null || server.isEmpty()) askAddress(); else begin();
         checkEngine();
     }
 
@@ -130,12 +145,63 @@ public class MainActivity extends Activity {
         return scheme + "://" + host.toLowerCase() + (u.getPort() > 0 ? ":" + u.getPort() : "");
     }
 
+    /** At the first start the player says how the picture should be; then the files are brought up to date and the game opens. */
+    private void begin() {
+        if (!kept.contains("picture")) { askPicture(); return; }
+        if (store == null) store = new Store(getApplicationContext(), server);
+        final Store s = store;
+        final int mine = ++turn;
+        showCard(getString(R.string.opening));
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        bar.setIndeterminate(true);
+        card.addView(bar, new LinearLayout.LayoutParams(dp(260), ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView words = (TextView) card.getChildAt(1);
+        new Thread(() -> {
+            try {
+                s.update((done, all) -> runOnUiThread(() -> {
+                    if (mine != turn) return;
+                    bar.setIndeterminate(false);
+                    bar.setProgress(all == 0 ? 0 : (int) (done * 1000 / all));
+                    words.setText(getString(R.string.updating, done / 1048576f, all / 1048576f));
+                }));
+                runOnUiThread(() -> { if (mine == turn && !isDestroyed()) open(); });
+            } catch (IOException e) { runOnUiThread(() -> { if (mine == turn && !isDestroyed()) fail(); }); }
+        }, "update").start();
+    }
+
+    /** Gigabytes of memory tell best what a phone can draw. */
+    private int advised() {
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+        getSystemService(ActivityManager.class).getMemoryInfo(m);
+        return m.totalMem < 6_500_000_000L ? 0 : 1;
+    }
+
+    private void askPicture() {
+        showCard(getString(R.string.ask_picture));
+        int[] names = { R.string.picture_smooth, R.string.picture_even, R.string.picture_fine };
+        for (int k = 0; k < names.length; k++) {
+            final int pick = k;
+            Button b = button(names[k], v -> { kept.edit().putInt("picture", pick).apply(); begin(); });
+            if (k == advised()) { b.setText(getString(R.string.advised, getString(names[k]))); b.setTypeface(b.getTypeface(), android.graphics.Typeface.BOLD); }
+            card.addView(b);
+        }
+    }
+
+    private String picture() {
+        int k = Math.max(0, Math.min(PICTURES.length - 1, kept.getInt("picture", 0)));
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+        getSystemService(ActivityManager.class).getMemoryInfo(m);
+        // An even 30 pictures a second on a phone with little memory, 60 on the others.
+        return String.format(java.util.Locale.ROOT, PICTURE, "app-" + k, PICTURES[k], m.totalMem < 3_300_000_000L ? 30 : 60);
+    }
+
     private void open() {
-        closeCard();
         if (web != null) { root.removeView(web); web.destroy(); }
         failed = false;
         web = new WebView(this);
-        web.setBackgroundColor(Color.TRANSPARENT);
+        web.setBackgroundColor(getColor(R.color.night));
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setLongClickable(false);
         web.setOnLongClickListener(v -> web.getHitTestResult().getType() != WebView.HitTestResult.EDIT_TEXT_TYPE);
@@ -154,10 +220,10 @@ public class MainActivity extends Activity {
         Set<String> only = Collections.singleton(server);
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addWebMessageListener(web, "NovaApp", only, (view, message, from, main, reply) -> { if (main) hear(message.getData()); });
-            WebViewCompat.addDocumentStartJavaScript(web, LENT, only);
+            WebViewCompat.addDocumentStartJavaScript(web, picture() + LENT, only);
         }
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        showCard(getString(R.string.opening));
+        if (card != null) card.bringToFront();
         web.loadUrl(server + "/");
     }
 
@@ -168,6 +234,20 @@ public class MainActivity extends Activity {
             if ("https".equals(scheme) || "http".equals(scheme) || "mailto".equals(scheme) || "tel".equals(scheme)) visit(r.getUrl());
             return true;
         }
+        /** Everything but the world itself is on the phone. */
+        @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            Uri u = r.getUrl();
+            Store s = store;
+            if (s == null || !"GET".equals(r.getMethod()) || !server.equals(clean(u.toString()))) return null;
+            InputStream in = s.open(u.getPath());
+            if (in == null) return null;
+            String type = Store.type(Store.name(u.getPath()));
+            Map<String, String> say = new HashMap<>();
+            say.put("Cache-Control", "no-store");
+            say.put("X-Content-Type-Options", "nosniff");
+            if (type.equals("text/html") && s.rules() != null) say.put("Content-Security-Policy", s.rules());
+            return new WebResourceResponse(type, type.startsWith("text/") || type.contains("json") ? "utf-8" : null, 200, "OK", say, in);
+        }
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) fail(); }
         @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) { if (r.isForMainFrame()) fail(); }
         @Override public void onPageFinished(WebView v, String url) { if (!failed) closeCard(); }
@@ -177,10 +257,11 @@ public class MainActivity extends Activity {
 
     private void fail() {
         failed = true;
+        turn++;
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER);
         if (web != null) web.setVisibility(View.INVISIBLE);
         showCard(getString(R.string.unreachable));
-        card.addView(button(R.string.again, v -> open()));
+        card.addView(button(R.string.again, v -> begin()));
         if (BuildConfig.SERVER.isEmpty()) card.addView(button(R.string.other_address, v -> askAddress()));
     }
 
@@ -245,6 +326,8 @@ public class MainActivity extends Activity {
         showCard(getString(R.string.ask_address));
         EditText box = new EditText(this);
         box.setHint(R.string.address_hint);
+        box.setTextColor(getColor(R.color.paper));
+        box.setHintTextColor(getColor(R.color.sun));
         box.setSingleLine();
         box.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         box.setText(kept.getString("server", "").replaceFirst("^https://", ""));
@@ -253,28 +336,34 @@ public class MainActivity extends Activity {
             String to = clean(box.getText().toString());
             if (to == null) { box.setError(getString(R.string.bad_address)); return; }
             kept.edit().putString("server", server = to).apply();
-            open();
+            store = null;
+            begin();
         }));
     }
 
     private void showCard(String text) {
         closeCard();
-        int pad = Math.round(24 * getResources().getDisplayMetrics().density);
+        int pad = dp(20);
         card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
         card.setPadding(pad, pad, pad, pad);
-        card.setBackgroundResource(R.color.paper);
+        card.setBackgroundResource(R.color.night);
+        ImageView sign = new ImageView(this);
+        sign.setImageResource(R.mipmap.ic_front);
+        card.addView(sign, new LinearLayout.LayoutParams(dp(120), dp(120)));
         card.setClickable(true);
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextSize(17);
-        t.setTextColor(getColor(R.color.ink));
+        t.setTextColor(getColor(R.color.paper));
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, 0, 0, pad / 2);
         card.addView(t);
         root.addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
+
+    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
 
     private void closeCard() { if (card != null) { root.removeView(card); card = null; } }
 
@@ -283,6 +372,7 @@ public class MainActivity extends Activity {
         b.setText(text);
         b.setAllCaps(false);
         b.setTextSize(17);
+        b.setTextColor(getColor(R.color.sun));
         b.setOnClickListener(then);
         return b;
     }

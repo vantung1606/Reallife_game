@@ -15,4 +15,10 @@
     <string name="old_webview">Máy đang dùng bản Android System WebView cũ nên game có thể hiển thị sai. Hãy cập nhật ứng dụng này trên CH Play.</string>
     <string name="update">Cập nhật</string>
     <string name="skip">Để sau</string>
+    <string name="updating">Đang tải bản cập nhật… %1$.1f / %2$.1f MB</string>
+    <string name="ask_picture">Chọn hình ảnh cho máy của bạn.\nVào game vẫn đổi được trong Cài đặt.</string>
+    <string name="picture_smooth">Mượt: ít hiệu ứng, đỡ nóng máy</string>
+    <string name="picture_even">Cân bằng</string>
+    <string name="picture_fine">Đẹp: dành cho máy mạnh</string>
+    <string name="advised">%1$s (nên chọn)</string>
 </resources>
