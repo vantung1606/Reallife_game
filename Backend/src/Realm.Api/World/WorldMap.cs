@@ -64,7 +64,7 @@ public sealed class WorldMap
         standing = lots.Select(l => l.Building is not null && !l.Starter).ToArray(); indexes = lots.Select((l, i) => (l.ParcelId, i)).ToDictionary(p => p.ParcelId, p => p.i);
         for (var i = 0; i < lots.Count; i++) if (lots[i].Building is { } b) { Block(b.Footprint, i); foreach (var f in Fence(lots[i])) Block(f, i); }
         TaxiStands = [.. Bays()]; (Waters, Bridges) = Flow(); Sea = Waterway.Between("Biển Nova", true, Limits.X0 - 4, Limits.X1 + 4, SeaZ + SeaHalf, SeaHalf, 7, [.. new[] { 140, seaPier, StreamX, 1240, 1620, 2010 }.Where(x => x < Limits.X1)], 26); Piers = [.. Jetties()]; Stacks = [.. lots.Where(l => l.Kind == "yard").SelectMany(l => Yards.Fill(new(l.Bounds.X0, l.Bounds.Z0, l.Bounds.X1, l.Bounds.Z1), BuildingPlan.Seed(l.Code)))];
-        Walls = [.. Realm.Domain.Football.SportsGround.Walls().Select(Of), .. Realm.Domain.Racing.RacingGround.Walls().Select(Of), .. TaxiStands.SelectMany(Waiting), .. Lakes.SelectMany(Shore).Concat(Wet()).SelectMany(Open), .. Piers.Select(p => Of(p.Stall)), .. Stacks.Select(s => new Rect(s.Ground.X0, s.Ground.Z0, s.Ground.X1, s.Ground.Z1))]; foreach (var r in Walls) Block(r, -1);
+        Walls = [.. Realm.Domain.Football.SportsGround.Walls().Select(Of), .. Realm.Domain.Racing.RacingGround.Walls().Select(Of), .. Realm.Domain.Farming.FarmGround.Walls().Select(Of), .. TaxiStands.SelectMany(Waiting), .. Lakes.SelectMany(Shore).Concat(Wet()).SelectMany(Open), .. Piers.Select(p => Of(p.Stall)), .. Stacks.Select(s => new Rect(s.Ground.X0, s.Ground.Z0, s.Ground.X1, s.Ground.Z1))]; foreach (var r in Walls) Block(r, -1);
     }
     private void Block(Rect r, int lot)
     {
@@ -110,6 +110,12 @@ public sealed class WorldMap
         foreach (var cell in solids.Keys) if (solids[cell].Any(s => s.Lot == index)) solids[cell] = [.. solids[cell].Where(s => s.Lot != index)];
         Volatile.Write(ref lots[index], lot); passages = null; if (Solid(lot) is { } f) Block(f, index); Volatile.Write(ref standing[index], Solid(lot) is not null);
     }
+    /// <summary>Walls that come and go and belong to no plot of the city, such as the buildings of a farm. Those with the same key take the place of the ones before. key: 0 or more.</summary>
+    public void Fill(int key, IEnumerable<Rect> walls)
+    {
+        var lot = -2 - key; lock (filling) { foreach (var cell in solids.Keys) if (solids[cell].Any(s => s.Lot == lot)) solids[cell] = [.. solids[cell].Where(s => s.Lot != lot)]; foreach (var r in walls) Block(r, lot); }
+    }
+    private readonly Lock filling = new();
     public const double SiteFence = 1.5;
     /// <summary>What nobody can walk through: the building, or the fence around the work.</summary>
     public static Rect? Solid(Lot lot) => lot.Site is { } s ? new(s.Plan.Footprint.X0 - SiteFence, s.Plan.Footprint.Z0 - SiteFence, s.Plan.Footprint.X1 + SiteFence, s.Plan.Footprint.Z1 + SiteFence) : lot.Building?.Footprint;
@@ -190,7 +196,7 @@ public sealed class WorldMap
     public int IndexOf(Guid parcelId) => Find(parcelId) ?? throw Common.AppException.NotFound("Parcel");
     /// <summary>Null when the plot lies on a street that is closed.</summary>
     public int? Find(Guid parcelId) => indexes.TryGetValue(parcelId, out var i) ? i : null;
-    public bool Inside(double x, double z) => x >= Limits.X0 && x <= Limits.X1 && z >= Limits.Z0 && z <= Limits.Z1 || Realm.Domain.Racing.RacingGround.Holds(x, z);
+    public bool Inside(double x, double z) => x >= Limits.X0 && x <= Limits.X1 && z >= Limits.Z0 && z <= Limits.Z1 || Realm.Domain.Racing.RacingGround.Holds(x, z) || Realm.Domain.Farming.FarmGround.Holds(x, z);
     /// <summary>The wards in the order of Wards, as the database knows them.</summary>
     public IReadOnlyList<Guid> WardIds { get; private init; } = [];
     public bool Stands(int lot) => Volatile.Read(ref standing[lot]);
@@ -242,8 +248,8 @@ public sealed class WorldMap
     /// <summary>Slides a body of the given radius out of buildings and keeps it inside the city.</summary>
     public (double X, double Z) Resolve(double x, double z, double radius = 0.35)
     {
-        // West of the city lies Racing World; its fence keeps people in, and lets them through at the gate.
-        var west = Realm.Domain.Racing.RacingGround.Bounds; if (x < Limits.X0 && z > west.Z0 - 2 && z < west.Z1 + 2) { x = Math.Max(x, west.X0); z = Math.Clamp(z, west.Z0, west.Z1); } else { x = Math.Clamp(x, Limits.X0, Limits.X1); z = Math.Clamp(z, Limits.Z0, Limits.Z1); }
+        // West of the city lie Racing World and, beside the village, the farms; their fences keep people in, and let them through at the gates.
+        var west = z > Realm.Domain.Farming.FarmGround.Bounds.Z0 - 2 ? Realm.Domain.Farming.FarmGround.Bounds : Realm.Domain.Racing.RacingGround.Bounds; if (x < Limits.X0 && z > west.Z0 - 2 && z < west.Z1 + 2) { x = Math.Max(x, west.X0); z = Math.Clamp(z, west.Z0, west.Z1); } else { x = Math.Clamp(x, Limits.X0, Limits.X1); z = Math.Clamp(z, Limits.Z0, Limits.Z1); }
         for (var dx = -1; dx <= 1; dx++) for (var dz = -1; dz <= 1; dz++)
         {
             if (!solids.TryGetValue(((int)Math.Floor(x / Cell) + dx, (int)Math.Floor(z / Cell) + dz), out var list)) continue;

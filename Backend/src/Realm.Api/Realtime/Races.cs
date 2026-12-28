@@ -26,7 +26,9 @@ public sealed class RaceRoom(int id, RaceTrack track, Guid host, string mode)
 /// <summary>Racing World as it lives: rooms, races, drivers and everybody who watches. Runs on the simulation loop; only database work happens elsewhere.</summary>
 public sealed class Races(RacingService racing, IConfiguration settings, ILogger<Races> logger)
 {
-    public const int Space = -40; private const int MostRooms = 16, InputsAhead = 6; private const double After = 30, Alone = 60, Sight = 150;
+    public const int Space = -40; /// <summary>What the computer's drivers come with, from the easiest level to the hardest.</summary>
+    private static readonly string[][] Rivals = [["kite", "bubble", "bao68"], ["bao68", "kite", "dune"], ["vela", "saobang", "dune"], ["apex0", "gt9", "saobang"]];
+    private const int MostRooms = 16, InputsAhead = 6; private const double After = 30, Alone = 60, Sight = 150;
     private static readonly string[] Modes = ["race", "drift", "time", "free"];
     private readonly Dictionary<int, RaceRoom> rooms = []; private int numbers, shows; private double frames, idle; private bool changed; private IReadOnlyCollection<Client> around = []; private Func<string, string, string[]?, Actor>? cast;
     /// <summary>Tests drive one lap only.</summary>
@@ -128,7 +130,7 @@ public sealed class Races(RacingService racing, IConfiguration settings, ILogger
         // The computer's drivers take cars like those of the players, and stand in front.
         var level = cars.Count > 0 ? (int)Math.Round(cars.Values.Average(e => RaceCar.IndexOf(e.Car.Code))) : 1 + shows % 4; for (var k = 0; k < rivals; k++)
         {
-            var model = RaceCar.All[Math.Clamp(level + (k + number.GetHashCode()) % 3 - 1, 0, RaceCar.All.Length - 1)]; if (room.Track.Kind == "earth" && k % 2 == 0) model = RaceCar.Of("dune")!; var look = new Entry(model.With(new(Wing: k % 3)), Math.Abs(number.GetHashCode() / 7 + k * 5) % RaceCar.Colors, k % RaceCar.Rims, k % 3, [0, 0, 0, 0], false); looks.Add(look); var r = race.Add(Names[Math.Abs(number.GetHashCode() + k * 3) % Names.Length], look.Car, null, Math.Clamp(room.Level + (k % 3 == 2 ? -1 : 0), 0, 3), number.GetHashCode() / 3 + k * 11 & 0xffff); r.Color = look.Color;
+            var model = RaceCar.Of(Rivals[level][(k + number.GetHashCode() & 0xff) % Rivals[level].Length])!; if (room.Track.Kind == "earth" && k % 2 == 0) model = RaceCar.Of("dune")!; var look = new Entry(model.With(new(Wing: k % 3)), Math.Abs(number.GetHashCode() / 7 + k * 5) % RaceCar.Colors, k % RaceCar.Rims, k % 3, [0, 0, 0, 0], false, (k * 2 + number.GetHashCode() & 0xff) % RaceCar.Decals, (k + 1) % 3 == 0 ? k % RaceCar.Charms : 0); looks.Add(look); var r = race.Add(Names[Math.Abs(number.GetHashCode() + k * 3) % Names.Length], look.Car, null, Math.Clamp(room.Level + (k % 3 == 2 ? -1 : 0), 0, 3), number.GetHashCode() / 3 + k * 11 & 0xffff); r.Color = look.Color;
         }
         foreach (var (who, car) in cars) { looks.Add(car); var r = race.Add(room.Seats.GetValueOrDefault(who)?.Name ?? "?", car.Car, who); car.Damage.CopyTo(r.Body.Damage, 0); if (room.Seats.TryGetValue(who, out var s)) room.Seats[who] = s with { Car = car }; }
         room.Race = race; room.Number = number; room.Looks = [.. looks]; room.Started = DateTimeOffset.UtcNow; room.Recorded = room.Show; room.OverFor = room.Lonely = 0; room.Known.Clear(); race.Begin(); foreach (var r in race.Cars) if (r.Owner is { } who && Find(who) is { } o) Sit(o, room, r); if (!room.Show) Tell(room);
@@ -167,7 +169,12 @@ public sealed class Races(RacingService racing, IConfiguration settings, ILogger
 
     private void Play(RaceRoom r, double dt, bool tell)
     {
-        var race = r.Race!; if (r.Show && !around.Any(c => Watches(c, r))) return; race.Step(WorldServer.Step); r.Tick++; var events = race.News.Count > 0 ? WorldServer.Pack(new { t = "re", id = r.Id, i = r.Tick, e = race.News.Select(n => new object[] { n.What, n.Who, Math.Round(n.Value, 2) }) }) : null; race.News.Clear(); byte[]? line = null, frame = null;
+        var race = r.Race!; if (r.Show && !around.Any(c => Watches(c, r)))
+        {
+            // Nobody looks any more: the race stands still, and its cars must not stay behind on the last screens.
+            if (r.Known.Count > 0) { foreach (var c in around) if (r.Known.Contains(c.CharacterId)) c.Send(new { t = "rl", id = r.Id, cars = (object?)null }); r.Known.Clear(); } return;
+        }
+        race.Step(WorldServer.Step); r.Tick++; var events = race.News.Count > 0 ? WorldServer.Pack(new { t = "re", id = r.Id, i = r.Tick, e = race.News.Select(n => new object[] { n.What, n.Who, Math.Round(n.Value, 2) }) }) : null; race.News.Clear(); byte[]? line = null, frame = null;
         foreach (var c in around)
         {
             if (!Watches(c, r)) { if (r.Known.Remove(c.CharacterId)) c.Send(new { t = "rl", id = r.Id, cars = (object?)null }); continue; } if (r.Known.Add(c.CharacterId)) c.Send(line ??= WorldServer.Pack(Lineup(r))); if (events is not null) c.Send(events); var drives = c.Race is not null; if (!drives && !tell) continue; c.Send(frame ??= WorldServer.Pack(Frame(r))); if (!drives) continue;
@@ -176,11 +183,11 @@ public sealed class Races(RacingService racing, IConfiguration settings, ILogger
         if (race.Phase != RacePhase.Over) return; if (!r.Recorded) { r.Recorded = true; Record(r); } if ((r.OverFor += dt) < After || r.Show) return; foreach (var c in around.Where(c => c.Race?.Room == r).ToArray()) StepOut(c); Finish(r);
     }
     private void Finish(RaceRoom r) { foreach (var c in around) if (r.Known.Contains(c.CharacterId)) c.Send(new { t = "rl", id = r.Id, cars = (object?)null }); r.Race = null; r.Known.Clear(); foreach (var s in r.Seats.Values.ToArray()) r.Seats[s.Who] = s with { Ready = s.Who == r.Host }; Tell(r); }
-    private object Lineup(RaceRoom r) => new { t = "rl", id = r.Id, track = r.Track.Code, r.Mode, laps = r.Race!.Laps, r.Show, r.Race.Wet, cars = r.Race.Cars.Select((c, i) => new { c.Name, key = c.Owner, model = RaceCar.IndexOf(c.Body.Car.Code), r.Looks[i].Color, r.Looks[i].Rim, r.Looks[i].Wing }) };
+    private object Lineup(RaceRoom r) => new { t = "rl", id = r.Id, track = r.Track.Code, r.Mode, laps = r.Race!.Laps, r.Show, r.Race.Wet, cars = r.Race.Cars.Select((c, i) => new { c.Name, key = c.Owner, model = RaceCar.IndexOf(c.Body.Car.Code), r.Looks[i].Color, r.Looks[i].Rim, r.Looks[i].Wing, r.Looks[i].Decal, r.Looks[i].Charm }) };
     /// <summary>One moment for everybody: twelve whole numbers for each car.</summary>
     private static object Frame(RaceRoom r) => new
     {
-        t = "rf", id = r.Id, i = r.Tick, c = Math.Round(r.Race!.Clock, 2), p = (int)r.Race.Phase, k = r.Race.Cars.SelectMany(q =>
+        t = "rf", id = r.Id, i = r.Tick, c = Math.Round(r.Race!.Clock, 2), p = (int)r.Race.Phase, n = r.Race.Cars.Select(q => q.Steps), k = r.Race.Cars.SelectMany(q =>
         {
             var b = q.Body; var f = b.Forward; var slip = (int)(Math.Min(1, Math.Max(b.Slip[2], b.Slip[3])) * 9); var flags = (b.Ax < -2.5 && f > 1 ? 1 : 0) + (b.Boosts ? 2 : 0) + (b.Flies ? 4 : 0) + (b.Gear < 0 ? 8 : 0) + (q.Out ? 16 : 0) + (q.Finished is not null ? 32 : 0);
             return new[] { (int)Math.Round(b.X * 100), (int)Math.Round(b.Z * 100), (int)Math.Round(b.Yaw * 1000), (int)Math.Round(b.Y * 100), (int)Math.Round(b.Vx * 20), (int)Math.Round(b.Vz * 20), (int)Math.Round(b.Steer * 100) + 100 + slip * 1000, (int)(b.Rpm / 20), flags, (int)(q.Way * 10), q.Place * 100 + Math.Min(99, q.Lap), (int)b.Damage.Select((d, n) => Math.Min(9, Math.Round(d * 9)) * Math.Pow(10, n)).Sum() };

@@ -100,6 +100,8 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public ConcurrentQueue<AnglerMove> Angler { get; } = new();
     /// <summary>What the player wants to sow in the bed in front of them.</summary>
     public ConcurrentQueue<string> Seeds { get; } = new();
+    /// <summary>What the player wants to do on a farm, the seed they sow there, the plots whose plants they have been told of, and whether they were welcomed.</summary>
+    public ConcurrentQueue<FarmMove> FarmMoves { get; } = new(); internal string FarmSeed = ""; internal HashSet<int> FarmPlots { get; } = []; internal bool FarmMet;
     public ConcurrentQueue<PitchMove> Moves { get; } = new(); internal int Waits;
     /// <summary>The pitch this player is on and the footballer they steer; and whether the controls go to whoever gets the ball.</summary>
     public (Court Court, int Index)? Pitch; public bool Follows;
@@ -129,7 +131,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Matches matches, Races races, Conversations conversations, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Festivals festivals, Incidents incidents, Clinic clinic, Police police, Brawls brawls, Crashes crashes, Walks walks, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Conversations conversations, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Festivals festivals, Incidents incidents, Clinic clinic, Police police, Brawls brawls, Crashes crashes, Walks walks, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
     public static readonly double[] Speeds = [0, 1.5, 3.4, 5.8];   // m/s: stand, walk, jog, sprint
@@ -171,7 +173,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         if (clients.Count >= MaxClients && !clients.ContainsKey(client.UserId)) return false;
         // One live connection per account: a new one replaces the old.
         clients.AddOrUpdate(client.UserId, client, (_, old) => { old.Send(new { t = "bye", reason = "replaced" }); old.Outbox.Writer.TryComplete(); return client; });
-        client.Send(new { t = "hello", dents = crashes.Dents, festival = festivals.Message(DateTimeOffset.UtcNow), id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), needs = client.Needs.Values.Select(v => Math.Round(v, 1)), health = Math.Round(client.Health), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }), homes = homes.All.Select(h => h.Message()), crops = gardens.Crops, beds = gardens.All, shops = shops.List(), weather = garage.Weather.Kind, now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lots = map.Lots.Select((l, i) => (l, i)).Where(p => !p.l.Starter && !ReferenceEquals(p.l, map.Founded[p.i])).Select(p => LotMessage(p.i)) });
+        client.Send(new { t = "hello", dents = crashes.Dents, festival = festivals.Message(DateTimeOffset.UtcNow), id = client.Actor.Id, x = client.Actor.X, z = client.Actor.Z, step = Step, speeds = Speeds, minute = Math.Round(CityClock.Minute(DateTimeOffset.UtcNow), 2), energy = Math.Round(client.Energy, 1), needs = client.Needs.Values.Select(v => Math.Round(v, 1)), health = Math.Round(client.Health), tired = ShiftPay.Tired, vehicles = traffic.Vehicles.Select(v => new[] { Array.IndexOf(Traffic.Kinds, v.Kind), v.Color }), homes = homes.All.Select(h => h.Message()), crops = gardens.Crops, beds = gardens.All, farms = farms.All, farmcrops = farms.Catalogue, farmland = farms.Prices, shops = shops.List(), weather = garage.Weather.Kind, now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lots = map.Lots.Select((l, i) => (l, i)).Where(p => !p.l.Starter && !ReferenceEquals(p.l, map.Founded[p.i])).Select(p => LotMessage(p.i)) });
         return true;
     }
 
@@ -210,7 +212,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         await LoadResidentsAsync(); residents.Tick(0, CityClock.Minute(DateTimeOffset.UtcNow), []); clinic.Open(activities.Room, Cast); clinic.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await garage.LoadAsync(); await bicycles.LoadAsync(); police.Open(activities.Room, Cast); police.Lodge += Lodge; police.Forgiven += brawls.Forgive; brawls.Join(residents, traffic); crashes.Open();   // everybody is in place before the first player comes, who would wait for it otherwise
-        await gardens.LoadAsync(); await matches.LoadAsync(); gardens.Changed += Tell; gardens.Told += Tell; await angling.LoadAsync(); angling.Seen += (actor, message) => { foreach (var c in clients.Values) if (c.Actor == actor || c.Known.Contains(actor.Id)) c.Send(message); };
+        await gardens.LoadAsync(); await matches.LoadAsync(); gardens.Changed += Tell; gardens.Told += Tell; await farms.LoadAsync(); farms.Changed += Tell; farms.Told += Tell; await angling.LoadAsync(); angling.Seen += (actor, message) => { foreach (var c in clients.Values) if (c.Actor == actor || c.Known.Contains(actor.Id)) c.Send(message); };
         garage.Horn += car => { Honk(car.Body.X, car.Body.Z); walks.Noise(car.Body.X, car.Body.Z); }; garage.Struck += (car, blow, _) => { if (blow.Speed > 2) walks.Noise(car.Body.X, car.Body.Z); };
         bicycles.Bell += (bx, bz) => RingBell(bx, bz);
         activities.RoomMessage += (space, message) => { foreach (var c in clients.Values) if (c.Actor.Space == space) c.Send(message); };
@@ -226,8 +228,8 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             try
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart(); marks.Clear(); void Mark(string what) => marks.Add((what, clock.Elapsed.TotalMilliseconds));
-                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); activities.Approach(c, dt); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); races.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast); races.Tick(clients.Values.ToArray(), dt, Cast); brawls.Tick(dt, clients.Values.ToArray()); police.Tick(dt, clients.Values.ToArray()); walks.Tick(dt, clients.Values.ToArray()); Mark("players");
-                if (tick % 20 == 1) { Look(Weather.At(DateTimeOffset.UtcNow)); if (garage.Weather.Rains) gardens.Rain(DateTimeOffset.UtcNow); Celebrate(DateTimeOffset.UtcNow); } garage.Tick(dt); bicycles.Tick(dt); Mark("cars");
+                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); activities.Approach(c, dt); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); races.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast); races.Tick(clients.Values.ToArray(), dt, Cast); brawls.Tick(dt, clients.Values.ToArray()); police.Tick(dt, clients.Values.ToArray()); walks.Tick(dt, clients.Values.ToArray()); farms.Tick(clients.Values.ToArray(), dt, garage.Weather.Kind); Mark("players");
+                if (tick % 20 == 1) { Look(Weather.At(DateTimeOffset.UtcNow)); if (garage.Weather.Rains) { gardens.Rain(DateTimeOffset.UtcNow); farms.Rain(DateTimeOffset.UtcNow, garage.Weather.Kind == "storm"); } Celebrate(DateTimeOffset.UtcNow); } garage.Tick(dt); bicycles.Tick(dt); Mark("cars");
                 if (!clients.IsEmpty)
                 {
                     var minute = CityClock.Minute(DateTimeOffset.UtcNow); var onFoot = clients.Values.Where(c => c.Car is null).Select(c => c.Actor).ToArray();
@@ -300,12 +302,16 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     private void Honk(double x, double z) { foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - x) + Math.Abs(c.Actor.Z - z) < HornDistance) c.Send(new { t = "horn", x = Math.Round(x, 1), z = Math.Round(z, 1) }); }
     private void RingBell(double x, double z) { foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - x) + Math.Abs(c.Actor.Z - z) < 42) c.Send(new { t = "bell", x = Math.Round(x, 1), z = Math.Round(z, 1) }); }
     /// <summary>A player gets somewhere without walking. Out of the car, the room or the work first; the car stays where it is.</summary>
-    public Task<bool> BringAsync(Guid characterId, double x, double z, double? yaw) => garage.Ask(() =>
+    public async Task<bool> BringAsync(Guid characterId, double x, double z, double? yaw) => await BringAsync(characterId, [new Stop(x, z)], _ => yaw, false) is not null;
+    /// <summary>To the first of these stops that nothing stands on now. Null when the player is not here or no stop is free; then nothing happens.</summary>
+    public Task<Stop?> BringAsync(Guid characterId, IReadOnlyList<Stop> stops, Func<Stop, double> yaw) => BringAsync(characterId, stops, s => yaw(s), true);
+    private Task<Stop?> BringAsync(Guid characterId, IReadOnlyList<Stop> stops, Func<Stop, double?> yaw, bool strict) => garage.Ask<Stop?>(() =>
     {
-        if (clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is not { } c || c.Held is not null || c.Cuffed) return false;
+        if (strict) { stops = [.. stops.Where(s => SafePosition.Free(map, s) && garage.Traffic.PushOut(s.X, s.Z, 0.35) == (s.X, s.Z))]; if (stops.Count == 0) return null; }
+        if (clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is not { } c || c.Held is not null || c.Cuffed) return null;
         if (c.Car is { } car) garage.StepOut(c, car); if (c.Bike is { } bike) bicycles.StepOff(c, bike); matches.Leave(c); races.Leave(c); activities.Cancel(c); angling.Stop(c); if (c.Room is not null) activities.Leave(c);
-        c.Emote = null; c.Rise = null; c.Inputs.Clear(); var a = c.Actor; (a.X, a.Z) = map.Resolve(x, z); a.Yaw = yaw ?? a.Yaw; a.Motion = "idle";
-        c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); return true;
+        c.Emote = null; c.Rise = null; c.Inputs.Clear(); var a = c.Actor; (a.X, a.Z) = map.Resolve(stops[0].X, stops[0].Z); a.Yaw = yaw(stops[0]) ?? a.Yaw; a.Motion = "idle";
+        c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); return new Stop(a.X, a.Z);
     });
     /// <summary>Whether the police hold a player or look for them: then nobody is carried away.</summary>
     public string? Kept(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is not { } c ? null : c.Held is not null || c.Cuffed ? "Bạn đang bị tạm giữ ở đồn công an." : police.Wanted(characterId) ? "Cảnh sát đang truy tìm bạn, không đi như vậy được." : null;
