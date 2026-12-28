@@ -78,7 +78,7 @@ export class TrafficView {
   private sample(v: Vehicle, x: number, z: number, yaw: number, lamps: number, now: number) { if (now - v.seen > 1) v.samples = []; v.seen = now; v.lamps = lamps; v.samples.push({ at: now, x, z, yaw }); if (v.samples.length > 8) v.samples.shift(); this.live.add(v); }
   receiveOwned(states: OwnedState[], now: number) {
     for (const [id, model, color, x, z, yaw, lamps, driver, passenger, flags, dents] of states) {
-      let v = this.garage.get(id); if (!v) { v = { id, kind: CAR_MODELS[model].kind, model: this.models.findIndex(m => m.parts.name === CAR_MODELS[model].code), color: new Color(PAINTS[color]), samples: [], x: 0, z: 0, yaw: 0, rolled: 0, speed: 0, seen: 0, lamps: 0, brake: 0, dive: 0, lean: 0, steer: 0 }; this.garage.set(id, v); }
+      let v = this.garage.get(id); if (!v) { const known = CAR_MODELS[model] ?? CAR_MODELS[1], shape = this.models.findIndex(m => m.parts.name === known.code); /* a car newer than this page is drawn as a saloon */ v = { id, kind: known.kind, model: shape < 0 ? this.models.findIndex(m => m.parts.name === 'sedan') : shape, color: new Color(PAINTS[color]), samples: [], x: 0, z: 0, yaw: 0, rolled: 0, speed: 0, seen: 0, lamps: 0, brake: 0, dive: 0, lean: 0, steer: 0 }; this.garage.set(id, v); }
       v.owned = { driver, passenger, flags }; if (dents) { const d = [0, 0, 0, 0, 0, 0]; let n = dents; for (let i = 5; i >= 0; i--) { d[i] = n % 101; n = Math.floor(n / 101); } v.dents = d; } else v.dents = undefined; const last = v.samples.at(-1); if (last && Math.hypot(last.x - x, last.z - z) > 8) { v.samples = []; v.x = v.z = 0; } this.sample(v, x, z, yaw, lamps, now);
     }
   }
