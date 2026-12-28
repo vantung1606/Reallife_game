@@ -113,6 +113,30 @@ Cùng cách đo: Intel UHD Graphics, 1280×720, Chrome chạy ẩn, bản đã �
 - Nhà điều hành, khán đài và hàng rào sân bóng cũng chia mảnh. Ở mức bóng đổ thấp, ghế, cột và đồ nhỏ không đổ bóng.
 - Bộ nhớ: sáu trận liên tiếp (`memory.mjs … 6 match`), sau khi dọn rác giữ ở 34 MB, không tăng.
 
+## Tối ưu ngày 28/12/2026 (hình không đổi)
+
+Máy đo không có chip đồ họa, nên không có số hình/giây thật. So bản cũ và bản mới ngay trong cùng một cảnh, từng điểm ảnh.
+
+| Cảnh | Tam giác mỗi hình: cũ, mới | Điểm ảnh lệch (trên 518.400) |
+|---|---|---|
+| Công viên ban ngày, mức Vừa | 1.087.000, 703.000 | 2 |
+| Chiều muộn, bóng dài, mức Vừa | 933.000, 810.000 | 3 |
+| Đám đông, mức Vừa | 890.000, 738.000 | 202, lệch tối đa 25/255 |
+| Ban ngày, mức Cao nhất | 1.230.000, 362.000 | 3 (trên 230.400) |
+| Ban đêm, mức Cao nhất | 2.660.000, 1.628.000 | 39 (trên 230.400) |
+
+- **Bóng đổ** (`world/shade.ts`): bóng của vật đứng yên vẽ một lần rồi giữ lại, mỗi hình chỉ vẽ thêm bóng của người và xe. Vật nào đứng yên thì tự phát hiện, nên thêm vật mới không cần khai báo. Khi mặt trời đổi góc, người chơi đi xa hoặc nhà cửa thay đổi thì vẽ lại. Người ở gần đổ bóng bằng hình đơn giản hơn (`userData.shade`).
+- **Thứ tự vẽ** (`world/order.ts`): vật che nhiều vẽ trước, mặt đất vẽ sau, bầu trời vẽ cuối. Vẽ bằng CPU nhanh hơn 4 đến 9%.
+- **Dựng nhà chi tiết** (`world/smith.ts`) chạy ở luồng phụ. Chạy bộ 45 giây qua phố: số hình tốn trên 6 ms từ 8 còn 1. Trình duyệt không có Worker thì dựng tại chỗ như cũ.
+- **Vật liệu**: số lần phải tra lại chương trình vẽ mỗi hình từ 18 còn 7. Ảnh phản chiếu bầu trời vẽ vào cùng một ảnh thay vì tạo ảnh mới.
+- **Tải**: tệp lớn được nén brotli lúc `npm run build` (`vite.config.ts`), `GameClient.cs` gửi bản nén. Lần vào đầu tiên trên điện thoại từ 10,4 MB còn 4,5 MB.
+- **Điện thoại 120 Hz** vẽ 60 hình/giây, trừ khi người chơi chọn không giới hạn (`pace.ts`).
+- Bộ nhớ sau 5 vòng vào nhà, mở điện thoại, vào lại thành phố: 24 đến 26 MB, không tăng tiếp; số hình khối đứng ở 355 từ vòng 3.
+
+Đo: `node Tools/tests/perf.mjs <kết quả.json> chrome desktop medium home,centre,crowd,match` (thêm `TOP=1` để biết hàm nào tốn nhất).
+
+**Còn lại:** chưa đo hình/giây, nhiệt và pin trên điện thoại thật hay chip đồ họa thật. Lọc ảnh phản chiếu mỗi 20 giây vẫn làm trong một hình. Đông người vẫn là cảnh nặng nhất vì mỗi người ở gần có 35 đến 42 nghìn tam giác; mức thấp hơn làm hở tóc nên giữ nguyên.
+
 ## Còn thiếu
 
 - Tóc là dải lưới, chưa bay theo gió hay chuyển động. Tóc xoăn ngắn nhìn sát vẫn thấy ô lưới.
