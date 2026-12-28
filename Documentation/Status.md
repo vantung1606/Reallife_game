@@ -258,3 +258,7 @@ Một bước mô phỏng 8 xe trên máy chủ mất tối đa 0,024 ms.
 - 5 kiểu nhà mới (Ba gian, Nhà gỗ, Nhà kính, Lâu đài nhỏ, Nhà kho đỏ). Chủ nhà cấp 1 và 2 đổi giữa 14 kiểu trong Sửa nhà, mục Bên ngoài, giá 250 RC. Cột `homes.house_model`, 0 là kiểu ban đầu nên nhà cũ không đổi.
 - 12 món đồ mới: ghế bành, bàn trà, lò sưởi, bể cá, cây thông, piano, bàn trang điểm, bồn tắm, máy giặt, bàn chơi game, tủ sách cao, máy chạy bộ.
 - Kiểm tra: `node Tools/tests/door.mjs <ảnh> chrome desktop|phone`, `WorkTests.The_owner_walks_through_the_open_door…`, `DoorwayTests`, `doorway.test.ts`.
+- Sửa lỗi cũ: trên máy chậm, dòng "Đang kết nối thành phố…" có thể đứng mãi dù đã vào được, vì màn hình bắt đầu nghe sau khi server đã trả lời.
+- Kết quả 28/12: unit test 211/211, client 212/212. Integration 153/159 ở lần chạy đủ: hai bài `Api_role_lacks_dangerous_rights` như trước, ba bài về lương trượt theo vì bài đó đặt thuế về 0 trong cơ sở dữ liệu thử (chạy riêng thì đạt), một bài về rìa bản đồ đã sửa theo hàng rào Racing World. `Music_draws_neighbours…` trượt một lần, chạy lại đạt.
+- `floors.mjs` (cầu thang cao ốc) trượt ở bước đi tới chân cầu thang, bản đang chạy trên `main` cũng trượt y như vậy.
+
