@@ -112,11 +112,11 @@ export class Props {
   /** Factor for all distances; takes effect with the next select. */
   density = 1; /** The same for trees. Below 1 some garden trees are left out. */ wood = 1; private readonly chosen: Matrix4[][][] = []; private stale = true; private seen: { yaw: number; half: number } | null = null;
   /** Chooses what is drawn around a point. wide = looking at the city from above; fresh = the ground may have changed. */
-  select(x: number, z: number, height: (x: number, z: number) => number, wide: boolean, fresh: boolean) {
+  select(x: number, z: number, height: (x: number, z: number) => number, wide: boolean, fresh: boolean, sight = Infinity) {
     const q = new Quaternion(), up = new Vector3(0, 1, 0), at = new Vector3(), size = new Vector3(); this.stale = true;
     this.kinds.forEach((k, i) => {
       const sets: Matrix4[][] = this.chosen[i] = k.levels.map(() => []), last = sets.length - 1, tree = this.trees.includes(k.places), reach = k.reach.map(r => r * (tree ? this.wood : this.density));
-      for (const p of k.places) { if (tree && this.bare(p)) continue; const d = Math.hypot(p.x - x, p.z - z), level = wide ? (last || d < reach[0] ? last : -1) : reach.findIndex(r => d < r); if (level < 0) continue; if (fresh || !p.at) p.at = new Matrix4().compose(at.set(p.x, height(p.x, p.z), p.z), q.setFromAxisAngle(up, p.turn), size.setScalar(p.scale)); sets[level].push(p.at); }
+      for (const p of k.places) { if (tree && this.bare(p)) continue; const d = Math.hypot(p.x - x, p.z - z); if (d > sight) continue; const level = wide ? (last || d < reach[0] ? last : -1) : reach.findIndex(r => d < r); if (level < 0) continue; if (fresh || !p.at) p.at = new Matrix4().compose(at.set(p.x, height(p.x, p.z), p.z), q.setFromAxisAngle(up, p.turn), size.setScalar(p.scale)); sets[level].push(p.at); }
     });
   }
   /** Writes what was chosen for drawing, without what is far away and out of the picture. Does nothing until the view has turned. */

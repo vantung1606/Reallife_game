@@ -80,8 +80,8 @@ export class SportsPlace {
     });
     g.textAlign = 'center'; g.fillStyle = '#cfe6df'; g.font = '600 32px "Be Vietnam Pro", sans-serif'; g.fillText('Đặt sân theo giờ ở quầy lễ tân', 512, 496); map.needsUpdate = true;
   }
-  update(focus: Vector3, now: number, sway: number, wide: boolean) {
-    const dt = Math.min(0.1, Math.max(0, now - this.last)), b = this.sports.bounds, night = nightLight.night.value; this.last = now; const away = Math.hypot(Math.max(b.x0 - focus.x, 0, focus.x - b.x1), Math.max(b.z0 - focus.z, 0, focus.z - b.z1)); this.fine.visible = away < 320 || wide; this.tufts.update(focus, sway, !wide && away < 12);
+  update(focus: Vector3, now: number, sway: number, wide: boolean, sight = Infinity) {
+    const dt = Math.min(0.1, Math.max(0, now - this.last)), b = this.sports.bounds, night = nightLight.night.value; this.last = now; const away = Math.hypot(Math.max(b.x0 - focus.x, 0, focus.x - b.x1), Math.max(b.z0 - focus.z, 0, focus.z - b.z1)); this.fine.visible = away < Math.min(320, sight * 0.6) || wide && sight === Infinity; this.tufts.update(focus, sway, !wide && away < 12);
     // Lamps warm up over a second or two. A pitch that nobody uses is lit at half strength.
     for (let k = 0; k < 2; k++) { const state = this.courts[k]?.state ?? 'free', want = night > 0.12 && away < 400 ? (state === 'free' ? 0.4 : 0.76) : 0; this.power[k] += Math.max(-dt * 0.6, Math.min(dt * 0.6, want - this.power[k])); nightLight.floodPower.value.setComponent(k, this.power[k]); this.lamps[k].emissiveIntensity = this.power[k] * 6.5 * Math.min(1, night * 2); this.halos[k].material.opacity = this.power[k] * 0.5 * night; this.halos[k].visible = this.power[k] > 0.01 && night > 0.02; if (away < 80) this.goals[k].tick(dt); }
     for (const m of this.boards) (m.material as MeshStandardMaterial).emissiveIntensity = night * 0.85; this.statue.rotation.y = now * 0.12;

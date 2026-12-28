@@ -98,14 +98,14 @@ export class TrafficView {
     if (this.own?.id === v.id) v.steer = -this.own.steer; else v.steer += (limit(Math.abs(moved) > 0.004 ? Math.atan(turned / moved * VEHICLES[v.kind].length * 0.6) : v.steer, 0.6) - v.steer) * soft(8); v.brake += ((v.lamps & 4 ? 1 : 0) - v.brake) * soft(18); v.x = x; v.z = z; v.yaw = yaw;
   }
   /** Factor for the distances at which cars lose detail. */
-  reach = 1;
+  reach = 1; /** Metres beyond which none is drawn. */ sight = Infinity;
   update(now: number, dt: number, eye: Vector3) {
     const at = now - DELAY, m = new Matrix4(), w = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1), p = new Vector3(), size = new Vector3(), spot = new Vector3(), tilt = new Euler(0, 0, 0, 'YXZ'), spin = new Euler(0, 0, 0, 'YXZ'), night = nightLight.night.value, far = VEHICLES.map(() => 0); const cabs: (Cab & { away: number })[] = []; let beam = 0, patch = 0, plate = 0;
     for (const k of this.models) for (const l of k.levels) l.count = 0; this.riders.clear();
     for (const v of this.waiting) if (Math.abs(v.x - eye.x) < SIGHT && Math.abs(v.z - eye.z) < SIGHT) this.sample(v, v.x, v.z, v.yaw, 0, now);
     for (const v of this.live) {
       if (now - v.seen > 1) { this.live.delete(v); continue; }
-      this.drive(v, at, dt); const away = Math.hypot(v.x - eye.x, v.z - eye.z, eye.y), long = VEHICLES[v.kind]; q.setFromAxisAngle(up, v.yaw); p.set(v.x, v.lift ?? (v.owned ? this.ground(v.x, v.z) : 0), v.z);
+      this.drive(v, at, dt); const away = Math.hypot(v.x - eye.x, v.z - eye.z, eye.y), long = VEHICLES[v.kind]; if (away > this.sight && !v.owned) continue; q.setFromAxisAngle(up, v.yaw); p.set(v.x, v.lift ?? (v.owned ? this.ground(v.x, v.z) : 0), v.z);
       if (patch < MOST) { w.compose(p, q, size.set(long.width, 1, long.length)); this.contact.setMatrixAt(patch++, w); }
       if (night > 0.05 && beam < MOST && !v.lift && (!v.owned || v.owned.driver)) { spot.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)).multiplyScalar(long.length / 2 - 0.4); w.compose(p, q, one).setPosition(v.x + spot.x, p.y, v.z + spot.z); this.beams.setMatrixAt(beam++, w); }
       if (away > STREET * this.reach) { if (far[v.kind] < MOST) { this.far[v.kind].setMatrixAt(far[v.kind], m.compose(p, q, one)); this.far[v.kind].setColorAt(far[v.kind]++, v.color); } continue; }

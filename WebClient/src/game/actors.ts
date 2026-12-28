@@ -38,7 +38,7 @@ export class Actors {
   constructor(private readonly pack: People, private readonly labels: HTMLElement, private readonly height: (x: number, z: number) => number) {}
   get count() { return this.all.size; }
   /** Factor for the distances at which people lose detail and disappear. */
-  reach = 1; private readonly ranks = new Map<number, number>();
+  reach = 1; /** Metres beyond which nobody is drawn. */ sight = Infinity; private readonly ranks = new Map<number, number>();
   /** Who stands how close, so that only the nearest few of a crowd get every eyelash. */
   private rank(eye: Vector3) { this.ranks.clear(); [...this.all.values()].filter(a => a.ready).map(a => ({ id: a.id, d: (a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 })).sort((a, b) => a.d - b.d).forEach((q, i) => this.ranks.set(q.id, i)); }
   add(m: Extract<ServerMessage, { t: 'actor' }>) {
@@ -90,7 +90,7 @@ export class Actors {
       const s = a.samples; if (!a.ready || !s.length) continue;
       let i = s.length - 1; while (i > 0 && s[i].at > at) i--; const from = s[i], to = s[i + 1] ?? from, t = to === from ? 0 : Math.min(1, Math.max(0, (at - from.at) / (to.at - from.at))), x = from.x + (to.x - from.x) * t, z = from.z + (to.z - from.z) * t;
       const speed = to === from ? 0 : Math.hypot(to.x - from.x, to.z - from.z) / Math.max(0.02, to.at - from.at), turn = Math.atan2(Math.sin(to.yaw - a.yaw), Math.cos(to.yaw - a.yaw)); a.x = x; a.z = z; a.yaw += turn * (1 - Math.exp(-dt * 10));
-      const far = Math.hypot(x - camera.position.x, z - camera.position.z); a.body.object.visible = !wide && far < GONE * this.reach; if (!a.body.object.visible) { a.label.hidden = true; continue; }
+      const far = Math.hypot(x - camera.position.x, z - camera.position.z); a.body.object.visible = !wide && far < Math.min(this.sight, GONE * this.reach); if (!a.body.object.visible) { a.label.hidden = true; continue; }
       const inCar = from.motion === 'drive' || from.motion === 'ride', seat = inCar ? riders.get(a.id) : undefined; if (inCar && !seat) { a.body.object.visible = false; a.label.hidden = true; continue; }
       const onBike = from.motion === 'bike' ? bicycles?.riderInfo(a.id) ?? null : null; if (from.motion === 'bike' && !onBike) { a.body.object.visible = false; a.label.hidden = true; continue; }
       const lift = hopHeight(now - a.hopped); if (!inCar && !lift) this.tread(a, speed, dt, player, camera); animate(a.body, lift ? 'jump' : onBike ? 'idle' : from.motion, speed); a.body.postPose = onBike ? p => poseBicycleRider(a.body, p, onBike) : null;
