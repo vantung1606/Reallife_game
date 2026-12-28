@@ -21,6 +21,8 @@ import { beach, seaMesh } from './coast';
 import { Offing } from './offing';
 import { Piers } from './piers';
 import { sportsLawns, SportsPlace } from '../football/place';
+import { RacingPlace } from '../racing/place';
+import type { People } from '../people/people';
 import { builtArea, placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
 
 /** What the drawing code needs to know; made from the player's choices in game/graphics.ts. */
@@ -46,7 +48,7 @@ export class City {
   private readonly farIds = new Map<string, number>();
   private readonly near = new Map<string, Near>(); private readonly plans = new Map<number, BuildingInfo>();
   /** Buildings that exist, and those in parts of the city where nobody has been yet. */ private readonly built: Lot[] = []; private readonly waiting = new Set<Lot>(); private next: Lot[] = [];
-  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights; private petals!: Petals; private piers!: Piers; /** The football ground. */ sports: SportsPlace | null = null; private offing: Offing | null = null; private lastTime = 0;
+  private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights; private petals!: Petals; private piers!: Piers; /** The football ground. */ sports: SportsPlace | null = null; /** Racing World, which exists only while somebody is near. */ racing: RacingPlace | null = null; /** For the people who work there. */ people: People | null = null; private offing: Offing | null = null; private lastTime = 0; private raced = 0;
   private material!: Material;
   private readonly last = new Vector3(1e9, 0, 0); private readonly trifles: Mesh[] = [];
   private queue: Lot[] = []; private hidden = ''; private readonly jibs = new Map<string, Mesh>(); private readonly stages = new Map<string, string>(); private ahead = 0; private checked = 0; private tints: ((l: Lot) => Color | null) | null = null;
@@ -64,7 +66,7 @@ export class City {
     // Land beyond the built area.
     const land = new Builder(), S = 5000, l = builtArea(map), around = cut({ x0: -S, x1: S, z0: -S, z1: map.sea ? l.z1 : S }, map), earth = (p: readonly (readonly [number, number])[]) => land.face(p.map(([x, z]) => [x, -0.06, z] as const), SURFACE.grass, rgb(0xc4d0b0));
     for (const { r } of around.whole) earth([[r.x0, r.z1], [r.x1, r.z1], [r.x1, r.z0], [r.x0, r.z0]]); for (const { quad } of around.strips) earth(quad); const [river, stream] = map.waters ?? [];
-    if (river) { banks(land, river, -S, l.x0 + 8, 0, -0.06); banks(land, river, l.x1 - 8, S, 0, -0.06); } if (stream && !map.sea) banks(land, stream, l.z1, S, 0, -0.06); if (map.sea) { for (const b of beach(map)) { const m = new Mesh(b.build(), city.material); m.receiveShadow = true; city.object.add(m); } city.offing = new Offing(map, city.material); city.object.add(seaMesh(map), city.offing.object); } city.piers = new Piers(map, city.material, (x, z) => city.height(x, z)); city.object.add(city.piers.object); if (map.sports) { sportsLawns(map.sports, city.plan.lawns, KERB); city.sports = new SportsPlace(map.sports, city.material, KERB, quality.grass); city.sports.shade = quality.shadowRadius > 30; city.object.add(city.sports.object, city.sports.grass); } city.object.add(new Mesh(land.build(), city.material), ...waterMesh(map));
+    if (river) { banks(land, river, -S, l.x0 + 8, 0, -0.06); banks(land, river, l.x1 - 8, S, 0, -0.06); } if (stream && !map.sea) banks(land, stream, l.z1, S, 0, -0.06); if (map.sea) { for (const b of beach(map)) { const m = new Mesh(b.build(), city.material); m.receiveShadow = true; city.object.add(m); } city.offing = new Offing(map, city.material); city.object.add(seaMesh(map), city.offing.object); } city.piers = new Piers(map, city.material, (x, z) => city.height(x, z)); city.object.add(city.piers.object); if (map.sports) { sportsLawns(map.sports, city.plan.lawns, KERB); city.sports = new SportsPlace(map.sports, city.material, KERB, quality.grass); city.sports.shade = quality.shadowRadius > 30; city.object.add(city.sports.object, city.sports.grass); } if (map.racing) { city.racing = new RacingPlace(map.racing, city.material, () => city.people); city.racing.shade = quality.shadowRadius > 30; city.object.add(city.racing.object); } city.object.add(new Mesh(land.build(), city.material), ...waterMesh(map));
     progress(0.35);
     const first = [...city.waiting].filter(l => city.away(l, LOBBY.x, LOBBY.z) < STANDS.start), shapes: BufferGeometry[] = []; let vertices = 0, indices = 0;
     for (const [i, l] of first.entries()) { const g = buildLot(l, false).build(); shapes.push(g); vertices += g.attributes.position.count; indices += g.index!.count; if (i % 24 === 0) { progress(0.35 + 0.45 * i / first.length); await pause(); } }
@@ -145,7 +147,7 @@ export class City {
 
   /** Call every frame; builds at most one building per call so walking stays smooth. eye: leaves out what is behind it. all: the whole city is looked at, so every building is needed. */
   update(focus: Vector3, time: number, wide: boolean, eye?: PerspectiveCamera, all = wide) {
-    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); for (const r of this.rice) r.update(focus, breeze.sway, !wide); water.tick(time); lightSigns(nightLight.night.value); this.piers.tick(nightLight.night.value); this.sports?.update(focus, time, breeze.sway, wide); this.offing?.tick(time, focus.z, wide); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
+    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); for (const r of this.rice) r.update(focus, breeze.sway, !wide); water.tick(time); lightSigns(nightLight.night.value); this.piers.tick(nightLight.night.value); this.sports?.update(focus, time, breeze.sway, wide); this.racing?.update(focus.x, focus.z, time, Math.min(0.1, Math.max(0, time - this.raced)), wide); this.raced = time; this.offing?.tick(time, focus.z, wide); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
     if (this.petals) { const dt = this.lastTime > 0 ? Math.min(0.1, Math.max(0, time - this.lastTime)) : 0.016; this.lastTime = time; this.petals.points.position.set(focus.x, 0, focus.z); this.petals.points.visible = !wide; this.petals.update(dt, time); }
     if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0)) {
       const fresh = this.last.x > 1e8; this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide, fresh);

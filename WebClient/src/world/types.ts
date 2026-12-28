@@ -1,3 +1,4 @@
+import type { RacingMap } from '../racing/ground';
 import type { Sports } from '../football/field';
 export interface Rect { x0: number; z0: number; x1: number; z1: number }
 export interface BuildingInfo { style: string; footprint: Rect; floors: number; seed: number; facing: number; /** Palette numbers of a player's house. */ wall?: number; roof?: number; level?: number; door?: number; fence?: number; /** The level being built, or 0. */ target?: number; /** The player who lives there. */ owner?: string }
@@ -28,7 +29,7 @@ export interface TaxiStand { name: string; x: number; z: number }
 export const MAIN_WIDTH = 10;
 /** The house a player owns: lot index, level, colours of wall, roof and door, kind of fence, the level being built or 0, and the name of the owner. */
 export type HomeState = [lot: number, level: number, wall: number, roof: number, door: number, fence: number, target: number, owner: string];
-export interface WorldMap { wards: Ward[]; roads: Road[]; lots: Lot[]; lakes: Lake[]; taxiStands: TaxiStand[]; /** Things that stand in the way and are no building, as the server blocks them. */ walls: Rect[]; /** The river first, then the stream that runs into it. */ waters?: Waterway[]; bridges?: Bridge[]; stacks?: Stack[]; /** South of the beach. */ sea?: Waterway; piers?: Pier[]; /** The football ground. */ sports?: Sports; /** The part with streets; the beach begins where it ends. */ town?: Rect; /** As far as anybody can go. */ limits: Rect; spawn: { x: number; z: number } }
+export interface WorldMap { wards: Ward[]; roads: Road[]; lots: Lot[]; lakes: Lake[]; taxiStands: TaxiStand[]; /** Things that stand in the way and are no building, as the server blocks them. */ walls: Rect[]; /** The river first, then the stream that runs into it. */ waters?: Waterway[]; bridges?: Bridge[]; stacks?: Stack[]; /** South of the beach. */ sea?: Waterway; piers?: Pier[]; /** The football ground. */ sports?: Sports; /** Racing World, west of the city. */ racing?: RacingMap; /** The part with streets; the beach begins where it ends. */ town?: Rect; /** As far as anybody can go. */ limits: Rect; spawn: { x: number; z: number } }
 /** The part of the world with streets and houses. */
 export const builtArea = (map: Pick<WorldMap, 'town' | 'limits'>): Rect => map.town ?? map.limits;
 export type Rgb = readonly [number, number, number];
