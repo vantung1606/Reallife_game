@@ -6,7 +6,9 @@ namespace Realm.Domain;
 public sealed record CarModel(string Code, VehicleKind Body, double Top, double Pull, double Tank, double Range)
 {
     /// <summary>Names, texts and prices are in the table vehicle_models. The hatchback shares the saloon's size.</summary>
-    public static readonly CarModel[] All = [new("hatch", Traffic.Kinds[0], 15, 2.6, 40, 14_000), new("sedan", Traffic.Kinds[0], 17, 3, 48, 13_500), new("suv", Traffic.Kinds[1], 16, 2.8, 58, 12_500), new("van", Traffic.Kinds[2], 13.5, 2.1, 66, 12_000)];
+    public static readonly CarModel[] All = [new("hatch", Traffic.Kinds[0], 15, 2.6, 40, 14_000), new("sedan", Traffic.Kinds[0], 17, 3, 48, 13_500), new("suv", Traffic.Kinds[1], 16, 2.8, 58, 12_500), new("van", Traffic.Kinds[2], 13.5, 2.1, 66, 12_000),
+        // The supercar of Racing World. No faster than 25: a car sees people 40 m ahead and has to be able to stop for them.
+        new("apex0", Traffic.Kinds[0], 25, 6.5, 70, 12_000)];
     public static CarModel Of(string code) => All.First(m => m.Code == code);
 }
 

@@ -48,7 +48,7 @@ public sealed partial class WorldTests
     [Fact]
     public async Task Every_uniform_and_every_gift_exists()
     {
-        string[] codes = [.. Feats.All.SelectMany(f => f.Clothes ?? []), .. from role in new[] { "police", "fire", "hospital", "bank", "hall", "cafe", "factory" } from woman in new[] { true, false } from n in Enumerable.Range(0, 6) from code in Uniforms.For(role, woman, n)! select code];
+        string[] codes = [.. Feats.All.SelectMany(f => f.Clothes ?? []), .. from role in new[] { "police", "fire", "hospital", "bank", "hall", "cafe", "bar", "factory" } from woman in new[] { true, false } from n in Enumerable.Range(0, 6) from code in Uniforms.For(role, woman, n)! select code];
         foreach (var code in codes.Distinct()) Assert.True(await RealmFixture.ScalarAsync<bool>($"SELECT EXISTS (SELECT 1 FROM clothing_items WHERE code = '{code}' AND asset_status = 'final')"), code);
         Assert.Equal(0L, await RealmFixture.ScalarAsync<long>("SELECT count(*) FROM npc_profiles n WHERE (SELECT count(*) <> count(DISTINCT i.slot) OR NOT (bool_or(i.slot = 'dress') OR (bool_or(i.slot = 'top') AND bool_or(i.slot = 'bottom'))) FROM clothing_items i WHERE i.code = ANY(n.clothing))"));
     }

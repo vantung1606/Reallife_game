@@ -48,7 +48,7 @@ if (settings.Redis is { Length: > 0 } redisAddress) builder.Services.AddSingleto
 else builder.Services.AddSingleton<IEphemeralStore, MemoryStore>();
 builder.Services.AddSingleton(services => WorldMap.LoadAsync(services.GetRequiredService<NpgsqlDataSource>()).GetAwaiter().GetResult());   // once, at startup
 builder.Services.AddSingleton(services => HomeRegistry.LoadAsync(services.GetRequiredService<NpgsqlDataSource>(), services.GetRequiredService<WorldMap>()).GetAwaiter().GetResult());
-builder.Services.AddSingleton<Clinic>().AddSingleton<Festivals>().AddSingleton<Incidents>().AddSingleton<EmergencyService>().AddSingleton<Police>().AddSingleton<Brawls>().AddSingleton<PoliceDesk>().AddSingleton<Crashes>().AddSingleton<Repairs>().AddSingleton<Walks>().AddSingleton<PetService>();
+builder.Services.AddSingleton<Clinic>().AddSingleton<Party>().AddSingleton<Festivals>().AddSingleton<Incidents>().AddSingleton<EmergencyService>().AddSingleton<Police>().AddSingleton<Brawls>().AddSingleton<PoliceDesk>().AddSingleton<Crashes>().AddSingleton<Repairs>().AddSingleton<Walks>().AddSingleton<PetService>();
 builder.Services.AddSingleton<WorldServer>().AddHostedService(services => services.GetRequiredService<WorldServer>());
 builder.Services.AddSingleton<CityState>().AddSingleton<Developments>().AddSingleton<Proposals>().AddSingleton<CityOffice>().AddHostedService(services => services.GetRequiredService<CityOffice>());
 builder.Services.AddSingleton<Shops>().AddSingleton<ShopService>().AddSingleton<ShopOffice>().AddHostedService(services => services.GetRequiredService<ShopOffice>());

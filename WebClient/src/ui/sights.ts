@@ -5,6 +5,7 @@ export interface Sight { id: string; name: string; color: string; icon: string; 
 const kinds = (...k: string[]) => (l: Lot) => k.includes(l.kind);
 export const SIGHTS: Sight[] = [
   { id: 'food', name: 'Ăn uống', color: '#b4532a', icon: 'M6 9h10v5a5 5 0 0 1-10 0zM16 10h2a2 2 0 0 1 0 4h-2M9 4v2M13 4v2', is: l => l.shop ? l.shop.style === 'cafe' : l.kind === 'cafe' },
+  { id: 'bar', name: 'Quán bar', color: '#a0407c', icon: 'M4 4.500h16l-8 9zM12 13.500V20M8 20.500h8M7 8h10', is: kinds('bar') },
   { id: 'shop', name: 'Mua sắm', color: '#8f3f63', icon: 'M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0', is: l => l.shop ? l.shop.style === 'shop' : l.kind === 'mall' || l.kind === 'shop' },
   { id: 'bank', name: 'Ngân hàng', color: '#3b5b8c', icon: 'M4 10l8-5 8 5zM6 10v7M10 10v7M14 10v7M18 10v7M4 19h16', is: kinds('bank') },
   { id: 'hospital', name: 'Bệnh viện', color: '#b3262e', icon: 'M12 5v14M5 12h14', is: kinds('hospital') },

@@ -67,7 +67,8 @@ public sealed class ResidentTests(RealmFixture realm, ITestOutputHelper output)
             }
             if (tick % 20 == 0)
             {
-                foreach (var a in people.Outdoors) { var (x, z) = map.Resolve(a.X, a.Z, 0.2); Assert.True(Math.Abs(x - a.X) + Math.Abs(z - a.Z) < 0.01, $"{people.Find(a.Id)!.Errand} walks through a wall at {a.X:0.0},{a.Z:0.0}"); }
+                foreach (var a in people.Outdoors.Where(a => !Realm.Domain.ParkGround.Exercises.Any(e => e.Motion == a.Motion))) {   // who trains is on the machine
+                    var (x, z) = map.Resolve(a.X, a.Z, 0.2); Assert.True(Math.Abs(x - a.X) + Math.Abs(z - a.Z) < 0.01, $"{people.Find(a.Id)!.Errand} walks through a wall at {a.X:0.0},{a.Z:0.0}"); }
                 foreach (var post in posts) { empty[post] = people.All.Any(r => r.Post?.ParcelId == map.Lots[post].ParcelId) ? 0 : empty.GetValueOrDefault(post) + dt * 20; Assert.True(empty[post] < 12, $"nobody at {map.Lots[post].Name} at {minute:0}: " + string.Join("; ", people.All.Where(r => r.Life.Work == post).Select(r => $"{r.Number} {r.Life.Hours} wants {r.Errand.What} since {r.Errand.From}, there {r.AtPlace}, {r.Actor.Motion} in {r.Actor.Space} at {r.Actor.X:0},{r.Actor.Z:0}"))); }
                 // Two people never share a chair, a counter or a bench.
                 var still = people.All.Where(r => r.Actor.Space != Neighbours.Away && r.Actor.Motion is not "walk" && r.Errand.What != "yard" && r.AtPlace).Select(r => (r.Actor.Space, Math.Round(r.Actor.X, 1), Math.Round(r.Actor.Z, 1))).ToArray(); Assert.Equal(still.Length, still.Distinct().Count());

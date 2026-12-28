@@ -363,7 +363,7 @@ Nông trại kín cây khoảng 250 đến 450 nghìn tam giác, 104 đến 214 
 - Sửa nền tảng quần áo: 34 trong 44 món có màng vải nối tay với hông, nay 0 trên toàn bộ 89 món đo được. Sửa cùng đợt: háng quần, bo cổ, ve vest, quai áo ba lỗ, đầu gối xuyên váy dài, hoa thêu bay khỏi áo dài.
 - 38 mẫu VIP (79 màu), 18 bộ sưu tập, trong đó hai bộ bán có hạn. Mục VIP nằm trong phòng thử đồ: mặc thử, so với bộ đang mặc, hỏi lại trước khi trừ kim cương, lịch sử mua, đặt tên mẫu đã lưu, hướng dẫn 5 bước.
 
-**Chưa làm**: nạp tiền thật chỉ mở khi cấu hình tài khoản SePay. Giá là giá đề xuất. Trang quản trị mẫu 3D, hướng dẫn theo địa điểm và nightclub chưa bắt đầu.
+**Chưa làm**: nạp tiền thật chỉ mở khi cấu hình tài khoản SePay. Giá là giá đề xuất. Trang quản trị mẫu 3D, hướng dẫn theo địa điểm chưa bắt đầu (quán bar có từ 29/12, xem REALM_DEVELOPMENT_LOG.md).
 
 **Kết quả**: unit test 231/231, client 285/285, `vip.mjs` 21/21 trên điện thoại, máy tính và màn ngang, `creator.mjs` 22/22, `gems.mjs` 8/8 (nạp tiền ở trạng thái đóng). Integration còn trượt `Api_role_lacks_dangerous_rights` (hai bài) như trước và `A_race_is_driven_to_the_end_and_pays_once`, bài này trượt cả trên `main` `8149ef5`. `A_day_of_three_hundred_residents` lúc đạt lúc trượt. **Chưa đo FPS trên máy có card đồ họa và điện thoại thật.**
 

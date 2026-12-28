@@ -4,7 +4,7 @@ namespace Realm.UnitTests;
 
 public class TalkTests
 {
-    private static readonly string[] Kinds = ["shop", "mall", "cafe", "bank", "hospital", "school", "police", "fire_station", "city_hall", "court", "land_registry", "post_office", "bus_station", "lot"];
+    private static readonly string[] Kinds = ["shop", "mall", "cafe", "bar", "bank", "hospital", "school", "police", "fire_station", "city_hall", "court", "land_registry", "post_office", "bus_station", "lot"];
 
     [Fact]
     public void Everybody_can_be_asked_something_of_their_own()

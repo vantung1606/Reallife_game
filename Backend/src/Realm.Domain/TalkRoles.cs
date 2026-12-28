@@ -32,6 +32,7 @@ public static class TalkRoles
     [
         new("shop", "Người bán hàng", ["Bạn cứ xem tự nhiên, cần gì gọi tôi.", "Hàng mới lên kệ lúc sáng đấy.", "Bạn mua gì hay ghé chơi?"], ["goods", "filling", "sale", "crowd", "work"]),
         new("cafe", "Người pha chế", ["Bạn uống gì để tôi pha?", "Ngồi đâu cũng được nhé, quạt ở góc trong mát hơn.", "Máy vừa nóng, cà phê giờ này là ngon nhất."], ["goods", "news", "crowd", "work", "fair"]),
+        new("bar", "Người pha chế quán bar", ["Bạn uống gì nào? Ở đây toàn đồ không cồn, uống thoải mái.", "Tối đến DJ lên nhạc là sàn đông ngay.", "Thử ly Hoàng hôn Nova đi, món tủ của quán đấy."], ["goods", "crowd", "fair", "news", "work"]),
         new("bank", "Giao dịch viên", ["Tôi giúp gì được cho bạn?", "Bạn gửi, rút hay hỏi thông tin?", "Mời bạn ngồi, tôi làm nhanh thôi."], ["money", "rich", "transfer", "work"]),
         new("hospital", "Điều dưỡng", ["Bạn thấy trong người thế nào?", "Bạn cần khám hay thăm người nhà?", "Bạn ngồi nghỉ chút đi, tôi xem cho."], ["checkup", "tired", "ambulance", "work"]),
         new("school", "Giáo viên", ["Tôi đang rảnh giữa hai tiết, bạn hỏi đi.", "Bạn tìm hiểu trường cho cháu nhà mình à?", "Bọn trẻ vừa vào lớp, giờ mới yên được chút."], ["career", "pupils", "work"]),
@@ -59,7 +60,7 @@ public static class TalkRoles
     /// <summary>The role behind a counter, from the kind of place and the style of its building.</summary>
     public static string AtCounter(string kind, string? style) => kind switch
     {
-        "shop" or "mall" => "shop", "cafe" or "restaurant" => "cafe", "bank" => "bank", "hospital" => "hospital", "school" => "school", "police" => "police", "fire_station" => "fire", "city_hall" or "court" => "hall", "land_registry" => "land", "post_office" => "post", "bus_station" => "station",
+        "shop" or "mall" => "shop", "cafe" or "restaurant" => "cafe", "bar" => "bar", "bank" => "bank", "hospital" => "hospital", "school" => "school", "police" => "police", "fire_station" => "fire", "city_hall" or "court" => "hall", "land_registry" => "land", "post_office" => "post", "bus_station" => "station",
         _ => style switch { "mall" => "shop", "shophouse" => "cafe", "industrial" => "factory", "hospital" => "hospital", "school" => "school", _ => "office" }
     };
     /// <summary>The role of somebody in the street, from the life they lead and what they are out for.</summary>

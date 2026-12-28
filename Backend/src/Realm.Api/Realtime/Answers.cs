@@ -62,8 +62,8 @@ public sealed partial class Conversations
 
     private async Task<Answer> GoodsAsync(Ask q, bool filling)
     {
-        await using var db = await source.OpenConnectionAsync(); var cafe = q.Role.Code == "cafe"; var now = Festival.At(DateTimeOffset.UtcNow);
-        var goods = (await db.QueryAsync<GoodRow>($"SELECT name, about, price, satiety::int, hydration::int FROM goods WHERE kind IN ('food','drink') AND NOT raw AND {(cafe ? "in_cafe" : "in_shop")} ORDER BY sort_order")).ToArray(); if (goods.Length == 0) return new("Hôm nay hết hàng mất rồi.");
+        await using var db = await source.OpenConnectionAsync(); var shelf = q.Role.Code switch { "cafe" => "in_cafe", "bar" => "in_bar", _ => "in_shop" }; var now = Festival.At(DateTimeOffset.UtcNow);
+        var goods = (await db.QueryAsync<GoodRow>($"SELECT name, about, price, satiety::int, hydration::int FROM goods WHERE kind IN ('food','drink') AND NOT raw AND {shelf} ORDER BY sort_order")).ToArray(); if (goods.Length == 0) return new("Hôm nay hết hàng mất rồi.");
         if (filling) { var best = goods.MaxBy(g => (double)g.Satiety / g.Price)!; var drink = goods.MaxBy(g => (double)g.Hydration / g.Price)!; return new($"{best.Name} là chắc bụng nhất, {Money(Festival.Sale(best.Price, now))} RC thôi. Khát thì {drink.Name.ToLowerInvariant()} {Money(Festival.Sale(drink.Price, now))} RC là đủ.", Open: "shop"); }
         var turn = (q.R.Number + (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 600)) % goods.Length; var picks = Enumerable.Range(0, Math.Min(3, goods.Length)).Select(k => goods[(turn + k) % goods.Length]).ToArray();
         return new($"Hôm nay tôi mời bạn {string.Join(", ", picks.Select(g => $"{g.Name.ToLowerInvariant()} {Money(Festival.Sale(g.Price, now))} RC"))}. {(now is { Kind: Festival.Market } ? $"Đang phiên chợ nên bớt {Festival.Discount}% đấy." : picks[0].About)}", Open: "shop");

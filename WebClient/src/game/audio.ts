@@ -1,5 +1,5 @@
 /** Every sound is synthesised in the browser, so there are no audio files to download or license. */
-import { Music } from './music';
+import { Club, Music } from './music';
 import { Speaker } from './speaker';
 /** Small speakers need more to be heard in a room. */
 const USUAL = () => (matchMedia('(pointer: coarse)').matches ? 0.85 : 0.6);
@@ -29,7 +29,7 @@ export class Sound {
   get running() { return !!this.context; }
 
   private build(c: AudioContext) {
-    this.band = null; this.loud.clear(); const rate = c.sampleRate; this.master = c.createGain(); this.master.gain.value = this.level * this.level; const limiter = c.createDynamicsCompressor(); this.master.connect(limiter).connect(c.destination); const bus = (k: keyof Mix) => { const g = c.createGain(); g.gain.value = this.levels[k] ** 2 * RAISED[k]; g.connect(this.master); return g; }; this.buses = { music: bus('music'), ambience: bus('ambience'), effects: bus('effects') };
+    this.band = this.club = null; this.loud.clear(); const rate = c.sampleRate; this.master = c.createGain(); this.master.gain.value = this.level * this.level; const limiter = c.createDynamicsCompressor(); this.master.connect(limiter).connect(c.destination); const bus = (k: keyof Mix) => { const g = c.createGain(); g.gain.value = this.levels[k] ** 2 * RAISED[k]; g.connect(this.master); return g; }; this.buses = { music: bus('music'), ambience: bus('ambience'), effects: bus('effects') };
     this.noise = c.createBuffer(1, rate * 4, rate); const n = this.noise.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
     // Crickets need no more than sixteen thousand samples a second, and a phone is quicker with them.
     const slow = 16000, chirps = c.createBuffer(2, slow * 3, slow);
@@ -69,6 +69,9 @@ export class Sound {
   private band: Music | null = null;
   /** The concert in the park; null when nobody plays. */
   concert(at: { distance: number; pan: number } | null, muffled: boolean) { if (!this.running || (!at && !this.band)) return; this.band ??= new Music(this.context!, this.buses.music, this.noise); this.band.play(at && at.distance, at?.pan ?? 0, muffled); }
+  private club: Club | null = null;
+  /** The DJ of the bar; null when too far away. */
+  dj(at: { distance: number; pan: number } | null, muffled: boolean) { if (!this.running || (!at && !this.club)) return; this.club ??= new Club(this.context!, this.buses.music, this.noise); this.club.play(at && at.distance, at?.pan ?? 0, muffled); }
   /** Background sounds follow the time of day, the height of the view and whether the player is inside. */
   surround(now: number, s: Surroundings) {
     this.speaker.watch(now); if (!this.context || now - this.told < 0.15) return; this.told = now; const high = Math.min(1, s.altitude / 250), out = s.indoors ? 0.12 : 1, set = (g: GainNode, v: number) => this.ease(g.gain, v, 0.6);

@@ -1,5 +1,5 @@
 -- Flats and hotel rooms. Which there are follows from the building (Realm.Domain/Suites.cs); here is only what people did with them. code: 501 is the first door on the fifth floor.
-ALTER TABLE locations DROP CONSTRAINT locations_kind_check, ADD CONSTRAINT locations_kind_check CHECK (kind IN ('lot','home','apartment','mall','shop','restaurant','cafe','office','hospital','police','military','school','industrial','farm','parking','bus_station','park','fire_station','court','city_hall','land_registry','bank','post_office','utility','plot','yard','garage','pet_center','hotel','casino'));
+ALTER TABLE locations DROP CONSTRAINT locations_kind_check, ADD CONSTRAINT locations_kind_check CHECK (kind IN ('lot','home','apartment','mall','shop','restaurant','cafe','office','hospital','police','military','school','industrial','farm','parking','bus_station','park','fire_station','court','city_hall','land_registry','bank','post_office','utility','plot','yard','garage','pet_center','bar','hotel','casino'));
 
 CREATE TABLE suites (
   parcel_id uuid NOT NULL REFERENCES land_parcels(id), code integer NOT NULL CHECK (code BETWEEN 200 AND 9999), style smallint NOT NULL DEFAULT 0 CHECK (style BETWEEN 0 AND 9), quality smallint NOT NULL DEFAULT 1 CHECK (quality BETWEEN 1 AND 3),

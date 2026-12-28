@@ -15,7 +15,7 @@ export function Activity({ game, api, id, onShop, onCover }: { game: Game; api: 
   useEffect(() => { let n = 0; void refresh(); const off = [game.on('prompt', setPrompt), game.on('room', r => { setRoom(r); setJobs(false); if (r) setPaid(null); }), game.on('shift', setShift), game.on('exam', setExam), game.on('act', a => setAct({ ...a, key: ++n })), game.on('paid', p => { setPaid(p); void refresh(); })]; return () => off.forEach(f => f()); }, []);
   useEffect(() => { if (!paid) return; const t = setTimeout(() => setPaid(null), 7000); return () => clearTimeout(t); }, [paid]);
   useEffect(() => { if (!act.seconds) return; const t = setTimeout(() => setAct(a => ({ ...a, seconds: 0 })), act.seconds * 1000 + 300); return () => clearTimeout(t); }, [act.key]);
-  const job = room?.job ? work?.jobs.find(j => j.code === room.job) : undefined, courier = room && ['cafe', 'mall', 'post'].includes(room.style) ? work?.jobs.find(j => j.code === 'courier') : undefined, sells = room && ['cafe', 'mall'].includes(room.style);
+  const job = room?.job ? work?.jobs.find(j => j.code === room.job) : undefined, courier = room && ['cafe', 'mall', 'post'].includes(room.style) ? work?.jobs.find(j => j.code === 'courier') : undefined, sells = room && ['cafe', 'mall', 'bar'].includes(room.style);
   return <>
     {act.sleep && act.seconds > 0 && <div class="sleep" />}
     {act.seconds > 0 ? <div class="doing" role="status"><span>{act.sleep ? 'Đang ngủ…' : act.label}</span><i key={act.key} style={{ animationDuration: `${act.seconds}s` }} /></div> : prompt && <button class="prompt" onClick={() => game.use()}><kbd>E</kbd><Icon name={/^Vào|Ra ngoài/.test(prompt) ? 'door' : /Ngồi|Ngủ/.test(prompt) ? 'chair' : 'hand'} />{prompt}</button>}

@@ -5,7 +5,7 @@ namespace Realm.UnitTests;
 public sealed class WorkTaskTests
 {
     private static readonly (string, string)[] Streets = [("Đường Sen", "Phường 1"), ("Đường Lúa", "Phường 2"), ("Đường Tre", "Phường 3"), ("Đường Cau", "Phường 4"), ("Đường Mai", "Phường 4")];
-    public static TheoryData<string> Trades => ["barista", "stocker", "packer", "mail_sorter", "clerk", "tutor", "nurse_aide", "office"];
+    public static TheoryData<string> Trades => ["barista", "bartender", "stocker", "packer", "mail_sorter", "clerk", "tutor", "nurse_aide", "office"];
 
     [Theory, MemberData(nameof(Trades))]
     public void Every_task_can_be_solved_and_offers_no_choice_twice(string job)

@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, RedFormat, type Material, Vector2, Vector4, type WebGLProgramParametersWithUniforms } from 'three';
+import { DataTexture, LinearFilter, RedFormat, type Material, Vector2, Vector3, Vector4, type WebGLProgramParametersWithUniforms } from 'three';
 
 /** Values shared by every material that street lamps can light. */
 export const nightLight = { night: { value: 0 }, lit: { value: 0.5 }, lampMap: { value: new DataTexture(new Uint8Array([0]), 1, 1, RedFormat) }, lampArea: { value: new Vector4(0, 0, 1, 1) },
@@ -6,7 +6,8 @@ export const nightLight = { night: { value: 0 }, lit: { value: 0.5 }, lampMap: {
   indoors: { value: 0 }, /* 1 with the view inside, a little above 0 when one only looks in through the open door */ /** 1 when the ceiling lamps are on. */ roomLamp: { value: 1 }, room: { value: new Vector4() }, roomShape: { value: new Vector2() },
   /** Warm light over a stage: where it hangs, and how strong it is. */ stageLight: { value: new Vector4() },
   /** Floodlights over the two football pitches: how bright, and where (middle x, z and half sizes). */ floodPower: { value: new Vector2() }, floodPlace: { value: [new Vector4(), new Vector4()] }, /** Under the roof of the football hall lamps burn all day. */ hallPlace: { value: new Vector4(1e9, 1e9, -1e9, -1e9) },
-  /** Floodlights over Racing World: where (x0, z0, x1, z1) and how bright. */ trackPlace: { value: new Vector4(1e9, 1e9, -1e9, -1e9) }, trackLight: { value: 0 } };
+  /** Floodlights over Racing World: where (x0, z0, x1, z1) and how bright. */ trackPlace: { value: new Vector4(1e9, 1e9, -1e9, -1e9) }, trackLight: { value: 0 },
+  /** Four coloured lamps over the dance floor of a bar: how bright, where they point (x, z), and their colours. */ partyPower: { value: 0 }, partySpot: { value: [new Vector2(), new Vector2(), new Vector2(), new Vector2()] }, partyTint: { value: [new Vector3(1, 0.25, 0.6), new Vector3(0.2, 0.75, 1), new Vector3(1, 0.7, 0.25), new Vector3(0.55, 0.35, 1)] } };
 nightLight.lampMap.value.needsUpdate = true;
 
 /**
@@ -16,7 +17,7 @@ nightLight.lampMap.value.needsUpdate = true;
 /** share: how much of the light of lamps comes back; water swallows most of it. */
 export function lampLit(shader: WebGLProgramParametersWithUniforms, share = 1) {
   Object.assign(shader.uniforms, nightLight);
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night, lit; uniform sampler2D lampMap; uniform vec4 lampArea, room, stageLight; uniform vec2 roomShape, floodPower; uniform vec4 floodPlace[2], hallPlace, trackPlace; uniform float indoors, roomLamp, trackLight;')
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float night, lit; uniform sampler2D lampMap; uniform vec4 lampArea, room, stageLight; uniform vec2 roomShape, floodPower; uniform vec4 floodPlace[2], hallPlace, trackPlace; uniform float indoors, roomLamp, trackLight, partyPower; uniform vec2 partySpot[4]; uniform vec3 partyTint[4];')
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       vec3 spot = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz, facing = (vec4(normal, 0.0) * viewMatrix).xyz; bool within = indoors > 0.0 && all(greaterThan(spot.xz, room.xy - 0.04)) && all(lessThan(spot.xz, room.zw + 0.04)) && spot.y > 0.16;
       if (within) {
@@ -25,6 +26,7 @@ export function lampLit(shader: WebGLProgramParametersWithUniforms, share = 1) {
         float window = exp(-abs(spot.z - roomShape.y) * 0.33) * (1.0 - night);
         reflectedLight.indirectDiffuse *= 0.30; reflectedLight.indirectSpecular *= 0.45;
         reflectedLight.indirectDiffuse += material.diffuseContribution * (vec3(1.0, 0.95, 0.87) * (0.70 + 0.16 * max(facing.y, 0.0) + 0.16 * max(-facing.y, 0.0)) * mix(0.13 + 0.22 * (1.0 - night), 1.0, roomLamp) + vec3(0.75, 0.88, 1.0) * window * 0.45) * mix(0.55, 1.0, corner);
+        if (partyPower > 0.0) { vec3 tint = vec3(0.20, 0.11, 0.34) * (0.6 + 0.4 * corner); for (int k = 0; k < 4; k++) { vec2 off = spot.xz - partySpot[k]; tint += partyTint[k] * (0.95 * exp(-dot(off, off) * 0.55) + 0.10 * exp(-dot(off, off) * 0.03)) * (0.45 + 0.55 * max(facing.y, 0.0)); } reflectedLight.indirectDiffuse += material.diffuseContribution * tint * partyPower; }
       } else if (indoors > 0.5) reflectedLight.directDiffuse *= 1.0 - 0.93 * night;
       if (!within) {
         float pool = texture2D(lampMap, (spot.xz - lampArea.xy) / lampArea.zw).r; pool *= pool;

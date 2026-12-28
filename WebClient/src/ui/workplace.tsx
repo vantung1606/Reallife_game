@@ -11,7 +11,7 @@ type Job = Work['jobs'][number];
 type Tab = 'about' | 'people' | 'hire' | 'money';
 const TABS = [['about', 'Tổng quan'], ['people', 'Nhân viên'], ['hire', 'Tuyển dụng'], ['money', 'Tài chính']] as const;
 /** What a place looks like in its title, by the kind of plot. */
-const MARKS: Record<string, [IconName, string]> = { cafe: ['cup', '#a4572c'], shop: ['bag', '#2d7d74'], mall: ['bag', '#2d7d74'], hospital: ['cross', '#c2414b'], school: ['book', '#3a6ea5'], bank: ['bank', '#2c6b4f'], post_office: ['mail', '#b8732a'], police: ['shield', '#3d5a80'], court: ['shield', '#5b4a78'], city_hall: ['city', '#3d6b35'], land_registry: ['map', '#8a5a1f'], fire_station: ['flame', '#c9541f'], utility: ['work', '#5a6468'] };
+const MARKS: Record<string, [IconName, string]> = { cafe: ['cup', '#a4572c'], bar: ['glass', '#a0407c'], shop: ['bag', '#2d7d74'], mall: ['bag', '#2d7d74'], hospital: ['cross', '#c2414b'], school: ['book', '#3a6ea5'], bank: ['bank', '#2c6b4f'], post_office: ['mail', '#b8732a'], police: ['shield', '#3d5a80'], court: ['shield', '#5b4a78'], city_hall: ['city', '#3d6b35'], land_registry: ['map', '#8a5a1f'], fire_station: ['flame', '#c9541f'], utility: ['work', '#5a6468'] };
 export function markOf(kind: string | undefined, style: string): Mark { const [icon, color] = MARKS[kind ?? ''] ?? MARKS[style] ?? ['work', '#6b5a1e']; return { d: PATHS[icon], color }; }
 /** Places whose window has opened by itself already; the next time only the chip is there. */
 const visited = new Set<string>();
@@ -42,4 +42,4 @@ export function Workplace({ game, api, id, room, work, job, courier, sells, onSh
       : lot?.shop && !office && !error ? <Loading /> : <><dl class="sums"><dt>Lương một ca</dt><dd>{money(job.wage)}</dd><dt>Thuế {work.taxBps / 100}%</dt><dd class="out">−{money(job.wage - net(job, work))}</dd><dt>Bạn nhận</dt><dd class="in"><b>{money(net(job, work))}</b></dd><dt>Thưởng làm đúng ngay</dt><dd>tới {work.care}%</dd><dt>Bậc nghề của bạn</dt><dd>{work.level}</dd></dl><small>{lot?.shop ? 'Sổ sách của cửa hàng này chỉ chủ quán xem được.' : 'Nơi này do thành phố điều hành và trả lương.'}</small></>)}
   </Window>;
 }
-const ICONS: Record<string, IconName> = { barista: 'cup', courier: 'mail', stocker: 'bag', mail_sorter: 'mail', nurse_aide: 'cross', tutor: 'book', clerk: 'work', office: 'work', packer: 'bag' };
+const ICONS: Record<string, IconName> = { barista: 'cup', bartender: 'glass', courier: 'mail', stocker: 'bag', mail_sorter: 'mail', nurse_aide: 'cross', tutor: 'book', clerk: 'work', office: 'work', packer: 'bag' };

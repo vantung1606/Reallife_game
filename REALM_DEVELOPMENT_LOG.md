@@ -15,13 +15,33 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 - Cầu lông: đang trong pha cầu thì chạy nhanh hơn (đi 3,2, chạy 6, bứt tốc 7,4 m/s) và với xa hơn (2 m).
 - Vào sảnh lớn thì máy quay nhìn từ bên cạnh, không còn bị tóc nhân vật che hết. Ba bài hướng dẫn lần đầu (chung cư, khách sạn, casino) có nút BỎ QUA, xem lại trong Sổ tay.
 
-**Tệp chính.** `Realm.Domain/Suites.cs`, `Casino.cs`; `Realm.Api/Homes/SuiteBook.cs`, `SuiteService.cs`; `Realm.Api/World/InteriorSuites.cs`; `Realm.Api/Realtime/Indoors.cs`; `Realm.Api/Casino/`; `Database/Migrations/0046_suites.sql`, `0047_casino.sql`; `Database/Seeds/0028_hotel_casino.sql`; `WebClient/src/ui/suites.tsx`, `casino.tsx`, `primer.tsx`; `Tools/tests/suites.mjs`, `casino.mjs`.
+**Tệp chính.** `Realm.Domain/Suites.cs`, `Casino.cs`; `Realm.Api/Homes/SuiteBook.cs`, `SuiteService.cs`; `Realm.Api/World/InteriorSuites.cs`; `Realm.Api/Realtime/Indoors.cs`; `Realm.Api/Casino/`; `Database/Migrations/0047_suites.sql`, `0048_casino.sql`; `Database/Seeds/0030_hotel_casino.sql`; `WebClient/src/ui/suites.tsx`, `casino.tsx`, `primer.tsx`; `Tools/tests/suites.mjs`, `casino.mjs`.
 
 **Kiểm thử.** Với cơ sở dữ liệu, chạy toàn bộ: 203/203 (thuê, mua, bốn người tranh một căn, bấm năm lần trả một lần, hết hạn trả cọc, người lạ bị chặn, chip cộng trừ khớp từng ván). Luật và số liệu: 264/264, gồm tỷ lệ thắng của từng trò đúng bằng con số hiện ra. Trình duyệt 313/313. Trong game: căn hộ 12/12 trên máy tính và điện thoại, khách sạn, bệnh viện, công an, casino vào được trên máy tính; các trò casino 11/11 trên điện thoại; cầu lông 12/12 có cả hai người chơi.
 
 **Lỗi đã sửa trong lúc làm.** Cửa căn hộ che máy quay khi tường đã ẩn; lối ra thang bộ ở hành lang quá hẹp; ghế trong phòng giam mời người ngoài ngồi. Hai bài thử quyền cơ sở dữ liệu đã cũ từ khi có trang quản trị (0036): chúng đặt mọi thuế về 0 và làm ba bài khác trượt theo; đã đổi sang câu lệnh vẫn bị cấm.
 
 **Còn thiếu.** Nhà để xe dưới chung cư; đặt từng món đồ trong căn hộ (hiện chọn theo phong cách và mức); mời bạn dự tiệc bằng thiệp; khách thuê trong khách sạn của người chơi hiện chỉ là người chơi khác. Chưa thử trên điện thoại thật và chưa đo FPS với card đồ họa.
+
+## 29/12/2026: Siêu xe chạy phố
+
+- Siêu Kẹo của khu đua (`apex0`) bán ở mục Ô tô, giá 7.500 RC như trong khu đua, chạy tối đa 90 km/h ngoài phố. Dùng chung mẫu 3D `racing/shapes.ts`; `Tools/art/build-vehicles.mjs` gói vào `vehicles.bin`.
+- Tệp: `DrivenCar.cs`, `Seeds/0029_street_supercar.sql`, `cars/bodies.ts`, `driving.ts`. Theo yêu cầu chỉ biên dịch và xem hình, chưa chạy thử lái trong game.
+
+## 29/12/2026: Quán bar Nova
+
+**Đã làm**
+
+- Quán bar trên Đại lộ Nova, cạnh Nova Plaza: tòa nhà tím viền đèn neon, bên trong có quầy bar, ghế cao, bàn, sofa, sàn nhảy đèn màu, quả cầu gương, bốn đèn chiếu, bàn DJ. Có trong Bản đồ, Đi chơi, taxi và chỉ đường.
+- Mở cả ngày. Từ 18 giờ đến 4 giờ sáng (giờ trong game) có DJ, năm khách quen và nhạc lớn; đứng ngoài đường nghe tiếng trầm vọng ra. Nhạc chơi bằng nốt trong trình duyệt nên không vướng bản quyền, mọi người nghe cùng nhịp. Đèn chuyển màu êm, không chớp.
+- Sáu món chỉ bán ở quán, đồ uống đều không cồn. Nhảy tăng tinh thần 14 khi có DJ, 7 khi vắng. Việc mới: Nhân viên pha chế quán bar.
+- Cư dân đi chơi tối ở đây.
+
+**Sửa lỗi gặp trên đường.** Cư dân né nhau ở mét cuối không còn bị giật về chỗ; công an tuần tra trước nhà mình đi bộ vào sân thay vì hiện vụt vào.
+
+**Tệp chính.** `Realm.Domain/Nightlife.cs`, `Realm.Api/Realtime/Party.cs`, `Interior.FurnishBar`; `Database/Migrations/0046_bar.sql`, `Seeds/0028_bar.sql`; `WebClient/src/world/{nightbar,party}.ts`, `game/music.ts` (`Club`); `Tools/tests/bar.mjs` (chạy server với `Realm__Hour=21` để thấy buổi tối).
+
+**Kiểm thử.** Unit test 261/261, trình duyệt 313/313. Với cơ sở dữ liệu: hai bài mới đạt; còn trượt `Api_role_lacks_dangerous_rights` (2) và `Litter_is_collected…`, cả ba cũng trượt trên `main` trước đó. Trong game: `bar.mjs` 13/13. Chưa đo trên máy thật.
 
 ## 28/12/2026: Trung tâm thương mại Nova Plaza
 

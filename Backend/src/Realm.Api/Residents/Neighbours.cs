@@ -108,7 +108,7 @@ public sealed class Neighbours(WorldMap map, Func<int, Interior> roomOf, Traffic
     private void StepOut(Resident r) { r.Leaving = false; if (r.Errand.What != "patrol") Dress(r, null); Outside(r, r.Lot, null); }
     private void Outside(Resident r, int from, List<Footstep>? first)
     {
-        var start = population.Door(from, r.Yard ? 2.4 : 0.5); var paved = r.Beat >= 0 && OnPavement(r, from); r.Yard = false; r.Beat = -1; r.Lot = -1; r.Actor.Space = 0; if (from == r.Errand.Lot) { r.Lot = -1; Arrive(r); return; }
+        var start = population.Door(from, r.Yard ? 2.4 : 0.5); var paved = r.Beat >= 0 && OnPavement(r, from); r.Yard = false; r.Beat = -1; r.Lot = -1; r.Actor.Space = 0; if (from == r.Errand.Lot) { if (paved && r.Errand.What == "yard") { var d = Goal(r); r.Stroll = new(r.Actor.Id, [new(r.Actor.X, r.Actor.Z), new(d.X, d.Z)], Pace(r)); return; } Arrive(r); return; }
         var route = population.Ways.Route(start, Goal(r)); if (paved) route.RemoveAt(0); var way = Footways.KeepRight(route, r.Side); if (first is not null) way = [.. first, .. way]; r.Stroll = new(r.Actor.Id, way, Pace(r)); (r.Actor.X, r.Actor.Z) = (way[0].X, way[0].Z);
     }
     private Doorstep Goal(Resident r) => population.Door(r.Errand.Lot, r.Errand.What == "yard" ? 2.4 : 0.5);
