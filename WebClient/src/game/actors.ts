@@ -29,7 +29,7 @@ export const hopHeight = (t: number) => (t > 0 && t < HOP ? 2 * (t / HOP) * (1 -
 const USUAL: Mood[] = ['calm', 'happy', 'calm', 'focused', 'calm', 'shy', 'calm', 'tired', 'calm'];
 interface Sample { at: number; x: number; z: number; yaw: number; motion: string }
 const entitle = (label: HTMLElement, title: string | null) => { label.querySelector('i')?.remove(); if (title) { const i = document.createElement('i'); i.textContent = title; label.append(i); } };
-interface Actor { id: number; busy?: boolean; name: string; npc: boolean; key?: string; look: CharacterLook; body: Character; ready: boolean; samples: Sample[]; label: HTMLDivElement; bubble: HTMLSpanElement; until: number; x: number; z: number; yaw: number; skipped: number; mood: Mood; usual: Mood; hopped: number; /** Part of the next step. */ strode: number }
+interface Actor { id: number; busy?: boolean; name: string; npc: boolean; key?: string; look: CharacterLook; body: Character; ready: boolean; samples: Sample[]; label: HTMLDivElement; bubble: HTMLSpanElement; until: number; x: number; z: number; yaw: number; skipped: number; mood: Mood; usual: Mood; hopped: number; struck: number; /** Part of the next step. */ strode: number }
 
 /** Everyone else in view: other players and residents, as sent by the server. */
 export class Actors {
@@ -43,7 +43,7 @@ export class Actors {
   private rank(eye: Vector3) { this.ranks.clear(); [...this.all.values()].filter(a => a.ready).map(a => ({ id: a.id, d: (a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 })).sort((a, b) => a.d - b.d).forEach((q, i) => this.ranks.set(q.id, i)); }
   add(m: Extract<ServerMessage, { t: 'actor' }>) {
     this.remove(m.id); const label = document.createElement('div'), bubble = document.createElement('span'), name = document.createElement('b'); label.className = m.npc ? 'tag npc' : 'tag'; name.textContent = m.name; bubble.hidden = true; label.append(bubble, name); if (m.title) entitle(label, m.title); label.hidden = true; this.labels.append(label);
-    const a: Actor = { id: m.id, busy: m.busy, name: m.name, npc: m.npc, key: m.key, look: m.look, body: new Character(this.pack, 'low'), ready: false, samples: [], label, bubble, until: 0, x: 0, z: 0, yaw: 0, skipped: 0, mood: 'calm', usual: USUAL[m.id % USUAL.length], hopped: -9, strode: 0 }; this.all.set(m.id, a); this.waiting.push(a);
+    const a: Actor = { id: m.id, busy: m.busy, name: m.name, npc: m.npc, key: m.key, look: m.look, body: new Character(this.pack, 'low'), ready: false, samples: [], label, bubble, until: 0, x: 0, z: 0, yaw: 0, skipped: 0, mood: 'calm', usual: USUAL[m.id % USUAL.length], hopped: -9, struck: -9, strode: 0 }; this.all.set(m.id, a); this.waiting.push(a);
   }
   /** A foot of somebody close by comes down. */ onStep: (gain: number, pan: number) => void = () => {};
   /** Only the nearest few are heard, or a crowd would patter like rain. */
@@ -53,6 +53,8 @@ export class Actors {
     const e = camera.matrixWorld.elements; this.onStep((speed > 4.5 ? 0.2 : speed > 2.4 ? 0.16 : 0.11) * (1 - d / HEARD) ** 1.6, Math.max(-0.9, Math.min(0.9, (dx * e[0] + dz * e[2]) / Math.max(2, d))));
   }
   hop(id: number, now: number) { const a = this.all.get(id); if (a) a.hopped = now; }
+  /** Somebody swings a fist. */
+  strike(id: number, now: number) { const a = this.all.get(id); if (!a) return; a.struck = now; a.body.strike(); if (a.body.playing === 'punch') a.body.again(); }
   title(id: number, title: string | null) { const a = this.all.get(id); if (a) entitle(a.label, title); }
   remove(id: number) { const a = this.all.get(id); if (!a) return; a.body.dispose(); a.label.remove(); this.all.delete(id); }
   clear() { for (const id of [...this.all.keys()]) this.remove(id); this.waiting.length = 0; }
@@ -63,6 +65,8 @@ export class Actors {
   doing(motion: string) { const out: { body: Character; yaw: number }[] = []; for (const a of this.all.values()) if (a.ready && a.body.object.visible && a.samples.at(-1)?.motion === motion) out.push({ body: a.body, yaw: a.yaw }); return out; }
   /** The body of somebody in view, for what they carry. */
   holder(id: number) { const a = this.all.get(id); return a?.ready ? { body: a.body, yaw: a.yaw } : null; }
+  /** The nearest person within reach in front of somebody, to aim at. */
+  before(x: number, z: number, yaw: number, reach: number) { let best: Actor | null = null, near = reach; for (const a of this.all.values()) { if (!a.ready || !a.npc) continue; const dx = a.x - x, dz = a.z - z, d = Math.hypot(dx, dz); if (d < near && (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / Math.max(d, 0.01) > 0.25) { near = d; best = a; } } return best && { id: best.id, x: best.x, z: best.z, away: near }; }
   where(id: number) { const a = this.all.get(id); return a?.ready ? { x: a.x, z: a.z } : null; }
   /** The closest other player within talking distance. */
   player(x: number, z: number, reach: number) { let best: Actor | null = null, near = reach; for (const a of this.all.values()) { const d = Math.hypot(a.x - x, a.z - z); if (a.key && a.ready && d < near) { near = d; best = a; } } return best && { id: best.id, name: best.name, key: best.key! }; }
@@ -93,7 +97,7 @@ export class Actors {
       const far = Math.hypot(x - camera.position.x, z - camera.position.z); a.body.object.visible = !wide && far < GONE * this.reach; if (!a.body.object.visible) { a.label.hidden = true; continue; }
       const inCar = from.motion === 'drive' || from.motion === 'ride', seat = inCar ? riders.get(a.id) : undefined; if (inCar && !seat) { a.body.object.visible = false; a.label.hidden = true; continue; }
       const onBike = from.motion === 'bike' ? bicycles?.riderInfo(a.id) ?? null : null; if (from.motion === 'bike' && !onBike) { a.body.object.visible = false; a.label.hidden = true; continue; }
-      const lift = hopHeight(now - a.hopped); if (!inCar && !lift) this.tread(a, speed, dt, player, camera); animate(a.body, lift ? 'jump' : onBike ? 'idle' : from.motion, speed); a.body.postPose = onBike ? p => poseBicycleRider(a.body, p, onBike) : null;
+      const lift = hopHeight(now - a.hopped); if (!inCar && !lift) this.tread(a, speed, dt, player, camera); animate(a.body, lift ? (speed > 2 ? 'leap' : 'jump') : onBike ? 'idle' : now - a.struck < 0.5 && speed < 0.5 ? 'punch' : from.motion, speed); a.body.postPose = onBike ? p => poseBicycleRider(a.body, p, onBike) : null;
       if (seat) sitInCar(a.body, seat); else if (onBike) attachRiderToBike(a.body, onBike.rig); else if (from.motion !== 'lie' || !lieDown(a.body.object, this.room, x, this.height(x, z), z, a.body.height)) { a.body.object.position.set(x, this.height(x, z) + lift, z); a.body.object.rotation.set(0, a.yaw, 0); }
       const px = player.x - x, pz = player.z - z, close = Math.hypot(px, pz); a.body.look = close < 4.5 && close > 0.4 && from.motion !== 'sit' && !onBike ? { yaw: Math.atan2(Math.sin(Math.atan2(px, pz) - a.yaw), Math.cos(Math.atan2(px, pz) - a.yaw)), pitch: 0 } : null; if (a.body.mood !== a.mood) a.body.mood = a.mood; if (a.npc) a.mood = a.until ? 'happy' : a.usual; { const rank = this.ranks.get(a.id) ?? 99, k = this.reach, level = far < (a.body.level === 0 ? 9.6 : 9) && rank < FULL * k ? 0 : far < 30 * k && rank < 24 * k ? 1 : 2; a.body.setLod(level, false, level < 2 && far < 26 * k && rank < SHADOWS * k); }
       // Distant people are animated less often.

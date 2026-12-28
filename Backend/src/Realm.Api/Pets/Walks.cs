@@ -13,7 +13,7 @@ public sealed class WalkingPet(Guid key, int id, Breed breed, string name, PetNe
     public Guid Key { get; } = key; public int Id { get; } = id; public Breed Breed { get; } = breed; public string Name { get; set; } = name; public PetNeeds Needs = needs;
     public double X, Z, Yaw; public int Space; public string Motion = "stand", Order = "follow"; public bool Hidden;
     /// <summary>Where the owner has walked and the pet has not yet.</summary>
-    internal readonly Queue<(double X, double Z)> Trail = new(); internal (double X, double Z) Seen; internal double Still, Act, Next = 4, Startled, Since, Turn, Ran, Circle; internal bool Settled; internal double Metres;
+    internal readonly Queue<(double X, double Z)> Trail = new(); internal (double X, double Z) Seen; internal double Still, Act, Next = 4, Startled, Since, Turn, Ran, Circle; internal bool Settled; internal double Metres, Side = 1;
 }
 
 /// <summary>Pets in the streets and in rooms. A pet follows the very steps of its owner, so it never needs to look for a way and never goes through a wall; between the steps it has a mind of its own.</summary>
@@ -60,10 +60,23 @@ public sealed class Walks(WorldMap map, Garage garage, NpgsqlDataSource source, 
         foreach (var n in noises) if (n.X != p.X && Math.Abs(n.X - p.X) + Math.Abs(n.Z - p.Z) < Loud && p.Startled <= 0) { p.Startled = p.Breed.Kind == "dog" ? 1.4 : 2.2; p.Act = 0; p.Motion = "startle"; Voice(p, p.Breed.Kind == "dog" ? "alarm" : "hiss"); }
         if (p.Startled > 0) { p.Startled -= dt; p.Motion = "startle"; return; }
         // Around a corner the way that is left counts, not the straight line.
+        if (p.Order == "follow" && p.Startled <= 0 && Heel(c, p, away, dt)) return;
         var behind = p.Trail.Count * Crumb; var gap = p.Order == "stroll" ? 3.2 : Gap; if (away <= gap || p.Trail.Count == 0) { while (p.Trail.Count > 0 && away <= gap) p.Trail.Dequeue(); p.Still += dt; Rest(c, p, dt, dx, dz, away); return; }
         p.Still = 0; p.Act = 0; p.Next = 3 + Random.Shared.NextDouble() * 4; p.Circle = 0; var tired = p.Needs.Rest < 20 ? 0.75 : 1; var far = Math.Max(away, behind); p.Ran -= dt; var speed = Math.Min(p.Breed.Pace * tired, far > 7 || p.Ran > 0 ? 99 : far > 3 ? 4.2 : Math.Max(1.2, Own(a.Motion) * 1.06)); var go = speed * dt; (double x, double z) = (p.X, p.Z);
         while (go > 0 && p.Trail.TryPeek(out var to)) { double tx = to.X - x, tz = to.Z - z, left = Math.Sqrt(tx * tx + tz * tz); if (left <= go) { (x, z) = to; go -= left; p.Trail.Dequeue(); if (Math.Pow(a.X - x, 2) + Math.Pow(a.Z - z, 2) < gap * gap * 0.8) break; } else { x += tx / left * go; z += tz / left * go; go = 0; } if (left > 0.02) Face(p, Math.Atan2(tx, tz), dt); }
         if (a.Space == 0) (x, z) = garage.Traffic.PushOut(x, z, 0.22); (p.X, p.Z) = (x, z); p.Motion = speed > 3.6 ? "run" : speed > 2.1 ? "trot" : "walk"; Walked(p, speed * dt);
+    }
+    /// <summary>Beside the owner's knee while they walk, where both can see each other; behind them where the way is too narrow for two.</summary>
+    private bool Heel(Client c, WalkingPet p, double away, double dt)
+    {
+        var a = c.Actor; if (a.Motion is not ("walk" or "jog" or "sprint") || away > 2.8) return false; double own = Own(a.Motion), fx = Math.Sin(a.Yaw), fz = Math.Cos(a.Yaw);
+        foreach (var side in new[] { p.Side, -p.Side })
+        {
+            double hx = a.X + fx * 0.4 + fz * side * 0.85, hz = a.Z + fz * 0.4 - fx * side * 0.85, tx = hx - p.X, tz = hz - p.Z, left = Math.Sqrt(tx * tx + tz * tz); if (!Free(c, hx, hz) || !Free(c, p.X + tx / 2, p.Z + tz / 2)) continue;
+            var speed = Math.Min(p.Breed.Pace * (p.Needs.Rest < 20 ? 0.75 : 1), own * 0.9 + left * 1.8); var go = Math.Min(left, speed * dt); if (left > 1e-6) (p.X, p.Z) = (p.X + tx / left * go, p.Z + tz / left * go);
+            p.Side = side; p.Trail.Clear(); p.Still = 0; p.Act = 0; p.Next = 3 + Random.Shared.NextDouble() * 4; p.Circle = 0; Face(p, left > 0.5 ? Math.Atan2(tx, tz) : a.Yaw, dt); speed = go / dt; p.Motion = speed > 3.6 ? "run" : speed > 2.1 ? "trot" : "walk"; Walked(p, go); return true;
+        }
+        return false;
     }
     private static double Own(string motion) => motion switch { "walk" => WorldServer.Speeds[1], "jog" => WorldServer.Speeds[2], "sprint" => WorldServer.Speeds[3], _ => 1.5 };
     private static void Face(WalkingPet p, double yaw, double dt) { var turn = Math.Atan2(Math.Sin(yaw - p.Yaw), Math.Cos(yaw - p.Yaw)); p.Yaw += turn * (1 - Math.Exp(-dt * 10)); }

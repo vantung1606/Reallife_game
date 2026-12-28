@@ -36,7 +36,7 @@ export class Input {
       if (free.length === 2) { const gap = Math.hypot(free[0].x - free[1].x, free[0].y - free[1].y); if (this.pinch) this.onZoom((this.pinch - gap) / 45); this.pinch = gap; if (this.building) this.onSlide(dx / 2, dy / 2); } else if (this.held !== 'all') this.onTurn(dx, dy);
     });
     const end = (e: PointerEvent) => { const p = this.pointers.get(e.pointerId); if (!p) return; this.pointers.delete(e.pointerId); this.pinch = 0; if (p.held) this.onDrop(); if (p.stick) this.release(); if (e.type === 'pointerup' && p.moved < 8 && performance.now() - p.at < 350) this.tap(e); };
-    target.addEventListener('pointerup', end); target.addEventListener('pointercancel', end);
+    target.addEventListener('pointerup', end); target.addEventListener('pointercancel', end); target.addEventListener('lostpointercapture', end);   // a finger the browser takes away lets go like any other
   }
   private grip(p: { x: number; y: number; stick: boolean }) {
     const r = RING * this.controls.size + 6; p.stick = true; this.origin = this.controls.float ? { x: p.x, y: p.y } : { ...this.rest }; this.ring = this.controls.float ? { x: Math.min(innerWidth - r, Math.max(r, p.x)), y: Math.min(innerHeight - r, Math.max(r, p.y)) } : this.origin; this.push(p.x, p.y);

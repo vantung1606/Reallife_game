@@ -20,6 +20,8 @@ import { Bag, Shop } from './goods';
 import { Festivals } from './events';
 import { Diamonds } from './gems';
 import { EmergencyPage } from './safety';
+import { PetsMenu } from './pets';
+import { PolicePage, RepairPage } from './street';
 import { Feats } from './growth';
 import { SETTINGS, WORKPLACES } from './labels';
 import { CityMap, type Target } from './map';
@@ -36,14 +38,15 @@ import { FootballPage, type FootballTab } from './football/page';
 import { RacingPage, type RacingTab } from './racing/page';
 import { Empty, Failed, Loading } from './window/states';
 
-export type AppName = 'handbook' | 'racing' | 'build' | 'health' | 'reports' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'pets' | 'repair' | 'police' | 'handbook' | 'racing' | 'build' | 'health' | 'reports' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are in the menu, sorted by what a player wants to do. */
 const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; color: string; icon: string }[]][] = [
   ['Đi lại', [
     { id: 'go-home', name: 'Về nhà', color: '#b8432a', icon: 'M4 11 12 4l8 7M6 10v9h12v-9M12 17v-5M9.500 14 12 11.500 14.500 14' },
     { id: 'taxi', name: 'Taxi', color: '#1c8a56', icon: 'M4 16v-4l2-5h12l2 5v4zM4 12h16M6.500 16v2.500M17.500 16v2.500M9.500 7V4.500h5V7M8 14h.01M16 14h.01' },
     { id: 'map', name: 'Bản đồ', color: '#2f6f8f', icon: 'M9 5 4 7v12l5-2 6 2 5-2V5l-5 2zM9 5v12M15 7v12' },
-    { id: 'cars', name: 'Xe', color: '#1f5c66', icon: 'M4 16v-4l2-5h12l2 5v4zM4 12h16M6.500 16v2.500M17.500 16v2.500M7.500 14h.01M16.500 14h.01' }
+    { id: 'cars', name: 'Xe', color: '#1f5c66', icon: 'M4 16v-4l2-5h12l2 5v4zM4 12h16M6.500 16v2.500M17.500 16v2.500M7.500 14h.01M16.500 14h.01' },
+    { id: 'repair', name: 'Sửa xe', color: '#7a5a2a', icon: PATHS.wrench }
   ]],
   ['Kiếm tiền', [
     { id: 'quests', name: 'Nhiệm vụ', color: '#8a3b5c', icon: 'M7 4h10v16H7zM10 9h4M10 12.500h4M10 16h2.500' },
@@ -53,6 +56,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; colo
     { id: 'bank', name: 'Ngân hàng', color: '#2c6b4f', icon: 'M4 10 12 5l8 5M5 10h14M6.5 10v7M10 10v7M14 10v7M17.5 10v7M4 19h16' }
   ]],
   ['Của tôi', [
+    { id: 'pets', name: 'THÚ CƯNG', color: '#c2703a', icon: PATHS.paw },
     { id: 'health', name: 'Sức khỏe', color: '#c2414b', icon: 'M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.200 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10M7.500 12.500h2.300l1.200-2.500 2 4.500 1.200-2h2.300' },
     { id: 'bag', name: 'Túi đồ', color: '#a4572c', icon: 'M5 9h14l-1 11H6zM9 9V7a3 3 0 0 1 6 0v2' },
     { id: 'shop', name: 'Mua sắm', color: '#2d7d74', icon: 'M4 5h2l2 10h9l2-7H7M9.500 19h.01M16 19h.01' },
@@ -72,6 +76,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; colo
     { id: 'friends', name: 'Bạn bè', color: '#b04a6b', icon: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3.200 2.700 3.500 5.500' },
     { id: 'messages', name: 'Tin nhắn', color: '#3a7ca5', icon: 'M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5' },
     { id: 'sos', name: 'Khẩn cấp', color: '#c9341f', icon: 'M12 3l7.500 2.500v6c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500v-6zM12 8v4.500M12 15.500h.01' },
+    { id: 'police', name: 'Tiền phạt', color: '#14306e', icon: PATHS.shield },
     { id: 'events', name: 'Sự kiện', color: '#7a3f8f', icon: 'M9 18V6l10-2v11M9 18a2.500 2.500 0 1 1-2.500-2.500A2.500 2.500 0 0 1 9 18M19 15a2.500 2.500 0 1 1-2.500-2.500A2.500 2.500 0 0 1 19 15' },
     { id: 'notices', name: 'Thông báo', color: '#8a5a1f', icon: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4' }
   ]],
@@ -107,6 +112,9 @@ export function Phone(p: Props) {
       {app === 'lift' && <Lift game={p.game} onClose={p.onClose} />}
       {app === 'fun' && <Taxi fun game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={null} onClose={p.onClose} onChange={p.onChange} />}
       {app === 'taxi' && <Taxi game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={p.target} onClose={p.onClose} onChange={p.onChange} />}
+      {app === 'pets' && <PetsMenu game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
+      {app === 'repair' && <RepairPage game={p.game} api={p.api} id={p.me.character.id} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
+      {app === 'police' && <PolicePage game={p.game} api={p.api} id={p.me.character.id} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'sos' && <EmergencyPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'work' && <Jobs {...p} />}
       {app === 'map' && <MapApp {...p} />}
@@ -121,7 +129,7 @@ export function Phone(p: Props) {
       {app === 'handbook' && <Handbook api={p.api} id={p.me.character.id} onOpen={p.onBuild} onLessons={() => p.onLessons()} />}
       {app === 'settings' && <Settings onReports={() => onApp('reports')} api={p.api} id={p.me.character.id} onClose={p.onClose} onTaxi={() => onApp('taxi')} touch={!!p.touch} onArrange={p.onArrange} game={p.game} onLeave={p.onLeave} />}
     </div>;
-  const look = APPS.find(a => a.id === app), mark = chat ? { d: PATHS.chat, color: '#3a7ca5' } : look ? { d: look.icon, color: look.color } : app === 'build' ? { d: PATHS.build, color: '#a4572c' } : { d: PATHS.grid, color: '#6b4a30' }, large = app === 'map' || app === 'fishing' || app === 'football' || app === 'racing' || app === 'garden';
+  const look = APPS.find(a => a.id === app), mark = chat ? { d: PATHS.chat, color: '#3a7ca5' } : look ? { d: look.icon, color: look.color } : app === 'build' ? { d: PATHS.build, color: '#a4572c' } : { d: PATHS.grid, color: '#6b4a30' }, large = app === 'map' || app === 'fishing' || app === 'football' || app === 'racing' || app === 'garden' || app === 'pets';
   return <Window id="app" kind={here ? 'phone' : 'phone home'} title={chat ? chat.name : here?.name ?? 'Quản lý'} mark={mark} tall={large} wide={large || app === 'home'} foldable onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onBack={back} onCover={p.onCover}>{page}</Window>;
 }
 

@@ -18,7 +18,7 @@ public sealed class Brawls(WorldMap map, Police police)
     private sealed class Grudge { public double Value, Last; public int Blows; public bool Called; }
     private readonly Dictionary<(int Resident, Guid Player), Grudge> grudges = []; private readonly Dictionary<Guid, Spree> sprees = []; private double clock, swept; private Neighbours town = null!; private Traffic traffic = null!; private IReadOnlyCollection<Client> clients = [];
 
-    private static readonly string[] Ouch = ["Á! Đau!", "Ơ, làm gì thế?!", "Ui da!", "Này!"], Angry = ["Anh bị làm sao đấy? Tự nhiên đánh người!", "Thử đụng tôi lần nữa xem!", "Tôi có làm gì đâu mà đánh?", "Vừa phải thôi nhé!"], Scared = ["Cứu với! Có người đánh tôi!", "Đừng đánh nữa!", "Trời ơi, chạy thôi!"], Fighting = ["Muốn đánh nhau à? Được!", "Đừng tưởng tôi sợ!"], Calling = ["A lô, 113 phải không? Có người đang đánh người ở đây!", "Công an ạ? Tới ngay giúp tôi với!"], Seen = ["Có đánh nhau kìa!", "Ê, dừng lại đi!"];
+    private static readonly string[] Ouch = ["Á! Đau!", "Ơ, làm gì thế?!", "Ui da!", "Này!"], Angry = ["Bạn bị làm sao đấy? Tự nhiên đánh người!", "Thử đụng tôi lần nữa xem!", "Tôi có làm gì đâu mà đánh?", "Vừa phải thôi nhé!"], Scared = ["Cứu với! Có người đánh tôi!", "Đừng đánh nữa!", "Trời ơi, chạy thôi!"], Fighting = ["Muốn đánh nhau à? Được!", "Đừng tưởng tôi sợ!"], Calling = ["A lô, 113 phải không? Có người đang đánh người ở đây!", "Công an ạ? Tới ngay giúp tôi với!"], Seen = ["Có đánh nhau kìa!", "Ê, dừng lại đi!"];
     private static string Any(string[] of) => of[Random.Shared.Next(of.Length)];
     private void Say(Actor who, string text) { foreach (var c in clients) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }
     private void Show(Actor who, object message) { foreach (var c in clients) if (c.Known.Contains(who.Id) || c.Actor == who) c.Send(message); }
@@ -37,6 +37,8 @@ public sealed class Brawls(WorldMap map, Police police)
         foreach (var (key, s) in sprees.ToArray()) if (!s.Reported && (s.Quiet += by) > ForgetSpree) sprees.Remove(key);
     }
 
+    /// <summary>So many blows are reported by the street itself.</summary>
+    private const int ManyBlows = 10;
     /// <summary>Hands that hold something, a wheel or a rod cannot strike.</summary>
     private static bool Free(Client c) => c.Car is null && c.Bike is null && c.Pitch is null && c.Race is null && c.Rise is null && c.Actor.Line is null && !c.Cuffed && c.Held is null;
     private void Swing(Client c, double dt)
@@ -56,6 +58,8 @@ public sealed class Brawls(WorldMap map, Police police)
         g.Value = Temper.Struck(g.Value, g.Blows, r.Upset is not null); g.Blows++; g.Last = clock; spree.Blows++; spree.Quiet = 0; spree.Victims.Add(r.Number); r.Attention = r.Speaking = 0;
         var u = r.Upset is { } on && on.Foe == c ? on : r.Upset = new(c); if (u.Trail.Count == 0) u.Trail.Add((a.X, a.Z)); u.Blows++;
         double dx = a.X - c.Actor.X, dz = a.Z - c.Actor.Z, far = Math.Max(0.05, Math.Sqrt(dx * dx + dz * dz)), nx = a.X + dx / far * Fists.Push, nz = a.Z + dz / far * Fists.Push; if (Room(c, a.Space)(nx, nz)) { (a.X, a.Z) = (nx, nz); u.Trail.Add((nx, nz)); }
+        // Somebody who never gets a hand free cannot call; the street has seen enough by then and does it for them.
+        if (spree.Blows >= ManyBlows && !spree.Reported) { spree.Reported = true; police.Report(c, spree, a.X, a.Z); }
         // Who has had several blows, or a hard one, loses their feet.
         u.Fell = u.Blows >= 3 && u.Blows % 2 == 1 || nature == Nature.Timid && g.Blows == 2; a.Yaw = Math.Atan2(-dx, -dz); (u.Mode, u.Left) = (u.Fell ? "fall" : "hit", u.Fell ? 2.4 : 0.55); a.Motion = u.Mode;
         Show(a, new { t = "hit", id = a.Id, by = c.Actor.Id, x = Math.Round(a.X, 2), z = Math.Round(a.Z, 2), fell = u.Fell, feels = Temper.Feels(g.Value, nature).ToString().ToLowerInvariant() }); if (u.Spoke <= 0) { u.Spoke = 1.6; Say(a, Any(Ouch)); }

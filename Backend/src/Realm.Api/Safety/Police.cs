@@ -196,7 +196,7 @@ public sealed class Police(WorldMap map, Garage garage, BicycleFleet bicycles, N
     private void Chase(Case c, double dt)
     {
         subject = c.Who; if (c.Who.Gone) return; if (c.Unseen > 5) { c.Stage = Stage.Searching; c.Wander = c.Last; c.Left = 4; Tell(c, "search", "Cảnh sát mất dấu bạn và đang tìm quanh đây."); return; } if (Boards(c)) return;
-        var a = c.Who.Actor; c.Still = Away(c.Was, a.X, a.Z) < 0.4 * dt ? c.Still + dt : 0; c.Was = (a.X, a.Z); if ((c.Shout -= dt) <= 0) { c.Shout = 9; Say(c, Random.Shared.Next(2) == 0 ? "Đứng lại!" : "Anh không chạy thoát đâu!"); }
+        var a = c.Who.Actor; c.Still = Away(c.Was, a.X, a.Z) < 0.4 * dt ? c.Still + dt : 0; c.Was = (a.X, a.Z); if ((c.Shout -= dt) <= 0) { c.Shout = 9; Say(c, Random.Shared.Next(2) == 0 ? "Đứng lại!" : "Bạn không chạy thoát đâu!"); }
         foreach (var o in c.Officers)
         {
             if (!Follow(c, o, dt)) continue; double ahead = c.Still > 0.3 ? 0 : 0.35, tx = a.X + Math.Sin(a.Yaw) * ahead, tz = a.Z + Math.Cos(a.Yaw) * ahead; Walk(o, tx, tz, OnFoot, dt, 0.7); if (Reached(c, o)) { Seize(c, o); return; }
@@ -207,7 +207,7 @@ public sealed class Police(WorldMap map, Garage garage, BicycleFleet bicycles, N
     private void Seize(Case c, Officer by)
     {
         var who = c.Who; if (who.Car is { } car) garage.StepOut(who, car); if (who.Bike is { } bike) bicycles.StepOff(who, bike); c.Stage = Stage.Arresting; c.Left = ArrestSeconds; c.Taker = by; who.Cuffed = true; who.Inputs.Clear(); who.Rise = null; who.Emote = null; who.Activity = null;
-        Say(c, c.Fled > 0 ? "Bắt được rồi! Anh đã bỏ chạy, về đồn làm việc." : "Mời anh về đồn làm việc với chúng tôi."); Tell(c, "arrest", "Bạn đã bị bắt.", ArrestSeconds);
+        Say(c, c.Fled > 0 ? "Bắt được rồi! Bạn đã bỏ chạy, về đồn làm việc." : "Mời bạn về đồn làm việc với chúng tôi."); Tell(c, "arrest", "Bạn đã bị bắt.", ArrestSeconds);
     }
     private void Arrest(Case c, double dt)
     {
