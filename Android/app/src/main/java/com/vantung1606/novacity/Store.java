@@ -42,6 +42,7 @@ final class Store {
     private final String server;
     /** Fingerprint to the path inside the app. */
     private final Map<String, String> brought = new HashMap<>();
+    private Map<String, Entry> own = new HashMap<>();
     private volatile Map<String, Entry> now = new HashMap<>();
     /** The rules the server sends with its pages; they hold for the copies as well. */
     private volatile String rules;
@@ -54,14 +55,14 @@ final class Store {
 
     /** Makes the game on the phone the same as the one on the server. Not for the main thread. */
     void update(Progress progress) throws IOException {
-        if (brought.isEmpty()) try (InputStream in = assets.open("game/files.json")) { for (Map.Entry<String, Entry> e : read(in).entrySet()) brought.put(e.getValue().hash, e.getKey()); }
+        if (brought.isEmpty()) try (InputStream in = assets.open("game/files.json")) { own = read(in); for (Map.Entry<String, Entry> e : own.entrySet()) brought.put(e.getValue().hash, e.getKey()); }
         HttpURLConnection c = ask("files.json");
         Map<String, Entry> list;
         try {
             int code = c.getResponseCode();
             String type = c.getContentType();
-            // A server from before there was a list: everything comes from the network, as in a browser.
-            if (code == 404 || code == 200 && (type == null || !type.contains("json"))) { now = new HashMap<>(); return; }
+            // A server from before there was a list (it answers 401 to any path it does not know): the files of the app are right as long as its first page, which names the code by fingerprint, is the server's own. Otherwise everything comes from the network, as in a browser.
+            if (code == 404 || code == 401 || code == 403 || code == 200 && (type == null || !type.contains("json"))) { now = samePage() ? own : new HashMap<>(); return; }
             if (code != 200) throw new IOException("list " + code);
             rules = c.getHeaderField("Content-Security-Policy");
             try (InputStream in = c.getInputStream()) { list = read(in); }
@@ -97,11 +98,27 @@ final class Store {
         if (old != null) for (File f : old) if (!used.contains(f.getName())) f.delete();
     }
 
+    private boolean samePage() throws IOException {
+        HttpURLConnection c = ask("");
+        try (InputStream mine = assets.open("game/index.html")) {
+            if (c.getResponseCode() != 200) throw new IOException("page " + c.getResponseCode());
+            rules = c.getHeaderField("Content-Security-Policy");
+            try (InputStream theirs = c.getInputStream()) { return java.util.Arrays.equals(all(mine), all(theirs)); }
+        } finally { c.disconnect(); }
+    }
+
+    private static byte[] all(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] b = new byte[32768];
+        for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+        return out.toByteArray();
+    }
+
     /** The file a path of the website stands for, or null when it has to come from the server. */
     InputStream open(String path) {
         Entry f = now.get(name(path));
         if (f == null) return null;
-        try { String own = brought.get(f.hash); return own != null ? assets.open("game/" + own, AssetManager.ACCESS_STREAMING) : new FileInputStream(new File(kept, f.hash)); } catch (IOException e) { return null; }
+        try { String inside = brought.get(f.hash); return inside != null ? assets.open("game/" + inside, AssetManager.ACCESS_STREAMING) : new FileInputStream(new File(kept, f.hash)); } catch (IOException e) { return null; }
     }
 
     String rules() { return rules; }
@@ -158,11 +175,8 @@ final class Store {
     }
 
     private static Map<String, Entry> read(InputStream in) throws IOException {
-        ByteArrayOutputStream all = new ByteArrayOutputStream();
-        byte[] b = new byte[32768];
-        for (int n; (n = in.read(b)) > 0; ) all.write(b, 0, n);
         try {
-            JSONObject files = new JSONObject(new String(all.toByteArray(), StandardCharsets.UTF_8)).getJSONObject("files");
+            JSONObject files = new JSONObject(new String(all(in), StandardCharsets.UTF_8)).getJSONObject("files");
             Map<String, Entry> out = new HashMap<>();
             for (Iterator<String> i = files.keys(); i.hasNext(); ) {
                 String k = i.next();
