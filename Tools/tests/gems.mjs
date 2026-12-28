@@ -4,7 +4,7 @@
 import { createHmac } from 'node:crypto';
 import { play, record } from './player.mjs';
 const [prefix, channel, screen] = process.argv.slice(2), { p, check, shot, run } = await play(prefix, channel, screen), page = p.locator(':is(.phone, .drawer) .page'), url = process.env.REALM_URL ?? 'http://127.0.0.1:8090', secret = process.env.Realm__TopUp__Secret;
-const app = async name => { await p.locator('.drawer.away').waitFor({ state: 'detached' }); if (!await p.locator('.launcher').count()) await p.getByRole('button', { name: /^Menu/ }).first().click(); await p.locator('.app', { hasText: name }).click(); };
+const app = async name => { await p.locator('.drawer.away').waitFor({ state: 'detached' }); if (!await p.locator('.launcher').count()) await p.getByRole('button', { name: /^Quản lý/ }).first().click(); await p.locator('.app', { hasText: name }).click(); };
 const number = async s => Number((await p.locator(s).first().textContent()).replace(/[^\d,]/g, '').replace(',', '.'));
 await run(async mine => {
   record(mine, `INSERT INTO employment(character_id, job_title, hourly_wage) SELECT id, 'Thử việc', 100 FROM characters WHERE name = :'who';

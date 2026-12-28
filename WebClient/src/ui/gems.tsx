@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, money, type Api, type Diamonds, type GemOrder } from '../net/api';
+import { Failed, Loading } from './window/states';
 
 const WHY: Record<string, string> = { weekly: 'Nhiệm vụ tuần', daily: 'Nhiệm vụ ngày', top_up: 'Nạp tiền', exchange: 'Đổi lấy RC', outfit: 'Mua trang phục' }, TABS = [['quests', 'Nhiệm vụ tuần'], ['spend', 'Đổi và mua'], ['buy', 'Nạp']] as const;
 /** These are counted in cents. */
@@ -13,7 +14,7 @@ export function Diamonds({ api, id, onChange, onWardrobe }: { api: Api; id: stri
   const load = () => api.diamonds(id).then(v => { setD(v); }, e => setError((e as Error).message)); useEffect(() => { void load(); }, []);
   // While an order waits for its transfer, the bank's answer is looked for now and then.
   const waiting = !!d?.topUp?.orders.some(o => !o.paidAt); useEffect(() => { if (tab !== 'buy' || !waiting) return; const t = setInterval(() => void load(), 5000); return () => clearInterval(t); }, [tab, waiting]);
-  if (!d) return error ? <p class="error" role="alert">{error}</p> : <p>Đang tải…</p>;
+  if (!d) return error ? <Failed text={error} /> : <Loading />;
   const act = async (what: string, run: () => Promise<string>) => {
     setBusy(what); setError(''); setNote(''); try { const said = await run(); key.current = crypto.randomUUID(); await Promise.all([load(), onChange()]); setNote(said); } catch (e) { setError((e as Error).message); if (!(e instanceof ApiError && e.status === 0)) key.current = crypto.randomUUID(); } setBusy('');
   };

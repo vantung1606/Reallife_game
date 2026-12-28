@@ -3,6 +3,8 @@ import type { AnglerView } from '../../fishing/angler';
 import type { CatchNews } from '../../fishing/protocol';
 import type { Game } from '../../game/game';
 import { money, type Api, type Gear } from '../../net/api';
+import { Icon } from '../mobile/icons';
+import { useLayer } from '../window/window';
 import './fishing.css';
 import { Portrait, Stars, useFishing } from './parts';
 import { shareTrophy } from './share';
@@ -59,7 +61,7 @@ function Strain({ game, held }: { game: Game; held: boolean }) {
 
 /** What was caught, with everything one can do about it. */
 function CatchCard({ game, api, id, angler, caught: c, basket, onClose, onCover }: { game: Game; api: Api; id: string; angler: string; caught: CatchNews; basket: number; onClose: () => void; onCover: (bottom: number, right: number) => void }) {
-  const [note, setNote] = useState(''), [busy, setBusy] = useState(false), el = useRef<HTMLElement>(null); useEffect(() => { onCover(innerHeight > innerWidth ? el.current!.offsetHeight + 16 : 0, 0); return () => onCover(0, 0); }, []); const run = async (what: () => Promise<string>) => { setBusy(true); try { setNote(await what()); } catch (e) { setNote((e as Error).message); } setBusy(false); };
-  return <section ref={el} class={`catch r${c.rarity}`} aria-label="Cá vừa câu được"><Portrait game={game} code={c.code} name={c.name} large /><div class="catch-text"><p class="catch-tags">{c.first && <b>Loài mới</b>}{!c.first && c.record && <b>Kỷ lục mới</b>}<Stars n={c.rarity} /></p><h2>{c.name}</h2><p class="catch-size"><b>{longText(c.mm)}</b> <b>{heavyText(c.g)}</b> <span>{money(c.price)}</span></p><small>+{c.xp} điểm câu cá, cấp {c.level}. Giỏ {c.basket}/{basket}</small></div>
+  const [note, setNote] = useState(''), [busy, setBusy] = useState(false), el = useRef<HTMLElement>(null); useLayer('catch', true, onClose, { outside: false }); useEffect(() => { onCover(innerHeight > innerWidth ? el.current!.offsetHeight + 16 : 0, 0); return () => onCover(0, 0); }, []); const run = async (what: () => Promise<string>) => { setBusy(true); try { setNote(await what()); } catch (e) { setNote((e as Error).message); } setBusy(false); };
+  return <section ref={el} class={`catch r${c.rarity}`} aria-label="Cá vừa câu được"><Portrait game={game} code={c.code} name={c.name} large /><button class="shut" aria-label="Đóng" title="Đóng (Esc)" onClick={onClose}><Icon name="close" /></button><div class="catch-text"><p class="catch-tags">{c.first && <b>Loài mới</b>}{!c.first && c.record && <b>Kỷ lục mới</b>}<Stars n={c.rarity} /></p><h2>{c.name}</h2><p class="catch-size"><b>{longText(c.mm)}</b> <b>{heavyText(c.g)}</b> <span>{money(c.price)}</span></p><small>+{c.xp} điểm câu cá, cấp {c.level}. Giỏ {c.basket}/{basket}</small></div>
     {note && <p class="note" role="status">{note}</p>}<div class="row"><button class="primary" onClick={onClose}>Câu tiếp</button><button disabled={busy} onClick={() => void run(async () => { await api.boastFish(id, c.code); return 'Người ở gần đã nghe bạn khoe.'; })}>Khoe</button><button disabled={busy} onClick={() => void run(() => shareTrophy(game, c, angler))}>Gửi ảnh</button><button disabled={busy} onClick={() => void run(async () => { await api.releaseFish(id, [c.id]); onClose(); return ''; })}>Thả</button></div></section>;
 }

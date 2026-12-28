@@ -3,6 +3,7 @@ import type { Game } from '../game/game';
 import { money, type Api, type Garage, type VehicleCategory, type Wallet } from '../net/api';
 import { BIKE_PAINTS } from '../world/bicycle';
 import { PAINTS } from '../world/vehicles';
+import { Failed, Loading } from './window/states';
 
 const CAR_PAINT_NAMES = ['Trắng', '', 'Đen', 'Bạc', 'Đỏ', 'Xanh dương', 'Xanh rêu', 'Vàng cát'];
 const BIKE_PAINT_NAMES = ['Xanh ngọc', 'Đỏ thể thao', 'Xanh đen', 'Bạc ánh kim', 'Cam san hô', 'Xanh rêu', 'Xanh thép', 'Kem ngà'];
@@ -41,7 +42,7 @@ export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
     return game.on('lock', locked => setG(q => q?.car ? { ...q, car: { ...q.car, locked } } : q));
   }, []);
 
-  if (!g) return error ? <p class="error">{error}</p> : <p>Đang tải…</p>;
+  if (!g) return error ? <Failed text={error} /> : <Loading />;
 
   const act = async (work: (key: string) => Promise<Garage>, text: string) => {
     setBusy(true); setError(''); setDone('');

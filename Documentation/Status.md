@@ -262,3 +262,10 @@ Một bước mô phỏng 8 xe trên máy chủ mất tối đa 0,024 ms.
 - Kết quả 28/12: unit test 211/211, client 212/212. Integration 153/159 ở lần chạy đủ: hai bài `Api_role_lacks_dangerous_rights` như trước, ba bài về lương trượt theo vì bài đó đặt thuế về 0 trong cơ sở dữ liệu thử (chạy riêng thì đạt), một bài về rìa bản đồ đã sửa theo hàng rào Racing World. `Music_draws_neighbours…` trượt một lần, chạy lại đạt.
 - `floors.mjs` (cầu thang cao ốc) trượt ở bước đi tới chân cầu thang, bản đang chạy trên `main` cũng trượt y như vậy.
 
+## Cửa sổ và HUD làm lại (28/12/2026)
+
+- Mọi popup đi qua một bộ quản lý và một khung (`src/ui/window`, xem Client.md). Bảng tuyển dụng thành cửa sổ nơi làm việc, bốn tab, dùng chung cho mọi nơi có việc.
+- `windows.mjs` ở 360×640, 375×812, 390×844, 412×915, 768×1024: 45/45 mỗi cỡ; 1366×768, 1920×1080: 44/44 mỗi cỡ. Client 200/200.
+- Sau khi gộp với Racing World và cửa nhà mới: trang Đua xe, bảng tạm dừng và kết quả đua cũng có nút đóng. Client 220/220, `windows.mjs` 390×844 46/46 và 1366×768 45/45, `racing.mjs` 6/6, `door.mjs` 8/8, `work.mjs` 11/11. Năm cỡ còn lại chưa chạy lại sau khi gộp.
+- FPS trong quán, Chrome vẽ bằng bộ xử lý (không có card đồ họa), trước và sau: 390×844 là 4,9 và 4,9; 1366×768 là 2,5 và 2,8. Chỉ để so hai bản với nhau. **Chưa đo trên máy có card đồ họa và điện thoại thật.**
+- Quán của thành phố không có số nhân viên, doanh thu hay nhiều vị trí, vì server chưa có. Chỉ quán của người chơi hiện các số đó.

@@ -3,6 +3,7 @@ import { fareTo, metres, wayTo } from '../game/fare';
 import type { Game } from '../game/game';
 import { money, type Api, type Home, type Travel } from '../net/api';
 import type { Target } from './map';
+import { Failed, Loading } from './window/states';
 
 interface Props { game: Game; api: Api; id: string; onClose: () => void; onChange: () => void }
 /** Goes home at once. Free, but only now and then, and not in the middle of a shift. */
@@ -27,7 +28,7 @@ function funPlaces(map: Game['map']) {
 export function Taxi({ game, api, id, home, target, fun, onClose, onChange }: Props & { home: Home | null; target: Target | null; /** Only places to have fun at, each with what one does there. */ fun?: boolean }) {
   const [t, setT] = useState<Travel | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(''), [, tick] = useState(0), keys = useRef(new Map<string, string>());
   useEffect(() => { api.travel().then(setT, e => setError(e.message)); const timer = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(timer); }, []);
-  if (!t) return error ? <p class="error">{error}</p> : <p>Đang tải…</p>;
+  if (!t) return error ? <Failed text={error} /> : <Loading />;
   const me = { x: game.player.x, z: game.player.z }, far = (p: { x: number; z: number }) => wayTo(me, p), waiting = t.stands.find(s => far(s) <= t.atStand);
   const places = fun ? funPlaces(game.map).filter(p => far(p.at) >= t.shortest) : [...(target ? [{ key: 'target', name: target.label, note: 'nơi đang chỉ đường', at: target.position }] : []), ...(home ? [{ key: 'home', name: 'Nhà của bạn', note: home.address.split(',')[0], at: home.gate }] : []),
     ...t.stands.map(s => ({ key: s.name, name: s.name, note: '', at: { x: s.x - 2.5, z: s.z } })).sort((a, b) => far(a.at) - far(b.at))].filter(p => far(p.at) >= t.shortest);

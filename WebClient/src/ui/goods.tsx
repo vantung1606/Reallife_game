@@ -4,6 +4,7 @@ import { money, type Api, type Good, type Wallet } from '../net/api';
 import { placeName } from '../world/types';
 import type { Target } from './map';
 import { HealthLine } from './health';
+import { Empty, Failed, Loading } from './window/states';
 
 const NEEDS = [
   { name: 'No bụng', low: 'Bạn đang đói, lương ca giảm 15%.', icon: 'M7 3v7a2 2 0 0 0 4 0V3M9 12v9M16 3c-2 2-2.500 5-2.500 8H16v10' }, { name: 'Đủ nước', low: 'Bạn đang khát, lương ca giảm 15%.', icon: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z' },
@@ -30,7 +31,7 @@ export function Feel({ game }: { game: Game }) {
 export function Bag({ game, api, id, onShop }: { game: Game; api: Api; id: string; onShop: () => void }) {
   const { goods, error } = useBag(game, api, id), mine = goods?.filter(g => g.quantity) ?? [];
   return <><HealthLine game={game} /><Feel game={game} />
-    {error && <p class="error">{error}</p>}{goods && (mine.length ? <ul class="rows">{mine.map(g => <li key={g.code}><span>{g.name} <b>× {g.quantity}</b><small>{gains(g)}</small></span>{!g.raw && <button class="use" onClick={() => game.take(g.code)}>{g.kind === 'food' ? 'Ăn' : g.kind === 'drink' ? 'Uống' : 'Dùng'}</button>}</li>)}</ul> : <p>Túi đang trống.</p>)}
+    {error && <p class="error">{error}</p>}{goods && (mine.length ? <ul class="rows">{mine.map(g => <li key={g.code}><span>{g.name} <b>× {g.quantity}</b><small>{gains(g)}</small></span>{!g.raw && <button class="use" onClick={() => game.take(g.code)}>{g.kind === 'food' ? 'Ăn' : g.kind === 'drink' ? 'Uống' : 'Dùng'}</button>}</li>)}</ul> : <Empty>Túi đang trống.</Empty>)}
     <button class="primary" onClick={onShop}>Mua thêm đồ</button><small>Các chỉ số này chỉ giảm khi bạn đang chơi. Ở nhà có thể tắm, uống nước, nấu ăn, xem tivi và đọc sách.</small></>;
 }
 
@@ -38,7 +39,7 @@ export function Bag({ game, api, id, onShop }: { game: Game; api: Api; id: strin
 export function Shop({ game, api, id, wallet, onChange, onGuide, onClose }: { game: Game; api: Api; id: string; wallet: Wallet | null; onChange: () => void; onGuide: (t: Target) => void; onClose: () => void }) {
   const { goods, error, load } = useBag(game, api, id), [room, setRoom] = useState(game.room), [basket, setBasket] = useState<Record<string, number>>({}), [busy, setBusy] = useState(false), [note, setNote] = useState(''), [key, setKey] = useState(crypto.randomUUID());
   useEffect(() => game.on('room', r => { setRoom(r); setBasket({}); }), []);
-  if (!goods) return error ? <p class="error">{error}</p> : <p>Đang tải…</p>;
+  if (!goods) return error ? <Failed text={error} /> : <Loading />;
   const style = room?.style, owned = goods.some(g => g.stock !== null), here = goods.filter(g => g.stock !== 0 && ((style === 'cafe' && g.inCafe) || (style === 'mall' && g.inShop))), total = here.reduce((s, g) => s + g.price * (basket[g.code] ?? 0), 0);
   const go = (kinds: string[], label: string) => { const { x, z } = game.player, l = game.map.lots.filter(q => q.building && (q.shop ? kinds.includes(q.shop.style) : kinds.includes(q.kind))).map(q => { const f = q.building!.footprint, at = { x: (f.x0 + f.x1) / 2, z: q.building!.facing > 0 ? f.z1 + 1.5 : f.z0 - 1.5 }; return { at, name: placeName(q), d: Math.hypot(at.x - x, at.z - z) }; }).sort((a, b) => a.d - b.d)[0]; if (l) { onGuide({ label: l.name ?? label, position: l.at }); onClose(); } };
   if (!here.length && owned) return <><h3>{room?.name}</h3><p>Cửa hàng đang hết hàng. Chủ quán chưa nhập thêm.</p></>;

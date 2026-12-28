@@ -10,6 +10,7 @@ import type { TrackData } from '../../racing/track';
 import type { Target } from '../map';
 import { Pick } from '../football/parts';
 import './racing.css';
+import { Failed, Loading } from '../window/states';
 import { Garage } from './garage';
 import { CarPicture, LEVELS, MODES, lapTime, useRacing } from './parts';
 
@@ -24,7 +25,7 @@ export function RacingPage(p: RacingProps) {
   const { game, api, id } = p, [info, set] = useState<RacingInfo | null>(null), [error, setError] = useState(''), [tab, setTab] = useState<RacingTab>(p.start ?? 'race'), [far, setFar] = useState(game.toRacing), r = useRacing(game);
   const setInfo = (i: RacingInfo) => { set(i); void game.showGarage(i.cars.filter(c => c.owned)); };
   useEffect(() => { let live = true; api.racing(id).then(i => live && setInfo(i), e => live && setError((e as Error).message)); const t = setInterval(() => setFar(game.toRacing), 800); return () => { live = false; clearInterval(t); }; }, []); useEffect(() => { if (p.start) setTab(p.start); }, [p.start]);
-  if (!r) return <p>Thành phố này chưa có khu đua xe.</p>; if (!info) return error ? <p class="error" role="alert">{error}</p> : <p>Đang tải…</p>; const here = far < 4, inner: Inner = { ...p, info, setInfo, here, onTab: setTab, r };
+  if (!r) return <p>Thành phố này chưa có khu đua xe.</p>; if (!info) return error ? <Failed text={error} /> : <Loading />; const here = far < 4, inner: Inner = { ...p, info, setInfo, here, onTab: setTab, r };
   return <div class="racing-page"><div class="rank"><b>Tay đua cấp {info.level}</b><span>{info.next === null ? `${info.xp} điểm` : `${info.xp}/${info.next} điểm`}</span><div class="meter"><i style={{ transform: `scaleX(${info.next === null ? 1 : (info.xp - info.from) / (info.next - info.from)})` }} /></div></div>
     {!here && <div class="away-note"><p>Racing World ở cuối Đại lộ Nova về phía tây, cách bạn {metres(far)}. Tới nơi mới đua và mua xe được.</p><div class="row"><button class="primary" onClick={() => { p.onGuide({ label: 'Racing World', position: { x: -60, z: 127 } }); p.onClose(); }}>Chỉ đường</button><button onClick={p.onTaxi}>Gọi taxi</button></div></div>}
     <div class="groups" role="tablist" aria-label="Đua xe">{TABS.map(([k, n]) => <button role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>

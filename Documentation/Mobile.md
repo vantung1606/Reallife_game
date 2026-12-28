@@ -6,7 +6,7 @@ Cùng một trang web với bản máy tính. Màn hình cảm ứng tự nhận
 
 | Việc | Trên màn hình |
 |---|---|
-| Sinh hoạt | cần điều khiển, chạy, nhảy, một nút tương tác theo ngữ cảnh, bản đồ nhỏ, thanh sáu mục phía dưới |
+| Sinh hoạt | cần điều khiển, chạy, nhảy, một nút tương tác theo ngữ cảnh, bản đồ nhỏ; thanh trên: tiền, giờ, thời tiết, thông báo; thanh dưới: Xây dựng, Bản đồ, Túi đồ, Nhiệm vụ, Quản lý |
 | Lái xe | vô lăng, ga, phanh, góc máy, xuống xe |
 | Xây nhà | danh mục đồ, xoay, hoàn tác, làm lại, giá, xác nhận |
 | Quy hoạch | lớp bản đồ, thông tin lô, đặt công trình, hoàn tác, bỏ phiếu |

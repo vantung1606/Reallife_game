@@ -5,18 +5,20 @@ import { VIEWS } from '../../racing/lens';
 import { clock, type RaceHud, type Racing } from '../../racing/session';
 import { Help } from './page';
 import { useRacing } from './parts';
+import { Icon } from '../mobile/icons';
+import { useLayer } from '../window/window';
 import './racing.css';
 
 const NAMES: Record<string, string> = { ring: 'Nova Ring', street: 'Phố Đêm', arena: 'Đấu trường Drift', dune: 'Đồi Cát', strip: 'Đường Tốc Độ' };
 /** Everything over the picture while the player drives a race, and the paper that comes after it. */
 export function RaceScreen({ game, id, mobile }: { game: Game; id: string; mobile: boolean }) {
   const r = useRacing(game), [h, setH] = useState<RaceHud | null>(null), [menu, setMenu] = useState(false); useEffect(() => game.on('race', setH), []); useEffect(() => game.on('key', c => { if (c === 'Escape' && r?.me) setMenu(m => !m); }), [r]); useEffect(() => { if (!r?.me) setMenu(false); }, [!!r?.me]); useEffect(() => { if (r) r.busy = menu; }, [menu]);
-  if (!r) return null; return <>{r.me && <section class={`race${mobile ? ' touch' : ''}`} aria-label="Đường đua">{h ? <Dash r={r} h={h} mobile={mobile} onMenu={() => setMenu(true)} /> : <p class="race-wait" role="status">Đang ra vạch xuất phát…</p>}{menu && <div class="race-menu"><div class="sheet"><h2>Tạm dừng</h2><p>Cuộc đua vẫn tiếp tục, xe bạn đang phanh lại.</p><button class="primary" onClick={() => setMenu(false)}>Chạy tiếp</button><button onClick={() => { r.reset(); setMenu(false); }}>Về giữa đường</button><button onClick={() => { setMenu(false); r.leave(); }}>Bỏ cuộc, rời đường đua</button><Help r={r} /></div></div>}</section>}
+  if (!r) return null; return <>{r.me && <section class={`race${mobile ? ' touch' : ''}`} aria-label="Đường đua">{h ? <Dash r={r} h={h} mobile={mobile} onMenu={() => setMenu(true)} /> : <p class="race-wait" role="status">Đang ra vạch xuất phát…</p>}{menu && <div class="race-menu"><div class="sheet"><button class="shut" aria-label="Đóng" title="Đóng (Esc)" onClick={() => setMenu(false)}><Icon name="close" /></button><h2>Tạm dừng</h2><p>Cuộc đua vẫn tiếp tục, xe bạn đang phanh lại.</p><button class="primary" onClick={() => setMenu(false)}>Chạy tiếp</button><button onClick={() => { r.reset(); setMenu(false); }}>Về giữa đường</button><button onClick={() => { setMenu(false); r.leave(); }}>Bỏ cuộc, rời đường đua</button><Help r={r} /></div></div>}</section>}
     {r.paper && <Paper r={r} id={id} />}</>;
 }
 function Paper({ r, id }: { r: Racing; id: string }) {
-  const p = r.paper!, me = p.rows.find(q => q.me === id), drift = p.mode === 'drift', [late, setLate] = useState(false); useEffect(() => { const t = setTimeout(() => setLate(true), 1600); return () => clearTimeout(t); }, [p]); if (!late || p.mode === 'free') return null;
-  return <section class="match-end race-end" aria-label="Kết quả cuộc đua"><div class="sheet"><h2>{p.mode === 'time' ? me?.best ? clock(me.best) : 'Chưa xong vòng nào' : me?.time ? me.place === 1 ? 'Bạn thắng!' : `Bạn về hạng ${me.place}` : 'Chưa về đích'}</h2><p>{NAMES[p.track]}{p.cup ? ', giải đấu' : ''}{p.record ? '. Kỷ lục mới của bạn!' : ''}</p>
+  const p = r.paper!, me = p.rows.find(q => q.me === id), drift = p.mode === 'drift', [late, setLate] = useState(false); useEffect(() => { const t = setTimeout(() => setLate(true), 1600); return () => clearTimeout(t); }, [p]); useLayer('race-end', late && p.mode !== 'free', () => r.leave(), { outside: false }); if (!late || p.mode === 'free') return null;
+  return <section class="match-end race-end" aria-label="Kết quả cuộc đua"><div class="sheet"><button class="shut" aria-label="Đóng" title="Đóng (Esc)" onClick={() => r.leave()}><Icon name="close" /></button><h2>{p.mode === 'time' ? me?.best ? clock(me.best) : 'Chưa xong vòng nào' : me?.time ? me.place === 1 ? 'Bạn thắng!' : `Bạn về hạng ${me.place}` : 'Chưa về đích'}</h2><p>{NAMES[p.track]}{p.cup ? ', giải đấu' : ''}{p.record ? '. Kỷ lục mới của bạn!' : ''}</p>
     <ol class="race-board">{p.rows.map(q => <li key={q.index} class={q.me === id ? 'mine' : ''}><b>{q.place}</b><span>{q.name}<small>{q.top} km/h{q.best && p.track !== 'strip' ? `, vòng tốt nhất ${clock(q.best)}` : ''}</small></span><strong>{drift ? `${q.score} điểm` : q.time ? clock(q.time) : 'Bỏ cuộc'}</strong></li>)}</ol><p class="gain">{p.saved ? <>{p.reward > 0 && <b>+{p.reward / 100} RC</b>} {p.xp > 0 && <b>+{p.xp} điểm tay đua</b>}</> : 'Có lỗi, kết quả này chưa được ghi lại.'}</p>
     <div class="row">{r.room?.host === id && <button class="primary" onClick={() => r.start()}>Đua lại</button>}<button onClick={() => r.leave()}>Rời đường đua</button></div></div></section>;
 }
