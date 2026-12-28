@@ -11,6 +11,7 @@ import { Icon, type IconName } from './icons';
 import { BuildingsPage } from './pages/BuildingsPage';
 import { CityPage } from './pages/CityPage';
 import { EconomyPage } from './pages/EconomyPage';
+import { FarmPage } from './pages/FarmPage';
 import { ServicesPage, TrafficPage, UtilitiesPage } from './pages/InfraPages';
 import { OverviewPage } from './pages/OverviewPage';
 import { ResidentsPage } from './pages/ResidentsPage';
@@ -27,6 +28,7 @@ const NAV: NavItem[] = [
   { id: 'buildings', label: 'Công trình & hạ tầng', icon: 'building', group: 'Đô thị & Hạ tầng', scope: 'buildings.read' },
   { id: 'residents', label: 'Dân cư', icon: 'users', group: 'Xã hội & Kinh tế', scope: 'residents.read' },
   { id: 'economy', label: 'Kinh tế & tài chính', icon: 'wallet', group: 'Xã hội & Kinh tế', scope: 'economy.read' },
+  { id: 'farm', label: 'Nông trại', icon: 'leaf', group: 'Xã hội & Kinh tế', scope: 'economy.read' },
   { id: 'traffic', label: 'Giao thông', icon: 'car', group: 'Hạ tầng kỹ thuật', scope: 'traffic.read' },
   { id: 'energy', label: 'Điện & năng lượng', icon: 'bolt', group: 'Hạ tầng kỹ thuật', scope: 'utilities.read' },
   { id: 'environment', label: 'Nước & môi trường', icon: 'drop', group: 'Hạ tầng kỹ thuật', scope: 'utilities.read' },
@@ -339,6 +341,7 @@ function App() {
           {activeId === 'city' && <CityPage api={api} canWrite={has('city.write')} canRaise={has('utilities.write')} onToast={toast} onCityRenamed={(name, code) => setMe(m => m ? { ...m, city: { name, code } } : m)} />}
           {activeId === 'zoning' && <ZoningPage api={api} canWrite={has('zoning.write')} onToast={toast} />}
           {activeId === 'buildings' && <BuildingsPage api={api} />}
+          {activeId === 'farm' && <FarmPage api={api} canWrite={has('economy.write')} onToast={toast} />}
           {activeId === 'residents' && <ResidentsPage api={api} />}
           {activeId === 'economy' && <EconomyPage api={api} canWrite={has('economy.write')} canTreasury={has('treasury.adjust')} onToast={toast} />}
           {activeId === 'traffic' && <TrafficPage api={api} />}

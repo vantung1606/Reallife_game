@@ -17,7 +17,7 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Guests guests, Shops shops, Festivals festivals, Angling angling, Gardens gardens, Matches matches, Races races, Clinic clinic, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Guests guests, Shops shops, Festivals festivals, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Clinic clinic, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     /// <summary>The space of a building is its lot's number plus one; each floor above adds this much.</summary>
@@ -75,7 +75,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         var a = c.Actor; if (c.Activity is not null || a.Line is not null || c.Pitch is not null || c.Race is not null) return;
         if (c.Car is not null) { garage.Leave(c); return; }
         if (c.Bike is not null) { bicycles.Leave(c); return; }
-        if (c.Room is not { } room) { if (Deliver(c) || garage.TryEnter(c) || bicycles.TryMount(c) || Tidy(c) || gardens.Use(c, Working(c)) || races.Use(c) || matches.Use(c, (s, seconds, motion, done) => Begin(c, new(-1, s.Action, c.Actor.X, c.Actor.Z, s.Yaw, s.Label), seconds, motion, done))) return; if (map.Lots.Any(l => l.Building is { } b && InteriorPlan.AtFront(b, a.X, a.Z))) Enter(c); else if (map.TaxiStands.Any(s => Taxi.Distance(s.X, s.Z, a.X, a.Z) <= Taxi.AtStand)) c.Send(new { t = "open", panel = "taxi" }); else if (angling.ByWater(a)) c.Send(new { t = "open", panel = "fishing" }); return; }
+        if (c.Room is not { } room) { if (Deliver(c) || garage.TryEnter(c) || bicycles.TryMount(c) || Tidy(c) || gardens.Use(c, Working(c)) || farms.Use(c) || races.Use(c) || matches.Use(c, (s, seconds, motion, done) => Begin(c, new(-1, s.Action, c.Actor.X, c.Actor.Z, s.Yaw, s.Label), seconds, motion, done))) return; if (map.Lots.Any(l => l.Building is { } b && InteriorPlan.AtFront(b, a.X, a.Z))) Enter(c); else if (map.TaxiStands.Any(s => Taxi.Distance(s.X, s.Z, a.X, a.Z) <= Taxi.AtStand)) c.Send(new { t = "open", panel = "taxi" }); else if (angling.ByWater(a)) c.Send(new { t = "open", panel = "fishing" }); return; }
         if (room.StationAt(a.X, a.Z) is { } s)
         {
             if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { shift.Open ??= WorkTasks.For(shift.Job.Code, Random.Shared, streets); c.Send(new { t = "task", shift.Open.Text, shift.Open.Hint, shift.Open.Options, shift.Open.Ordered, picks = shift.Open.Answer.Length, place = s.Label }); return; }

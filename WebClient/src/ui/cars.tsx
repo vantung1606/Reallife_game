@@ -21,7 +21,7 @@ export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
   api: Api;
   id: string;
   wallet: Wallet | null;
-  onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void;
+  onGuide: (p: { label: string; position: { x: number; z: number }; exact?: boolean } | null) => void;
   onChange: () => void;
   onClose: () => void;
 }) {
@@ -91,7 +91,7 @@ export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
           </p>
           <div class="row">
             {g.bike.position && (
-              <button class="primary" onClick={() => { onGuide({ label: g.bike!.name, position: g.bike!.position! }); onClose(); }}>
+              <button class="primary" onClick={() => { onGuide({ label: g.bike!.name, position: g.bike!.position!, exact: true }); onClose(); }}>
                 Chỉ đường tới xe
               </button>
             )}
@@ -195,7 +195,7 @@ export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
           </p>
           <div class="row">
             {g.car.position && (
-              <button class="primary" onClick={() => { onGuide({ label: g.car!.name, position: g.car!.position! }); onClose(); }}>
+              <button class="primary" onClick={() => { onGuide({ label: g.car!.name, position: g.car!.position!, exact: true }); onClose(); }}>
                 Chỉ đường tới xe
               </button>
             )}

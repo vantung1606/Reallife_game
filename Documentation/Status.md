@@ -232,7 +232,7 @@ Khu đua xe nằm phía tây thành phố, đi bộ hoặc taxi tới cổng x �
 
 **Kiến trúc.** Trình duyệt chỉ gửi vô lăng, ga, phanh và nút. Máy chủ chạy cùng một mô hình bốn bánh (bước 12,5 ms) và là nơi quyết định vị trí, vòng, hư hỏng, thứ hạng, tiền. Trình duyệt chạy trước cùng phép tính (`physics.ts` là bản sao của `RaceBody.cs`, khóa bằng `WebClient/tests/racing.json`) rồi sửa theo máy chủ.
 
-**Đã có.** 7 xe; 5 đường (Nova Ring 1,65 km, Phố Đêm 0,92 km, Đấu trường Drift 0,42 km, Đồi Cát 0,86 km, Đường Tốc Độ 400 m); đua, tính giờ, drift, chạy tự do; 4 mức đối thủ; phòng tối đa 8 xe (đường thẳng 4 xe), mời bạn, xem từ khán đài; hộp số tự động hoặc tay, phanh tay, tăng tốc phụ; hư hỏng 4 phía làm xe yếu đi; mua, thuê, 6 loại nâng cấp, sơn, mâm, cánh gió, sửa xe; 5 góc nhìn; bàn phím, nút chạm, nghiêng máy; tiếng máy tổng hợp theo vòng tua. Người về sau được chờ thêm 45 giây hoặc 90% thời gian của người thắng, lấy số lớn hơn.
+**Đã có.** 8 xe (xem mục Cute Racing dưới đây); 5 đường (Nova Ring 1,65 km, Phố Đêm 0,92 km, Đấu trường Drift 0,42 km, Đồi Cát 0,86 km, Đường Tốc Độ 400 m); đua, tính giờ, drift, chạy tự do; 4 mức đối thủ; phòng tối đa 8 xe (đường thẳng 4 xe), mời bạn, xem từ khán đài; hộp số tự động hoặc tay, phanh tay, tăng tốc phụ; hư hỏng 4 phía làm xe yếu đi; mua, thuê, 6 loại nâng cấp, sơn, mâm, cánh gió, sửa xe; 5 góc nhìn; bàn phím, nút chạm, nghiêng máy; tiếng máy tổng hợp theo vòng tua. Người về sau được chờ thêm 45 giây hoặc 90% thời gian của người thắng, lấy số lớn hơn.
 
 **Chưa làm hoặc làm giản lược.** Phòng 12 và 16 xe; sửa xe trong pit giữa cuộc đua; thân xe móp bằng shader chứ không biến dạng lưới, không rơi mảnh; không có gương chiếu hậu thật; không có xem lại cuộc đua; mô hình là low-poly tự dựng, không có xe thương hiệu thật.
 
@@ -250,6 +250,34 @@ Một bước mô phỏng 8 xe trên máy chủ mất tối đa 0,024 ms.
 **Kiểm tra gian lận** (`RacingTests` trên máy chủ thật): gửi nhanh gấp ba, tự nhận về đích, tự nhận tiền, mua trùng khóa, mua khi chưa đủ cấp, vào phòng người khác: đều không được lợi. Phần thưởng của một cuộc đua chỉ trả một lần.
 
 **Chạy thử**: `node Tools/tests/racing.mjs <ảnh> chrome desktop|phone|landscape ring|street|arena|dune|strip`, `RIVALS=0..7` đổi số đối thủ; `node Tools/tests/garage.mjs <ảnh> chrome phone`.
+
+## Cute Racing: làm lại xe, camera, nút (28/12/2026)
+Làm thẳng trên khu đua có sẵn, không có chế độ thứ hai.
+
+**Xe.** Giữ mã xe cũ nên ai đã mua vẫn còn xe; hình, tên, thông số và tiếng máy mới: Mini Bi (`kite`), Retro 68 (`bao68`), Gấu Bùn (`dune`), Kẹo Sport (`vela`), Tia Điện (`saobang`, một số, hiện chữ D), Kart Chớp (`gt9`), Siêu Kẹo (`apex0`), và xe mới Bong Bóng (`bubble`). 12 màu pastel, 4 mâm, 5 tem, 5 phụ kiện nóc (`0041_racing_looks.sql`: cột `decal`, `charm`). Bản thứ hai của hình xe dựng bằng `Pod` như xe thành phố: thân, mui, cửa kính có khung, đèn tròn, mâm riêng (lớp `Shop`, mỗi xe một `Plan`). Đổi hình trong `shapes.ts` thì chạy lại `node Tools/art/build-racers.mjs`. Khoảng 17 đến 32 nghìn tam giác lúc gần, 5 đến 7 nghìn từ 17 m.
+
+**Camera.** `lens.ts`, bảng `FRAMES` theo tỉ lệ màn hình: lùi 5,2 đến 7,4 m sau đuôi xe, cao 3,3 đến 4,7 m, góc 61 đến 74 độ. Mọi góc nhìn không lọt vào rào.
+
+**Nhập liệu.** `input.ts`: `InputManager` nhớ mỗi ngón, phím, nút tay cầm là một nguồn riêng; một hành động tắt khi nguồn cuối cùng thả. `Fingers` nghe `pointerup` và `pointercancel` trên cả cửa sổ. **Nguyên nhân lỗi cũ**: `.hud.mobile button { touch-action: manipulation }` thắng `touch-action: none`, trình duyệt coi ngón tay rung là cuộn trang rồi gửi `pointercancel`, nên đang giữ ga mà bấm nút khác thì mất ga (bản cũ đạt 9/30 bước thử).
+
+**Vật lý.** Xe ngắn không tự quay vòng khi drift: góc trượt càng sâu càng bị ghìm (`deep`, có ở cả `RaceBody.cs` và `physics.ts`).
+
+**Lỗi khác đã sửa.** Trên điện thoại xe lệch khỏi giữa hình sau khi vào đua từ cửa sổ ở quầy (`setViewOffset` còn lại); hàng của mình trong bảng kết quả lệch cột (trùng tên lớp `.mine` với bóng đá); trình duyệt giữ thông số xe cũ 5 phút sau khi cập nhật (`/racing/tracks` nay là `no-cache`); góc nhìn trong xe thấy xuyên nắp máy.
+
+**Xe của người khác** (`follow.ts`). Trước đây vị trí được cộng thời gian hai lần nên xe giật tới rồi lùi 20 lần mỗi giây. Nay mỗi báo cáo mang số bước riêng của từng xe (`rf.n`), nên tin đến trễ không làm xe nhảy; giữa hai báo cáo xe đi theo đường cong, sau báo cáo cuối đi tiếp theo tốc độ và độ cua, sai lệch được bù dần. Khi va chạm, xe mình so với xe khác ở đúng thời điểm của từng bước. Đo với trễ mạng 40 đến 100 ms, 25 giây: hai người chơi từ 156 lần giật lùi còn 0, sai tốc độ giữa hai hình (trung vị) 13,3 còn 0,7 m/s; 5 xe máy từ 196 còn 0, 10,4 còn 0,3 m/s. Xe của cuộc đua biểu diễn không còn đứng im trên màn hình của người vừa vào đua.
+
+**Kiểm tra.** `fingers.mjs landscape|phone|tablet` 30/30 mỗi loại; `keys.mjs` 14/14; `racing.mjs` về đích ở cả 5 đường; `garage.mjs` 8/8; `door.mjs`, `home.mjs` đạt. Test tự động: 213 máy chủ, 230 trình duyệt. Tích hợp 153/159: 2 `Api_role_lacks_dangerous_rights` (có từ `0036_city_admin.sql`), lần chạy đó đặt thuế về 0 nên 3 bài tính lương sai theo; `People_at_different_counters` sai một lần trong lượt chạy chung, chạy riêng thì đạt.
+
+**Đo** (vẽ bằng CPU, không có GPU, chỉ để so sánh):
+
+| Cảnh | Xe | Lệnh vẽ | Tam giác |
+|---|---|---|---|
+| Nova Ring, điện thoại dọc | 8 | 117 | 405 nghìn |
+| Đấu trường, điện thoại ngang | 6 | 321 | 805 nghìn |
+
+fps khi vẽ bằng CPU là 5 đến 16, tùy đường và số xe.
+
+**Còn lại.** Chưa thử trên điện thoại thật, GPU thật, tay cầm thật, nghiêng máy, và chưa nghe tiếng máy bằng tai. Đấu trường Drift là cảnh nặng nhất. Dưới 10 fps xe chạy chậm hơn thời gian thật. Quy tắc `touch-action` và `setViewOffset` nói trên có thể cũng ảnh hưởng nút bóng đá, lái xe thường và camera bóng đá; chưa kiểm tra vì ngoài phạm vi.
 
 ## Nhà: cửa mở, đi thẳng vào (28/12/2026)
 - Cửa trước tự mở khi chủ nhà hoặc khách được mời tới gần. Bước qua ngưỡng là vào trong: không cắt cảnh, không nhảy vị trí, camera đi theo qua cửa. Người không được phép vẫn gặp cửa đóng. Nút E vẫn dùng được, nhân vật tự bước qua cửa.
@@ -282,3 +310,31 @@ Giai đoạn 1 tới 3 của tài liệu "Advanced home building", cùng phần 
 - Kiểm tra: `tall.mjs` 23/23 trên khung máy tính và 23/23 ở khung điện thoại 390×844. Chạy Chrome trên Linux, chip đồ họa giả lập, mức hình thấp nhất, nên **chưa đo tốc độ hình**; chưa thử trên điện thoại thật.
 - Chưa làm (giai đoạn 4 tới 8): thêm mẫu nội thất, cây và công cụ sân vườn, 55 loại cây, kho, gara và nhiều xe, hồ bơi, tầng hầm, gara tích hợp, chọn riêng kiểu cửa, cột, lan can. Vật liệu xây dựng mới là bảng kê tính trong giá, chưa phải món hàng phải mua. Giá và thời gian các cấp mới chưa cân bằng bằng số liệu người chơi thật.
 - Gộp với nhánh khu đua xe (28/12): cửa của 12 kiểu mới mở và đi qua được (`styles.ts` `SQUARE_DOORS`, cánh cửa vuông trong `porch.ts`). `homes.house_model` chỉ có tác dụng khi `homes.style` là 0 và nhà ở cấp 1 hoặc 2, nên màn hình chỉ hiện lựa chọn đó lúc ấy. Kết quả sau khi gộp: unit 217/217, client 231/231, `tall.mjs` 23/23 (khung điện thoại), `build.mjs` 15/15, `door.mjs` 8/8 với kiểu 0, 2 và 9; integration chỉ còn trượt hai bài `Api_role_lacks_dangerous_rights` như trước.
+
+## GPS theo đường phố, taxi trả khách trước cửa (28/12/2026)
+
+- Lỗi cũ: đích là tâm lô đất, taxi đẩy người chơi ra mép nhà gần nhất. Tính trên 188 lô có thể tới: cả 188 rơi vào trong lô, 141 ở sau nhà. GPS vẽ đường thẳng khi không tìm được đường, và bước tìm đường 1,5 m có thể nhảy qua hàng rào mỏng.
+- Mọi thửa đất (cả các phố chưa mở) và khu công cộng đều có chỗ dừng hợp lệ trước mặt tiền. Ruộng sau dãy nhà vào bằng lối giữa hai nhà. Sân bóng dùng cổng gần đường hơn.
+- Bấm taxi nhiều lần chỉ trả một lần; không trả khách được thì hoàn tiền.
+- `ways.mjs`: 13 loại địa điểm; sau khi gộp với `main` `365b27b`: điện thoại 23/23, máy tính 22/23.
+- **Đang dở**: trên máy tính, bài "without searching again" trượt: GPS tìm lại đường 2 lần khi tự đi qua góc cua (cho phép 1). Chưa rõ nguyên nhân. Xem `navigator.ts` (`update`, `seek`); chạy lại bằng `ONLY=walk node Tools/tests/ways.mjs <ảnh-> chrome desktop`.
+- Thành phố không có vòng xuyến, đường một chiều hay đường bị chặn. Mã đã hỗ trợ và có unit test, chưa thử được trong game. Lái xe theo GPS mới thử bằng test trên bản đồ thật, chưa lái thử trong game.
+
+## Nông trại (28/12/2026)
+
+Khu đất nông nghiệp phía tây làng, vào bằng cổng trên phố Bến Đò, đi bộ, đi xe hay taxi đều được. Không có trang riêng hay cảnh riêng.
+
+- 56 nông trại có hàng rào, mỗi nông trại 5 khu (100 đến 500 m²), và 32 cánh đồng mở. Lần đầu tới, người chơi nhận một khu khởi đầu, hạt giống và phân. Biển trước cổng ghi tên nông trại và chủ; đất trống ghi "ĐẤT CHƯA SỞ HỮU".
+- 20 loại cây, mỗi loại 8 giai đoạn với hình riêng. Dọn cỏ, cuốc, gieo, tưới, bón, nhổ cỏ, trị bệnh, thu hoạch bằng phím E hoặc nút trên màn hình. Cây lớn cả khi thoát game. Mưa tưới giúp; hạn, bão, thiếu phân làm cây yếu, không chết ngay.
+- 30 cấp nông nghiệp, 10 loại công trình, 19 nhiệm vụ, kho có ba loại chất lượng, chợ có hạn mức mua mỗi ngày. Trang quản trị Nông trại sửa giá đất, cây và công trình.
+- Khách vào xem được, không làm được gì trên đất người khác.
+
+**Chưa làm**: chế biến, chăn nuôi và khu đất dự trữ mới có chỗ và biển "SẮP MỞ". Cấp quyền cho người khác làm trên đất mình chưa có. Hết 56 nông trại thì phải tăng `EstateColumns`.
+
+**Chạy thử**: `Tools\dev.ps1 start -Play -FarmPace 60`, rồi `node Tools/tests/farm.mjs <ảnh> chrome desktop|phone`.
+
+**Chỉ đường**: cổng khu, chợ và cổng của 56 nông trại nằm trong `PlaceRegistry`, đường trong khu nằm trong `RoadGraph`, nên GPS và taxi tới tận cổng. `nav.test.ts` thử cả 327 địa điểm. Đổi đất hay đường của khu thì chạy lại `citymap.mjs`.
+
+**Kết quả 28/12**, sau khi gộp với GPS mới (`main` `b596a36`): unit test 228/228, client 268/268, integration 175/177 (hai bài `Api_role_lacks_dangerous_rights` như trước), `farm.mjs` 17/17 trên máy tính và 17/17 trên khung điện thoại. Trước lần gộp đó: `windows.mjs` 390×844 46/46; `garden.mjs` 11/12, vì trang Vườn nhà nay mở ở mục Hạt giống khi đứng trước luống trống còn bài thử đợi mục Luống. `A_day_of_three_hundred_residents` nằm sát ngưỡng 2,5 lần, có thể trượt dù không đổi gì.
+
+Nông trại kín cây khoảng 250 đến 450 nghìn tam giác, 104 đến 214 lệnh vẽ. **Chưa đo FPS trên máy có card đồ họa và điện thoại thật.**

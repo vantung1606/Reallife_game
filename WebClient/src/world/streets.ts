@@ -6,6 +6,7 @@ import { banks, bridge, containers, gantry, lakeLevel, railing } from './river';
 import { band, cut, middle, outline } from './water';
 import { sportsHeight } from '../football/field';
 import { racingHeight } from '../racing/ground';
+import { farmHeight } from '../farm/ground';
 import { deckAt } from './piers';
 import { sandHeight } from './coast';
 import { ball } from './story';
@@ -50,7 +51,7 @@ export class StreetPlan {
   rural(x: number, z: number) { return this.map.wards.some(w => (w.look === 'village' || w.look === 'fields') && x > w.bounds.x0 - 11 && x < w.bounds.x1 + 11 && z > w.bounds.z0 - 20 && z < w.bounds.z1 + 20); }
   /** Height of the ground a foot stands on. */
   height(x: number, z: number) {
-    const deck = deckAt(this.map, x, z); if (deck !== null) return deck; const pitch = sportsHeight(this.map.sports, x, z); if (pitch !== null) return KERB + pitch; if (this.map.racing && x < this.map.racing.bounds.x1) return racingHeight(this.map.racing, x, z); if (this.map.sea && z > builtArea(this.map).z1) return sandHeight(this.map, x, z);
+    const deck = deckAt(this.map, x, z); if (deck !== null) return deck; const pitch = sportsHeight(this.map.sports, x, z); if (pitch !== null) return KERB + pitch; if (this.map.farm && x < this.map.farm.bounds.x1 && z > this.map.farm.bounds.z0 - 2) return farmHeight(this.map.farm, x); if (this.map.racing && x < this.map.racing.bounds.x1) return racingHeight(this.map.racing, x, z); if (this.map.sea && z > builtArea(this.map).z1) return sandHeight(this.map, x, z);
     const inside = (r: Rect) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1; if (!this.blocks.some(inside)) return 0;
     const lot = this.lotsAt.get(cellOf(x, z))?.find(l => inside(l.bounds)); if (lot) return KERB + (lot.kind === 'farm' ? 0 : lot.grounds ? 0.09 : lot.kind === 'park' ? 0.075 : 0.05);
     return KERB + (this.greens.some(inside) ? 0.025 : 0);

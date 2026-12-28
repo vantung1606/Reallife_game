@@ -21,7 +21,9 @@ export async function findRoute(from: Spot, to: Spot, ground: Ground, limits: Re
     const i = take(); if (done[i]) continue; done[i] = 1; const g = guess(i); if (g < away) { away = g; nearest = i; } if (i === goal) break; const cx = i % w, cz = Math.floor(i / w);
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dz || cx + dx < 0 || cx + dx >= w || cz + dz < 0 || cz + dz >= h) continue; const j = i + dz * w + dx; if (done[j]) continue; const c = cost(j); if (c === Infinity) continue;
-      if (dx && dz && (cost(i + dx) === Infinity || cost(i + dz * w) === Infinity)) continue; const v = best[i] + c * (dx && dz ? DIAGONAL : 1); if (v < best[j]) { best[j] = v; back[j] = i; put(j, v + guess(j)); }
+      if (dx && dz && (cost(i + dx) === Infinity || cost(i + dz * w) === Infinity)) continue; const v = best[i] + c * (dx && dz ? DIAGONAL : 1); if (v < best[j]) {
+        // A fence is thinner than a cell: look between the two as well.
+        if (i !== start && j !== goal && ground.blocked((px(i) + px(j)) / 2, (pz(i) + pz(j)) / 2)) continue; best[j] = v; back[j] = i; put(j, v + guess(j)); }
     }
   }
   // A target behind a wall is reached as near as its door allows.

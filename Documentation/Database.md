@@ -53,3 +53,7 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 - `public_incidents` ghi mỗi vụ trên phố, `emergency_calls` ghi mỗi cuộc gọi của người chơi. Cuộc gọi không có việc gì mang trạng thái `false_alarm`; từ lần thứ hai trong 24 giờ thì có thêm một dòng ở `violations` và `fines` (luật `ORD-01`), tiền phạt đi qua sổ cái như mọi khoản khác. Thưởng người báo tin dùng khóa giao dịch `incident:<mã vụ>`, nên chỉ trả một lần.
 - `fish_species` và `fishing_gear` là danh mục, đổi bằng migration hoặc seed mới. `character_fishing_gear` là đồ câu đang có, `fish_catches` là từng con đã bắt (còn trong giỏ, đã bán hay đã thả), `fish_book` giữ số lần bắt và con lớn nhất của mỗi loài.
 - `football_goods`, `pitches`, `pitch_rates` là danh mục và giá, đổi ở `Seeds/0021_football.sql`. `character_football_goods` là đồ đã mua hoặc thuê tới lúc nào, `football_kits` là bộ đang chọn. `pitch_bookings` cấm chồng giờ trên cùng sân. `football_matches` và `football_match_players` giữ kết quả từng trận.
+
+## Nông trại (0041)
+
+`farms` (mỗi nhân vật một nông trại, `estate` không trùng) → `farm_plots` (đất đã có chủ, khóa chính là số khu) → `farm_cells` (đất và cây từng ô). `farm_works` là công trình, `farm_items` hạt giống và vật tư, `farm_store` nông sản theo loại chất lượng, `farm_counters` và `farm_quest_claims` cho nhiệm vụ, `farm_log` là lịch sử chỉ ghi thêm. Giá nằm ở `farm_crops`, `farm_land_prices`, `farm_work_prices`; quản trị viên sửa được nên seed không ghi đè.

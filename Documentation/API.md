@@ -104,7 +104,13 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `GET .../football/matches`, `/matches/{match}` | Lịch sử và số liệu từng trận; chỉ người đã đá trận đó xem được |
 | WebSocket `fb` | Lập phòng, vào phòng, chọn chỗ, sẵn sàng, mời, vào sân, sút, chuyền, xoạc, đổi người. Server trả `courts`, `froom`, `finvite`, `fin`, `fl`, `f`, `fm`, `fe`, `fend` |
 | `GET /characters/{id}/garden`, `POST .../garden/sales` | Vườn sau nhà: hạt giống, nông sản; bán nông sản khi đứng ở vườn nhà mình, cần `Idempotency-Key` |
-| `GET /characters/{id}/racing` | Cấp tay đua, bảy xe với giá, hư hỏng và nâng cấp, kỷ lục, các cuộc đua gần đây |
-| `POST .../racing/cars/{code}/...` | Mua, thuê, sửa, nâng cấp, sơn xe đua. Phải đứng ở Racing World và không ngồi trong xe; cần `Idempotency-Key` |
-| WebSocket `rc`, `rd` | `rc`: lập, vào, chỉnh phòng, sẵn sàng, bắt đầu, về giữa đường, rời. `rd`: vô lăng, ga, phanh, nút. Server trả `races`, `rroom`, `rinvite`, `rin`, `rl`, `rf`, `rm`, `re`, `rend` |
+| `GET /characters/{id}/farm`, `GET .../farm/history?kind=&page=` | Nông trại của mình: đất, kho, hạt giống, cây, công trình, cấp độ, nhiệm vụ; lịch sử giao dịch (`land`, `trade`, `field`, `work`, `gift`). Lần gọi đầu cấp luôn khu khởi đầu |
+| `POST .../farm/plots/{plot}/buy`, `.../sell` | Mua, bán đất nông trại. Phải đang ở khu nông trại; bán đất còn cây hay công trình cần `confirm: true`. Cần `Idempotency-Key`, như mọi lệnh `POST` của nông trại trừ `quests` |
+| `POST .../farm/purchases`, `.../sales` | Mua hạt giống, phân, thuốc; bán nông sản ở Chợ nông sản hoặc ở nông trại có khu bán |
+| `POST .../farm/works`, `.../works/{id}/upgrade`, `.../works/{id}/scrap` | Xây (`kind`, `plot`, `cell`), nâng cấp, tháo dỡ công trình |
+| `POST .../farm/quests/{code}/claim`, `PUT .../farm/name` | Nhận thưởng nhiệm vụ, đổi tên nông trại |
+| `GET /admin/farm`, `PATCH /admin/farm/crops/{code}`, `.../land/{kind}`, `.../works/{kind}/{level}` | Quản trị giá đất, hạt giống, nông sản, thời gian lớn, công trình; cần lý do, ghi nhật ký, có hiệu lực ngay |
+| `GET /characters/{id}/racing` | Cấp tay đua, tám xe với giá, hư hỏng và nâng cấp, kỷ lục, các cuộc đua gần đây |
+| `POST .../racing/cars/{code}/...` | Mua, thuê, sửa, nâng cấp, đổi màu, mâm, cánh gió, tem (`decal`), phụ kiện (`charm`). Phải đứng ở Racing World và không ngồi trong xe; cần `Idempotency-Key` |
+| WebSocket `rc`, `rd` | `rc`: lập, vào, chỉnh phòng, sẵn sàng, bắt đầu, về giữa đường, rời. `rd`: vô lăng, ga, phanh, nút. Server trả `races`, `rroom`, `rinvite`, `rin`, `rl`, `rf`, `rm`, `re`, `rend`; `rf.n` là số bước mỗi xe đã đi |
 | WebSocket `door` | Server mở cửa trước của nhà cho người được vào, kèm các phòng phía sau; `lot: -1` là đóng lại |

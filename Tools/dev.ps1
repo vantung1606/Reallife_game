@@ -3,7 +3,7 @@
 #   Tools\dev.ps1 start    database + API; the API also serves the built game at http://127.0.0.1:8090
 #   Tools\dev.ps1 start -Play   the same with an empty city in a database of its own, for Tools\tests; it is made anew each time
 #   Tools\dev.ps1 stop | status | database | migrate | build | test | backup
-param([Parameter(Position = 0)][ValidateSet('setup','database','start','stop','status','migrate','build','test','backup')][string]$Command = 'start', [switch]$LoadTest, [switch]$Play, [string]$Only, [int]$Residents, [double]$Hour = -1, [int]$BuildSeconds, [int]$DaySeconds, [int]$VoteSeconds, [int]$ShopSeconds, [int]$GardenPace, [int]$IncidentSeconds, [ValidateSet('','theft','quarrel','faint','fire')][string]$Incident, [ValidateSet('','clear','cloudy','wind','fog','rain','storm')][string]$Weather, [ValidateSet('','none','music','market','cleanup')][string]$Festival)
+param([Parameter(Position = 0)][ValidateSet('setup','database','start','stop','status','migrate','build','test','backup')][string]$Command = 'start', [switch]$LoadTest, [switch]$Play, [string]$Only, [int]$Residents, [double]$Hour = -1, [int]$BuildSeconds, [int]$DaySeconds, [int]$VoteSeconds, [int]$ShopSeconds, [int]$GardenPace, [int]$FarmPace, [int]$IncidentSeconds, [ValidateSet('','theft','quarrel','faint','fire')][string]$Incident, [ValidateSet('','clear','cloudy','wind','fog','rain','storm')][string]$Weather, [ValidateSet('','none','music','market','cleanup')][string]$Festival)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $runtime = Join-Path $root '.runtime'; $data = Join-Path $runtime 'pgdata'; $logs = Join-Path $runtime 'logs'; $pg = Join-Path $runtime 'pgsql\bin'
@@ -83,6 +83,7 @@ function Start-Api($s) {
   if ($VoteSeconds) { $env:Realm__VoteSeconds = "$VoteSeconds" }
   if ($ShopSeconds) { $env:Realm__ShopHourSeconds = "$ShopSeconds" }   # start -ShopSeconds 5: an hour of trade every five seconds, for Tools\tests\business.mjs only
   if ($GardenPace) { $env:Realm__GardenPace = "$GardenPace" }   # start -GardenPace 60: plants need a second instead of a minute, for Tools\tests\garden.mjs only
+  if ($FarmPace) { $env:Realm__FarmPace = "$FarmPace" }   # start -FarmPace 60: crops of the farm land need a second instead of a minute, for Tools\tests\farm.mjs only
   if ($IncidentSeconds) { $env:Realm__IncidentSeconds = "$IncidentSeconds" }   # start -IncidentSeconds 12 -Incident fire: something happens at once near every player, for Tools\tests\safety.mjs only
   if ($Incident) { $env:Realm__IncidentKind = $Incident }
   if ($Festival) { $env:Realm__Festival = $Festival }   # start -Festival music: one festival all day long

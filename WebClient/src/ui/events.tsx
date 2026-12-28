@@ -9,7 +9,7 @@ import { Loading } from './window/states';
 const ICONS: Record<FestivalInfo['kind'], string> = { music: 'M9 18V6l10-2v11M9 18a2.500 2.500 0 1 1-2.500-2.500A2.500 2.500 0 0 1 9 18M19 15a2.500 2.500 0 1 1-2.500-2.500A2.500 2.500 0 0 1 19 15', market: 'M4 9l1.500-5h13L20 9M4 9v11h16V9M4 9h16M9 14h6', cleanup: 'M6 8h12l-1 12H7zM4 8h16M10 8V5h4v3M10 12v5M14 12v5' };
 const wait = (s: number) => (s < 90 ? `${Math.max(0, Math.round(s))} giây` : s < 5400 ? `${Math.round(s / 60)} phút` : `${Math.floor(s / 3600)} giờ ${Math.round(s % 3600 / 60)} phút`);
 function useFestival(game: Game) { const [f, setF] = useState(game.festival), [, tick] = useState(0); useEffect(() => { const off = game.on('festival', setF), t = setInterval(() => tick(n => n + 1), 1000); return () => { off(); clearInterval(t); }; }, []); return { f, passed: (performance.now() - game.festivalAt) / 1000 }; }
-const way = (e: FestivalInfo): Target => ({ label: e.title, position: { x: e.place!.gx, z: e.place!.gz } });
+const way = (e: FestivalInfo): Target => ({ label: e.title, position: { x: e.place!.gx, z: e.place!.gz }, exact: true });
 
 /** What the city has on, now and next. */
 export function Festivals({ game, onGuide, onClose }: { game: Game; onGuide: (t: Target) => void; onClose: () => void }) {

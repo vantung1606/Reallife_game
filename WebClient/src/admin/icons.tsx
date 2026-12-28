@@ -3,9 +3,10 @@ export type IconName =
   | 'bolt' | 'drop' | 'shield' | 'scale' | 'calendar' | 'clock' | 'user'
   | 'list' | 'lock' | 'settings' | 'bell' | 'search' | 'sun' | 'moon'
   | 'menu' | 'x' | 'refresh' | 'download' | 'check' | 'alert' | 'info'
-  | 'logout' | 'gamepad' | 'collapse' | 'heart' | 'plus' | 'trash' | 'edit';
+  | 'logout' | 'gamepad' | 'collapse' | 'heart' | 'plus' | 'trash' | 'edit' | 'leaf';
 
 const P: Record<IconName, string> = {
+  leaf: 'M12 21v-9M12 12c0-4 2.5-6.5 7-7 .3 4.5-2.500 7-7 7M12 16c-.3-3.300-2.500-5.300-6.500-5.500C5.500 14 8 16 12 16',
   dashboard: 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
   city: 'M3 21h18M5 21V7l8-4v18M13 21V11l6 3v7M9 9h.01M9 13h.01M9 17h.01',
   map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 0v14m6-12v14',
