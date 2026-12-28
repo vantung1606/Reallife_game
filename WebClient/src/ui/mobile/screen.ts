@@ -44,5 +44,14 @@ class FullScreen {
   }
   private tell() { for (const f of this.ears) f(); }
 }
+/** Chrome on Android offers to install the game once, early on; the offer is kept for the button on the sign-in page. */
+type Offer = Event & { prompt: () => Promise<unknown> };
+let offer: Offer | null = null; const android = /Android/.test(navigator.userAgent);
+if (android) addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e as Offer; });
+/** Installs at once where the browser can do it; everywhere else a page explains the steps. */
+export async function installAndroid() {
+  const o = offer; offer = null; if (!o) { location.assign('/android'); return; }
+  try { await o.prompt(); } catch { location.assign('/android'); }
+}
 export const fullScreen = new FullScreen();
 export function useFullScreen() { const [, set] = useState(0); useEffect(() => fullScreen.onChange(() => set(n => n + 1)), []); return fullScreen; }

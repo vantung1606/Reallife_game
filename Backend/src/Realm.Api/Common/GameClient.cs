@@ -14,11 +14,15 @@ public static class GameClient
     {
         if (directory is not { Length: > 0 } || !Directory.Exists(directory)) return;
         var files = new PhysicalFileProvider(Path.GetFullPath(directory));
-        var types = new FileExtensionContentTypeProvider { Mappings = { [".bin"] = "application/octet-stream", [".br"] = "application/octet-stream" } };
+        var types = new FileExtensionContentTypeProvider { Mappings = { [".bin"] = "application/octet-stream", [".br"] = "application/octet-stream", [".mobileconfig"] = "application/x-apple-aspen-config" } };
         app.Use(async (http, next) =>
         {
             if (http.Request.Path == "/admin" || http.Request.Path == "/admin/")
                 http.Request.Path = "/admin.html";
+            else if (http.Request.Path == "/iphone" || http.Request.Path == "/iphone/")
+                http.Request.Path = "/iphone.html";
+            else if (http.Request.Path == "/android" || http.Request.Path == "/android/")
+                http.Request.Path = "/android.html";
             await next();
         });
         app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
