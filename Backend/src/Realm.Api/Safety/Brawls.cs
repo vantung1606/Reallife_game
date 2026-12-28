@@ -40,7 +40,7 @@ public sealed class Brawls(WorldMap map, Police police)
     /// <summary>So many blows are reported by the street itself.</summary>
     private const int ManyBlows = 10;
     /// <summary>Hands that hold something, a wheel or a rod cannot strike.</summary>
-    private static bool Free(Client c) => c.Car is null && c.Bike is null && c.Pitch is null && c.Race is null && c.Rise is null && c.Actor.Line is null && !c.Cuffed && c.Held is null;
+    private static bool Free(Client c) => c.Car is null && c.Bike is null && c.Pitch is null && c.Race is null && c.Rally is null && c.Rise is null && c.Actor.Line is null && !c.Cuffed && c.Held is null;
     private void Swing(Client c, double dt)
     {
         c.SwingRest -= dt; if (c.Swings is { } yaw) { c.Swings = null; if (c.SwingRest <= 0 && Free(c)) { (c.SwingRest, c.Landing, c.SwingYaw) = (Fists.Rest, Fists.Windup, yaw); c.Emote = null; foreach (var o in clients) if (o != c && o.Known.Contains(c.Actor.Id)) o.Send(new { t = "punch", id = c.Actor.Id }); } }

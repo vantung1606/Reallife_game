@@ -68,6 +68,25 @@ export const MOTIONS: Record<string, Motion> = {
   cuffed: { loop: true, long: 5, mood: 'sad', play: (p, u, t) => { stand(p, t, { sway: 0.35 }); p.spine(0.14, 0.03 * wave(u), 0); p.head(0.26, 0.07 * wave(u), 0); both(k => p.hand(k, 0.022, 0.6, -0.165, { elbow: [1, 0.1, -0.5], fingers: [-0.5, -0.9, 0], palm: [0, 0, -1], curl: 0.55 })); } },
   /** Holds the wrists of somebody who stands in front, and closes the cuffs. */
   arrest: { loop: true, long: 1.7, mood: 'focused', play: (p, u) => { const work = during(u, 0.2, 0.6, 0.15); p.hips(0, -0.02, 0.01, 0.06); p.spine(0.2, 0.04 * wave(u), 0); p.head(0.22, 0, 0); both(k => { p.foot(k, 0.015, 0, k > 0 ? 0.05 : -0.04, { yaw: 0.15, knee: 0.2 }); p.hand(k, 0.05 - 0.02 * work, 0.66 + 0.012 * work * k, 0.255, { elbow: [0.9, -0.6, -0.5], fingers: [-0.3, -0.2, 1], palm: [-0.9, 0, 0], curl: 0.4 + 0.4 * work }); }); } },
+  /** Hangs from a bar just in front and pulls up to the chin. */
+  pullup: { loop: true, long: 2.4, mood: 'focused', play: (p, u, t) => {
+    const pull = ease(0.12, 0.42, u) * (1 - ease(0.58, 0.92, u)), top = 1.93 / p.scale, up = top - 1.13 + 0.2 * pull; p.hips(0, up, 0.02, 0.06 * pull); p.spine(-0.05 * pull, 0, 0.015 * Math.sin(t * 2)); p.head(-0.18 * pull, 0, 0);
+    both(k => { p.hand(k, 0.15 + 0.03 * pull, top, 0.07 - 0.02 * pull, { on: 'ground', elbow: [1, -0.6 - 0.4 * pull, -0.1], fingers: [0, 0.85, 0.5], palm: [0, 0.2, 1], curl: 0.95 }); p.leg(k, 0.12 + 0.35 * pull, 0.03, 0.35 + 0.8 * pull, { pitch: 0.4 }); });
+  } },
+  /** Strides on two swinging pedals, hands on the bar. */
+  stepper: { loop: true, long: 1.7, mood: 'happy', play: (p, u) => { const s = wave(u); p.hips(0, 0.1 / p.scale - 0.02 + 0.012 * Math.cos(TURN * 2 * u), 0, 0.05, 0.1 * s); p.spine(0.05, -0.12 * s, 0); p.head(-0.03, 0.06 * s, 0); both(k => { p.foot(k, 0.03, 0.13 / p.scale + 0.03 * Math.max(0, k * wave(u, 1, 0.25)), 0.17 * k * s, { pitch: 0.2 * k * s, knee: 0.1 }); p.hand(k, 0.2, 0.8, 0.2 - 0.06 * k * s, { elbow: [0.8, -1, -0.4], fingers: [0, 0.35, 1], palm: [-0.9, 0, 0], curl: 0.9 }); }); } },
+  /** On the slanting bench: down to the pad and up to the knees. */
+  situp: { loop: true, long: 2.2, mood: 'focused', play: (p, u) => { const up = ease(0.1, 0.42, u) * (1 - ease(0.55, 0.95, u)); p.hips(0, 0.5 / p.scale - 0.47, -0.02, -1.0 + 0.95 * up); p.spine(-0.12 + 0.5 * up, 0, 0); p.head(0.18 + 0.1 * up, 0, 0); both(k => { p.leg(k, 0.35 + 0.95 * up, 0.08, 1.5, { pitch: 0.1 }); p.hand(k, 0.12, 0.99, -0.03, { elbow: [1, 0.25, 0.35 * up], fingers: [-0.6, 0.6, -0.4], palm: [0, 0, 1], curl: 0.35 }); }); } },
+  /** Slow figures on a mat: arms to the sky, the tree, and a bow. */
+  yoga: { loop: true, long: 12, mood: 'happy', play: (p, u, t) => {
+    const sky = during(u, 0.06, 0.3, 0.06), tree = during(u, 0.36, 0.66, 0.05), bow = during(u, 0.74, 0.92, 0.06), b = Math.sin(t * 1.4) * 0.008; stand(p, t, { sway: 0.25 }); p.hips(0.02 * tree, -0.01 * tree, -0.05 * bow, 0.55 * bow); p.spine(-0.12 * sky + 0.75 * bow, 0, 0.03 * tree * Math.sin(t)); p.head(-0.18 * sky + 0.25 * bow, 0, 0);
+    if (tree > 0.01) p.foot(1, -0.02 * tree, 0.24 * tree, 0.02 * tree, { yaw: 1.0 * tree, knee: 1.5 * tree, pitch: 0.7 * tree }); const high = Math.max(sky, tree); both(k => p.hand(k, mix(mix(0.2, 0.02, high), 0.07, bow), mix(mix(0.56, 1.13, high), 0.62, bow) + b, mix(mix(0.05, 0.03, high), 0.3, bow), { elbow: [1, mix(-0.4, 0.2, high), -0.15], fingers: [-0.1 * high, mix(-1, 1, high), 0.15], palm: [-1, 0, 0.1], curl: 0.06 }));
+  } },
+  /** Warming up: circling arms, then leaning to each side. */
+  stretch: { loop: true, long: 8, mood: 'happy', play: (p, u, t) => {
+    const lean = during(u, 0.5, 0.94, 0.05), side = u < 0.72 ? 1 : -1, a = TURN * (t * 0.55), over = lean * during(u, side > 0 ? 0.5 : 0.75, side > 0 ? 0.69 : 0.94, 0.05); p.hips(-0.03 * side * over, -0.02, 0, 0, 0, 0.08 * side * over); p.spine(0, 0, -0.42 * side * over); p.head(0, 0, -0.15 * side * over); both(k => p.foot(k, 0.06, 0, 0, { yaw: 0.25, knee: 0.15 }));
+    if (lean < 0.5) both(k => p.hand(k, 0.25, 0.83 + 0.14 * Math.cos(a), 0.1 + 0.14 * Math.sin(a), { elbow: [1, -0.5, -0.4], fingers: [0.4, Math.cos(a), Math.sin(a)], palm: [0, -1, 0], curl: 0.2 })); else both(k => (k === side ? p.hand(k, 0.02, 1.1, 0.04, { elbow: [1, 0.5, 0], fingers: [-0.8, 0.5, 0], palm: [0, -1, 0], curl: 0.1 }) : onHip(p, k)));
+  } },
   idle: { loop: true, long: 14, play: (p, _, t) => { stand(p, t); both(k => hang(p, k, t)); } },
   /** Looks around, rises on the toes, hands behind the back. */
   idle2: { loop: true, long: 9, play: (p, u, t) => {

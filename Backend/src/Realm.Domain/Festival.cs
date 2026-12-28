@@ -50,6 +50,7 @@ public static class FestivalGround
         for (var tries = 0; list.Count < Pieces && tries < 500; tries++)
         {
             var (x, z) = random.Next(2) == 0 ? (cx + (random.NextDouble() * 2 - 1) * wide, cz - 1.9 + random.NextDouble() * 2.6) : (cx - 1.6 + random.NextDouble() * 3.2, cz + (random.NextDouble() * 2 - 1) * deep);
+            if (wide > 34 && Math.Pow(x - cx, 2) + Math.Pow(z - cz, 2) < 20) continue;   // the fountain of the large park
             if (Math.Abs(z - cz - 2.1) < 1.1 || list.Any(p => Math.Pow(p.X - x, 2) + Math.Pow(p.Z - z, 2) < 5)) continue; list.Add((Math.Round(x, 2), Math.Round(z, 2)));
         }
         return [.. list];
