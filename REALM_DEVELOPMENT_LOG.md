@@ -2,6 +2,11 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 28/12/2026: Soát lỗi cũ
+
+- Nộp phạt xong thì cửa sổ đồn công an tự đóng (trước đây phải tự tắt, bấm P lần đầu chỉ đóng cửa sổ). `streetlife.mjs` phần cảnh sát, va chạm, thú cưng trên máy tính: 22/22.
+- Đồng hồ chạy bộ và bảng chờ xe buýt lùi xuống khi có tin cứu hộ.
+
 ## 28/12/2026: Bốn góc màn hình trên máy tính
 
 - Tên, giờ, thể lực, nhu cầu và nhiệm vụ nay nằm trên thẻ nền sáng, đọc được trên mọi cảnh; trước đây là chữ trắng chìm vào tường và trời.
@@ -60,7 +65,6 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 ## BUG
 
 - `drive.mjs` và `plan.mjs` dừng giữa chừng vì bài thử cũ, không phải vì game.
-- `streetlife.mjs` không mở được menu ngay sau khi nộp phạt ở đồn.
 
 ## PERFORMANCE
 
@@ -68,7 +72,7 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 
 ## UI/UX
 
-- Thông báo cứu hộ che đồng hồ chạy bộ khi hiện cùng lúc.
+- Chưa xem lại từng cửa sổ con ở 1920×1080 sau khi đổi bốn góc màn hình.
 
 ## GRAPHICS
 
