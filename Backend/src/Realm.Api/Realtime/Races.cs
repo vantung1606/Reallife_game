@@ -169,7 +169,12 @@ public sealed class Races(RacingService racing, IConfiguration settings, ILogger
 
     private void Play(RaceRoom r, double dt, bool tell)
     {
-        var race = r.Race!; if (r.Show && !around.Any(c => Watches(c, r))) return; race.Step(WorldServer.Step); r.Tick++; var events = race.News.Count > 0 ? WorldServer.Pack(new { t = "re", id = r.Id, i = r.Tick, e = race.News.Select(n => new object[] { n.What, n.Who, Math.Round(n.Value, 2) }) }) : null; race.News.Clear(); byte[]? line = null, frame = null;
+        var race = r.Race!; if (r.Show && !around.Any(c => Watches(c, r)))
+        {
+            // Nobody looks any more: the race stands still, and its cars must not stay behind on the last screens.
+            if (r.Known.Count > 0) { foreach (var c in around) if (r.Known.Contains(c.CharacterId)) c.Send(new { t = "rl", id = r.Id, cars = (object?)null }); r.Known.Clear(); } return;
+        }
+        race.Step(WorldServer.Step); r.Tick++; var events = race.News.Count > 0 ? WorldServer.Pack(new { t = "re", id = r.Id, i = r.Tick, e = race.News.Select(n => new object[] { n.What, n.Who, Math.Round(n.Value, 2) }) }) : null; race.News.Clear(); byte[]? line = null, frame = null;
         foreach (var c in around)
         {
             if (!Watches(c, r)) { if (r.Known.Remove(c.CharacterId)) c.Send(new { t = "rl", id = r.Id, cars = (object?)null }); continue; } if (r.Known.Add(c.CharacterId)) c.Send(line ??= WorldServer.Pack(Lineup(r))); if (events is not null) c.Send(events); var drives = c.Race is not null; if (!drives && !tell) continue; c.Send(frame ??= WorldServer.Pack(Frame(r))); if (!drives) continue;
@@ -182,7 +187,7 @@ public sealed class Races(RacingService racing, IConfiguration settings, ILogger
     /// <summary>One moment for everybody: twelve whole numbers for each car.</summary>
     private static object Frame(RaceRoom r) => new
     {
-        t = "rf", id = r.Id, i = r.Tick, c = Math.Round(r.Race!.Clock, 2), p = (int)r.Race.Phase, k = r.Race.Cars.SelectMany(q =>
+        t = "rf", id = r.Id, i = r.Tick, c = Math.Round(r.Race!.Clock, 2), p = (int)r.Race.Phase, n = r.Race.Cars.Select(q => q.Steps), k = r.Race.Cars.SelectMany(q =>
         {
             var b = q.Body; var f = b.Forward; var slip = (int)(Math.Min(1, Math.Max(b.Slip[2], b.Slip[3])) * 9); var flags = (b.Ax < -2.5 && f > 1 ? 1 : 0) + (b.Boosts ? 2 : 0) + (b.Flies ? 4 : 0) + (b.Gear < 0 ? 8 : 0) + (q.Out ? 16 : 0) + (q.Finished is not null ? 32 : 0);
             return new[] { (int)Math.Round(b.X * 100), (int)Math.Round(b.Z * 100), (int)Math.Round(b.Yaw * 1000), (int)Math.Round(b.Y * 100), (int)Math.Round(b.Vx * 20), (int)Math.Round(b.Vz * 20), (int)Math.Round(b.Steer * 100) + 100 + slip * 1000, (int)(b.Rpm / 20), flags, (int)(q.Way * 10), q.Place * 100 + Math.Min(99, q.Lap), (int)b.Damage.Select((d, n) => Math.Min(9, Math.Round(d * 9)) * Math.Pow(10, n)).Sum() };

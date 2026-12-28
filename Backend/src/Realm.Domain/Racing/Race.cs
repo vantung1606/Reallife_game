@@ -11,6 +11,8 @@ public sealed class Racer(int index, string name, RaceBody body)
     /// <summary>Has left: the car rolls out and no longer counts.</summary>
     public bool Out;
     public int Color, Rim, Wing;
+    /// <summary>Steps this car has made. A driver's messages come unevenly, so his car makes none in one step of the race and two in the next; whoever draws it needs to know.</summary>
+    public int Steps;
     /// <summary>Metres driven from the start line; whole laps, the last one passed, and which of the checkpoints comes next.</summary>
     public double Way; public int Lap, Check; internal double LastAlong;
     public double? Finished, BestLap; public double LapStart; public int Place;
@@ -43,7 +45,7 @@ public sealed class Race(RaceTrack track, int laps, string mode, double wet = 1)
     /// <summary>One message of a driver: as much time as it covers, and never more.</summary>
     public void Drive(Racer r, RaceInput i)
     {
-        var b = r.Body; if (Phase is RacePhase.Grid or RacePhase.Countdown) { b.Rpm += (900 + i.Gas * b.Car.Redline * 0.7 - b.Rpm) * 0.35; return; } if (r.Finished is not null || r.Out || Phase == RacePhase.Over && Mode != "free") i = new(i.Steer, 0, r.Finished is not null && b.Speed > 14 ? 0.35 : r.Finished is null ? 1 : 0.12, 0); if (r.Rest > 0) { r.Rest -= RaceBody.Dt * RaceBody.Steps; i = new(0, 0, 1, 0); }
+        r.Steps++; var b = r.Body; if (Phase is RacePhase.Grid or RacePhase.Countdown) { b.Rpm += (900 + i.Gas * b.Car.Redline * 0.7 - b.Rpm) * 0.35; return; } if (r.Finished is not null || r.Out || Phase == RacePhase.Over && Mode != "free") i = new(i.Steer, 0, r.Finished is not null && b.Speed > 14 ? 0.35 : r.Finished is null ? 1 : 0.12, 0); if (r.Rest > 0) { r.Rest -= RaceBody.Dt * RaceBody.Steps; i = new(0, 0, 1, 0); }
         (r.Was[0], r.Was[1], r.Was[2]) = (b.X, b.Z, b.Yaw); for (var k = 0; k < RaceBody.Steps; k++) b.Step(k == 0 ? i : i with { Flags = i.Flags & ~(RaceInput.Up | RaceInput.Down) }, Track, Wet); if (double.IsNaN(b.X + b.Z + b.Yaw + b.Vx + b.Vz)) b.Place(Track, r.LastAlong, 0); Count(r, RaceBody.Dt * RaceBody.Steps);
     }
     /// <summary>Time passes for the race and the computer's drivers; players have driven before.</summary>

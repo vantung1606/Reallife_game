@@ -264,6 +264,8 @@ Làm thẳng trên khu đua có sẵn, không có chế độ thứ hai.
 
 **Lỗi khác đã sửa.** Trên điện thoại xe lệch khỏi giữa hình sau khi vào đua từ cửa sổ ở quầy (`setViewOffset` còn lại); hàng của mình trong bảng kết quả lệch cột (trùng tên lớp `.mine` với bóng đá); trình duyệt giữ thông số xe cũ 5 phút sau khi cập nhật (`/racing/tracks` nay là `no-cache`); góc nhìn trong xe thấy xuyên nắp máy.
 
+**Xe của người khác** (`follow.ts`). Trước đây vị trí được cộng thời gian hai lần nên xe giật tới rồi lùi 20 lần mỗi giây. Nay mỗi báo cáo mang số bước riêng của từng xe (`rf.n`), nên tin đến trễ không làm xe nhảy; giữa hai báo cáo xe đi theo đường cong, sau báo cáo cuối đi tiếp theo tốc độ và độ cua, sai lệch được bù dần. Khi va chạm, xe mình so với xe khác ở đúng thời điểm của từng bước. Đo với trễ mạng 40 đến 100 ms, 25 giây: hai người chơi từ 156 lần giật lùi còn 0, sai tốc độ giữa hai hình (trung vị) 13,3 còn 0,7 m/s; 5 xe máy từ 196 còn 0, 10,4 còn 0,3 m/s. Xe của cuộc đua biểu diễn không còn đứng im trên màn hình của người vừa vào đua.
+
 **Kiểm tra.** `fingers.mjs landscape|phone|tablet` 30/30 mỗi loại; `keys.mjs` 14/14; `racing.mjs` về đích ở cả 5 đường; `garage.mjs` 8/8; `door.mjs`, `home.mjs` đạt. Test tự động: 213 máy chủ, 230 trình duyệt. Tích hợp 153/159: 2 `Api_role_lacks_dangerous_rights` (có từ `0036_city_admin.sql`), lần chạy đó đặt thuế về 0 nên 3 bài tính lương sai theo; `People_at_different_counters` sai một lần trong lượt chạy chung, chạy riêng thì đạt.
 
 **Đo** (vẽ bằng CPU, không có GPU, chỉ để so sánh):
