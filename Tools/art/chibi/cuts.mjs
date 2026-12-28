@@ -1,17 +1,19 @@
 // Cuts that many garments share: tops, trousers, skirts, collars, buttons, shoes.
 import { alongArm } from './body.mjs';
-import { ARM, armSide, bodyFolds, box, clamp, cut, egg, folds, fromArm, half, hanging, both, hollow, join, KIND, legFolds, mix, neckHole, noise, onSide, onSleeve, rod, sleeve, sleeveFolds, smooth, V } from './tailor.mjs';
+import { ARM, armhole, armSide, bodyFolds, box, clamp, cut, egg, folds, fromArm, half, hanging, both, crotch, hollow, join, KIND, legFolds, mix, neckHole, noise, onSide, onSleeve, rod, sleeve, sleeveFolds, smooth, V } from './tailor.mjs';
 
 export const TORSO = [[-0.32, 0.5, -0.2], [0.32, 0.985, 0.23]], LEGS = [[-0.215, 0.015, -0.17], [0.215, 0.72, 0.21]], WALL = 0.0098;
 const onArm = p => (armSide(p) < 0 ? alongArm(p) : -1);
 /** Nothing of a top may climb up to the chin. */
 export const belowChin = p => p[1] - mix(0.962, 0.932, smooth(0.0, 0.05, p[2]));
+/** The edge around the neck itself lies on the shoulders, a little higher; a flat cut there would take away the band. */
+const belowJaw = p => p[1] - mix(0.998, 0.957, smooth(-0.005, 0.055, p[2]));
 
 /** A top around the body. hem: height of the lower edge; long: length of the sleeves, 0 for none; loose: air between skin and cloth. */
-export function top(t, { hem = 0.6, long = 0.1, loose = 0.014, belly = 0.004, cuff = 0, tight = 0, neck = {}, fold = 1, flare = 0, wide = false, open = null, tuck = 0, extra = null, snug = false }) {
+export function top(t, { hem = 0.6, long = 0.1, loose = 0.014, belly = 0.004, cuff = 0, tight = 0, neck = {}, fold = 1, flare = 0, wide = false, open = null, tuck = 0, extra = null, snug = false, shoulder = 0.1, taper = 0.022 }) {
   const off = p => { const a = onArm(p), h = smooth(hem + 0.12, hem, p[1]); return loose - (snug ? (loose - 0.004) * smooth(0.115, 0.07, around(p)) * smooth(0.86, 0.9, p[1]) : 0) + belly * smooth(0.82, 0.68, p[1]) + (flare - tuck) * h + (a > 0 ? onSleeve(p) * (cuff * smooth(0.02, long, a) - tight * smooth(long - 0.03, long - 0.008, a)) : 0) + fold * (bodyFolds(p, 0.0028, hem + 0.07) + sleeveFolds(p, 0.0028)) + (extra ? extra(p) : 0); }, d = wide ? p => t.wide(p) : p => t.under(p);
-  t.long = Math.max(t.long ?? 0, long); const outer = p => d(p) - off(p), f = p => {
-    let v = outer(p); if (v > 0.05) return v; v = Math.max(cut(v, p[1] - hem, 0.005), belowChin(p) - (snug ? 0.016 : 0)); if (long > 0) v = sleeve(v, p, long); else v = cut(v, p[1] < 0.8 ? armSide(p) : (0.1 - 0.022 * smooth(0.8, 0.93, p[1]) - Math.abs(p[0])) * 0.92, 0.004); const inner = outer(p) + WALL, a = long > 0 && armSide(p) < 0 ? long - 0.035 - alongArm(p) : 1;
+  t.long = Math.max(t.long ?? 0, long); const outer = p => armhole(d(p) - off(p), p), f = p => {
+    let v = outer(p); if (v > 0.05) return v; v = Math.max(cut(v, p[1] - hem, 0.005), belowJaw(p) - (snug ? 0.016 : 0)); if (long > 0) v = sleeve(v, p, long); else v = cut(v, p[1] < 0.8 ? armSide(p) : (shoulder - taper * smooth(0.8, 0.93, p[1]) - Math.abs(p[0])) * 0.92, 0.004); const inner = outer(p) + WALL, a = long > 0 && armSide(p) < 0 ? long - 0.035 - alongArm(p) : 1;
     v = hollow(v, inner, Math.min(p[1] - hem - 0.035, a, neckHole(p, neck) - 0.02)); v = cut(v, neckHole(p, neck), 0.007); return open ? cut(v, open(p), 0.007) : v;
   }; return { outer, off, f, hem, long, neck };
 }
@@ -22,14 +24,22 @@ export const fromNeck = (p, { r = 0.074, front = 0.898, back = 0.938 } = {}) => 
 const frontly = p => 0.01 - p[2], around = (p, z = -0.016) => Math.hypot(p[0] / 1.08, p[2] - z);
 export const sleeveEnd = (s, w = 0.02) => p => (armSide(p) > 0 ? 0.05 : Math.abs(alongArm(p) - s.long + w / 2) - w / 2);
 export const lowerEdge = (s, w = 0.02) => p => Math.max(Math.abs(p[1] - s.hem - w / 2) - w / 2, armSide(p) < 0 ? 0.05 : -1);
-/** Knitted band around the neck. */
-export const neckBand = (g, s, { w = 0.012, rise = 0.004, slot = 1, kind = KIND.knit, faces = [800, 240, 60] } = {}) => g.add(p => Math.max(layer(s.outer, rise, q => Math.abs(neckHole(q, s.neck) - w * 0.42) - w / 2)(p), belowChin(p)), [-0.14, 0.85, -0.13], [0.14, 0.99, 0.13], { size: 0.0036, kind, slot, faces });
+/** Where the neck of a garment ends, for every direction around the neck: how far from its middle and how high. Found on the cloth itself. */
+export function neckEdge(s, steps = 48) {
+  // Rays from the middle of the neck, first steeply up and then lower and lower, until one leaves the cloth outside of the hole.
+  const at = Array.from({ length: steps }, (_, i) => { const th = i / steps * Math.PI * 2; let last = null; for (let low = 0.25; low < 1.9; low += 0.02) { const out = Math.sin(low), up = Math.cos(low), q = r => [Math.sin(th) * 1.08 * out * r, 0.86 + up * r, -0.016 + Math.cos(th) * out * r]; let r = 0.02, v = s.outer(q(r)); while (r < 0.2 && v <= 0) { r += Math.max(0.0008, -v * 0.6); v = s.outer(q(r)); } if (r >= 0.2 || q(r)[1] > 0.992) continue; last = [out * r, q(r)[1]]; if (neckHole(q(r), s.neck) >= 0) return last; } return last ?? [0.075, 0.93]; });
+  // One soft line without the steps of the search.
+  let l = at; for (let r = 0; r < 4; r++) l = l.map((_, i) => [0, 1].map(c => (l[(i + steps - 1) % steps][c] + 2 * l[i][c] + l[(i + 1) % steps][c]) / 4));
+  return p => { const t = ((Math.atan2(p[0] / 1.08, p[2] + 0.016) / Math.PI / 2 + 1) % 1) * steps, i = Math.floor(t) % steps, u = t - Math.floor(t), a = l[i], b = l[(i + 1) % steps]; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; };
+}
+/** Knitted band around the neck: a soft roll that follows the edge of the cloth. w: its height; gap: negative where a jacket is open. */
+export const neckBand = (g, s, { w = 0.012, rise = 0.004, slot = 1, kind = KIND.knit, faces = [900, 280, 70], gap = s.open ?? null, lift = 0, lean = 0 } = {}) => { const edge = neckEdge(s), thick = 0.0035 + rise * 0.55, half = Math.max(0, w / 2 - thick * 0.6); g.add(p => { const [r, y0] = edge(p), y = y0 + lift, d = (Math.hypot(around(p) - r + lean * Math.max(0, p[1] - y), Math.max(0, Math.abs(p[1] - y - half * 0.7) - half)) - thick) * 0.82; return gap ? cut(d, gap(p) + 0.002, 0.003) : d; }, [-0.15, 0.82, -0.14], [0.15, 1.01, 0.16], { size: 0.0032, kind, slot, faces }); };
 export const cuffs = (g, s, { w = 0.02, rise = 0.004, slot = 1, kind = KIND.knit, faces = [420, 130, 34] } = {}) => { const m = s.long, at = m < ARM.elbow ? V.mix([0.108, 0.866, -0.012], [0.183, 0.744, -0.012], m / ARM.elbow) : V.mix([0.183, 0.744, -0.012], [0.262, 0.648, -0.01], (m - ARM.elbow) / (ARM.wrist - ARM.elbow)); g.add(p => hollow(layer(s.outer, rise, sleeveEnd(s, w), 0.012)(p), s.outer(p) + 0.009, 1), V.sub(at, [0.085, 0.085, 0.085]), V.add(at, [0.085, 0.085, 0.085]), { size: 0.004, kind, slot, faces, mirror: true }); };
 export const hemBand = (g, s, { w = 0.022, rise = 0.003, slot = 1, kind = KIND.knit, faces = [900, 260, 70] } = {}) => g.add(layer(s.outer, rise, lowerEdge(s, w)), [-0.2, s.hem - 0.02, -0.15], [0.2, s.hem + w + 0.02, 0.21], { size: 0.0044, kind, slot, faces });
 /** A turned collar that lies on the shoulders. w: width; tip: how far its points reach at the front; gap: opening at the front. */
-export const collar = (g, s, { w = 0.03, tip = 0.02, at = 32, gap = 0.006, rise = 0.013, slot = 0, kind = KIND.cotton, round = 0, faces = [900, 280, 80] } = {}) => g.add(p => {
+export const collar = (g, s, { w = 0.03, tip = 0.02, at = 32, gap = 0.006, rise = 0.013, slot = 0, kind = KIND.cotton, round = 0, behind = true, faces = [900, 280, 80] } = {}) => g.add(p => {
   const rho = fromNeck(p, s.neck), th = Math.abs(Math.atan2(p[0], p[2] + 0.016)) * 57.3, point = round ? 1 - smooth(at - 30, at, th) * smooth(at + 60, at, th) * 0 : Math.max(0, 1 - Math.abs(th - at) / 26), width = w + tip * point, h = s.outer(p); if (h > 0.05) return h;
-  const high = 0.0055 + rise * Math.exp(-((Math.max(0, rho) / 0.011) ** 2)), side = Math.max(rho - width, -rho - 0.004), slit = p[2] > 0 ? gap + 0.5 * Math.max(0, rho) * (round ? 0.55 : 1) - Math.abs(p[0]) : -1; return Math.max(both(both(h - high, side, 0.004), slit, 0.004), -h - 0.006, belowChin(p) - 0.02);
+  const high = 0.0055 + rise * Math.exp(-((Math.max(0, rho) / 0.011) ** 2)), side = Math.max(rho - width, 0.001 - rho), slit = p[2] > 0 ? gap + 0.5 * Math.max(0, rho) * (round ? 0.55 : 1) - Math.abs(p[0]) : -1; return Math.max(both(both(both(h - high, side, 0.004), slit, 0.004), belowChin(p) - mix(0.012, 0.02, smooth(0.0, 0.04, p[2])), 0.008), -h - 0.006, behind ? -1 : -0.012 - p[2]);
 }, [-0.17, 0.84, -0.15], [0.17, 0.995, 0.16], { size: 0.0038, kind, slot, faces });
 /** Standing collar. */
 export const stand = (g, s, { high = 0.982, chin = 0.96, slot = 0, kind = KIND.cotton, gap = 0.004, off = 0.0085, thick = 0.0042, r = 0.0615, faces = [900, 280, 70] } = {}) => g.add(p => Math.max(Math.abs(g.t.skin(p) - off) - thick, around(p) - r, p[1] - mix(high, chin, smooth(-0.045, 0.03, p[2])), mix(0.93, 0.905, smooth(-0.06, -0.02, p[2])) - p[1], p[2] > 0 ? gap - Math.abs(p[0]) : -1), [-0.1, 0.88, -0.1], [0.1, 1, 0.08], { size: 0.0032, kind, slot, faces });
@@ -46,7 +56,7 @@ export const buttons = (g, outer, places, { slot = 2, kind = KIND.rubber, r = 0.
 
 /** Trousers. end: height of the lower edge; loose at the hip, leg below the knee, foot at the end. */
 export function trousers(t, { end = 0.075, waist = 0.655, loose = 0.0065, leg = 0.016, foot = leg, fold = 1, bib = false, within = null }) {
-  const off = p => { const y = p[1]; return mix(loose, y > 0.32 ? leg : mix(leg, foot, smooth(0.32, end, y)), smooth(0.56, 0.4, y)) + fold * legFolds(p, 0.003); }, outer = p => { let f = t.trunk(p) - off(p); if (p[1] < 0.54) f = Math.max(f, 0.0022 - Math.abs(p[0]) - 0.03 * smooth(0.505, 0.54, p[1])); return within ? both(f, within(p), 0.012) : f; };
+  const off = p => { const y = p[1]; return mix(loose, y > 0.32 ? leg : mix(leg, foot, smooth(0.32, end, y)), smooth(0.56, 0.4, y)) + fold * legFolds(p, 0.003); }, outer = p => { let f = t.trunk(p) - off(p); f = crotch(f, p); return within ? both(f, within(p), 0.012) : f; };
   return { outer, off, hem: end, waist, bib, f: p => { let f = outer(p); if (f > 0.05) return f; f = cut(f, p[1] - end, 0.004); f = Math.max(f, p[1] - waist); return hollow(f, outer(p) + WALL, p[1] - end - 0.035); } };
 }
 export const waistband = (g, s, { w = 0.02, rise = 0.003, slot = 0, kind = KIND.cotton, y = null, faces = [700, 200, 50] } = {}) => { const m = y ?? s.waist - w / 2; g.add(layer(s.outer, rise, p => Math.abs(p[1] - m) - w / 2), [-0.19, m - 0.03, -0.14], [0.19, m + 0.03, 0.2], { size: 0.0042, kind, slot, faces }); };

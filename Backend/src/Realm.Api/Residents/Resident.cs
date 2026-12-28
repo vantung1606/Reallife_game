@@ -30,6 +30,8 @@ public sealed class Resident(int number, Guid id, Actor actor, Life life)
     internal int Spot = -1;
     internal bool Leaving, Yard, Working;
     internal double Stay, Attention, Speaking;
+    /// <summary>Somebody has struck them, or they saw it: until that is over they do not follow their day.</summary>
+    internal Safety.Upset? Upset;
     /// <summary>The place whose counter this resident stands behind.</summary>
     public Lot? Post { get; internal set; }
     public double Speed { get; } = 1.18 + Population.Draw(number, 70) * 0.34;

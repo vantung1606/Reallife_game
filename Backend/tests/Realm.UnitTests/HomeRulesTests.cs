@@ -43,3 +43,13 @@ public class HomeRulesTests
         foreach (var price in new long[] { 0, 30_000, 450_000 }) for (var s = 30; s < 8000; s += 97) { var list = Gems.Shares.Select(p => Gems.SpeedUp(s, price, p)).ToArray(); Assert.Equal(list.Order(), list); Assert.True(Gems.SpeedUp(s + 60, price, 50) >= list[1]); }
     }
 }
+
+public sealed class SetPriceTests
+{
+    [Fact]
+    public void A_set_is_cheaper_than_its_pieces_and_one_piece_keeps_its_price()
+    {
+        Assert.Equal(0, Realm.Domain.Gems.ForSet([])); Assert.Equal(110, Realm.Domain.Gems.ForSet([110])); Assert.Equal(170, Realm.Domain.Gems.ForSet([100, 100]));
+        for (var n = 2; n < 6; n++) { int[] all = [.. Enumerable.Range(1, n).Select(k => k * 37)]; Assert.True(Realm.Domain.Gems.ForSet(all) < all.Sum()); Assert.True(Realm.Domain.Gems.ForSet(all) > Realm.Domain.Gems.ForSet(all[..^1]) * 0.8); }
+    }
+}

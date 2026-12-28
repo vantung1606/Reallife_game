@@ -1,13 +1,58 @@
-/** Everything there is to wear. The table is also the source of Database/Seeds/0018_chibi_people.sql (Tools/art/chibi/seed.mjs); a test compares both. */
+/** Everything there is to wear. The table is also the source of Database/Seeds/0018_chibi_people.sql and, for the VIP pieces, 0026_vip_fashion.sql (Tools/art/chibi/seed.mjs); a test compares both. */
 export type Slot = 'top' | 'bottom' | 'dress' | 'footwear' | 'hat' | 'glasses' | 'backpack' | 'accessory' | 'watch' | 'jewelry';
-/** free: everybody has it from the first day; shop: for sale; work: worn at work and given as a reward. */
-export type Way = 'free' | 'shop' | 'work';
+/** free: everybody has it from the first day; shop: for sale; work: worn at work and given as a reward; vip: part of a collection, sold for diamonds only. */
+export type Way = 'free' | 'shop' | 'work' | 'vip';
 /** One color for each colored part of a thing. A second color and the number of a pattern may follow: 'ffffff+d94f45+1'. */
 export type Hue = readonly [name: string, ...colors: string[]];
 export interface Garment { code: string; slot: Slot; name: string; way: Way; /** In hundredths of a Realm Coin. */ price: number; /** Whom the dice dress in it. */ of: 'all' | 'girl' | 'boy'; hues: readonly Hue[] }
 
 const W = 'fffaf0', INK = '2f3340', GOLD = 'f2c14e';
 const g = (code: string, slot: Slot, name: string, way: Way, price: number, of: Garment['of'], ...hues: Hue[]): Garment => ({ code, slot, name, way, price, of, hues });
+
+/** The price of a VIP piece, given in diamonds. */
+const v = (code: string, slot: Slot, name: string, gems: number, of: Garment['of'], ...hues: Hue[]): Garment => g(`vip_${code}`, slot, name, 'vip', gems * 2000, of, ...hues);
+const NIGHT = '1d1f27', IVORY = 'f8f4ea', SILVER = 'dfe5ec', BRASS = 'd8ab4e';
+/** VIP pieces: each has a cut of its own. They are sold in the collections of collections.ts. */
+const LUXE: readonly Garment[] = [
+  v('mang_to', 'top', 'Măng tô hai hàng nút', 240, 'all', ['đen tuyền', NIGHT, '34363f', BRASS], ['lạc đà', 'b58a5c', IVORY, '5a3b28']),
+  v('polo_len', 'top', 'Polo len khoác vai', 170, 'all', ['kem xanh than', 'efe4cd', 'fbf5e6', '33456b', BRASS], ['xanh rêu', '55694c', 'e9dfc6', 'e2cfa8', BRASS]),
+  v('khoac_ky_thuat', 'top', 'Áo khoác kỹ thuật', 220, 'all', ['than chì', '363a44', 'c9d0d8', 'd8692f'], ['cát sa mạc', 'b9a584', '4a4338', '3a352d']),
+  v('khoac_lua', 'top', 'Khoác lụa hộp đêm', 200, 'all', ['tím đêm', '3b2d63', '16171d', 'd9dfe8', '1b1626'], ['đỏ rượu', '6d1f34', '16171d', BRASS, '240d14']),
+  v('vest_trang', 'top', 'Vest ngà ve lụa', 220, 'all', ['ngà', IVORY, 'fffdf7', SILVER, 'cfd8e3']),
+  v('vest_ba_manh', 'top', 'Vest ba mảnh', 240, 'all', ['xanh hải quân', '27355a', 'fbf8f0', 'a8763a', '31416b'], ['xám khói', '6f7580', 'fbf8f0', '7a2436', '59606c']),
+  v('tuxedo', 'top', 'Tuxedo nhung', 240, 'all', ['xanh ngọc đêm', '123f42', 'fbf8f0', '14161c'], ['đỏ mận', '5a1230', 'fbf8f0', '14161c']),
+  v('ao_da', 'top', 'Áo da biker', 230, 'all', ['đen', '22232a', SILVER, 'e9e5dc'], ['nâu cổ', '5f3a24', BRASS, 'efe6d4']),
+  v('cardigan', 'top', 'Cardigan vặn thừng', 180, 'all', ['kem học viện', 'f1e6cd', 'fbf8f0', '2d3f6b', BRASS], ['đỏ đô', '7a2133', 'fbf8f0', 'f1e6cd', BRASS]),
+  v('len_co_lo', 'top', 'Len gân cổ lọ', 130, 'all', ['yến mạch', 'dccfb8'], ['đen', '25262d']),
+  v('ao_track', 'top', 'Áo track lụa', 170, 'all', ['xanh thông', '1f4a3c', 'f3ead2', BRASS], ['đen trắng', '23252d', 'f4f1ea', SILVER]),
+  v('trench', 'top', 'Trench coat', 260, 'all', ['be cổ điển', 'c9ad7f', '5a3b28', '4a3424', 'f7f1e3'], ['xanh rêu', '5b6149', '34291f', '2c251d', 'f3ead2']),
+  v('phao_long', 'top', 'Áo phao cổ lông', 260, 'all', ['trắng tuyết', 'eef2f6', 'cdb497', SILVER, '4b3a2f'], ['đen ánh', '262932', '8d7f74', BRASS, '14161c']),
+  v('ngu_than', 'top', 'Áo ngũ thân gấm', 220, 'all', ['đỏ son', '9c1f2b', BRASS, BRASS], ['lam hoàng gia', '1f3a6e', BRASS, BRASS]),
+  v('quan_au', 'bottom', 'Quần âu ly đứng', 110, 'all', ['đen', '22242b', '14151a', BRASS], ['xanh hải quân', '27355a', '3a2519', BRASS], ['be', 'cdb68d', '5a3b28', BRASS], ['xám khói', '6f7580', '1f2026', SILVER]),
+  v('quan_cargo', 'bottom', 'Cargo dây đai', 120, 'all', ['than chì', '363a44', '22242b', 'c9d0d8'], ['cát sa mạc', 'a8946f', '4a4338', '3a352d']),
+  v('quan_slim', 'bottom', 'Quần da slim', 120, 'all', ['đen', '1f2027', '121318', SILVER]),
+  v('quan_ong_rong', 'bottom', 'Quần lụa ống rộng', 120, 'all', ['ngà', IVORY, SILVER], ['cà phê', '4a3529', BRASS]),
+  v('chan_vay_lua', 'bottom', 'Chân váy lụa xếp ly', 130, 'girl', ['sâm panh', 'dcc39a', BRASS], ['đen', '22232a', BRASS]),
+  v('quan_track', 'bottom', 'Quần track lụa', 100, 'all', ['xanh thông', '1f4a3c', 'f3ead2'], ['đen trắng', '23252d', 'f4f1ea']),
+  v('dam_da_hoi', 'dress', 'Đầm dạ hội lệch vai', 340, 'girl', ['đỏ ruby', '96152f', 'e9c98a'], ['xanh sapphire', '1c3380', 'dbe4f2']),
+  v('dam_tweed', 'dress', 'Bộ tweed Paris', 320, 'girl', ['hồng phấn', 'f0c3c8', IVORY, 'fdf6ee'], ['đen trắng', '2c2e37+565a68+2', IVORY, 'fdf6ee']),
+  v('dam_kim_sa', 'dress', 'Đầm kim sa tua rua', 320, 'girl', ['bạc trăng', 'b9c3d4', '8f9bb0'], ['vàng đêm', 'c49a45', '3a2c17']),
+  v('ao_dai_gam', 'dress', 'Áo dài gấm cườm', 340, 'girl', ['đỏ vàng', 'b81f2e', 'f8f0dc', 'eec35c'], ['xanh ngọc', '14695f', 'f8f0dc', 'e6cf93']),
+  v('giay_oxford', 'footwear', 'Giày Oxford', 90, 'all', ['đen', '1e1f25', '101115', '101115'], ['nâu hạt dẻ', '6a3d24', '2a1a12', '2a1a12']),
+  v('giay_loafer', 'footwear', 'Loafer khuy vàng', 90, 'all', ['nâu', '6a3d24', '2a1a12', BRASS], ['trắng ngà', 'f3ecdc', 'cbbd9f', SILVER], ['đen', '1e1f25', '101115', BRASS]),
+  v('sneaker', 'footwear', 'Sneaker đế sóng', 110, 'all', ['trắng cam', 'f7f4ee', 'fffdf8', 'd8692f', '363a44'], ['xanh kem', 'f3ead2', 'fffdf8', '1f4a3c', BRASS]),
+  v('giay_chelsea', 'footwear', 'Chelsea boots', 100, 'all', ['đen', '1f2027', '121318'], ['nâu', '5f3a24', '2e1c12']),
+  v('giay_cao_got', 'footwear', 'Giày gót kim loại', 100, 'girl', ['đen', '1f2027', BRASS], ['đỏ', '96152f', BRASS], ['ngà', 'f3ecdc', BRASS]),
+  v('mu_beanie', 'hat', 'Beanie dệt gân', 50, 'all', ['than chì', '363a44', 'c9d0d8'], ['kem', 'efe4cd', BRASS]),
+  v('mu_fedora', 'hat', 'Mũ fedora', 70, 'all', ['đen', '24262e', '101115'], ['lạc đà', 'b58a5c', '3a2519']),
+  v('khan_dong', 'hat', 'Khăn đóng', 60, 'all', ['đỏ son', '9c1f2b', BRASS], ['lam', '1f3a6e', BRASS], ['ngọc', '14695f', 'e6cf93']),
+  v('kinh_phi_cong', 'glasses', 'Kính phi công', 70, 'all', ['vàng', BRASS, '4a3a2c'], ['bạc', SILVER, '2b2f3a']),
+  v('cap_da', 'backpack', 'Cặp da đeo chéo', 90, 'all', ['nâu', '6a3d24', '4a2917', BRASS], ['đen', '22232a', '14151a', SILVER]),
+  v('tui_chan_bong', 'backpack', 'Túi trần quả trám', 100, 'girl', ['đen', '22232a', BRASS], ['kem', 'f3e8d2', BRASS]),
+  v('dong_ho', 'watch', 'Đồng hồ thép', 110, 'all', ['thép', SILVER, '1d2740', 'f4f6fa'], ['vàng', BRASS, '16171d', 'f7ecd0']),
+  v('day_chuyen', 'jewelry', 'Dây chuyền mặt đá', 80, 'all', ['bạc', SILVER, '6fa8e0'], ['vàng', BRASS, 'c23a4b']),
+  v('trang_suc', 'accessory', 'Vòng tay và nhẫn', 80, 'all', ['bạc', SILVER, 'a9d5ee'], ['vàng', BRASS, 'e0525a'])
+];
 
 export const GARMENTS: readonly Garment[] = [
   // Tops
@@ -102,7 +147,8 @@ export const GARMENTS: readonly Garment[] = [
   g('khau_trang', 'accessory', 'Khẩu trang', 'free', 3000, 'all', ['trắng', 'f7f7f5'], ['xanh', '9fd0e0'], ['đen', '3b3e4a'], ['hồng', 'f7b9c6']),
   g('vong_co', 'jewelry', 'Vòng cổ', 'free', 30000, 'girl', ['vàng', GOLD, 'e0525a'], ['bạc', 'dfe6ee', '6fb0dd']),
   g('bong_tai', 'jewelry', 'Bông tai', 'free', 24000, 'girl', ['vàng', GOLD], ['bạc', 'e6ecf2'], ['hồng', 'f59cb2']),
-  g('dong_ho', 'watch', 'Đồng hồ', 'free', 55000, 'all', ['nâu', '8a5a3a', GOLD, W], ['đen', '34353d', 'dfe6ee', W], ['xanh', '4a90cf', 'dfe6ee', 'fff0d2'])
+  g('dong_ho', 'watch', 'Đồng hồ', 'free', 55000, 'all', ['nâu', '8a5a3a', GOLD, W], ['đen', '34353d', 'dfe6ee', W], ['xanh', '4a90cf', 'dfe6ee', 'fff0d2']),
+  ...LUXE
 ];
 export const garment: ReadonlyMap<string, Garment> = new Map(GARMENTS.map(q => [q.code, q]));
 

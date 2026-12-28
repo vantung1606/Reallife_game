@@ -3,7 +3,7 @@ import { type Controls, GROUPS, type Group, type Moved } from '../../game/contro
 import type { Game } from '../../game/game';
 import { dressControls } from './handling';
 
-const NAMES: Record<Group, [string, string]> = { stick: ['Cần điều khiển', '.stick'], acts: ['Nhảy, chạy', '.acts-right'], say: ['Trò chuyện', '.say-near'], map: ['Bản đồ nhỏ', '.radar'], dock: ['Thanh chức năng', '.dock'], kicks: ['Nút đá bóng', '.kicks'] };
+const NAMES: Record<Group, [string, string]> = { stick: ['Cần điều khiển', '.stick'], acts: ['Nhảy, đấm', '.acts-right'], say: ['Trò chuyện', '.say-near'], map: ['Bản đồ nhỏ', '.radar'], dock: ['Thanh chức năng', '.dock'], kicks: ['Nút đá bóng', '.kicks'] };
 interface Box { left: number; top: number; width: number; height: number }
 /** Puts the groups of buttons where the player's hands want them; upright and lying down are kept apart. */
 export function Arrange({ game, onClose }: { game: Game; onClose: () => void }) {

@@ -16,7 +16,7 @@ public sealed class GemService(NpgsqlDataSource source, TopUps topUps, TimeProvi
 {
     private const int HistoryLength = 12;
     private sealed record Entry { public int Amount { get; init; } public string Kind { get; init; } = ""; public DateTime CreatedAt { get; init; } }
-    private sealed record Outfit { public string Code { get; init; } = ""; public string Name { get; init; } = ""; public long Price { get; init; } }
+    private sealed record Outfit { public string Code { get; init; } = ""; public string Name { get; init; } = ""; public long Price { get; init; } public bool Vip { get; init; } }
 
     public async Task<object> GetAsync(Guid userId, Guid id)
     {
@@ -55,7 +55,7 @@ public sealed class GemService(NpgsqlDataSource source, TopUps topUps, TimeProvi
     public async Task<object> OutfitsAsync(Guid userId, Guid id)
     {
         await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, id);
-        return (await ForSaleAsync(db, id)).Select(o => new { o.Code, o.Name, o.Price, gems = Gems.For(o.Price) });
+        return (await ForSaleAsync(db, id)).Select(o => new { o.Code, o.Name, o.Price, gems = Gems.For(o.Price), o.Vip });
     }
 
     public async Task BuyAsync(Guid userId, Guid id, OutfitPurchase r, string key)
@@ -65,10 +65,13 @@ public sealed class GemService(NpgsqlDataSource source, TopUps topUps, TimeProvi
         await db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @id FOR NO KEY UPDATE", new { id });
         if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM character_clothing WHERE character_id = @id AND item_code = @Code)", new { id, r.Code })) return;
         var outfit = (await ForSaleAsync(db, id)).FirstOrDefault(o => o.Code == r.Code) ?? throw AppException.NotFound("Outfit");
+        if (outfit.Vip && !r.WithGems) throw AppException.Invalid("Trang phục VIP chỉ bán bằng kim cương.");
         if ((r.WithGems ? Gems.For(outfit.Price) : outfit.Price) != r.Expected) throw AppException.Conflict("price_changed", "Giá vừa thay đổi. Hãy xem lại.");
         var paid = r.WithGems ? await BookAsync(db, userId, id, -Gems.For(outfit.Price), "outfit", key) : await JobService.TransferAsync(db, userId, id, -outfit.Price, "purchase", $"outfit:{key}", outfit.Name) is not null;
         if (!paid) throw AppException.Conflict("used_key", "Yêu cầu này đã được dùng. Hãy thử lại.");
-        await db.ExecuteAsync("INSERT INTO character_clothing(character_id, item_code) VALUES (@id, @Code)", new { id, r.Code }); await tx.CommitAsync();
+        await db.ExecuteAsync("INSERT INTO character_clothing(character_id, item_code) VALUES (@id, @Code)", new { id, r.Code });
+        if (outfit.Vip) await FashionService.RecordAsync(db, userId, id, null, [r.Code], Gems.For(outfit.Price));
+        await tx.CommitAsync();
     }
 
     /// <summary>Books a movement of diamonds. False when it was booked before.</summary>
@@ -80,13 +83,13 @@ public sealed class GemService(NpgsqlDataSource source, TopUps topUps, TimeProvi
     }
     internal static async Task<int> BalanceAsync(NpgsqlConnection db, Guid userId) => await db.ExecuteScalarAsync<int?>("SELECT balance FROM gem_wallets WHERE user_id = @userId", new { userId }) ?? 0;
 
-    private static async Task<Outfit[]> ForSaleAsync(NpgsqlConnection db, Guid id)
+    private async Task<Outfit[]> ForSaleAsync(NpgsqlConnection db, Guid id)
     {
         return [.. await db.QueryAsync<Outfit>("""
-            SELECT i.code, i.name, i.reference_price AS price FROM clothing_items i
-            WHERE i.for_sale AND i.asset_status = 'final' AND NOT EXISTS (SELECT 1 FROM character_clothing c WHERE c.character_id = @id AND c.item_code = i.code)
+            SELECT i.code, i.name, i.reference_price AS price, i.vip FROM clothing_items i
+            WHERE (i.for_sale OR i.vip) AND (i.sold_until IS NULL OR i.sold_until >= @today::date) AND i.asset_status = 'final' AND NOT EXISTS (SELECT 1 FROM character_clothing c WHERE c.character_id = @id AND c.item_code = i.code)
             ORDER BY i.reference_price, i.code
-            """, new { id })];
+            """, new { id, today = Gems.Today(time.GetUtcNow()) })];
     }
 
     /// <summary>What the character has done since a moment, the beginning of the week or of the day.</summary>

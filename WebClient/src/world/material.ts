@@ -20,12 +20,13 @@ async function strip(url: string, color: boolean, anisotropy: number): Promise<D
 }
 
 /** One material for streets and buildings: a whole building is a single draw call. */
-export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial> {
+export async function cityMaterial(anisotropy = 4, plain = false): Promise<MeshStandardMaterial> {
   const [color, normal] = await Promise.all([strip('/assets/world/surface_color.webp', true, anisotropy), strip('/assets/world/surface_normal.webp', false, anisotropy)]);
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1 });
   // Without a name of its own three compares the whole text below, several times for every picture.
-  m.customProgramCacheKey = () => 'city'; m.onBeforeCompile = shader => {
-    lampLit(shader); Object.assign(shader.uniforms, wetness);
+  m.customProgramCacheKey = () => (plain ? 'city-plain' : 'city');
+  m.onBeforeCompile = shader => {
+    if (plain) shader.fragmentShader = `#define PLAIN\n${shader.fragmentShader}`; lampLit(shader); Object.assign(shader.uniforms, wetness);
     shader.uniforms.surfaceColor = { value: color }; shader.uniforms.surfaceNormal = { value: normal };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float surface;\nattribute vec2 metres;\nflat varying float vSurface;\nflat varying float vSeed;\nvarying vec2 vMetres;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSurface = surface; vMetres = metres;')
@@ -46,7 +47,11 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
         float s = 1.0 / TILE[layer]; vec3 at = vec3(vMetres * s, float(layer));
         vec3 texel = textureGrad(surfaceColor, at, dx * s, dy * s).rgb;
         if (pale) texel = mix(vec3(dot(texel, vec3(0.3, 0.6, 0.1))), texel, 0.25) * 2.35 + 0.08;
-        diffuseColor.rgb *= texel; packed4 = textureGrad(surfaceNormal, at, dx * s, dy * s);
+        diffuseColor.rgb *= texel; 
+        #ifndef PLAIN
+        packed4 = textureGrad(surfaceNormal, at, dx * s, dy * s);
+        #endif
+        #ifndef PLAIN
         if (indoors < 0.5) {
           // Broad washes of colour, as if the ground had been painted with a big brush, and walls that darken softly towards the earth.
           vec3 here = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz; float wide = soft(here.xz * 0.13) * 0.65 + soft(here.zx * 0.41 + 9.0) * 0.35;
@@ -54,6 +59,7 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
           else if (layer < 3 || layer == 11) diffuseColor.rgb *= 0.93 + 0.13 * wide;
           else if (abs((vec4(normalize(vNormal), 0.0) * viewMatrix).y) < 0.5) diffuseColor.rgb *= mix(vec3(0.84, 0.79, 0.78), vec3(1.0), smoothstep(0.1, 1.5, here.y));
         }
+        #endif
         if (wet > 0.0 && indoors < 0.5 && layer != 3) {
           // Rain darkens stone, stands in shallow hollows and draws rings on them.
           vec3 here = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz; float flatness = smoothstep(0.75, 0.97, abs((vec4(normalize(vNormal), 0.0) * viewMatrix).y)); damp = wet * mix(0.35, 1.0, flatness);
@@ -100,14 +106,19 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
         float slant = fract((vMetres.x + vMetres.y * 0.6) * 0.42 + id); diffuseColor.rgb += (band(slant, 0.10, 0.22, 0.012) + 0.6 * band(slant, 0.27, 0.31, 0.012)) * vec3(0.20, 0.22, 0.22) * near;
       }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = layer < 14 ? packed4.b : layer == 14 ? 0.68 : layer == 16 ? 0.34 : layer == 23 ? 0.18 : layer == 24 ? 0.08 : mix(0.75, 0.05, glassy); roughnessFactor = mix(roughnessFactor, layer == 0 ? 0.34 : 0.42, damp * 0.8); roughnessFactor = mix(roughnessFactor, 0.06, puddle);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = layer == 16 ? 0.42 : layer == 23 ? 0.12 : layer == 24 ? 0.28 : 0.35 * glassy;')
+      .replace('#include <metalnessmap_fragment>', '\n#ifdef PLAIN\nfloat metalnessFactor = 0.0;\n#else\nfloat metalnessFactor = layer == 16 ? 0.42 : layer == 23 ? 0.12 : layer == 24 ? 0.28 : 0.35 * glassy;\n#endif')
+      // Light from the sky without mirroring it: the dearest part of a surface on a weak graphics chip.
+      .replace('#include <lights_fragment_maps>', plain ? '#if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_PMREM)\nirradiance += getIBLIrradiance(geometryNormal);\n#endif' : '#include <lights_fragment_maps>')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow * (layer == 20 ? (indoors > 0.5 ? roomLamp * max(night, 0.65) : night) : night) + (layer == 21 ? diffuseColor.rgb * 0.95 : vec3(0.0));')
-      .replace('#include <normal_fragment_maps>', `if (layer < 14) {
+      .replace('#include <normal_fragment_maps>', `
+      #ifndef PLAIN
+      if (layer < 14) {
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), q1p = cross(q1, normal), q0p = cross(normal, q0);
         vec3 T = q1p * dx.x + q0p * dy.x, B = q1p * dx.y + q0p * dy.y; float det = max(dot(T, T), dot(B, B)), k = det == 0.0 ? 0.0 : inversesqrt(det);
         vec2 bump = (packed4.rg * 2.0 - 1.0) * 0.8 * (1.0 - 0.94 * puddle) * (1.0 - 0.3 * damp) + ripple * 0.55;
         normal = normalize(T * bump.x * k + B * bump.y * k + normal * sqrt(max(0.05, 1.0 - dot(bump, bump))));
-      }`);
+      }
+      #endif`);
   };
   return m;
 }

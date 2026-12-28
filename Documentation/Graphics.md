@@ -62,6 +62,7 @@ Chậm hơn kiểu cũ (45, 44 và 45 hình/giây ở độ phân giải 80%) v�
 
 | Mức | Độ phân giải | Bóng đổ | Ảnh bề mặt | Tầm nhìn chi tiết | Người, xe | Cỏ, mưa | Bóng góc khuất |
 |---|---|---|---|---|---|---|---|
+| Siêu nhẹ | 0,6 | tắt | nhỏ | 65% | 50% | không cỏ | không |
 | Nhẹ máy | 0,75 | 512, gần | nhỏ | 65% | 60% | 50% | không |
 | Vừa | 1 | 1024 | vừa | 100% | 100% | 100% | không |
 | Đẹp | 1,5 | 2048 | nét | 150% | 140% | 140% | không |
@@ -113,19 +114,44 @@ Cùng cách đo: Intel UHD Graphics, 1280×720, Chrome chạy ẩn, bản đã �
 - Nhà điều hành, khán đài và hàng rào sân bóng cũng chia mảnh. Ở mức bóng đổ thấp, ghế, cột và đồ nhỏ không đổ bóng.
 - Bộ nhớ: sáu trận liên tiếp (`memory.mjs … 6 match`), sau khi dọn rác giữ ở 34 MB, không tăng.
 
+## Tầm nhìn riêng của từng máy (28/12/2026)
+
+Mỗi máy chỉ vẽ những gì trong `Quality.reach` mét quanh người chơi, dù ở xa có ai hay không. Server và người khác không bị ảnh hưởng.
+
+- `Game.see` tính tầm nhìn mỗi khung hình, đặt `camera.far`, truyền `sight` cho thành phố, cây, sân bóng, khu đua xe, nông trại, xe, người. Sương (`Sky.update`) che mép. Nhìn từ trên cao xa gấp ba; khi đua xe, lái xe, đá bóng có mức tối thiểu riêng.
+- Mức: Siêu nhẹ 80 m, Nhẹ máy 110, Vừa 260, Đẹp 600, Cao nhất toàn thành phố. Chỉnh riêng ở hàng "Tầm nhìn".
+- `Steady` tự hạ từng bậc khi dưới 28 hình/giây trong 3 giây: rút tầm nhìn, rồi tắt bóng đổ và cỏ, rồi mới giảm độ nét. Bậc cuối được nhớ (`realm.relief`).
+- `plain` (bề mặt mức Thấp): bỏ vân nổi, phản chiếu, phòng sau cửa kính. Bầu trời vẽ sau cùng nên phần bị che không tốn gì. Mức bóng Thấp vẽ lại bóng mỗi hai khung.
+
+Đo bằng `Tools/tests/areas.mjs`, khung điện thoại, độ nét 0,75, Chrome vẽ bằng CPU (chỉ để so sánh, chưa đo trên điện thoại thật). Mili giây một hình:
+
+| Khu | Trước, Nhẹ máy | Nay, Siêu nhẹ |
+|---|---|---|
+| Điểm vào game | 260 | 44 |
+| Trung tâm | 243 | 38 |
+| Đại lộ | 188 | 30 |
+| Sân bóng | 163 | 37 |
+| Khu đua xe | 202 | 37 |
+| Nông trại | 125 | 44 |
+| Làng | 258 | 37 |
+
+Nhẹ máy khi chưa tự giảm, ở điểm vào game: 131. Kiểm tra: `Tools/tests/sight.mjs`.
+
 ## Tối ưu ngày 28/12/2026 (hình không đổi)
 
 Máy đo không có chip đồ họa, nên không có số hình/giây thật. So bản cũ và bản mới ngay trong cùng một cảnh, từng điểm ảnh.
 
-| Cảnh | Tam giác mỗi hình: cũ, mới | Điểm ảnh lệch (trên 518.400) |
+| Cảnh | Tam giác mỗi hình: cũ, mới | Giá trị màu lệch quá 2 (trên 2.073.600) |
 |---|---|---|
-| Công viên ban ngày, mức Vừa | 1.087.000, 703.000 | 2 |
-| Chiều muộn, bóng dài, mức Vừa | 933.000, 810.000 | 3 |
-| Đám đông, mức Vừa | 890.000, 738.000 | 202, lệch tối đa 25/255 |
-| Ban ngày, mức Cao nhất | 1.230.000, 362.000 | 3 (trên 230.400) |
-| Ban đêm, mức Cao nhất | 2.660.000, 1.628.000 | 39 (trên 230.400) |
+| Công viên ban ngày, mức Vừa | 784.000, 683.000 | 2.137, tối đa 20/255 |
+| Chiều muộn, bóng dài, mức Vừa | 925.000, 803.000 | 0 |
+| Đám đông, mức Vừa | 913.000, 763.000 | 168, tối đa 26/255 |
+| Ban ngày, mức Cao nhất | 1.354.000, 642.000 | 54, tối đa 21/255 |
+| Ban đêm, mức Cao nhất | 1.721.000, 1.062.000 | 18, tối đa 16/255 |
 
-- **Bóng đổ** (`world/shade.ts`): bóng của vật đứng yên vẽ một lần rồi giữ lại, mỗi hình chỉ vẽ thêm bóng của người và xe. Vật nào đứng yên thì tự phát hiện, nên thêm vật mới không cần khai báo. Khi mặt trời đổi góc, người chơi đi xa hoặc nhà cửa thay đổi thì vẽ lại. Người ở gần đổ bóng bằng hình đơn giản hơn (`userData.shade`).
+Phần lệch chỉ nằm ở viền bóng của người (dáng đơn giản hơn). Giữ bóng và thứ tự vẽ không lệch điểm nào.
+
+- **Bóng đổ** (`world/shade.ts`): bóng của vật đứng yên vẽ một lần rồi giữ lại, mỗi hình chỉ vẽ thêm bóng của người và xe. Vật nào đứng yên thì tự phát hiện, nên thêm vật mới không cần khai báo. Đi cùng `shadowEvery` của mức Thấp. Khi mặt trời đổi góc, người chơi đi xa hoặc nhà cửa thay đổi thì vẽ lại. Người ở gần đổ bóng bằng hình đơn giản hơn (`userData.shade`).
 - **Thứ tự vẽ** (`world/order.ts`): vật che nhiều vẽ trước, mặt đất vẽ sau, bầu trời vẽ cuối. Vẽ bằng CPU nhanh hơn 4 đến 9%.
 - **Dựng nhà chi tiết** (`world/smith.ts`) chạy ở luồng phụ. Chạy bộ 45 giây qua phố: số hình tốn trên 6 ms từ 8 còn 1. Trình duyệt không có Worker thì dựng tại chỗ như cũ.
 - **Vật liệu**: số lần phải tra lại chương trình vẽ mỗi hình từ 18 còn 7. Ảnh phản chiếu bầu trời vẽ vào cùng một ảnh thay vì tạo ảnh mới.
@@ -139,8 +165,26 @@ Máy đo không có chip đồ họa, nên không có số hình/giây thật. S
 
 ## Còn thiếu
 
-- Tóc là dải lưới, chưa bay theo gió hay chuyển động. Tóc xoăn ngắn nhìn sát vẫn thấy ô lưới.
+- Tóc dựng bằng `Tools/art/chibi/hair.mjs` và `styles.mjs`. Mỗi vùng (mái, đỉnh, hai bên, gáy) là một tấm liền có rãnh lọn (`Groom.sheet`), không phải nhiều lọn rời, nên đỉnh đầu mượt và không hở. Tấm trên phải cao hơn tấm dưới ít nhất khoảng 1 cm (`lift`), nếu không hai tấm cắt vào nhau. Phần tóc bị che kín được bỏ trước khi giảm lưới (`seen`), nhờ vậy nhìn xa hay đội mũ không lộ đốm tối. Dựng lại: `node Tools/art/chibi/build.mjs toc_`, rồi `pictures.mjs hair-` cho ảnh chọn.
+- Còn hạn chế: tóc dài đung đưa theo hai xương sau đầu, chưa va chạm với vai và lưng; ở mức xa nhất, nhìn phóng to vẫn thấy cạnh lưới.
 - Quần áo chưa có nếp nhăn thay đổi theo tư thế.
 - Kệ hàng trong tủ kính là hình vẽ, không phải đồ vật thật. Phần lớn cửa hàng trên phố lớn chỉ để ngắm.
 - Xe: chưa có hành khách, cửa chưa mở được.
 - Đổ bóng nhiều tầng, khử răng cưa theo thời gian và hiệu ứng hậu kỳ ngoài bóng góc khuất chưa có.
+
+## Quần áo: dựng, đo và soi
+
+Mẫu cắt nằm trong `Tools/art/chibi`: `clothes.mjs` là đồ thường, `luxe.mjs` là đồ VIP. Mỗi món là một khối đo theo khoảng cách tới thân người ở tư thế buông tay, rồi được dựng thành lưới và gắn xương.
+
+**Lỗi dính nách** đến từ đó: vải dày hơn nửa khe giữa tay và hông thì hai mặt vải nhập làm một. Sửa ở ba chỗ:
+- `armhole` và `crotch` trong `tailor.mjs` chừa khe thật dưới nách và giữa hai ống quần.
+- `sleeveReach` trong `body.mjs` quyết định vải nào thuộc tay áo.
+- `clothAt` trong `body.mjs` chia trọng số theo từng bên, chỉ hòa vào nhau sát lỗ nách.
+
+**Quy trình cho một món mới**
+1. Viết mẫu, chạy `node Tools/art/chibi/build.mjs <tên>`.
+2. `node Tools/art/chibi/fit.mjs <tên>` đo trên bộ xương thật ở 67 tư thế. `web` (vải nối tay với hông) và `left` (tay áo không theo tay) phải bằng 0. Công cụ kết thúc bằng mã lỗi 1 nếu không đạt.
+3. Soi bằng mắt: `/showcase.html?m=raise,spread,bow,sprint,sit&sets=1&u=0,0.5&v=front&wear=<món,món>/<món,món>`. Phép đo không thấy hết: chân xuyên váy, mảnh vải lơ lửng và cổ áo rách chỉ lộ khi nhìn.
+4. Thêm vào `wardrobe.ts`, chạy `seed.mjs` và `pictures.mjs`.
+
+Chất liệu nằm trong `material.ts`: màu, độ nhám, kim loại và vân nổi được tính trong shader, không dùng tệp ảnh. Đồ VIP có thêm len dạ, nhung, lụa và kim sa.

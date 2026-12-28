@@ -38,6 +38,7 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 - 1.214 lô trong seed là địa chính ban đầu (1.024 lô bắc sông, 190 lô ở khu Nam Sông từ seed 0017); mô hình 3D của thành phố phải dựng theo tọa độ này.
 - `starter_plots` là các lô để cấp cho người mới, `starter_grants` ghi mỗi tài khoản nhận một lần và không sửa được. `homes` là cấp và màu của căn nhà, `character_furniture` là từng món đồ người chơi sở hữu.
 - `home_layouts` chỉ có dòng cho tầng mà chủ nhà đã sửa tường; tầng khác dùng phòng mẫu theo cấp. `home_works` là lần nâng cấp: tiền trả lúc bắt đầu, `homes.level` chỉ đổi khi xong. Giá và thời gian nằm trong `home_levels`.
+- `clothing_items.vip` là món chỉ bán bằng kim cương; `sold_until` là ngày cuối còn bán (giờ Việt Nam), ai đã có thì giữ. `fashion_collections` và `fashion_collection_items` là các bộ sưu tập, `fashion_purchases` là lịch sử mua. Bảng do `Tools/art/chibi/seed.mjs` viết ra; khi `0025` đã lên máy chủ thì mẫu mới phải vào seed mới.
 - `home_styles` là các kiểu nhà; giá và phút tính cho một tầng. `work_speedups` ghi mỗi lần tăng tốc, gắn với đúng một dòng `gem_entries` loại `speed`, chỉ được thêm. `guide_progress` không có dòng nghĩa là chưa xem.
 - `developments` là từng lần xây trên một lô; công trình đang đứng là dòng mới nhất chưa có `replaced_at`. `land_parcels.founded_as` giữ loại khu ban đầu để tính giá sau khi đổi quy hoạch.
 - `city_days` có một dòng cho mỗi ngày trong game. Tiền của thành phố nằm trong sổ cái như mọi tài khoản khác; không có cột ngân sách riêng.
@@ -57,3 +58,7 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 ## Nông trại (0041)
 
 `farms` (mỗi nhân vật một nông trại, `estate` không trùng) → `farm_plots` (đất đã có chủ, khóa chính là số khu) → `farm_cells` (đất và cây từng ô). `farm_works` là công trình, `farm_items` hạt giống và vật tư, `farm_store` nông sản theo loại chất lượng, `farm_counters` và `farm_quest_claims` cho nhiệm vụ, `farm_log` là lịch sử chỉ ghi thêm. Giá nằm ở `farm_crops`, `farm_land_prices`, `farm_work_prices`; quản trị viên sửa được nên seed không ghi đè.
+
+## Đấm, va chạm, thú cưng (0042)
+
+`fines` thêm lý do, tạm giữ và đã chấp hành. `vehicles` thêm hư hỏng và giờ sửa xong. Bảng mới: va chạm xe, thú cưng. Seed `0025` đổi "Bãi đỗ xe Sáng Tạo" thành "Gara Sáng Tạo" và dùng một lô đất trống của thành phố làm "Trung tâm Thú cưng Nova".

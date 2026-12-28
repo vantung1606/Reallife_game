@@ -16,7 +16,9 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | GET | `/characters/{id}` | ngoại hình và 15 chỉ số |
 | PUT | `/characters/{id}/look` | đổi ngoại hình và đồ đang mặc trong một lần; chỉ mặc được đồ mình có |
 | GET | `/characters/{id}/wardrobe` | |
-| GET, PUT, DELETE | `/character-creator/looks`, `/character-creator/looks/{place}` | sáu chỗ lưu kiểu nhân vật của tài khoản |
+| GET, PUT, DELETE | `/character-creator/looks`, `/character-creator/looks/{place}` | sáu chỗ lưu kiểu nhân vật của tài khoản, có tên tùy chọn (tối đa 24 ký tự) |
+| GET | `/characters/{id}/fashion` | bộ sưu tập VIP, món đã có, giá các món còn thiếu, lịch sử mua |
+| POST | `/characters/{id}/fashion/{code}` | mua mọi món còn thiếu của một bộ: `expected` là giá kim cương đã thấy, cần `Idempotency-Key`. Món lẻ mua qua `/characters/{id}/outfits/shop`; món VIP chỉ nhận kim cương |
 | GET | `/characters/{id}/wallet?before=` | số dư và 50 bút toán gần nhất |
 | GET | `/characters/{id}/work` | danh sách nghề, bậc cần có, bậc nghề, số ca đã làm hôm nay |
 | GET | `/characters/{id}/contacts` | bạn bè, lời mời, người đang chặn, tin cuối và số tin chưa đọc |
@@ -104,6 +106,13 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `GET .../football/matches`, `/matches/{match}` | Lịch sử và số liệu từng trận; chỉ người đã đá trận đó xem được |
 | WebSocket `fb` | Lập phòng, vào phòng, chọn chỗ, sẵn sàng, mời, vào sân, sút, chuyền, xoạc, đổi người. Server trả `courts`, `froom`, `finvite`, `fin`, `fl`, `f`, `fm`, `fe`, `fend` |
 | `GET /characters/{id}/garden`, `POST .../garden/sales` | Vườn sau nhà: hạt giống, nông sản; bán nông sản khi đứng ở vườn nhà mình, cần `Idempotency-Key` |
+| `GET /characters/{id}/police` | Tiền phạt: đang bị giữ hay không, số còn thiếu, số giây chấp hành thay cho tiền, danh sách khoản phạt |
+| `POST .../police/pay` `{fine}`, `POST .../police/serve` | Nộp một khoản (`null` là mọi khoản đang bị giữ) hoặc ngồi chờ thay cho nộp. Thiếu tiền thì không trừ gì |
+| `GET /characters/{id}/vehicle/repair` | Sáu bộ phận của xe, mức hỏng, giá và thời gian sửa, các va chạm gần đây |
+| `POST .../vehicle/repair` `{fast, expectedCost}`, `POST .../vehicle/repair/tow` | Sửa khi xe ở gara; kéo xe về gara. Cần `Idempotency-Key`; giá đổi giữa chừng thì bị từ chối |
+| `GET /characters/{id}/pets`, `POST .../pets` `{breed, name}` | Thú cưng của mình và mười giống; nhận nuôi khi đang ở Trung tâm Thú cưng, cần `Idempotency-Key` |
+| `POST .../pets/{pet}/name`, `/companion`, `/care`, `/walk`, `DELETE .../pets/walk` | Đặt tên, chọn bạn đồng hành, chăm sóc (`feed`, `water`, `wash`, `play`, `stroke`, `rest`), dắt đi dạo, gọi về |
+| WebSocket `p`, `yield`, `post`, `pet` | Đấm theo hướng nhìn, hợp tác với công an, báo xe đâm cây hay cột, ra lệnh cho thú cưng. Dạng tin server trả về: `WebClient/src/net/street.ts` |
 | `GET /characters/{id}/farm`, `GET .../farm/history?kind=&page=` | Nông trại của mình: đất, kho, hạt giống, cây, công trình, cấp độ, nhiệm vụ; lịch sử giao dịch (`land`, `trade`, `field`, `work`, `gift`). Lần gọi đầu cấp luôn khu khởi đầu |
 | `POST .../farm/plots/{plot}/buy`, `.../sell` | Mua, bán đất nông trại. Phải đang ở khu nông trại; bán đất còn cây hay công trình cần `confirm: true`. Cần `Idempotency-Key`, như mọi lệnh `POST` của nông trại trừ `quests` |
 | `POST .../farm/purchases`, `.../sales` | Mua hạt giống, phân, thuốc; bán nông sản ở Chợ nông sản hoặc ở nông trại có khu bán |

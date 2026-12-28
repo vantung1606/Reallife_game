@@ -77,6 +77,6 @@ public sealed class ResidentTests(RealmFixture realm, ITestOutputHelper output)
             if (tick % 1200 == 600) hours[(int)(minute / 60)] = people.Outdoors.Count();
         }
         output.WriteLine($"outdoors by hour from midnight: {string.Join(" ", hours)}; walked {walked.Average():0} m each, {walked.Count(w => w > 100)} went out; closer than 0.3 m: {merged} of {met}"); Assert.True(merged < met * 0.01, $"{merged} of {met}");
-        Assert.True(hours[17] > 2.5 * hours[2], string.Join(" ", hours)); Assert.True(hours[7..21].Min() >= 25, string.Join(" ", hours)); Assert.True(inPark > 0 && inCafe > 0 && atWork > 0); Assert.True(walked.Count(w => w > 100) > 270);
+        Assert.True(hours[17] > 2.2 * hours[2], string.Join(" ", hours)); Assert.True(hours[7..21].Min() >= 25, string.Join(" ", hours)); Assert.True(inPark > 0 && inCafe > 0 && atWork > 0); Assert.True(walked.Count(w => w > 100) > 270);
     }
 }

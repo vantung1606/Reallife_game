@@ -25,7 +25,9 @@ export class KeptShadows {
   on = true;
   constructor(private readonly renderer: WebGLRenderer, private readonly sun: DirectionalLight) {
     const map = renderer.shadowMap, all = map.render as (l: Light[], s: Scene, c: PerspectiveCamera) => void;
-    map.render = (lights: Light[], scene: Scene, camera: PerspectiveCamera) => { if (!this.on || !map.enabled || !map.autoUpdate || lights.length !== 1 || lights[0] !== this.sun) return all.call(map, lights, scene, camera); this.draw(all.bind(map), lights, scene, camera); };
+    map.render = (lights: Light[], scene: Scene, camera: PerspectiveCamera) => { if (!map.enabled || (!map.autoUpdate && !map.needsUpdate)) return; if (!this.on || lights.length !== 1 || lights[0] !== this.sun) { if (lights.includes(this.sun)) this.clean = false; return all.call(map, lights, scene, camera); }
+      // needsUpdate is what a player with a slow machine has: shadows in every other picture. It is used up by each pass.
+      this.draw((...a) => { map.needsUpdate = true; all.call(map, ...a); map.needsUpdate = false; }, lights, scene, camera); };
   }
   private look(o: Object3D, camera: PerspectiveCamera) { if (!o.visible) return; const m = o as Caster; if (m.isMesh && m.castShadow && m.layers.test(camera.layers)) this.watch(m); const c = o.children; for (let i = 0; i < c.length; i++) this.look(c[i], camera); }
   private watch(m: Caster) {

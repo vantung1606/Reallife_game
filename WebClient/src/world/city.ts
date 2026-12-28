@@ -28,6 +28,7 @@ import { builtArea, placeName, rgb, standing, type BuildingInfo, type HomeState,
 
 /** What the drawing code needs to know; made from the player's choices in game/graphics.ts. */
 export interface Quality {
+  /** Metres beyond which nothing is drawn, or Infinity. */ reach: number; /** Shadows are drawn again every so many pictures. */ shadowEvery: number; /** Surfaces without relief, reflections and rooms behind the glass, for weak machines. */ plain: boolean;
   /** Metres within which buildings are built in detail, and beyond which that detail is freed. */ detail: number; release: number;
   /** Factors for the distances of street furniture and of trees. */ props: number; trees: number; grass: number; /** Drops of rain around the eye. */ rain: number;
   shadows: boolean; shadow: number; shadowRadius: number; pixelRatio: number; /** Factors for the distances of people and cars. */ people: number; cars: number;
@@ -67,7 +68,7 @@ export class City {
     map.lots.forEach((l, i) => { if (l.starter && l.building) { this.plans.set(i, l.building); l.building = null; } }); this.plan = new StreetPlan(map); for (const l of map.lots) if (standing(l)) this.waiting.add(l); }
 
   static async create(map: WorldMap, quality: Quality, anisotropy: number, progress: (part: number) => void = () => {}): Promise<City> {
-    const city = new City(map, quality), pause = () => new Promise(r => setTimeout(r)); const time = { value: 0 }, [material, trees] = await Promise.all([cityMaterial(anisotropy), treeModels(time), document.fonts.load(`700 72px ${LETTERS}`, 'Cà phê ở phố')]); city.material = material; progress(0.2);
+    const city = new City(map, quality), pause = () => new Promise(r => setTimeout(r)); const time = { value: 0 }, [material, trees] = await Promise.all([cityMaterial(anisotropy, quality.plain), treeModels(time), document.fonts.load(`700 72px ${LETTERS}`, 'Cà phê ở phố')]); city.material = material; progress(0.2);
     for (const b of city.plan.build()) { for (const trifles of [false, true]) for (const g of b.tiles(trifles ? TILE.small : TILE.large, side => side < TRIFLE === trifles)) { const m = new Mesh(g, city.material); m.receiveShadow = true; m.matrixAutoUpdate = false; city.object.add(m); if (trifles) city.trifles.push(m); } await pause(); }
     // Land beyond the built area.
     const land = new Builder(), S = 5000, l = builtArea(map), around = cut({ x0: -S, x1: S, z0: -S, z1: map.sea ? l.z1 : S }, map), earth = (p: readonly (readonly [number, number])[]) => land.face(p.map(([x, z]) => [x, -0.06, z] as const), SURFACE.grass, rgb(0xc4d0b0));
@@ -92,7 +93,8 @@ export class City {
   /** Builds the light form of a building. */
   private lay(l: Lot) { if (!this.waiting.delete(l)) return; this.built.push(l); this.place(l, this.shape(l, false).build()); if (l.site) this.crane(l); }
   /** Which buildings are due from here, the nearest first; with a wide view all of them. */
-  private due(x: number, z: number, wide: boolean) { this.next = this.waiting.size ? [...this.waiting].map(l => ({ l, far: this.away(l, x, z) })).filter(q => wide || q.far < STANDS.reach + standing(q.l)!.floors * STANDS.floor).sort((a, b) => a.far - b.far).map(q => q.l) : []; }
+  private sight = Infinity;
+  private due(x: number, z: number, wide: boolean) { this.next = this.waiting.size ? [...this.waiting].map(l => ({ l, far: this.away(l, x, z) })).filter(q => q.far < Math.min(this.sight + 40, wide ? Infinity : STANDS.reach + standing(q.l)!.floors * STANDS.floor)).sort((a, b) => a.far - b.far).map(q => q.l) : []; }
   /** Builds what is due for a few milliseconds. True when something new stands. */
   private raiseCity() { if (!this.next.length) return false; const until = performance.now() + STANDS.time; do this.lay(this.next.shift()!); while (this.next.length && performance.now() < until); return true; }
   private shape(l: Lot, near: boolean) { if (near && l.code === this.ajar && l.building) l = { ...l, building: { ...l.building, open: true } }; return buildLot(l, near, l.site ? stageOf(l.site, this.now) : undefined); }
@@ -152,12 +154,13 @@ export class City {
   setQuality(q: Quality) { this.quality = q; this.props.density = q.props; this.props.wood = q.trees; this.grass.density = q.grass; for (const r of this.rice) r.density = q.grass; if (this.sports) { this.sports.density = q.grass; this.sports.shade = q.shadowRadius > 30; } this.last.set(1e9, 0, 0); }
 
   /** Call every frame; builds at most one building per call so walking stays smooth. eye: leaves out what is behind it. all: the whole city is looked at, so every building is needed. */
-  update(focus: Vector3, time: number, wide: boolean, eye?: PerspectiveCamera, all = wide) {
-    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); for (const r of this.rice) r.update(focus, breeze.sway, !wide); water.tick(time); lightSigns(nightLight.night.value); this.piers.tick(nightLight.night.value); this.sports?.update(focus, time, breeze.sway, wide); this.racing?.update(focus.x, focus.z, time, Math.min(0.1, Math.max(0, time - this.raced)), wide); this.raced = time; this.offing?.tick(time, focus.z, wide); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
+  /* sight: metres from the focus beyond which nothing is drawn. */
+  update(focus: Vector3, time: number, wide: boolean, eye?: PerspectiveCamera, all = wide, sight = Infinity) {
+    this.progress(time); this.props.tick(breeze.sway); this.grass.update(focus, breeze.sway, !wide); for (const r of this.rice) r.update(focus, breeze.sway, !wide); water.tick(time); lightSigns(nightLight.night.value); this.piers.tick(nightLight.night.value); if (this.sports) { const b = this.map.sports!.bounds; this.sports.object.visible = Math.hypot(Math.max(b.x0 - focus.x, 0, focus.x - b.x1), Math.max(b.z0 - focus.z, 0, focus.z - b.z1)) < sight; if (this.sports.object.visible) this.sports.update(focus, time, breeze.sway, wide, sight); else this.sports.grass.visible = false; } this.racing?.update(focus.x, focus.z, time, Math.min(0.1, Math.max(0, time - this.raced)), wide, sight); if (this.offing) this.offing.object.visible = sight > 500; this.raced = time; this.offing?.tick(time, focus.z, wide); for (const n of this.near.values()) if (n.sign) (n.sign.material as MeshStandardMaterial).emissiveIntensity = nightLight.night.value * 0.85;
     if (this.petals) { const dt = this.lastTime > 0 ? Math.min(0.1, Math.max(0, time - this.lastTime)) : 0.016; this.lastTime = time; this.petals.points.position.set(focus.x, 0, focus.z); this.petals.points.visible = !wide; this.petals.update(dt, time); }
-    if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0)) {
-      const fresh = this.last.x > 1e8; this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide, fresh);
-      for (const m of this.trifles) { const b = m.geometry.boundingBox!; m.visible = wide || Math.hypot(Math.max(b.min.x - focus.x, 0, focus.x - b.max.x), Math.max(b.min.z - focus.z, 0, focus.z - b.max.z)) < TRIFLES_REACH; }
+    if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 8 || wide !== (this.last.y > 0) || Math.abs(sight - this.sight) > 12) {
+      const fresh = this.last.x > 1e8; this.sight = sight; this.last.set(focus.x, wide ? 1 : 0, focus.z); this.props.select(focus.x, focus.z, (x, z) => this.height(x, z), wide, fresh, sight + 12);
+      for (const m of this.trifles) { const b = m.geometry.boundingBox!; m.visible = wide || Math.hypot(Math.max(b.min.x - focus.x, 0, focus.x - b.max.x), Math.max(b.min.z - focus.z, 0, focus.z - b.max.z)) < Math.min(TRIFLES_REACH, sight + 12); }
       this.due(focus.x, focus.z, all); this.sharpen(focus);
     }
     if (this.raiseCity() && !this.queue.length) this.sharpen(focus);
