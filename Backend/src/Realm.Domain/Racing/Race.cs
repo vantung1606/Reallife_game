@@ -23,6 +23,7 @@ public sealed class Racer(int index, string name, RaceBody body)
 /// <summary>From the grid to the paper: who drives, how far, and who has won. Knows nothing of networks and money.</summary>
 public sealed class Race(RaceTrack track, int laps, string mode, double wet = 1)
 {
+    /// <summary>Those behind get at least this long after the first is home, and as long again as the winner took on a long track, so that a beginner may finish.</summary>
     public const int Checks = 6; public const double CountFrom = 3, LastWait = 45, Longest = 600;
     public RaceTrack Track { get; } = track; public int Laps { get; } = track.Open ? 1 : laps; /// <summary>race, drift, time or free.</summary>
     public string Mode { get; } = mode; public double Wet { get; } = wet;
@@ -53,7 +54,7 @@ public sealed class Race(RaceTrack track, int laps, string mode, double wet = 1)
         if (Goes) for (var pass = 0; pass < 3; pass++) { var any = false; for (var i = 0; i < Cars.Count; i++) for (var j = i + 1; j < Cars.Count; j++) any |= Meet(Cars[i], Cars[j]); if (!any) break; }
         foreach (var r in Cars) if (r.Body.Blow > 0.8) { r.Hardest = Math.Max(r.Hardest, r.Body.Blow); News.Add(("crash", r.Index, r.Body.Blow)); r.Chain = 0; r.ChainFor = 0; r.Body.Blow = 0; } else r.Body.Blow = 0;
         Rank(); if (Phase != RacePhase.Run || Mode == "free") return; var racing = Cars.Where(c => !c.Out).ToArray(); var home = racing.Count(c => c.Finished is not null); if (home > 0 && firstHome < 0) firstHome = Clock;
-        if (racing.Where(c => c.Owner is not null).All(c => c.Finished is not null) && racing.Any(c => c.Owner is not null) || home == racing.Length || firstHome >= 0 && Clock - firstHome > LastWait || Clock > Longest) { Phase = RacePhase.Over; Rank(); News.Add(("over", -1, 0)); }
+        if (racing.Where(c => c.Owner is not null).All(c => c.Finished is not null) && racing.Any(c => c.Owner is not null) || home == racing.Length || firstHome >= 0 && Clock - firstHome > Math.Max(LastWait, firstHome * 0.9) || Clock > Longest) { Phase = RacePhase.Over; Rank(); News.Add(("over", -1, 0)); }
     }
     /// <summary>Two cars at once; quick ones are looked at on their way, too, so that nobody drives through anybody.</summary>
     private static bool Meet(Racer p, Racer q)
