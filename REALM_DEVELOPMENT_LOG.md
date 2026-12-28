@@ -2,18 +2,18 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
-## 28/12/2026: Trạm xăng, bến xe buýt, bóng đổ nhẹ hơn
+## 28/12/2026: Trạm xăng, bến xe buýt
 
 **Đã làm**
 
 - Trạm xăng Nova (Đại lộ Nova, phía đông): bốn cột bơm, mái che, cửa hàng, chỗ đỗ, bảng giá, người đứng bơm. Xe nay có bình xăng: đồng hồ dưới số km/h, một bình đầy chạy 12–14 km, 0,5 RC một lít. Dưới 15% thì nhắc. Hết xăng xe vẫn lết 4 m/s, và gọi được người mang xăng tới (8 RC, thêm 20%). Xe đang có của mọi người bắt đầu với bình đầy.
 - Bến xe Nova đối diện: nhà chờ, quầy vé có người bán, năm chỗ đỗ. Năm tuyến: Cổng Bắc, Sáng Tạo, Làng Nam Sông, Racing World, Nông trại; vé 2–4 RC, 40 giây một chuyến, mỗi đầu có biển trạm để đi về. Xe chạy mới trừ tiền; đi khỏi bến thì không mất gì.
 - Cả hai có trong Bản đồ, Đi chơi, taxi, chỉ đường và Sổ tay.
-- Cấu hình thấp và vừa: nhà ở gần đổ bóng bằng khối đơn giản. Số tam giác mỗi hình ở điểm bắt đầu 378 nghìn còn 206 nghìn, trung tâm 342 còn 226 nghìn; bóng trên đường giống hệt. Trên máy vẽ bằng CPU thời gian vẽ không đổi rõ rệt (254 và 242 ms, 240 và 257 ms); lợi ích trên card đồ họa chưa đo.
+- Bóng đổ: bản thử của phần này (đổ bóng bằng khối đơn giản) đã bỏ, vì phiên làm việc song song có cách tốt hơn: bóng của vật đứng yên vẽ một lần rồi giữ lại (`world/shade.ts`). Hai phần đã gộp.
 
 **Tệp chính.** `Realm.Domain/PetrolGround.cs`, `BusGround.cs`; `Realm.Api/Vehicles/Fuel.cs`, `Garage.cs`; `Realm.Api/Travel/Buses.cs`; `Database/Migrations/0045_fuel.sql`; `WebClient/src/stations/`, `src/ui/stations.tsx`; `Tools/tests/stations.mjs`.
 
-**Kiểm thử.** Server 260/260 (5 bài mới); trình duyệt 309/309 (4 bài mới); với cơ sở dữ liệu: xăng, xe buýt, taxi, lái xe đều đạt. Trong game: máy tính 18/18; điện thoại 390×844: xăng 11/11, xe buýt 8/8.
+**Kiểm thử.** Server 260/260 (5 bài mới); trình duyệt 313/313 sau khi gộp (4 bài mới); với cơ sở dữ liệu: xăng, xe buýt, taxi, lái xe đều đạt. Trong game: máy tính 18/18; điện thoại 390×844: xăng 11/11, xe buýt 8/8.
 
 **Lỗi đã sửa trong lúc làm.** Xe giao ở lề Đại lộ Nova bị cây và đèn chặn, không chạy được: đã lùi cây, đèn vào 0,65 m. Trên điện thoại, dấu × của bản tin ngắn rơi ra ngoài khung. Bài thử `A_race_is_driven…` hỏng từ trước vì đã cũ: đã cập nhật.
 

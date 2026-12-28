@@ -137,6 +137,32 @@ Mỗi máy chỉ vẽ những gì trong `Quality.reach` mét quanh người chơ
 
 Nhẹ máy khi chưa tự giảm, ở điểm vào game: 131. Kiểm tra: `Tools/tests/sight.mjs`.
 
+## Tối ưu ngày 28/12/2026 (hình không đổi)
+
+Máy đo không có chip đồ họa, nên không có số hình/giây thật. So bản cũ và bản mới ngay trong cùng một cảnh, từng điểm ảnh.
+
+| Cảnh | Tam giác mỗi hình: cũ, mới | Giá trị màu lệch quá 2 (trên 2.073.600) |
+|---|---|---|
+| Công viên ban ngày, mức Vừa | 668.000, 607.000 | 307, tối đa 18/255 |
+| Chiều muộn, bóng dài, mức Vừa | 941.000, 692.000 | 218, tối đa 30/255 |
+| Đám đông, mức Vừa | 773.000, 538.000 | 119, tối đa 24/255 |
+| Ban ngày, mức Cao nhất | 1.354.000, 642.000 | 54, tối đa 21/255 |
+| Ban đêm, mức Cao nhất | 1.721.000, 1.062.000 | 18, tối đa 16/255 |
+
+Phần lệch chỉ nằm ở viền bóng của người (dáng đơn giản hơn). Giữ bóng và thứ tự vẽ không lệch điểm nào.
+
+- **Bóng đổ** (`world/shade.ts`): bóng của vật đứng yên vẽ một lần rồi giữ lại, mỗi hình chỉ vẽ thêm bóng của người và xe. Vật nào đứng yên thì tự phát hiện, nên thêm vật mới không cần khai báo. Đi cùng `shadowEvery` của mức Thấp. Khi mặt trời đổi góc, người chơi đi xa hoặc nhà cửa thay đổi thì vẽ lại. Người ở gần đổ bóng bằng hình đơn giản hơn (`userData.shade`).
+- **Thứ tự vẽ** (`world/order.ts`): vật che nhiều vẽ trước, mặt đất vẽ sau, bầu trời vẽ cuối. Vẽ bằng CPU nhanh hơn 4 đến 9%.
+- **Dựng nhà chi tiết** (`world/smith.ts`) chạy ở luồng phụ. Chạy bộ 45 giây qua phố: số hình tốn trên 6 ms từ 8 còn 1. Trình duyệt không có Worker thì dựng tại chỗ như cũ.
+- **Vật liệu**: số lần phải tra lại chương trình vẽ mỗi hình từ 18 còn 7. Ảnh phản chiếu bầu trời vẽ vào cùng một ảnh thay vì tạo ảnh mới.
+- **Tải**: tệp lớn được nén brotli lúc `npm run build` (`vite.config.ts`), `GameClient.cs` gửi bản nén. Lần vào đầu tiên trên điện thoại từ 10,4 MB còn 4,5 MB.
+- **Điện thoại 120 Hz** vẽ 60 hình/giây, trừ khi người chơi chọn không giới hạn (`pace.ts`).
+- Bộ nhớ sau 5 vòng vào nhà, mở điện thoại, vào lại thành phố: 24 đến 26 MB, không tăng tiếp; số hình khối đứng ở 355 từ vòng 3.
+
+Đo: `node Tools/tests/perf.mjs <kết quả.json> chrome desktop medium home,centre,crowd,match` (thêm `TOP=1` để biết hàm nào tốn nhất).
+
+**Còn lại:** chưa đo hình/giây, nhiệt và pin trên điện thoại thật hay chip đồ họa thật. Lọc ảnh phản chiếu mỗi 20 giây vẫn làm trong một hình. Đông người vẫn là cảnh nặng nhất vì mỗi người ở gần có 35 đến 42 nghìn tam giác; mức thấp hơn làm hở tóc nên giữ nguyên.
+
 ## Còn thiếu
 
 - Tóc dựng bằng `Tools/art/chibi/hair.mjs` và `styles.mjs`. Mỗi vùng (mái, đỉnh, hai bên, gáy) là một tấm liền có rãnh lọn (`Groom.sheet`), không phải nhiều lọn rời, nên đỉnh đầu mượt và không hở. Tấm trên phải cao hơn tấm dưới ít nhất khoảng 1 cm (`lift`), nếu không hai tấm cắt vào nhau. Phần tóc bị che kín được bỏ trước khi giảm lưới (`seen`), nhờ vậy nhìn xa hay đội mũ không lộ đốm tối. Dựng lại: `node Tools/art/chibi/build.mjs toc_`, rồi `pictures.mjs hair-` cho ảnh chọn.

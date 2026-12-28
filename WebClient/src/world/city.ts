@@ -1,4 +1,4 @@
-import { BatchedMesh, BufferGeometry, Color, Group, type Material, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type PerspectiveCamera, Vector3 } from 'three';
+import { BatchedMesh, BufferGeometry, Color, Group, type Material, Matrix4, Mesh, type MeshBasicMaterial, type MeshStandardMaterial, type PerspectiveCamera, Vector3 } from 'three';
 import { buildLot, homeYard } from './buildings';
 import { Builder } from './builder';
 import { cityMaterial, SURFACE } from './material';
@@ -26,6 +26,7 @@ import { stationLawns } from '../stations/plan';
 import { sportsLawns, SportsPlace } from '../football/place';
 import { RacingPlace } from '../racing/place';
 import type { People } from '../people/people';
+import { Smith, type Shape } from './smith';
 import { builtArea, placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
 
 /** What the drawing code needs to know; made from the player's choices in game/graphics.ts. */
@@ -42,7 +43,7 @@ const TILE = { large: 160, small: 80 };
 const TRIFLE = 1.6, TRIFLES_REACH = 170;
 /** Metres within which buildings exist at all, how much farther for every floor, because towers are seen from afar, and milliseconds a picture may spend on building them. */
 const STANDS = { reach: 340, floor: 22, start: 260, time: 3 };
-interface Near { mesh: Mesh; /** The plain form of the building, which is not seen and only gives shade. */ shade?: Mesh; /** The garden of a house whose door is in use. */ yard?: Mesh; sign?: Mesh; shops?: Mesh }
+interface Near { mesh: Mesh; /** The garden of a house whose door is in use. */ yard?: Mesh; sign?: Mesh; shops?: Mesh }
 
 /** The visible city. A building gets its light form when the player first comes into its part of the city; full detail is built only nearby and freed later. */
 export class City {
@@ -57,7 +58,7 @@ export class City {
   private readonly last = new Vector3(1e9, 0, 0); private readonly trifles: Mesh[] = [];
   private queue: Lot[] = []; private hidden = ''; private readonly jibs = new Map<string, Mesh>(); private readonly stages = new Map<string, string>(); private ahead = 0; private checked = 0; private tints: ((l: Lot) => Color | null) | null = null;
   /** Takes away the building the player is inside of, so that its rooms can be shown. */
-  hide(code: string) { if (code === this.hidden) return; const show = (c: string, on: boolean) => { const n = this.near.get(c); if (n) { n.mesh.visible = on; if (n.shade) n.shade.visible = on; } else if (this.farIds.has(c)) this.far.setVisibleAt(this.farIds.get(c)!, on); const j = this.jibs.get(c); if (j) j.visible = on; }; show(this.hidden, true); this.hidden = code; show(code, false); }
+  hide(code: string) { if (code === this.hidden) return; const show = (c: string, on: boolean) => { const n = this.near.get(c); if (n) n.mesh.visible = on; else if (this.farIds.has(c)) this.far.setVisibleAt(this.farIds.get(c)!, on); const j = this.jibs.get(c); if (j) j.visible = on; }; show(this.hidden, true); this.hidden = code; show(code, false); }
   private ajar = '';
   /** Draws this house with an opening in place of its front door, which is then a mesh of its own (see Porch). */
   open(code: string) { if (this.ajar === code) return; const old = this.ajar; this.ajar = code; for (const c of [old, code]) { const n = this.near.get(c), l = this.map.lots.find(q => q.code === c); if (n && l) { this.drop(c, n); this.raise(l); } } }
@@ -166,33 +167,37 @@ export class City {
       this.due(focus.x, focus.z, all); this.sharpen(focus);
     }
     if (this.raiseCity() && !this.queue.length) this.sharpen(focus);
-    this.props.aim(wide ? undefined : eye); const next = this.queue.shift(); if (next) this.raise(next);
+    this.props.aim(wide ? undefined : eye); this.detail(focus);
   }
   /** Chooses the buildings that are close enough for full detail, and frees those that no longer are. */
   private sharpen(focus: Vector3) {
     const away = (l: Lot) => this.away(l, focus.x, focus.z); for (const [code, n] of this.near) { const l = this.built.find(b => b.code === code)!; if (away(l) > this.quality.release) this.drop(code, n); }
-    this.queue = this.tints ? [] : this.built.filter(l => !this.near.has(l.code) && away(l) < this.quality.detail).sort((a, b) => away(a) - away(b));
+    this.queue = this.tints ? [] : this.built.filter(l => !this.near.has(l.code) && !this.smith.works(l) && away(l) < this.quality.detail).sort((a, b) => away(a) - away(b));
   }
   /** Finishes everything nearby at once, for loading screens. */
   settle(focus: Vector3) { this.last.set(1e9, 0, 0); this.update(focus, 0, false); while (this.next.length && this.away(this.next[0], focus.x, focus.z) < STANDS.start) this.lay(this.next.shift()!); this.sharpen(focus); while (this.queue.length) this.raise(this.queue.shift()!); }
 
-  private raise(l: Lot) {
-    const shape = this.shape(l, true), mesh = new Mesh(shape.build(), this.material); mesh.applyMatrix4(this.matrix(l)); mesh.receiveShadow = true; this.object.add(mesh);
-    // Twenty thousand triangles for the shade of one house were the dearest part of the picture; its plain form throws the same outline.
-    const plain = this.quality.shadowRadius > 45 || l.code === this.ajar ? undefined : new Mesh(this.shape(l, false).build(), UNSEEN); mesh.castShadow = !plain; if (plain) { plain.applyMatrix4(this.matrix(l)); plain.castShadow = true; plain.renderOrder = -2; this.object.add(plain); }
+  private readonly smith = new Smith();
+  /** What the detail of a plot depends on. */
+  private look(l: Lot) { return JSON.stringify([standing(l), l.grounds, l.made, l.shop, l.site && stageOf(l.site, this.now), l.code === this.ajar]); }
+  /** Puts up the building that has been finished beside the picture, if it is still wanted, and orders the next one. */
+  private detail(focus: Vector3) {
+    const d = this.smith.take(); if (d && !this.near.has(d.lot.code) && !this.tints && this.built.includes(d.lot) && this.away(d.lot, focus.x, focus.z) < this.quality.release) { if (d.key === this.look(d.lot)) this.raise(d.lot, d.shape); else this.queue.unshift(d.lot); }
+    while (!this.smith.busy && this.queue.length) { const l = this.queue.shift()!; if (this.near.has(l.code)) continue; const drawn = l.code === this.ajar && l.building ? { ...l, building: { ...l.building, open: true } } : l; if (!this.smith.order(l, this.look(l), drawn, l.site ? stageOf(l.site, this.now) : undefined)) this.raise(l); break; }
+  }
+  private raise(l: Lot, made?: Shape) {
+    const shape: Shape = made ?? this.shape(l, true), mesh = new Mesh(shape.build(), this.material); mesh.applyMatrix4(this.matrix(l)); mesh.castShadow = mesh.receiveShadow = true; this.object.add(mesh);
     const garden = l.code === this.ajar && l.building ? new Mesh(homeYard({ ...l, building: { ...l.building, open: true } }).build(), this.material) : undefined; if (garden) { garden.applyMatrix4(this.matrix(l)); garden.castShadow = garden.receiveShadow = true; this.object.add(garden); }
-    const entry: Near = { mesh, yard: garden, shade: plain }, middle = l.shop && shape.boards.length ? shape.boards.reduce((a, b) => Math.hypot(b.at[0], b.at[2] - front(l)) < Math.hypot(a.at[0], a.at[2] - front(l)) ? b : a) : null, boards = shape.boards.filter(b => b !== middle);
+    const entry: Near = { mesh, yard: garden }, middle = l.shop && shape.boards.length ? shape.boards.reduce((a, b) => Math.hypot(b.at[0], b.at[2] - front(l)) < Math.hypot(a.at[0], a.at[2] - front(l)) ? b : a) : null, boards = shape.boards.filter(b => b !== middle);
     // The shop of a player hangs its own board over the door, in place of the painted one.
     if (boards.length) { entry.shops = signMesh(boards); mesh.add(entry.shops); } if (placeName(l) && l.building) { entry.sign = sign(l); if (middle) { const k = Math.min(1.35, middle.width / entry.sign.geometry.boundingBox!.max.x / 2); entry.sign.position.set(middle.at[0], middle.at[1], middle.at[2] + 0.02); entry.sign.scale.set(k, k, 1); } mesh.add(entry.sign); }
     if (l.building?.owner) { entry.sign = ownerBoard(l.building.owner, `Số ${l.number} · ${l.street}`, NAME_BOARD.wide, NAME_BOARD.high); entry.sign.position.set(0, NAME_BOARD.y, yardOf(l).front - 0.08 + NAME_BOARD.out); mesh.add(entry.sign); }
-    mesh.visible = l.code !== this.hidden; if (plain) plain.visible = mesh.visible; this.near.set(l.code, entry); this.far.setVisibleAt(this.farIds.get(l.code)!, false);
+    mesh.visible = l.code !== this.hidden; this.near.set(l.code, entry); this.far.setVisibleAt(this.farIds.get(l.code)!, false);
   }
-  private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); n.shade?.removeFromParent(); n.shade?.geometry.dispose(); n.yard?.removeFromParent(); n.yard?.geometry.dispose(); n.shops?.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, code !== this.hidden); }
+  private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); n.yard?.removeFromParent(); n.yard?.geometry.dispose(); n.shops?.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, code !== this.hidden); }
 }
 
 const PLAIN = new Color(1, 1, 1);
-/** Leaves no trace in the picture, but the lamp that throws shadows sees it. */
-const UNSEEN = new MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
 /** The place the opening screen flies around, and room for so many more buildings at a time. */
 const LOBBY = { x: 330, z: 200 }, SPARE = 32;
 /** Rice as tall as a knee or a hip, in close rows. */

@@ -8,7 +8,7 @@ import { PITCH } from './field';
 const { Length: L, Goal: G, High: H, Depth: D, Post: P } = PITCH, WHITE = rgb(0xfdfbf4), GREY = rgb(0xcfd3d6), TOP = 0.55;
 /** Threads of a net that are drawn where they are seen: thin close by, and a veil from afar. Also used for the wire of the fence. */
 export function meshMaterial({ cell, thread, color, diamond = false, veil = 1 }: { cell: number; thread: number; color: string; diamond?: boolean; veil?: number }): MeshStandardMaterial & { clear: { value: number } } {
-  const m = new MeshStandardMaterial({ color, roughness: 0.6, side: DoubleSide, transparent: true, depthWrite: false }), clear = { value: 0 };
+  const m = new MeshStandardMaterial({ color, roughness: 0.6, side: DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true }), clear = { value: 0 };
   m.onBeforeCompile = s => {
     lampLit(s); s.uniforms.clearing = clear; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 woven; varying vec2 vWoven;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWoven = woven;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWoven; uniform float clearing;').replace('#include <map_fragment>', `{

@@ -68,6 +68,6 @@ Mục Nạp trong game đóng cho tới khi có đủ năm biến của dịch v
 
 1. Chỉ dùng `Docker/docker-compose.yml`; tệp `dev` thêm tài khoản test và cổng database.
 2. Tạo `.env` mới trên server, không chép từ máy phát triển. Đặt SMTP thật bằng `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS=true`, `SMTP_USER`, `SMTP_PASSWORD`.
-3. Đặt reverse proxy có TLS phía trước, chặn `/internal/*`, và đặt `TRUSTED_PROXIES` (CIDR của proxy) để giới hạn tần suất theo IP thật. Giữ `BIND_ADDRESS=127.0.0.1`.
+3. Đặt reverse proxy có TLS phía trước, chặn `/internal/*`, và đặt `TRUSTED_PROXIES` (CIDR của proxy) để giới hạn tần suất theo IP thật. Trên Railway server tự đọc IP từ `X-Real-IP` (đúng cả khi đứng sau Cloudflare); nơi khác mặc định `X-Forwarded-For`, đổi bằng `Realm__AddressHeader`. Giữ `BIND_ADDRESS=127.0.0.1`.
 4. Build image trong CI, gắn tag theo phiên bản, chạy backup trước mỗi lần migrate.
 5. Lên lịch backup hằng ngày và thử restore định kỳ.
