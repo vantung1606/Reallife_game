@@ -2,7 +2,7 @@
 // Usage: node Tools/art/build-racers.mjs
 import { lighter, source, Store } from './mesh.mjs';
 const server = await source(), { RACERS, wing, charm, racingWheel, brake } = await server.ssrLoadModule('/src/racing/shapes.ts'), { LOOK } = await server.ssrLoadModule('/src/world/cars/shell.ts');
-const KEPT = new Set(['led', 'glow', 'number', 'gloss', 'head', 'chrome'].map(k => LOOK[k].id)), out = new Store(), cars = [], two = (p, near, far, error = 0.02) => { const m = p.weld(); return [lighter(m, near, 0.0012, KEPT), lighter(m, far, error, KEPT)]; }, count = m => m.index.length / 3;
+const KEPT = new Set(['led', 'glow', 'number', 'gloss', 'head', 'chrome'].map(k => LOOK[k].id)), FAR = new Set([LOOK.led.id, LOOK.glow.id]), out = new Store(), cars = [], two = (p, near, far, error = 0.02) => { const m = p.weld(); return [lighter(m, near, 0.0012, KEPT), lighter(m, far, error, FAR)]; }, count = m => m.index.length / 3;
 for (const [name, make] of Object.entries(RACERS)) {
   const r = make(), parts = { paint: two(r.paint, 0.5, 0.15), trim: two(r.trim, 0.5, 0.13), glass: two(r.glass, 0.5, 0.2) }; console.log(name.padEnd(8), Object.entries(parts).map(([k, [a, b]]) => `${k} ${count(a)}/${count(b)}`).join('  '));
   cars.push({ name, axles: r.axles, radius: r.radius, track: r.track, driver: r.driver, lean: r.lean, wing: r.wing, charm: r.charm, line: r.line, pipes: r.pipes, eye: r.eye, hood: r.hood, levels: [0, 1].map(l => Object.fromEntries(Object.entries(parts).map(([k, p]) => [k, out.store(p[l])]))) });

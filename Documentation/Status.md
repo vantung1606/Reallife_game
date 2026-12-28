@@ -254,7 +254,7 @@ Một bước mô phỏng 8 xe trên máy chủ mất tối đa 0,024 ms.
 ## Cute Racing: làm lại xe, camera, nút (28/12/2026)
 Làm thẳng trên khu đua có sẵn, không có chế độ thứ hai.
 
-**Xe.** Giữ mã xe cũ nên ai đã mua vẫn còn xe; hình, tên, thông số và tiếng máy mới: Mini Bi (`kite`), Retro 68 (`bao68`), Gấu Bùn (`dune`), Kẹo Sport (`vela`), Tia Điện (`saobang`, một số, hiện chữ D), Kart Chớp (`gt9`), Siêu Kẹo (`apex0`), và xe mới Bong Bóng (`bubble`). 12 màu pastel, 4 mâm, 5 tem, 5 phụ kiện nóc (`0041_racing_looks.sql`: cột `decal`, `charm`). Đổi hình trong `shapes.ts` thì chạy lại `node Tools/art/build-racers.mjs`. Khoảng 16 đến 29 nghìn tam giác lúc gần, 6 đến 10 nghìn từ 17 m.
+**Xe.** Giữ mã xe cũ nên ai đã mua vẫn còn xe; hình, tên, thông số và tiếng máy mới: Mini Bi (`kite`), Retro 68 (`bao68`), Gấu Bùn (`dune`), Kẹo Sport (`vela`), Tia Điện (`saobang`, một số, hiện chữ D), Kart Chớp (`gt9`), Siêu Kẹo (`apex0`), và xe mới Bong Bóng (`bubble`). 12 màu pastel, 4 mâm, 5 tem, 5 phụ kiện nóc (`0041_racing_looks.sql`: cột `decal`, `charm`). Bản thứ hai của hình xe dựng bằng `Pod` như xe thành phố: thân, mui, cửa kính có khung, đèn tròn, mâm riêng (lớp `Shop`, mỗi xe một `Plan`). Đổi hình trong `shapes.ts` thì chạy lại `node Tools/art/build-racers.mjs`. Khoảng 17 đến 32 nghìn tam giác lúc gần, 5 đến 7 nghìn từ 17 m.
 
 **Camera.** `lens.ts`, bảng `FRAMES` theo tỉ lệ màn hình: lùi 5,2 đến 7,4 m sau đuôi xe, cao 3,3 đến 4,7 m, góc 61 đến 74 độ. Mọi góc nhìn không lọt vào rào.
 

@@ -21,7 +21,7 @@ export const loadRacers = () => pack ??= load('/assets/world/racers.bin').then(r
 
 /** Lacquers to choose from: what the buyer sees and the tone under the clear coat. */
 export const LACQUER: readonly [name: string, color: string][] = [['Đỏ anh đào', '#e0414f'], ['Cam san hô', '#ff7f5e'], ['Kem', '#ffeccb'], ['Vàng nắng', '#ffc93f'], ['Xanh bạc hà', '#86dbb4'], ['Xanh pastel', '#7fbdf2'], ['Ngọc lam', '#43c0c4'], ['Tím oải hương', '#b49aee'], ['Trắng sữa', '#fbfaf5'], ['Xám mây', '#aeb9c6'], ['Than chì', '#3a3f4a'], ['Hồng kẹo', '#ff93bd']];
-export const RIMS = ['Năm cánh tròn', 'Hoa cúc', 'Ngôi sao', 'Kẹo xoáy'], WINGS = ['Không', 'Cánh lướt', 'Cánh vừa', 'Cánh lớn'], DECALS = ['Không', 'Hai sọc', 'Chấm bi', 'Hai màu', 'Ô cờ', 'Trái tim'], CHARMS = ['Không', 'Tai mèo', 'Vịt vàng', 'Ngôi sao lò xo', 'Nơ', 'Chong chóng'];
+export const RIMS = ['Năm cánh đôi', 'Cổ điển', 'Hoa vàng', 'Cánh quạt'], WINGS = ['Không', 'Cánh lướt', 'Cánh vừa', 'Cánh lớn'], DECALS = ['Không', 'Hai sọc', 'Chấm bi', 'Hai màu', 'Ô cờ', 'Trái tim'], CHARMS = ['Không', 'Tai mèo', 'Vịt vàng', 'Ngôi sao lò xo', 'Nơ', 'Chong chóng'];
 
 /** Stickers, painted by place on the body so that they fit every car: 1 two stripes, 2 dots, 3 a pale lower half, 4 chequers, 5 hearts. The part behind the point is the height of the line they follow, in 4 metres. */
 const STICKERS = `{ float kind = floor(vDecal + 0.001), line = fract(vDecal + 0.0005) * 4.0, ink = 0.0; if (kind > 0.5) { vec3 b = vBody; vec3 way = abs(vFace); float top = vFace.y > max(way.x, way.z) * 0.9 ? 1.0 : 0.0, px = fwidth(b.x) + fwidth(b.y) + fwidth(b.z) + 0.002;
@@ -48,15 +48,15 @@ function crumple(s: WebGLProgramParametersWithUniforms, what: 'paint' | 'trim' |
     ${STICKERS}
     float worn = harm(), line = mist(vec3(vBody.x * 26.0, vBody.y * 60.0, vBody.z * 5.0)), scar = smoothstep(0.93 - 0.24 * worn, 0.96 - 0.2 * worn, line) * step(0.03, worn); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.4, 0.4), scar * 0.7);`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness + scar * 0.4;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * (1.0 - scar);');
-  if (what === 'glass') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float edge = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.5); diffuseColor.a = mix(diffuseColor.a, 0.82, edge);
+  if (what === 'glass') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float edge = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.5); diffuseColor.a = mix(diffuseColor.a, 0.92, edge);
     float bad = max(harm(), max(vHurt.x, vHurt.y) * 0.8); if (bad > 0.4) { vec2 q = vec2(vBody.x * 3.2, vBody.z * 2.4 + vBody.y * 3.0); float a = atan(q.y - 0.3, q.x - 0.4), r2 = length(q - vec2(0.4, 0.3)); float crack = smoothstep(0.06, 0.0, abs(sin(a * 7.0 + mist(vBody * 6.0) * 5.0)) * r2) + smoothstep(0.05, 0.0, abs(fract(r2 * 2.6 + mist(vBody * 9.0) * 0.6) - 0.5) - 0.44 + 0.4); crack = clamp(crack, 0.0, 1.0) * smoothstep(0.4, 0.8, bad); outgoingLight = mix(outgoingLight, vec3(0.85), crack * 0.75); diffuseColor.a = max(diffuseColor.a, crack * 0.9); }
     #include <opaque_fragment>`);
   if (what === 'trim') s.fragmentShader = s.fragmentShader.replace('if (lamp == 1) totalEmissiveRadiance += vec3(1.0, 0.95, 0.82) * mix(0.12, 4.0, night);', 'float whole = 1.0 - smoothstep(0.55, 0.75, vHurt.x); if (lamp == 1) totalEmissiveRadiance += vec3(0.86, 0.94, 1.0) * mix(0.9, 4.0, night) * whole;').replace('(0.35 * night + 1.5 * vState.x)', '(0.12 + 0.35 * night + 1.1 * vState.x) * (1.0 - smoothstep(0.55, 0.75, vHurt.y))');
 }
 export function racingMaterials() {
-  const paint = new MeshPhysicalMaterial({ roughness: 0.46, metalness: 0, clearcoat: 0.75, clearcoatRoughness: 0.14, envMapIntensity: 1.15 }); paint.onBeforeCompile = s => { lampLit(s); crumple(s, 'paint'); };
+  const paint = new MeshPhysicalMaterial({ roughness: 0.38, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 1.3 }); paint.onBeforeCompile = s => { lampLit(s); crumple(s, 'paint'); };
   const trim = trimMaterial(), base = trim.onBeforeCompile; trim.envMapIntensity = 1.2; trim.onBeforeCompile = (s, r) => { base.call(trim, s, r); crumple(s, 'trim'); };
-  const glass = new MeshStandardMaterial({ color: '#a9d9ec', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.3, depthWrite: false, envMapIntensity: 1.5 }); glass.onBeforeCompile = s => { lampLit(s); crumple(s, 'glass'); }; paint.customProgramCacheKey = () => 'racer-paint'; trim.customProgramCacheKey = () => 'racer-trim'; glass.customProgramCacheKey = () => 'racer-glass'; return { paint, trim, glass };
+  const glass = new MeshStandardMaterial({ color: '#35505e', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.58, depthWrite: false, envMapIntensity: 1.5 }); glass.onBeforeCompile = s => { lampLit(s); crumple(s, 'glass'); }; paint.customProgramCacheKey = () => 'racer-paint'; trim.customProgramCacheKey = () => 'racer-trim'; glass.customProgramCacheKey = () => 'racer-glass'; return { paint, trim, glass };
 }
 
 /** How one racing car stands this moment. */
