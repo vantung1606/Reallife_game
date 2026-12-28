@@ -53,7 +53,7 @@ builder.Services.AddSingleton<CityState>().AddSingleton<Developments>().AddSingl
 builder.Services.AddSingleton<Shops>().AddSingleton<ShopService>().AddSingleton<ShopOffice>().AddHostedService(services => services.GetRequiredService<ShopOffice>());
 builder.Services.AddSingleton<GrowthService>().AddHostedService(services => services.GetRequiredService<GrowthService>());
 if (TopUpAccount.From(builder.Configuration) is { } topUpAccount) builder.Services.AddSingleton(topUpAccount);   // topping up stays closed without it
-builder.Services.AddSingleton<JourneyService>().AddSingleton<TopUps>().AddSingleton<GemService>();
+builder.Services.AddSingleton<JourneyService>().AddSingleton<TopUps>().AddSingleton<GemService>().AddSingleton<SpeedUps>().AddSingleton<Realm.Api.Tutorials.GuideBook>();
 builder.Services.AddSingleton<RateLimiter>();
 if (settings.MailDirectory is { Length: > 0 }) builder.Services.AddSingleton<IEmailSender, FileEmailSender>(); else builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<SavedLooks>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<HomeWorks>().AddHostedService(services => services.GetRequiredService<HomeWorks>()).AddSingleton<BankService>().AddSingleton<GoodsService>().AddSingleton<GardenService>().AddSingleton<Gardens>().AddSingleton<FootballService>().AddSingleton<Matches>().AddSingleton<Races>().AddSingleton<RacingService>().AddSingleton<Guests>().AddSingleton<SocialService>().AddSingleton<TutorialService>().AddSingleton<FishingService>().AddSingleton<Angling>().AddSingleton<Activities>().AddSingleton<Garage>().AddSingleton<BicycleFleet>().AddSingleton<VehicleService>().AddSingleton<TravelService>().AddSingleton<Conversations>();
@@ -120,7 +120,7 @@ api.MapAuth();
 api.MapCharacters();
 api.MapWorld();
 api.MapJobs(); api.MapGet("/characters/{id:guid}/health", async (Guid id, Clinic clinic, WorldServer world, HttpContext h) => Reply.Ok(await clinic.PageAsync(h.User.UserId(), id, world.Playing(id)))); api.MapGoods(); api.MapGardens(); api.MapShops(); api.MapSocial(); api.MapGrowth(); api.MapJourney(); api.MapGems(); api.MapFavourites(); api.MapEmergency(); api.MapPolice(); api.MapRepairs(); api.MapPets(); api.MapFishing(); api.MapFootball(); api.MapRacing();
-api.MapHomes();
+api.MapHomes(); api.MapSpeedUps(); Realm.Api.Tutorials.GuideEndpoints.MapGuides(api);
 api.MapBank();
 api.MapVehicles(); api.MapTravel();
 api.MapCity();

@@ -17,7 +17,7 @@ public sealed class HomeService(NpgsqlDataSource source, WorldMap map, HomeRegis
     {
         public Guid ParcelId { get; init; } public string ParcelCode { get; init; } = ""; public string Address { get; init; } = ""; public decimal AreaM2 { get; init; } public long ReferencePrice { get; init; }
         public string Setting { get; init; } = ""; public string Terrain { get; init; } = ""; public int MaxFloors { get; init; } public int MaxCoveragePct { get; init; } public int House { get; init; } public int Level { get; init; } public bool LightsOn { get; init; } public DateTime BuiltAt { get; init; } public int Wall { get; init; } public int Roof { get; init; } public int Door { get; init; } public int Fence { get; init; } public int FloorStyle { get; init; } public int RoomColor { get; init; }
-        public int? WorkTarget { get; init; } public DateTime? WorkStart { get; init; } public DateTime? WorkEnd { get; init; }
+        public int Style { get; init; } public int? WorkTarget { get; init; } public string? WorkKind { get; init; } public int? WorkStyle { get; init; } public DateTime? WorkStart { get; init; } public DateTime? WorkEnd { get; init; }
     }
     private sealed record ItemRow { public Guid Id { get; init; } public string Code { get; init; } = ""; public string Name { get; init; } = ""; public long ReferencePrice { get; init; } public Guid? ParcelId { get; init; } public double? X { get; init; } public double? Z { get; init; } public int? Turn { get; init; } public int Floor { get; init; } public int Color { get; init; } }
 
@@ -114,8 +114,8 @@ public sealed class HomeService(NpgsqlDataSource source, WorldMap map, HomeRegis
         await CharacterService.EnsureOwnedAsync(db, userId, characterId);
         var home = await db.QuerySingleOrDefaultAsync<HomeRow>("""
             SELECT p.id AS parcel_id, p.parcel_code, concat_ws(', ', l.house_number || ' ' || s.name, w.name, d.name, c.name) AS address, p.area_m2, p.reference_price, sp.setting, sp.terrain,
-              z.max_floors::int, z.max_coverage_pct::int, h.level::int, h.lights_on, h.built_at, h.wall_color::int AS wall, h.roof_color::int AS roof, h.door_color::int AS door, h.fence_style::int AS fence, h.floor_style::int, h.room_color::int, h.house_model::int AS house,
-              k.target_level::int AS work_target, k.started_at AS work_start, k.ends_at AS work_end
+              z.max_floors::int, z.max_coverage_pct::int, h.level::int, h.lights_on, h.built_at, h.wall_color::int AS wall, h.roof_color::int AS roof, h.door_color::int AS door, h.fence_style::int AS fence, h.floor_style::int, h.room_color::int, h.house_model::int AS house, h.style::int,
+              k.target_level::int AS work_target, k.kind AS work_kind, k.style::int AS work_style, k.started_at AS work_start, k.ends_at AS work_end
             FROM starter_grants g JOIN homes h ON h.parcel_id = g.parcel_id JOIN starter_plots sp ON sp.parcel_id = g.parcel_id JOIN land_parcels p ON p.id = g.parcel_id JOIN zoning_rules z ON z.code = p.zoning_code
             JOIN locations l ON l.id = p.location_id JOIN streets s ON s.id = l.street_id JOIN wards w ON w.id = s.ward_id JOIN districts d ON d.id = w.district_id JOIN cities c ON c.id = d.city_id
               LEFT JOIN home_works k ON k.parcel_id = h.parcel_id AND k.finished_at IS NULL WHERE g.user_id = @userId
@@ -128,11 +128,11 @@ public sealed class HomeService(NpgsqlDataSource source, WorldMap map, HomeRegis
         var lot = map.Lots[map.IndexOf(home.ParcelId)]; var house = lot.Building!; var built = house.Footprint.Width * house.Footprint.Depth; var plans = await PlansAsync(db, home.ParcelId); var (x, z) = Gate(lot);
         return new
         {
-            home.ParcelId, home.ParcelCode, home.Address, home.AreaM2, home.ReferencePrice, home.Setting, home.Terrain, home.Level, home.LightsOn, home.BuiltAt, bounds = lot.Bounds, gate = new { x, z },
+            home.ParcelId, home.ParcelCode, home.Address, home.AreaM2, home.ReferencePrice, home.Setting, home.Terrain, home.Level, home.Style, home.LightsOn, home.BuiltAt, bounds = lot.Bounds, gate = new { x, z },
             buildings = new[] { new { kind = "house", areaM2 = built, house.Floors, house.Footprint } },
             expansion = new { home.MaxFloors, home.MaxCoveragePct, freeM2 = Math.Round((double)home.AreaM2 * home.MaxCoveragePct / 100 - built, 1) }, furniture = items,
             look = new { home.Wall, home.Roof, home.Door, home.Fence, home.FloorStyle, home.RoomColor, home.House }, plans = Enumerable.Range(0, HomePlan.Floors(home.Level)).Select(f => plans.TryGetValue(f, out var p) ? p : HomePlan.Default(home.Level, f)),
-            work = home.WorkTarget is null ? null : new { level = home.WorkTarget, startedAt = home.WorkStart, endsAt = home.WorkEnd, now = DateTime.UtcNow }
+            work = home.WorkTarget is null ? null : new { level = home.WorkTarget, kind = home.WorkKind, style = home.WorkStyle, startedAt = home.WorkStart, endsAt = home.WorkEnd, now = DateTime.UtcNow }
         };
     }
 
@@ -141,6 +141,7 @@ public sealed class HomeService(NpgsqlDataSource source, WorldMap map, HomeRegis
 }
 
 public sealed record UpgradeRequest(long ExpectedPrice);
+public sealed record RestyleRequest(int Style, long ExpectedPrice);
 
 public static class HomeEndpoints
 {
@@ -150,6 +151,8 @@ public static class HomeEndpoints
         home.MapGet("/", async (Guid id, HomeService homes, HttpContext h) => Reply.Ok(await homes.ViewAsync(h.User.UserId(), id)));
         home.MapPost("/design", async (Guid id, DesignRequest r, HomeWorks works, HomeService homes, HttpContext h) => { await works.DesignAsync(h.User.UserId(), id, r, Key(h), h.Ip()); return Reply.Ok(await homes.ViewAsync(h.User.UserId(), id)); });
         home.MapPost("/upgrade", async (Guid id, UpgradeRequest r, HomeWorks works, HomeService homes, HttpContext h) => { await works.UpgradeAsync(h.User.UserId(), id, r.ExpectedPrice, Key(h), h.Ip()); return Reply.Ok(await homes.ViewAsync(h.User.UserId(), id)); });
+        home.MapPost("/style", async (Guid id, RestyleRequest r, HomeWorks works, HomeService homes, HttpContext h) => { await works.RestyleAsync(h.User.UserId(), id, r.Style, r.ExpectedPrice, Key(h), h.Ip()); return Reply.Ok(await homes.ViewAsync(h.User.UserId(), id)); });
+        home.MapGet("/works", async (Guid id, HomeWorks works, HttpContext h) => Reply.Ok(await works.OfficeAsync(h.User.UserId(), id)));
         api.MapGet("/world/home-catalogue", async (HomeWorks works) => Reply.Ok(await works.CatalogueAsync()));
     }
 }

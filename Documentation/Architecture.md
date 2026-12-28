@@ -59,6 +59,10 @@ Giao thức: client gửi `i` (bước đi), `e` (cử chỉ), `c` (chat), `u` (
 
 - `HomePlan.cs` là luật của bản vẽ: đồ không chồng nhau, không chắn cửa hay cầu thang, phòng nào cũng đi tới được.
 - Mỗi lần bấm trả tiền gửi cả một tầng lên. `HomeWorks` khóa căn nhà, tính giá theo khác biệt với bản đang có, trừ tiền và ghi tất cả trong một transaction. Bán lại đồ theo tỷ lệ `ResalePercent`.
+- Bảy cấp nhà, cao nhất năm tầng. `HomeRules.cs` xét điều kiện: số tầng quy hoạch cho phép (lô từ 700 m² được thêm một tầng), diện tích, tường trong đỡ tầng mới, cấp của người chơi, tiền. Server từ chối kèm lý do và cách khắc phục; màn hình chỉ hiện lại đúng danh sách đó.
+- `HomePlan.Grow` quyết định thứ gì phải nhường chỗ cho cầu thang mới, trên mọi tầng: chỉ bức tường và món đồ chắn cầu thang, đồ thì vào kho. Cùng một hàm dùng để báo trước và để làm thật.
+- Kiểu nhà (`home_styles`) tách khỏi cấp nhà nên nâng tầng không làm mất kiểu. Đổi kiểu cũng là một `home_works`, loại `style`.
+- Tăng tốc (`SpeedUps.cs`): khóa dòng công trình, kiểm tra giờ xong còn đúng như người chơi thấy, trừ kim cương, dời `ends_at`, ghi `work_speedups`, tất cả trong một transaction. Bấm nhiều lần, kể cả bằng nhiều khóa, chỉ lần đầu thấy giờ xong chưa đổi. Giá: 1 kim cương cho 2 phút, đắt dần tới gấp đôi theo giá công trình.
 - Nâng cấp chạy theo giờ thật và vẫn xong khi chủ nhà không chơi. Lúc xong, mọi người đang ở gần thấy nhà mới ngay. `Tools/dev.ps1 start -BuildSeconds 20` rút ngắn thời gian để thử.
 
 ## Quy hoạch và thành phố lớn lên

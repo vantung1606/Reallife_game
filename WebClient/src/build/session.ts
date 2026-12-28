@@ -12,7 +12,7 @@ export interface Surroundings { camera: Camera; /** Shows the house from outside
 
 /** One visit to the drawing board: the drawing with its history, what is selected, and the meaning of every touch. Nothing here is final; the server decides when the drawing is sent. */
 export class BuildSession {
-  readonly base: Draft; private steps: Steps; private live: Draft | null = null; floor = 0; tool: Tool = 'select'; picked: Picked = null; side: Side = 'inside'; /** The level shown outside; 0 is the present one. */ showing = 0; readonly restored: boolean;
+  readonly base: Draft; private steps: Steps; private live: Draft | null = null; floor = 0; tool: Tool = 'select'; picked: Picked = null; side: Side = 'inside'; /** The level shown outside; 0 is the present one. */ showing = 0; /** The style shown outside, or null for the present one. */ styling: number | null = null; readonly restored: boolean;
   onChange: () => void = () => {};
   private drag: { dx: number; dz: number } | null = null; private start: [number, number] | null = null; private sketch: Wall | null = null;
   constructor(readonly home: Home, readonly catalogue: Catalogue, readonly lot: number, private readonly stage: BuildStage, private readonly around: Surroundings, floor = 0) {
@@ -34,7 +34,7 @@ export class BuildSession {
 
   private refresh() {
     this.stage.object.visible = this.side === 'inside'; if (this.side === 'inside') this.stage.show(this.level, this.floor, this.plan, this.draft.look, this.picked, !!this.trouble, !!this.live);
-    else { const l = this.draft.look; this.around.preview([this.lot, this.showing || this.level, l.wall, l.roof, l.door, l.fence, this.showing ? 0 : this.home.work?.level ?? 0, this.around.owner, l.house]); }
+    else { const l = this.draft.look; this.around.preview([this.lot, this.showing || this.level, l.wall, l.roof, l.door, l.fence, this.showing || this.styling !== null ? 0 : this.home.work?.level ?? 0, this.around.owner, l.house, this.styling ?? this.home.style]); }
     this.onChange();
   }
   private commit(d: Draft) { this.live = null; this.steps = step(this.steps, d); keepDraft(this.home.parcelId, this.base, d); this.refresh(); }
@@ -46,7 +46,7 @@ export class BuildSession {
   select(p: Picked) { this.picked = p; this.refresh(); }
   setTool(t: Tool) { this.tool = t; this.picked = null; this.refresh(); }
   setFloor(f: number) { this.floor = f; this.picked = null; this.show('inside'); }
-  show(side: Side, level = 0) { this.showing = level; if (side === 'outside') this.picked = null; if (side !== this.side) { this.side = side; if (side === 'inside') this.around.preview(null); this.around.look(side); } this.refresh(); }
+  show(side: Side, level = 0, style: number | null = null) { this.showing = level; this.styling = style; if (side === 'outside') this.picked = null; if (side !== this.side) { this.side = side; if (side === 'inside') this.around.preview(null); this.around.look(side); } this.refresh(); }
   setLook(change: Partial<Look>) { this.commit({ ...this.draft, look: { ...this.draft.look, ...change } }); }
 
   // --- furniture

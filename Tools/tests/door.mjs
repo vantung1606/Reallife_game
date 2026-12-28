@@ -1,9 +1,10 @@
 // Walks through the front door of one's own house and out again, without a cut: the player, the view and the picture must never jump.
-// Usage: node Tools/tests/door.mjs <screenshot-prefix> [chrome|msedge] [desktop|phone]
+// Usage: node Tools/tests/door.mjs <screenshot-prefix> [chrome|msedge] [desktop|phone]. STYLE=2: with the house drawn in that style (styles.ts)
 import { play } from './player.mjs';
 const { p, check, shot, walk, run } = await play(...process.argv.slice(2));
 await run(async () => {
   const door = await p.evaluate(() => { const g = window.realm, l = g.map.lots.find(l => l.parcelId === g.home), f = l.building.footprint, s = l.building.facing; return { x: (f.x0 + f.x1) / 2, line: s > 0 ? f.z1 : f.z0, front: s, code: l.code }; });
+  if (process.env.STYLE) await p.evaluate(style => { const g = window.realm, i = g.map.lots.findIndex(l => l.parcelId === g.home), b = g.map.lots[i].building; g.city.showHome([i, b.level, b.wall, b.roof, b.door, b.fence, 0, b.owner, b.house, style]); }, +process.env.STYLE);
   await walk(door.x, door.line + door.front * 4.5, 0.6); await p.waitForFunction(() => window.realm.door, null, { timeout: 5000 }); check('the server opens the door for its owner', true); await shot('before');
   // Notes every frame where the player and the view are.
   await p.evaluate(d => { const g = window.realm, log = window.track = [], yaw = Math.atan2(d.front * 0, d.front); g.view.yaw = yaw; g.view.distance = 4; g.view.pitch = 0.2; const c = g.view.camera; const note = () => { log.push([performance.now(), g.player.x, g.player.z, c.position.x, c.position.y, c.position.z, g.room ? 1 : 0, g.within ? 1 : 0, g.motion.corrections]); requestAnimationFrame(note); }; note(); }, door);

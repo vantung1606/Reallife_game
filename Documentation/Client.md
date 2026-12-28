@@ -41,11 +41,14 @@ Mọi người trong game là chibi 3D cao khoảng 2,8 đầu. Thân người d
 
 Server gửi kiểu nhà cho mọi lô trống, nhưng nhà chỉ được dựng khi lô có chủ: danh sách nhà nằm trong tin `hello`, nhà mới lên thì có tin `home` (`City.showHome`, `Collision.add`). Phòng có vách ngăn: `partitions` và `doorways` được dựng riêng để ẩn khi chắn giữa camera và người chơi.
 
-## Năm cấp nhà và bản vẽ (`src/world/homes.ts`, `src/build`)
+## Bảy cấp nhà và bản vẽ (`src/world/homes.ts`, `src/build`)
 
-- `homes.ts` dựng ngoại thất từng cấp; `HOME_SHAPES` phải khớp `WorldMap.Raise`. Khi đang nâng cấp, nhà có giàn giáo. Xem cả năm cấp: `/architecture.html`.
+- `homes.ts` dựng ngoại thất từng cấp; `HOME_SHAPES` phải khớp `WorldMap.Raise`. Khi đang nâng cấp, nhà có giàn giáo. Xem mọi cấp và kiểu: `/architecture.html`.
+- `styles.ts` là 12 kiểu nhà, mỗi kiểu một hàm dựng được từ một tới năm tầng; số thứ tự phải khớp `home_styles`. Thêm kiểu: thêm hàm, thêm dòng bằng migration mới.
 - `plan.ts` kiểm tra bản vẽ và phải cho cùng kết quả với `HomePlan.cs`: cả hai đọc chung `tests/plan.json`. **Đổi luật thì đổi cả hai.** Server luôn kiểm tra lại và tự tính giá.
 - `draft.ts` giữ bản nháp, hoàn tác và giá; `session.ts` nối bản nháp với cảnh 3D; `stage.ts` dựng cảnh; `src/ui/build.tsx` là bảng bên cạnh.
+- `src/ui/house.tsx` là các trang Kiểu nhà, Nâng tầng, Tiến độ. `SpeedUp` dùng chung cho nhà mình và công trình trên đất mình.
+- `src/ui/guides.ts` là lời của các hướng dẫn, `coach.tsx` vẽ vòng sáng quanh phần tử có `data-coach` và trang Sổ tay. Mã hướng dẫn phải có trong `GuideBook.Codes`; `styles.test.ts` báo lỗi khi hai bên lệch nhau.
 - Bản nháp nằm trong localStorage cho tới khi trả tiền hoặc bấm Bỏ bản vẽ.
 
 ## Quy hoạch (`src/city`, `src/ui/city.tsx`)

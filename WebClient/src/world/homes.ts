@@ -2,26 +2,27 @@ import { Builder, FLAT, Frame } from './builder';
 import { entrance, setBack, HOME_DOORS, HOME_ROOFS, HOME_WALLS } from './cottage';
 import { cottage } from './cottages';
 import { DARK, edges, flatRoof, pane, planter, rectangle, shrub, wall, WHITE, type Random, type WallStyle } from './facade';
+import { HOME_STYLES, STOREY, type Site } from './styles';
 import { archCorners, archDoor, archFrame, ball, blossoms, bush, chimney, COCOA, dome, dormer, gableRoof, hatRoof, HONEY } from './story';
 import { SURFACE } from './material';
 import { mix, rgb, type BuildingInfo, type Rect, type Rgb } from './types';
 
 /** The shape of a player's house at each level; the same numbers as HomePlan on the server. */
-export const HOME_SHAPES = [{ floors: 1, back: 0 }, { floors: 1, back: 3.5 }, { floors: 2, back: 3.5 }, { floors: 2, back: 5.5 }, { floors: 3, back: 5.5 }] as const;
-export const HOME_NAMES = ['Nhà khởi đầu', 'Nhà cải tạo', 'Nhà đầy đủ tiện nghi', 'Nhà hiện đại', 'Biệt thự'] as const;
-const DEEP = 8, STOREY = 3.1, TIMBER = mix(HONEY, COCOA, 0.2), FIELDSTONE = rgb(0xf4e2c6), PLANTS = rgb(0x86b85a);
+export const HOME_SHAPES = [{ floors: 1, back: 0 }, { floors: 1, back: 3.5 }, { floors: 2, back: 3.5 }, { floors: 2, back: 5.5 }, { floors: 3, back: 5.5 }, { floors: 4, back: 5.5 }, { floors: 5, back: 5.5 }] as const;
+export const HOME_NAMES = ['Nhà khởi đầu', 'Nhà cải tạo', 'Nhà đầy đủ tiện nghi', 'Nhà hiện đại', 'Biệt thự', 'Biệt thự bốn tầng', 'Biệt thự năm tầng'] as const;
+const DEEP = 8, TIMBER = mix(HONEY, COCOA, 0.2), FIELDSTONE = rgb(0xf4e2c6), PLANTS = rgb(0x86b85a);
 /** Footprint of a house of this level: it grows to the back, the front stays. The same rule as WorldMap.Raise. */
 export function footprintAt(i: BuildingInfo, level: number): Rect { const f = i.footprint, d = DEEP + HOME_SHAPES[level - 1].back; return i.facing > 0 ? { ...f, z0: f.z1 - d } : { ...f, z1: f.z0 + d }; }
 
-interface Site { b: Builder; x: number; z: number; near: boolean; random: Random; color: Rgb; tiles: Rgb; door: Rgb; open?: boolean }
 
 /** A player's house. z runs to the street; 0,0 is the middle of the footprint. */
 export function home(b: Builder, i: BuildingInfo, near: boolean, random: Random) {
-  const f = i.footprint, x = (f.x1 - f.x0) / 2, z = (f.z1 - f.z0) / 2, level = i.level ?? 1;
-  if (level < 3) {
+  const f = i.footprint, x = (f.x1 - f.x0) / 2, z = (f.z1 - f.z0) / 2, level = i.level ?? 1, styled = HOME_STYLES[i.build ?? 0];
+  if (styled) styled({ b, x, z, near, random, color: HOME_WALLS[i.wall ?? 0], tiles: HOME_ROOFS[i.roof ?? 0], door: HOME_DOORS[i.door ?? 0], open: i.open }, HOME_SHAPES[level - 1].floors);
+  else if (level < 3) {
     const front = new Builder(); cottage(front, { ...i, footprint: footprintAt(i, 1) }, near, random); b.append(front, z - DEEP / 2);
     if (level === 2) extension({ b, x, z, near, random, color: HOME_WALLS[i.wall ?? 0], tiles: HOME_ROOFS[i.roof ?? 0], door: HOME_DOORS[i.door ?? 0] });
-  } else [family, modern, villa][level - 3]({ b, x, z, near, random, color: HOME_WALLS[i.wall ?? 0], tiles: HOME_ROOFS[i.roof ?? 0], door: HOME_DOORS[i.door ?? 0], open: i.open });
+  } else { const site = { b, x, z, near, random, color: HOME_WALLS[i.wall ?? 0], tiles: HOME_ROOFS[i.roof ?? 0], door: HOME_DOORS[i.door ?? 0], open: i.open }; if (level === 3) family(site); else if (level === 4) modern(site); else villa(site, HOME_SHAPES[level - 1].floors); }
   if (i.target) scaffold(b, x, z, HOME_SHAPES[i.target - 1].back - HOME_SHAPES[level - 1].back, HOME_SHAPES[i.target - 1].floors, near, random);
 }
 
@@ -108,23 +109,23 @@ function modern(s: Site) {
   for (let u = 1.9; u < 4.1; u += 0.62) shrub(b, u, z + 0.62, 0, 0.32, random, 6); planter(b, -2.1, z + 0.55, 0.12, 0.24, random);
 }
 
-/** Level 5: a little castle: three storeys, two towers with bell roofs, columns before the door and a terrace full of plants. */
-function villa(s: Site) {
-  const { b, x, z, near, random, color, tiles } = s, floor = STOREY + 0.05, two = floor * 2, top = floor * 3, setback = z - 4.6, plan = rectangle(-x, -z, x, z), attic = rectangle(-x, -z, x, setback), out = 2, R = 1.25;
+/** Levels 5 to 7: a little castle: three to five storeys, two towers with bell roofs, columns before the door and a terrace full of plants. */
+function villa(s: Site, storeys = 3) {
+  const { b, x, z, near, random, color, tiles } = s, floor = STOREY + 0.05, /** Where the terrace lies, under the last storey. */ two = floor * (storeys - 1), top = floor * storeys, setback = z - 4.6, plan = rectangle(-x, -z, x, z), attic = rectangle(-x, -z, x, setback), out = 2, R = 1.25;
   hatRoof(b, -x - 0.7, x + 0.7, -z - 0.7, setback + 0.7, top, 3.2, tiles, WHITE, near); chimney(b, x * 0.45, -z * 0.5, top + 0.8, top + 3.6, rgb(0xf0bfa2), near);
   // Entrance: steps, four plump columns through two storeys and the balcony between them.
   b.box(-3, 3, 0, 0.12, z, z + out, SURFACE.plaza, WHITE); b.box(-1.7, 1.7, 0, 0.07, z + out, z + out + 0.35, SURFACE.plaza, WHITE); for (const c of [-2.6, -1.35, 1.35, 2.6]) post(b, c, z + out - 0.36, 0.12, two - 0.42, near, 0.18);
-  b.box(-3.15, 3.15, two - 0.42, two + 0.05, z, z + out + 0.08, SURFACE.plain, WHITE, 'ftblr'); b.box(-3.05, 3.05, floor - 0.18, floor + 0.02, z, z + out - 0.62, SURFACE.plain, WHITE, 'ftblr'); b.box(-x, x, two, two + 0.06, setback, z, SURFACE.plaza, WHITE, 't');
+  b.box(-3.15, 3.15, two - 0.42, two + 0.05, z, z + out + 0.08, SURFACE.plain, WHITE, 'ftblr'); for (let k = 1; k < storeys - 1; k++) b.box(-3.05, 3.05, k * floor - 0.18, k * floor + 0.02, z, z + out - 0.62, SURFACE.plain, WHITE, 'ftblr'); b.box(-x, x, two, two + 0.06, setback, z, SURFACE.plaza, WHITE, 't');
   gableRoof(b, -3.15, 3.15, setback + 0.5, z + out, two + 0.05, 1.5, tiles, SURFACE.painted, color, near, 0.3);
   // Towers at both front corners.
-  for (const k of [-1, 1]) { const cx = k * (x - 0.75), cz = z - 0.75; b.lathe(cx, cz, [[R + 0.1, 0], [R + 0.1, 0.5], [R, 0.6], [R, two - 0.1], [R + 0.12, two], [R + 0.12, two + 0.12], [R, two + 0.2], [R, two + 2.1]], near ? 18 : 9, SURFACE.painted, WHITE); dome(b, cx, cz, two + 2.05, R + 0.14, tiles, 1.35, near); if (near) for (const [y, h] of [[0.95, 1.4], [floor + 0.8, 1.5], [two + 0.6, 1.15]]) for (const q of [k * 0.25, k * 1.35]) { const f = new Frame(cx + Math.sin(q) * R - Math.cos(q) * 0.33, cz + Math.cos(q) * R + Math.sin(q) * 0.33, Math.cos(q), -Math.sin(q)); b.panel(f, 0, 0.66, y, y + h - 0.2, 0.07, SURFACE.glass, rgb(0x9fd3e2)); archFrame(b, f, 0, 0.66, y, y + h, 0.33, 0.11, 0.15, 0.06, color); } }
+  for (const k of [-1, 1]) { const cx = k * (x - 0.75), cz = z - 0.75; b.lathe(cx, cz, [[R + 0.1, 0], [R + 0.1, 0.5], [R, 0.6], [R, two - 0.1], [R + 0.12, two], [R + 0.12, two + 0.12], [R, two + 0.2], [R, two + 2.1]], near ? 18 : 9, SURFACE.painted, WHITE); dome(b, cx, cz, two + 2.05, R + 0.14, tiles, 1.35, near); if (near) for (const [y, h] of [[0.95, 1.4], ...Array.from({ length: storeys - 2 }, (_, j) => [(j + 1) * floor + 0.8, 1.5]), [two + 0.6, 1.15]]) for (const q of [k * 0.25, k * 1.35]) { const f = new Frame(cx + Math.sin(q) * R - Math.cos(q) * 0.33, cz + Math.cos(q) * R + Math.sin(q) * 0.33, Math.cos(q), -Math.sin(q)); b.panel(f, 0, 0.66, y, y + h - 0.2, 0.07, SURFACE.glass, rgb(0x9fd3e2)); archFrame(b, f, 0, 0.66, y, y + h, 0.33, 0.11, 0.15, 0.06, color); } }
   if (!near) { far(s, plan, 0, two, color); far(s, attic, two, top, color); return; }
   const sides = edges(plan), f = sides[0].frame, c = x, style = windows(color, WHITE, { width: 1.3, sill: 0.75, head: 2.5, bay: 2.9, flowers: 0.7 });
   wall(b, f, c - 0.9, 0, 1, style, random, floor); wall(b, new Frame(0.9, z, 1, 0), c - 0.9, 0, 1, style, random, floor); doorway(b, f, c, 0.9, floor, SURFACE.painted, color, s.open); entrance(b, f, c, random, s.door, s.open);
-  wall(b, new Frame(-x, z, 1, 0), 3, floor, 1, style, random, floor); wall(b, new Frame(1.5, z, 1, 0), 3, floor, 1, style, random, floor); balconyDoor(b, new Frame(-1.5, z, 1, 0), 3, floor, floor, color, s.door); railing(b, -2.95, 2.95, z + out - 0.7, z, floor + 0.02);
-  for (const k of [1, 3]) wall(b, sides[k].frame, sides[k].length, 0, 2, { ...style, bay: 3.2, shutters: mix(s.door, WHITE, 0.15) }, random, floor); rearWall(s, style, floor); wall(b, sides[2].frame, sides[2].length, floor, 1, style, random, floor);
+  for (let k = 1; k < storeys - 1; k++) { const y = k * floor; wall(b, new Frame(-x, z, 1, 0), 3, y, 1, style, random, floor); wall(b, new Frame(1.5, z, 1, 0), 3, y, 1, style, random, floor); balconyDoor(b, new Frame(-1.5, z, 1, 0), 3, y, floor, color, s.door); railing(b, -2.95, 2.95, z + out - 0.7, z, y + 0.02); }
+  for (const k of [1, 3]) wall(b, sides[k].frame, sides[k].length, 0, storeys - 1, { ...style, bay: 3.2, shutters: mix(s.door, WHITE, 0.15) }, random, floor); rearWall(s, style, floor); wall(b, sides[2].frame, sides[2].length, floor, storeys - 2, style, random, floor);
   edges(attic).forEach(({ frame, length }, k) => { if (k) wall(b, frame, length, two, 1, style, random, floor); else { framed(b, frame, 0, length, two, top, [0.8, length - 0.8, two + 0.1, two + 2.5], SURFACE.painted, color); glazing(b, frame, 0.8, length - 0.8, two + 0.1, two + 2.5, 6, random, SURFACE.painted, color); } });
-  foot(b, sides, 0.9, FIELDSTONE); for (const { frame, length } of sides) for (const y of [floor, two]) b.block(frame, -0.08, length + 0.08, y - 0.14, y + 0.08, 0, 0.12, SURFACE.plain, WHITE); for (const k of [-1, 1]) dormer(b, new Frame(0, setback - 0.1, 1, 0), k * 2.4, top + 0.3, 1.8, color, tiles);
+  foot(b, sides, 0.9, FIELDSTONE); for (const { frame, length } of sides) for (let y = floor; y < two + 0.1; y += floor) b.block(frame, -0.08, length + 0.08, y - 0.14, y + 0.08, 0, 0.12, SURFACE.plain, WHITE); for (const k of [-1, 1]) dormer(b, new Frame(0, setback - 0.1, 1, 0), k * 2.4, top + 0.3, 1.8, color, tiles);
   // The terrace: balusters, a pergola with climbers, plants.
   const pots = [[3.1, setback + 0.6], [-3.4, setback + 0.6]] as const; for (const [u, v] of pots) planter(b, u, v, two + 0.06, 0.24, random); for (const k of [-1, 1]) { const f0 = new Frame(k * (x - 0.08), k > 0 ? z - 2 : setback, 0, k > 0 ? -1 : 1), l = z - 2 - setback; b.block(f0, 0, l, two + 0.8, two + 0.92, -0.08, 0.08, SURFACE.plain, WHITE, 'ftblrk'); for (let u = 0.08; u < l; u += 0.26) b.block(f0, u, u + 0.1, two + 0.06, two + 0.8, -0.05, 0.05, SURFACE.plain, WHITE, 'flrk'); }
   for (const k of [-1, 1]) for (let y = 0.4; y < floor * 1.6; y += 0.42) { const cx = k * (x - 0.75), cz = z - 0.75, q = k * (0.8 + Math.sin(y * 1.7) * 0.22); bush(b, cx + Math.sin(q) * R, cz + Math.cos(q) * R, y - 0.1, 0.24, random, 0.9, false); if (random() < 0.6) blossoms(b, cx + Math.sin(q) * (R + 0.05), cz + Math.cos(q) * (R + 0.05), y, 0.24, 2, random, 0.07); }

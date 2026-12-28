@@ -12,7 +12,7 @@ public class HomePlanTests
         new("chair", -3.7, 1.8, 1), new("floorlamp", -3.8, 3.3, 0), new("plant", -3.8, 0.25, 0), new("rug", -2.4, 1.8, 0)
     ];
 
-    [Theory, InlineData(1), InlineData(2), InlineData(3), InlineData(4), InlineData(5)]
+    [Theory, InlineData(1), InlineData(2), InlineData(3), InlineData(4), InlineData(5), InlineData(6), InlineData(7)]
     public void The_first_furniture_still_fits_after_every_upgrade(int level)
     {
         Assert.Null(HomePlan.Problem(level, 0, HomePlan.Default(level, 0), starter));

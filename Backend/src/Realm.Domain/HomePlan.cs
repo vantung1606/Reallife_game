@@ -13,11 +13,11 @@ public sealed record RoomPlan(double[][] Walls, double[][] Doors);
 /// <summary>The shape of a player's house at each level, and the rules for walls and furniture. The same rules as WebClient/src/build/plan.ts.</summary>
 public static class HomePlan
 {
-    public const int Levels = 5;
+    public const int Levels = 7;
     public const double Side = 4.2, Front = 3.7, Thickness = 0.12, DoorWidth = 1, Body = 0.3;
     private const double Grid = 0.1, Pocket = 1.2;
     private const int MaxWalls = 40, MaxDoors = 20, MaxItems = 80;
-    private static readonly (int Floors, double Back)[] shapes = [(1, 0), (1, 3.5), (2, 3.5), (2, 5.5), (3, 5.5)];
+    private static readonly (int Floors, double Back)[] shapes = [(1, 0), (1, 3.5), (2, 3.5), (2, 5.5), (3, 5.5), (4, 5.5), (5, 5.5)];
 
     /// <summary>Width along x and depth along z before turning. Kinds with a zero size do not block the way.</summary>
     public static readonly IReadOnlyDictionary<string, (double W, double D)> Sizes = new Dictionary<string, (double, double)>
@@ -48,6 +48,23 @@ public static class HomePlan
     }
     /// <summary>The first extension leaves the old rear wall standing and cuts a doorway through it.</summary>
     public static RoomPlan Extend(RoomPlan ground) => new([.. ground.Walls, [-Side, -3.76, Side, -3.76]], [.. ground.Doors, [-1.85, -3.76]]);
+
+    /// <summary>
+    /// What a floor becomes when the house reaches a new level. The owner's walls and furniture stay; only what stands where the new stairs begin has to go.
+    /// Kept tells for every piece whether it stays; Moved whether walls had to be taken down.
+    /// </summary>
+    public static (RoomPlan Plan, bool[] Kept, bool Moved) Grow(int target, int floor, RoomPlan? mine, IReadOnlyList<PlacedItem> items)
+    {
+        var plan = mine is null ? Default(target, floor) : target == 2 && floor == 0 ? Extend(mine) : mine; var moved = false;
+        if (Problem(target, floor, plan, []) is not null)
+        {
+            moved = true; List<Area> free = [Stairs]; if (GoesUp(target, floor)) free.Add(footing); if (floor > 0) free.Add(landing); if (floor == 0) free.Add(hallway);
+            double[][] walls = [.. plan.Walls.Where(w => !Cut(new([w], [])).Solid.Any(s => free.Any(f => f.Overlaps(s))))]; plan = new(walls, [.. plan.Doors.Where(d => walls.Any(w => On(w, d)))]);
+            if (Problem(target, floor, plan, []) is not null) plan = Default(target, floor);
+        }
+        List<PlacedItem> kept = []; var stays = new bool[items.Count]; for (var i = 0; i < items.Count; i++) if (Problem(target, floor, plan, [.. kept, items[i]]) is null) { kept.Add(items[i]); stays[i] = true; }
+        return (plan, stays, moved);
+    }
 
     private static bool Along(double[] w) => Math.Abs(w[1] - w[3]) < 1e-9;
     private static bool On(double[] wall, double[] door)

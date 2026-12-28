@@ -97,6 +97,9 @@ public sealed class GrowthService(NpgsqlDataSource source, WorldServer world, IL
         figures["career"] = ShiftPay.Level(career); return new(figures, earned, (int)figures["missions"], career, Convert.ToDecimal(row["fishing_xp"]));
     }
 
+    /// <summary>The level of a character as a whole.</summary>
+    internal static async Task<int> LevelAsync(NpgsqlConnection db, Guid id) => LifeLevel.Level((await LookAsync(db, id)).Xp);
+
     internal static async Task<Dictionary<string, long>> FiguresAsync(NpgsqlConnection db, Guid id) => (await LookAsync(db, id)).Figures;
 
     public async Task<object> GetAsync(Guid userId, Guid id)

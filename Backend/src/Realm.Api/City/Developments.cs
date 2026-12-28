@@ -92,6 +92,13 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
         await ChangeAsync(parcelId, lot => With(lot, map, row)); open[row.Id] = row;
     }
 
+    /// <summary>The work ends at another moment than planned; the database knows it already. Everybody near sees the building grow faster.</summary>
+    internal async Task RescheduleAsync(Guid work, DateTime endsAt)
+    {
+        if (!open.TryGetValue(work, out var row)) return; var next = row with { EndsAt = endsAt }; if (!open.TryUpdate(work, next, row)) return;
+        await ChangeAsync(row.ParcelId, lot => lot.Site is null ? lot : With(lot, map, next));
+    }
+
     /// <summary>Writes to the news of the city and tells everybody who is there now, with the way to the place.</summary>
     public async Task TellAsync(NpgsqlConnection db, Lot lot, string body)
     {
