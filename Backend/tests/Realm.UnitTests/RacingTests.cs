@@ -34,7 +34,11 @@ public sealed class RacingTests
     [Fact]
     public void The_handbrake_lets_the_tail_come_round_and_the_driver_can_catch_it()
     {
-        var b = On("arena", "kite", 40, -5); var t = RaceTrack.Of("arena")!; b.Vx = t.Tx[b.Near] * 19; b.Vz = t.Tz[b.Near] * 19; for (var k = 0; k < 65; k++) b.Step(new(1, 0, 0, RaceInput.Hand), t, 1); Assert.True(Math.Abs(b.Drift) > 0.2, $"{b.Drift}"); Assert.True(b.Slip[2] > 0.5); var slide = Math.Abs(b.Drift); for (var k = 0; k < 100; k++) b.Step(new(0, 0.3, 0, 0), t, 1); Assert.True(Math.Abs(b.Drift) < slide * 0.6);
+        var t = RaceTrack.Of("strip")!; foreach (var car in RaceCar.All)
+        {
+            var b = On("strip", car.Code, 250, -6); b.Vx = -19; for (var k = 0; k < 56; k++) b.Step(new(1, 0, 0, RaceInput.Hand), t, 1); Assert.True(b.Drift < -0.22, $"{car.Code} {b.Drift}"); Assert.True(b.Slip[2] > 0.5);
+            for (var k = 0; k < 80; k++) b.Step(new(k < 40 ? -0.6 : 0, 0.2, 0, 0), t, 1); Assert.True(Math.Abs(b.Drift) < 0.12, $"{car.Code} {b.Drift}");
+        }
     }
     [Fact]
     public void Built_in_parts_really_change_the_car()
@@ -81,7 +85,7 @@ public sealed class RacingTests
         var race = new Race(RaceTrack.Of("arena")!, 2, "time"); var r = race.Add("a", RaceCar.Of("kite")!, Guid.NewGuid()); race.Drive(r, Full); Assert.Equal(0, r.Body.Speed); race.Begin(); race.Drive(r, Full); Assert.Equal(0, r.Body.Speed); while (!race.Goes) race.Step(0.05);
         for (var k = 0; k < 200; k++) { race.Drive(r, new(0, 0, 1, 0)); race.Step(0.05); } Assert.Equal(0, r.Lap); Assert.True(r.Way < 0); Assert.True(r.Wrong); Assert.True(race.Back(r)); Assert.False(race.Back(r)); Assert.False(r.Wrong);
         r.Body.X += 60; race.Drive(r, default); Assert.Equal(0, r.Lap); Assert.Null(r.Finished);
-        Assert.Equal(0, Race.Prize(race.Track, "time", 2, 1, 1, 3, 0)); Assert.Equal(0, Race.Prize(race.Track, "race", 2, 1, 1, 3, 0)); var ring = RaceTrack.Of("ring")!; Assert.True(Race.Prize(ring, "race", 2, 8, 1, 3, 0) > Race.Prize(ring, "race", 2, 8, 2, 3, 0)); Assert.True(Race.Prize(ring, "race", 2, 8, 1, 3, 0) < 30_000);
+        Assert.Equal(0, Race.Prize(race.Track, "time", 2, 1, 1, 3, 0)); Assert.Equal(0, Race.Prize(race.Track, "race", 2, 1, 1, 3, 0)); var ring = RaceTrack.Of("ring")!; Assert.True(Race.Prize(ring, "race", 2, 8, 1, 3, 0) > Race.Prize(ring, "race", 2, 8, 2, 3, 0)); Assert.True(Race.Prize(ring, "race", 2, 8, 1, 3, 0) < 9_000);
     }
     /// <summary>The browser drives by the same rules: racing.json holds what this side computes, racing.test.ts repeats it.</summary>
     [Fact]

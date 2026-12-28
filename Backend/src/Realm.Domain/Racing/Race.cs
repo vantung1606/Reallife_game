@@ -85,10 +85,16 @@ public sealed class Race(RaceTrack track, int laps, string mode, double wet = 1)
         if (r.Rest > 0 || Clock - r.LastReset < 4 || !Goes) return false; r.LastReset = Clock; var b = r.Body; double along = b.Along - 1, off = 0; for (var k = 0; k < 8; k++) { var (x, z, _, _) = Track.At(along, off); if (Cars.All(o => o == r || Math.Pow(o.Body.X - x, 2) + Math.Pow(o.Body.Z - z, 2) > 26)) break; off = off > 0 ? -off : -off + 2.4; if (Math.Abs(off) > Track.Half - 1.2) { off = 0; along -= 7; } }
         var was = r.LastAlong; b.Place(Track, along, off); var ds = b.Along - was; if (!Track.Open) { if (ds > Track.Length / 2) ds -= Track.Length; else if (ds < -Track.Length / 2) ds += Track.Length; } r.Way += ds; r.LastAlong = b.Along; r.Chain = 0; r.ChainFor = 0; r.Rest = 1; r.Against = 0; r.Wrong = false; News.Add(("reset", r.Index, 0)); return true;
     }
+    /// <summary>What a cup costs to enter, and how much more it pays.</summary>
+    public const long Fee = 1_000; public const double CupShare = 1.8;
+    public const int XpPerLevel = 300, MaxLevel = 20;
+    public static int LevelOf(double xp) => (int)Math.Min(MaxLevel, 1 + Math.Floor(xp / XpPerLevel));
+    /// <summary>Experience for a race driven to its end.</summary>
+    public static int Xp(int place, int cars, double metres) => (int)(12 + metres / 110 + Math.Max(0, cars - place) * 6);
     /// <summary>Money for a place, in cents. Nothing for driving alone against nobody.</summary>
     public static long Prize(RaceTrack t, string mode, int laps, int cars, int place, int level, double score)
     {
-        if (mode is not ("race" or "drift") || cars < 2) return 0; var far = t.Open ? 0.5 : laps * t.Length / 1000; var basis = 2_000 + far * 2_200; double[] share = [1, 0.62, 0.4, 0.22]; var rank = place <= 4 ? share[place - 1] : 0.1; if (cars < 4) rank *= 0.4 + cars * 0.15; var hard = new[] { 0.6, 1, 1.45, 2 }[Math.Clamp(level, 0, 3)];
-        return (long)Math.Round((basis * rank * hard + (mode == "drift" ? Math.Min(3_000, score * 0.25) : 0)) / 100) * 100;
+        if (mode is not ("race" or "drift") || cars < 2) return 0; var far = t.Open ? 0.5 : laps * t.Length / 1000; var basis = 600 + far * 700; double[] share = [1, 0.62, 0.4, 0.22]; var rank = place <= 4 ? share[place - 1] : 0.1; if (cars < 4) rank *= 0.4 + cars * 0.15; var hard = new[] { 0.6, 1, 1.45, 2 }[Math.Clamp(level, 0, 3)];
+        return (long)Math.Round((basis * rank * hard + (mode == "drift" ? Math.Min(1_200, score * 0.1) : 0)) / 100) * 100;
     }
 }
