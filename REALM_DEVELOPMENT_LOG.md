@@ -19,6 +19,8 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 
 **Kiểm thử.** Với cơ sở dữ liệu, chạy toàn bộ: 203/203 (thuê, mua, bốn người tranh một căn, bấm năm lần trả một lần, hết hạn trả cọc, người lạ bị chặn, chip cộng trừ khớp từng ván). Luật và số liệu: 264/264, gồm tỷ lệ thắng của từng trò đúng bằng con số hiện ra. Trình duyệt 313/313. Trong game: căn hộ 12/12 trên máy tính và điện thoại, khách sạn, bệnh viện, công an, casino vào được trên máy tính; các trò casino 11/11 trên điện thoại; cầu lông 12/12 có cả hai người chơi.
 
+Sau khi gộp với quán bar và siêu xe của phiên song song, chạy lại toàn bộ: 203/205; một bài đếm số mẫu xe đã cũ (nay có 5, đã sửa), một bài nhặt rác trong công viên lúc trượt lúc đạt (chạy riêng ba lần đều đạt).
+
 **Lỗi đã sửa trong lúc làm.** Cửa căn hộ che máy quay khi tường đã ẩn; lối ra thang bộ ở hành lang quá hẹp; ghế trong phòng giam mời người ngoài ngồi. Hai bài thử quyền cơ sở dữ liệu đã cũ từ khi có trang quản trị (0036): chúng đặt mọi thuế về 0 và làm ba bài khác trượt theo; đã đổi sang câu lệnh vẫn bị cấm.
 
 **Còn thiếu.** Nhà để xe dưới chung cư; đặt từng món đồ trong căn hộ (hiện chọn theo phong cách và mức); mời bạn dự tiệc bằng thiệp; khách thuê trong khách sạn của người chơi hiện chỉ là người chơi khác. Chưa thử trên điện thoại thật và chưa đo FPS với card đồ họa.
@@ -105,12 +107,14 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 
 ## TODO
 
+- Nhà để xe dưới chung cư; tự đặt từng món đồ trong căn hộ; thiệp mời dự tiệc; khách thành phố thuê phòng trong khách sạn của người chơi.
 - Cầu lông đôi; giải đấu; đổi bên giữa các ván.
 - Cầu trượt, bập bênh, đu quay mới để ngắm; cư dân chưa chơi ở khu trẻ em.
 - Xe buýt đỗ ở bến để ngắm; chuyến đi là một màn hình ngắn, chưa ngồi xe chạy trong phố. Xe đua ở Racing World và xe đạp không dùng xăng.
 
 ## BUG
 
+- Bài thử `Litter_is_collected_once…` thỉnh thoảng trượt khi chạy chung: người máy đi thẳng, kẹt vào đồ trong công viên khi rác rơi chỗ khó. Lỗi của bài thử.
 - `drive.mjs` và `plan.mjs` dừng giữa chừng vì bài thử cũ, không phải vì game.
 
 ## PERFORMANCE
