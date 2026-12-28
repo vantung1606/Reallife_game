@@ -2,6 +2,13 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 28/12/2026: Trung tâm thương mại Nova Plaza
+
+- Mảnh đất công còn trống gần giữa Đại lộ Nova thành Nova Plaza: siêu thị ở tầng trệt (mua đồ, suất ăn, việc làm), nội thất, khu ăn uống, khu giải trí, có thang máy và cầu thang. Dùng lại tòa nhà và các tầng đã có trong mã.
+- Seed `0027_shopping_centre.sql` chỉ lấy đất của thành phố chưa ai mua, thuê, xây hay bỏ phiếu. Nếu không còn mảnh nào như vậy thì không tạo.
+- Kiểm thử: `Tools/tests/plaza.mjs` trên máy tính 8/8 (vào cửa, đi thang máy đủ bốn tầng); thành phố, cửa hàng, kinh doanh, taxi với cơ sở dữ liệu 17/17. Chưa thử trên cỡ điện thoại.
+- Mọi cửa sổ: 360×640 đạt 48/48 (gồm Xăng và Xe buýt), 390×844 đạt 46/46, 1366×768 đạt 45/45.
+
 ## 28/12/2026: Soát lỗi cũ
 
 - Nộp phạt xong thì cửa sổ đồn công an tự đóng (trước đây phải tự tắt, bấm P lần đầu chỉ đóng cửa sổ). `streetlife.mjs` phần cảnh sát, va chạm, thú cưng trên máy tính: 22/22.
@@ -59,7 +66,6 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 
 - Cầu lông đôi; giải đấu; đổi bên giữa các ván.
 - Cầu trượt, bập bênh, đu quay mới để ngắm; cư dân chưa chơi ở khu trẻ em.
-- Trung tâm thương mại: thành phố đang mở chưa có.
 - Xe buýt đỗ ở bến để ngắm; chuyến đi là một màn hình ngắn, chưa ngồi xe chạy trong phố. Xe đua ở Racing World và xe đạp không dùng xăng.
 
 ## BUG
