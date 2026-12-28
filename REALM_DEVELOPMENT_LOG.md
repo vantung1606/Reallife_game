@@ -147,3 +147,7 @@ Sau khi gộp với quán bar và siêu xe của phiên song song, chạy lại 
 ## GAMEPLAY
 
 - Cân lại độ khó của máy khi có số liệu người chơi thật.
+
+- 2026-12-29: driving on a phone: the roulette wheel of the casino shared the class `wheel` with the steering wheel and pulled it into the middle; renamed to `roulette`. Smaller controls, car buttons beside the map, nothing on top of the task.
+
+- 2026-12-29: the live city had no casino: the hotel took the only free plot large enough and seed 0030 skipped the casino in silence. Seed 0031 puts it on any free plot of 38 x 40 m.
