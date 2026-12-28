@@ -48,6 +48,8 @@ export type ServerMessage = BadmintonMessage | { t: 'lap'; s: number | null; don
   | { t: 'car'; id: number; x: number; z: number; yaw: number; seat?: 'driver' | 'passenger'; model?: number; top?: number; pull?: number; drift?: number; d?: number[]; speed?: number; steer?: number }
   | { t: 'bike'; id: number; x: number; z: number; yaw: number; speed?: number; steer?: number }
   | { t: 'fuel'; /** Percent of the tank. */ left: number; range: number; filling: boolean } | { t: 'bus'; state: 'wait' | 'ride' | 'there' | 'missed' | 'off'; to?: string; left?: number }
+  | { t: 'poker'; table: import('./api').PokerView }
+  | { t: 'ring'; parcel: string; code: number; who: string; name: string; label: string }
   | { t: 'lock'; locked: boolean }
   | { t: 'actor'; id: number; name: string; npc: boolean; /** The character of a player. */ key?: string; /** Earned by an achievement. */ title?: string | null; /** On stage: nobody to talk to. */ busy?: boolean; look: CharacterLook } | ({ t: 'social' } & SocialNews) | { t: 'gone'; id: number } | { t: 'chat'; id: number; name: string; text: string } | { t: 'notice'; text: string } | { t: 'bye'; reason: string };
 

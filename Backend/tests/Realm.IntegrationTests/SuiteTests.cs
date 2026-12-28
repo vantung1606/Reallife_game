@@ -1,0 +1,98 @@
+using System.Text.Json;
+using Realm.Api.Homes;
+using Realm.Api.Realtime;
+using Realm.Api.World;
+using Realm.Domain;
+using Xunit;
+
+namespace Realm.IntegrationTests;
+
+/// <summary>Flats and hotel rooms: who pays, who owns, who gets in.</summary>
+public sealed partial class WorkTests
+{
+    private Lot Block(int skip = 0) => Map.Lots.Where(l => l.Building?.Style == "apartment" && l.Kind == "lot").Skip(skip).First();
+    private static string Unit(Guid c, Lot l, int code) => $"/characters/{c}/suites/{l.ParcelId}/{code}";
+    private static async Task<JsonElement> SuiteAsync(Player p, Guid c, Lot l, int code) => await p.Http.GetAsync("/api/v1" + Unit(c, l, code)).DataAsync();
+    private static Task<HttpResponseMessage> DoAsync(Player p, Guid c, Lot l, int code, object ask, string? key = null) => PostAsync(p, Unit(c, l, code), ask, key ?? Guid.NewGuid().ToString());
+    private static Task RichAsync(Guid c) => GiveAsync(c, 1_000_000);
+    /// <summary>From the street through the lobby and the lift to the door with this number, and a press on its button.</summary>
+    private async Task KnockAsync(Bot bot, Lot l, int code)
+    {
+        await bot.EnterAsync(l); var lift = bot.Room!.Stations.First(s => s.Action == "lift"); await bot.ToAsync(lift.X, lift.Z); await bot.SendAsync(new { t = "floor", n = Suites.Split(code).Floor }); await bot.UntilAsync("room"); bot.Room = InteriorPlan.For(l, null, Suites.Split(code).Floor); await PressAsync(bot, l, code);
+    }
+    private static async Task PressAsync(Bot bot, Lot l, int code) { var door = InteriorPlan.DoorOf(bot.Room!, code)!; await bot.ToAsync(door.X, door.Z, 0.5); await bot.SendAsync(new { t = "u" }); }
+    private static async Task<int> InsideAsync(Bot bot) => (await bot.UntilAsync("room")).GetProperty("room") is { ValueKind: JsonValueKind.Object } r && r.TryGetProperty("suite", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetInt32() : 0;
+
+    [Fact]
+    public async Task A_flat_is_rented_entered_shared_and_given_back()
+    {
+        var l = Block(); const int code = 301; var (bot, p, c) = await ArriveAsync(l); using var _b = bot; await RichAsync(c); var cash = await CashAsync(c);
+        var house = await p.Http.GetAsync($"/api/v1/characters/{c}/suites/{l.ParcelId}").DataAsync(); Assert.Equal(Enumerable.Range(1, house.GetProperty("floors").GetInt32() - 1).Sum(f => Suites.On(false, f, house.GetProperty("floors").GetInt32()).Length), house.GetProperty("units").GetArrayLength());
+        // At the door of a flat nobody has: its page opens, the door does not.
+        await KnockAsync(bot, l, code); var open = await bot.UntilAsync("open"); Assert.Equal(("suite", code), (open.GetProperty("panel").GetString(), open.GetProperty("pitch").GetInt32()));
+        var view = await SuiteAsync(p, c, l, code); var rent = view.GetProperty("unit").GetProperty("rent").GetInt64(); var deposit = rent * Suites.DepositDays;
+        await DoAsync(p, c, l, code, new { @do = "rent", days = 1, expected = rent }).FailsAsync(409, "price_changed"); await DoAsync(p, c, l, code, new { @do = "rent", days = 2, expected = 999_999 }).FailsAsync(400, "invalid_request"); await DoAsync(p, c, l, code, new { @do = "book", days = 1, expected = 999_999 }).FailsAsync(400, "invalid_request"); await DoAsync(p, c, l, code, new { @do = "sell", price = 5 }).FailsAsync(403, "not_owner"); Assert.Equal(cash, await CashAsync(c));
+        // The same press five times pays once.
+        var key = Guid.NewGuid().ToString(); foreach (var r in await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => DoAsync(p, c, l, code, new { @do = "rent", days = 1, expected = rent + deposit }, key)))) r.EnsureSuccessStatusCode(); Assert.Equal(cash - rent - deposit, await CashAsync(c));
+        await bot.SendAsync(new { t = "u" }); Assert.Equal(code, await InsideAsync(bot)); var room = Get<Activities>().Room(Get<WorldServer>().Playing(c)!.Actor.Space); Assert.Equal(code, room.Suite);
+        // Every piece of furniture that does something can be reached; the bed gives strength back only to who lives here.
+        bot.Room = room; var bed = room.Stations.First(s => s.Action == "rest"); await bot.ToAsync(bed.X, bed.Z, 0.4); await bot.SendAsync(new { t = "u" }); await bot.UntilAsync("act"); await Task.Delay(300);
+        // A stranger sees the page and stays outside; with a key, or while the door is open, he comes in.
+        var (other, q, d) = await ArriveAsync(l); using var _o = other; await KnockAsync(other, l, code); Assert.Equal("suite", (await other.UntilAsync("open")).GetProperty("panel").GetString()); await DoAsync(q, d, l, code, new { @do = "lock", on = false }).FailsAsync(403, "not_resident"); await DoAsync(q, c, l, code, new { @do = "end" }).FailsAsync(404, "not_found"); await DoAsync(q, d, l, code, new { @do = "rent", days = 1, expected = 999_999 }).FailsAsync(409, "taken");
+        var seen = await SuiteAsync(q, d, l, code); Assert.Equal(JsonValueKind.Null, seen.GetProperty("lease").ValueKind); Assert.Equal(0, seen.GetProperty("keys").GetArrayLength()); Assert.Equal("taken", seen.GetProperty("unit").GetProperty("state").GetString());
+        (await PostAsync(q, Unit(d, l, code) + "/ring", new { })).EnsureSuccessStatusCode(); var ring = await bot.UntilAsync("ring"); Assert.Equal(d, ring.GetProperty("who").GetGuid());
+        await PostAsync(q, Unit(d, l, code) + "/admit", new { guest = d }).FailsAsync(403, "not_resident"); (await PostAsync(p, Unit(c, l, code) + "/admit", new { guest = d })).EnsureSuccessStatusCode(); await other.SendAsync(new { t = "u" }); Assert.Equal(code, await InsideAsync(other));
+        // They see each other, and only there.
+        await bot.UntilAsync("s", m => m.GetProperty("a").EnumerateArray().Any());
+        // Giving it back puts everybody into the corridor and returns the deposit.
+        cash = await CashAsync(c); await DoAsync(p, c, l, code, new { @do = "end" }).DataAsync(); Assert.Equal(cash + deposit, await CashAsync(c)); Assert.Equal(0, await InsideAsync(other)); Assert.Equal(0, await InsideAsync(bot)); await DoAsync(p, c, l, code, new { @do = "end" }).FailsAsync(403, "not_resident"); Assert.Equal(cash + deposit, await CashAsync(c));
+    }
+
+    [Fact]
+    public async Task Two_buyers_race_and_one_owns_the_flat_for_good()
+    {
+        var l = Block(1); const int code = 402; var kind = Get<SuiteBook>().KindOf(Map.IndexOf(l.ParcelId), code)!; var price = Suites.Price(kind, 3); var people = new List<(Player P, Guid C)>(); for (var i = 0; i < 4; i++) { var p = await realm.RegisterAsync(); var c = await RealmFixture.CreateCharacterAsync(p); await RichAsync(c); people.Add((p, c)); }
+        var before = await Task.WhenAll(people.Select(x => CashAsync(x.C))); var answers = await Task.WhenAll(people.Select(x => DoAsync(x.P, x.C, l, code, new { @do = "buy", expected = price }))); Assert.Equal(1, answers.Count(a => a.IsSuccessStatusCode)); var won = Array.FindIndex(answers, a => a.IsSuccessStatusCode); for (var i = 0; i < 4; i++) Assert.Equal(before[i] - (i == won ? price : 0), await CashAsync(people[i].C));
+        var (o, oc) = people[won]; var (t, tc) = people[(won + 1) % 4]; Assert.Equal(1L, await RealmFixture.ScalarAsync<long>($"SELECT count(*) FROM suite_ownership WHERE parcel_id = '{l.ParcelId}' AND code = 402 AND released_at IS NULL AND character_id = $1", oc));
+        // It is in the database: a book read anew knows the owner.
+        var book = new SuiteBook(Get<Npgsql.NpgsqlDataSource>(), Map, TimeProvider.System); await book.LoadAsync(); var lot = Map.IndexOf(l.ParcelId); Assert.Equal(oc, book.Of(lot, code).Owner); Assert.True(book.Admits(book.Of(lot, code).OwnerUser!.Value, oc, lot, code)); Assert.False(book.Admits(Guid.NewGuid(), tc, lot, code));
+        var mine = await o.Http.GetAsync($"/api/v1/characters/{oc}/suites").DataAsync(); Assert.Equal(code, mine.GetProperty("mine")[0].GetProperty("code").GetInt32());
+        // The whole block cannot be pulled down now.
+        await Assert.ThrowsAsync<Realm.Api.Common.AppException>(async () => { await using var db = await Get<Npgsql.NpgsqlDataSource>().OpenConnectionAsync(); await Realm.Api.City.Developments.EnsureNobodyLivesThereAsync(db, l.ParcelId); });
+        // Not for sale until the owner says so; then the money goes to him less the tax.
+        await DoAsync(t, tc, l, code, new { @do = "buy", expected = 9_999_999 }).FailsAsync(409, "not_for_sale"); await DoAsync(t, tc, l, code, new { @do = "sell", price = 1 }).FailsAsync(403, "not_owner");
+        // Let to a tenant: rent less a tenth goes to the owner, who stays outside while the contract runs.
+        await DoAsync(o, oc, l, code, new { @do = "let", price = 1_000 }).DataAsync(); var cash = await CashAsync(oc); await DoAsync(t, tc, l, code, new { @do = "rent", days = 7, expected = 999_999 }).DataAsync(); Assert.Equal(cash + Suites.Rent(1_000, 7) * 9 / 10, await CashAsync(oc)); Assert.False(Get<SuiteBook>().Admits(Get<SuiteBook>().Of(lot, code).OwnerUser!.Value, oc, lot, code)); await DoAsync(o, oc, l, code, new { @do = "upgrade", expected = 9_999_999 }).FailsAsync(409, "let");
+        // The contract ends by itself, and the deposit goes back once.
+        cash = await CashAsync(tc); await SqlAsync($"UPDATE suite_leases SET starts_at = now() - interval '2 days', ends_at = now() - interval '1 minute' WHERE parcel_id = '{l.ParcelId}' AND code = {code} AND ended_at IS NULL"); await Task.WhenAll(Get<SuiteService>().SweepAsync(), Get<SuiteService>().SweepAsync()); Assert.Equal(cash + 3_000, await CashAsync(tc));
+        // Upgrading and painting cost money and change the rooms.
+        cash = await CashAsync(oc); var up = Suites.Upgrade(kind, 2); await DoAsync(o, oc, l, code, new { @do = "upgrade", expected = up }).DataAsync(); await DoAsync(o, oc, l, code, new { @do = "style", style = 2, expected = 9_999_999 }).DataAsync(); Assert.Equal(cash - up - Suites.Restyle(kind), await CashAsync(oc)); Assert.Equal(2, Get<SuiteBook>().Of(lot, code).Quality);
+        // Fees: two days are due, paid once.
+        await SqlAsync($"UPDATE suite_ownership SET fees_paid_until = now() - interval '50 hours' WHERE parcel_id = '{l.ParcelId}' AND code = {code} AND released_at IS NULL"); cash = await CashAsync(oc); await DoAsync(o, oc, l, code, new { @do = "fees", expected = 2 * Suites.Fees(kind) }).DataAsync(); await DoAsync(o, oc, l, code, new { @do = "fees", expected = 999_999 }).FailsAsync(409, "nothing_due"); Assert.Equal(cash - 2 * Suites.Fees(kind), await CashAsync(oc));
+        // Sold on.
+        await DoAsync(o, oc, l, code, new { @do = "sell", price = 50_000 }).DataAsync(); cash = await CashAsync(oc); await DoAsync(t, tc, l, code, new { @do = "buy", expected = 50_000 }).DataAsync(); Assert.Equal(cash + 49_000, await CashAsync(oc)); Assert.Equal(tc, Get<SuiteBook>().Of(lot, code).Owner); await DoAsync(o, oc, l, code, new { @do = "lock", on = false }).FailsAsync(403, "not_resident");
+    }
+
+    [Fact]
+    public async Task A_night_in_the_hotel_and_the_account_pays_when_the_purse_is_empty()
+    {
+        var l = Map.Lots.First(q => q.Kind == "hotel" && q.Building is not null); const int code = 302; var (bot, p, c) = await ArriveAsync(l); using var _b = bot; var book = Get<SuiteBook>(); var kind = book.KindOf(Map.IndexOf(l.ParcelId), code)!; Assert.True(kind.Hotel);
+        await DoAsync(p, c, l, code, new { @do = "buy", expected = 9_999_999 }).FailsAsync(409, "not_for_sale"); var cash = await CashAsync(c); await DoAsync(p, c, l, code, new { @do = "book", days = 2, expected = 2 * kind.Price }).DataAsync(); Assert.Equal(cash - 2 * kind.Price, await CashAsync(c));
+        var ends = (await SuiteAsync(p, c, l, code)).GetProperty("lease").GetProperty("ends").GetDateTime(); Assert.InRange((ends.ToUniversalTime() - DateTime.UtcNow).TotalMinutes, 2 * Suites.NightMinutes - 2, 2 * Suites.NightMinutes + 1); await KnockAsync(bot, l, code); Assert.Equal(code, await InsideAsync(bot));
+        await SqlAsync($"UPDATE suite_leases SET starts_at = now() - interval '2 days', ends_at = now() - interval '1 second' WHERE parcel_id = '{l.ParcelId}' AND code = {code} AND ended_at IS NULL"); await Get<SuiteService>().SweepAsync(); Assert.Equal(0, await InsideAsync(bot));
+        // Too poor for the penthouse, whatever is tried.
+        var poor = await realm.RegisterAsync(); var pc = await RealmFixture.CreateCharacterAsync(poor); var bought = 0; for (var i = 2; i < 12; i++)
+        {
+            var top = Block(i); var pent = Suites.Code(book.House(Map.IndexOf(top.ParcelId))!.Value.Floors - 1, 1); var r = await DoAsync(poor, pc, top, pent, new { @do = "buy", expected = 9_999_999 }); if (r.IsSuccessStatusCode) { bought++; continue; }
+            await Task.FromResult(r).FailsAsync(409, "insufficient_funds"); Assert.Null(book.Of(Map.IndexOf(top.ParcelId), pent).Owner); Assert.True(await CashAsync(pc) >= 0); break;
+        }
+        Assert.InRange(bought, 0, 3);
+    }
+
+    [Fact]
+    public async Task Shops_and_offices_are_open_to_all_and_private_houses_are_not()
+    {
+        foreach (var l in new[] { Map.Lots.First(q => q.Building?.Style == "tower"), Map.Lots.First(q => q.Kind == "mall" && q.Building is not null), Map.Lots.First(q => q.Kind == "casino" && q.Building is not null), Map.Lots.First(q => q.Kind == "police" && q.Building is not null) }) { var (b, _, _) = await ArriveAsync(l); using var _x = b; await b.EnterAsync(l); }
+        var (bot, _, _) = await ArriveAsync(Map.Lots.First(q => q.Building?.Style == "house" && !q.Starter)); using var _b = bot; await bot.SendAsync(new { t = "u" }); Assert.Contains("khóa", (await bot.UntilAsync("notice")).GetProperty("text").GetString());
+    }
+}

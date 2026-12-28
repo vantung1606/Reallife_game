@@ -7,7 +7,7 @@ import { builtArea, type Lot, type Rect, type Waterway } from '../world/types';
 /** Colours of the painted map: the same mood as the city itself. */
 export const GRASS = '#bfdd95';
 const WATER = '#83cde2', BANK = '#a6cc7e', ROAD = '#fffaf0', EDGE = '#dcc794', SAND = '#f9e5b6', WOOD = '#d79a5b', FIELD = { green: '#a9d06b', ripe: '#f4d36b', young: '#c6e3a0', bare: '#cfb793' };
-const HOUSES: Record<string, string> = { tower: '#8fb9d6', shophouse: '#f0b978', house: '#ef9a7d', cottage: '#e98a66', apartment: '#cdb79c', industrial: '#a9b9c0', civic: '#f3d98f', hospital: '#8fd3d1', school: '#f6cf62', mall: '#e08a9c' };
+const HOUSES: Record<string, string> = { tower: '#8fb9d6', shophouse: '#f0b978', house: '#ef9a7d', cottage: '#e98a66', apartment: '#cdb79c', hotel: '#e2a89a', casino: '#b0799f', industrial: '#a9b9c0', civic: '#f3d98f', hospital: '#8fd3d1', school: '#f6cf62', mall: '#e08a9c' };
 const ground = (l: Lot) => l.kind === 'park' ? '#94cf6e' : l.kind === 'farm' ? FIELD[cropOf(l)] : l.kind === 'plot' ? '#f1e0b0' : l.kind === 'yard' ? '#d6dad4' : l.starter && !l.building ? '#cfe3a5' : l.setting ? '#d3e4b2' : '#f0e8d4';
 /** Metres of land and sea around the city that are painted, too. */
 const MARGIN = 130;

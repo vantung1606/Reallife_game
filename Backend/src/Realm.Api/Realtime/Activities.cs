@@ -17,7 +17,7 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Guests guests, Shops shops, Festivals festivals, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Clinic clinic, Safety.Police police, Crashes crashes, Pets.Walks walks, ParkLife park, Realm.Api.Vehicles.Fuel fuel, Realm.Api.Travel.Buses buses, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Guests guests, Shops shops, Festivals festivals, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Clinic clinic, Safety.Police police, Crashes crashes, Pets.Walks walks, ParkLife park, Realm.Api.Vehicles.Fuel fuel, Realm.Api.Travel.Buses buses, SuiteBook suites, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     /// <summary>The space of a building is its lot's number plus one; each floor above adds this much.</summary>
@@ -31,7 +31,10 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     public event Action<int>? Rebuilt;
     public static int LotOf(int space) => (space - 1) % Storey;
 
-    public Interior Room(int space) => rooms.TryGetValue(space, out var room) ? room : rooms[space] = InteriorPlan.For(shops.Furnished(LotOf(space)), designs.GetValueOrDefault(LotOf(space)), (space - 1) / Storey);
+    public Interior Room(int space) => rooms.TryGetValue(space, out var room) ? room : rooms[space] = SuiteOf(space) is var suite and > 0 ? InteriorPlan.Suite(map.Lots[LotOf(space)], suite, suites.Of(LotOf(space), suite)) : InteriorPlan.For(shops.Furnished(LotOf(space)), designs.GetValueOrDefault(LotOf(space)), (space - 1) / Storey);
+    /// <summary>The number of the flat a space belongs to, or 0. Doors on a floor count in steps of a hundred floors, so every flat has a space of its own.</summary>
+    public static int SuiteOf(int space) { var f = (space - 1) / Storey; return f < 100 ? 0 : Suites.Code(f % 100, f / 100); }
+    private static int SpaceOf(int lot, int code) { var (floor, door) = Suites.Split(code); return lot + 1 + (floor + 100 * door) * Storey; }
     public int SpaceOf(Lot lot) => map.IndexOf(lot.ParcelId) + 1;
 
     public void Tick(Client c, double dt)
@@ -89,15 +92,19 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
             if (s.Action == "cook") { Begin(c, s, 7, "fix", () => Run(c, async () => { var (skill, energy) = await goods.CookAsync(c.CharacterId); return () => { SetEnergy(c, energy); Feel(c, c.Needs.Plus(satiety: 55 + skill * 0.3, hydration: 10, mood: 8 + skill * 0.1)); c.Send(new { t = "bag" }); }; })); return; }
             if (clinic.Use(c, s, Begin, Run)) return;
             if (s.Action == "sit") { var seat = room.Seat(s); (a.X, a.Z, a.Yaw) = seat; c.Rise = (s.X, s.Z); c.Emote = "sit"; c.Inputs.Clear(); c.Send(new { t = "seat", x = seat.X, z = seat.Z, yaw = seat.Yaw, rise = new[] { s.X, s.Z } }); tutorial.Note(c, "sit"); return; }
+            if (c.Held is not null && s.Action is "lift" or "up" or "down") { c.Send(new { t = "notice", text = "Bạn đang bị tạm giữ, chưa đi đâu được." }); return; }
             if (s.Action is "up" or "down") { Climb(c, s.Action == "up" ? 1 : -1); return; }
             if (s.Action is "police" or "pets" or "garage") { c.Send(new { t = "open", panel = s.Action }); return; }
-            if (c.Held is not null && s.Action is "lift" or "up" or "down") { c.Send(new { t = "notice", text = "Bạn đang bị tạm giữ, chưa đi đâu được." }); return; }
             if (s.Action == "lift") { c.Send(new { t = "open", panel = "lift" }); return; }
+            if (s.Action == "suites") { c.Send(new { t = "open", panel = "suites", tab = map.Lots[LotOf(a.Space)].ParcelId.ToString() }); return; }
+            if (s.Action is "unit" or "door") { var code = s.Action == "unit" ? InteriorPlan.CodeOf(s) : room.Suite; var lot = LotOf(a.Space); if (s.Action == "unit" && suites.Admits(c.UserId, c.CharacterId, lot, code)) { InSuite(c, lot, code); return; } c.Send(new { t = "open", panel = "suite", tab = map.Lots[lot].ParcelId.ToString(), pitch = code }); return; }
+            if (s.Action == "out") { OutOfSuite(c); return; }
+            if (s.Action is "chips" or "roulette" or "blackjack" or "poker" or "dice" or "slot") { c.Send(new { t = "open", panel = "casino", tab = s.Action }); return; }
             if (s.Action == "wardrobe" && c.OwnsRoom) { c.Send(new { t = "open", panel = "wardrobe" }); return; }
             if (s.Action == "light") { SwitchLight(c); tutorial.Note(c, "light"); return; }
             if (s.Action == "rest")
             {
-                if (!c.OwnsRoom) { c.Send(new { t = "notice", text = "Bạn chỉ ngủ được trong nhà của mình." }); return; }
+                if (!c.OwnsRoom) { c.Send(new { t = "notice", text = "Bạn chỉ ngủ được ở nhà mình hoặc phòng mình thuê." }); return; }
                 Begin(c, s, RestSeconds, "lie", () => Run(c, async () => { var energy = await jobs.RestAsync(c.CharacterId); return () => { SetEnergy(c, energy); Feel(c, c.Needs.Plus(mood: 6)); tutorial.Note(c, "rest"); }; })); return;
             }
         }
@@ -121,7 +128,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void SwitchLight(Client c)
     {
         var space = c.Actor.Space; var on = darkened.TryGetValue(space, out var dark) && dark; darkened[space] = !on; RoomMessage?.Invoke(space, new { t = "light", on });
-        if (c.OwnsRoom) Run(c, async () => { await homes.SetLightsAsync(map.Lots[LotOf(space)].ParcelId, on); return () => { }; });
+        if (c.OwnsRoom && SuiteOf(space) == 0) Run(c, async () => { await homes.SetLightsAsync(map.Lots[LotOf(space)].ParcelId, on); return () => { }; });
     }
 
     private static void Begin(Client c, Station s, double seconds, string motion, Action finish)
@@ -139,9 +146,22 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         Run(c, async () =>
         {
             var (mine, closed) = await jobs.HomeAsync(c.CharacterId, lot.ParcelId);
-            return () => { if (closed) c.Send(new { t = "notice", text = "Đây là nhà riêng của người khác." }); else if (InteriorPlan.AtFront(lot.Building!, a.X, a.Z)) Move(c, room, space, mine); };
+            return () => { if (!mine && !guests.Welcome(c.CharacterId, lot.ParcelId)) c.Send(new { t = "notice", text = closed ? "Đây là nhà riêng của người khác. Chủ nhà phải mời bạn trước." : "Nhà này đã có cư dân ở. Cửa đang khóa." }); else if (InteriorPlan.AtFront(lot.Building!, a.X, a.Z)) Move(c, room, space, mine); };
         });
     }
+    /// <summary>Through a numbered door. The street door stays where it was.</summary>
+    private void InSuite(Client c, int lot, int code)
+    {
+        var a = c.Actor; a.Space = SpaceOf(lot, code); var room = c.Room = Room(a.Space); (a.X, a.Z) = room.Inside; a.Yaw = room.Front > 0 ? 0 : Math.PI; c.Rise = null; c.OwnsRoom = suites.Lives(c.UserId, lot, code); darkened.TryAdd(a.Space, !suites.Of(lot, code).Lights); c.Inputs.Clear(); Show(c, room, false);
+    }
+    /// <summary>Back into the corridor, in front of the door.</summary>
+    public void OutOfSuite(Client c)
+    {
+        if (c.Room is not { Suite: > 0 } from) return; Cancel(c); var a = c.Actor; var lot = LotOf(a.Space); a.Space = lot + 1 + from.Floor * Storey; var room = c.Room = Room(a.Space); (a.X, a.Z) = InteriorPlan.DoorOf(room, from.Suite) is { } s ? (s.X, s.Z) : room.Inside; a.Yaw = InteriorPlan.DoorOf(room, from.Suite) is { } t ? t.Yaw + Math.PI : a.Yaw; c.Rise = null; c.OwnsRoom = false; c.Emote = null; c.Inputs.Clear(); Show(c, room, false);
+    }
+    /// <summary>Other furniture, or somebody else may be there now. Call on the simulation loop for everybody inside.</summary>
+    public void Refit(int lot, int code) => rooms.TryRemove(SpaceOf(lot, code), out _);
+    public void Recheck(Client c) { if (c.Room is not { Suite: > 0 and var code }) return; var lot = LotOf(c.Actor.Space); c.OwnsRoom = suites.Lives(c.UserId, lot, code); if (!suites.Admits(c.UserId, c.CharacterId, lot, code)) { OutOfSuite(c); c.Send(new { t = "notice", text = "Bạn không còn quyền ở trong phòng này." }); } else Reenter(c); }
     private void EnterHome(Client c, Lot lot, int space)
     {
         if (!lot.Starter) { c.Send(new { t = "notice", text = "Nhà này đã có cư dân ở. Cửa đang khóa." }); return; }
@@ -173,7 +193,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void Show(Client c, Interior room, bool again, bool walk = false)
     {
         c.Threshold = room is { Style: "cottage", Floor: 0 } ? Threshold.Of(LotOf(c.Actor.Space), room, c.OwnsRoom) : null;
-        c.Send(new { t = "room", walk, x = c.Actor.X, z = c.Actor.Z, yaw = c.Actor.Yaw, mine = c.OwnsRoom, again, lights = !(darkened.TryGetValue(c.Actor.Space, out var dark) && dark), room = room.View() });
+        c.Send(new { t = "room", walk, x = c.Actor.X, z = c.Actor.Z, yaw = c.Actor.Yaw, mine = c.OwnsRoom && room.Suite == 0, again, lights = !(darkened.TryGetValue(c.Actor.Space, out var dark) && dark), room = room.View() });
     }
     /// <summary>The owner changed the house. Call on the simulation loop.</summary>
     public void Rebuild(int lot, HomeDesign design) { designs[lot] = design; for (var f = 0; f < HomePlan.Levels; f++) rooms.TryRemove(lot + 1 + f * Storey, out _); Rebuilt?.Invoke(lot); }

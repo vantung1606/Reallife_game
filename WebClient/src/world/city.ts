@@ -205,6 +205,6 @@ const RICE = { green: { cell: 0.31, reach: 13, wide: 3.1, tall: 6.4, color: '#6e
 const front = (l: Lot) => { const f = l.building!.footprint; return (f.z1 - f.z0) / 2; };
 /** Name over the entrance of public places, taken from the address register. */
 function sign(l: Lot): Mesh {
-  const f = l.building!.footprint, mesh = nameBoard(placeName(l)!, 0.85), style = l.building!.style, front = (f.z1 - f.z0) / 2, canopy = ['hospital', 'school', 'mall'].includes(style);
+  const f = l.building!.footprint, mesh = nameBoard(placeName(l)!, 0.85), style = l.building!.style, front = (f.z1 - f.z0) / 2, canopy = ['hospital', 'school', 'mall', 'hotel', 'casino'].includes(style);
   if (style === 'civic') mesh.position.set(0, 0.9 + Math.min(l.building!.floors, 3) * 4 - 0.25, front + 0.03); else if (canopy) mesh.position.set(0, 4.36, front + 4.02); else mesh.position.set(0, 4.45, front + 0.6); return mesh;
 }

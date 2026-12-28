@@ -133,10 +133,10 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Conversations conversations, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Festivals festivals, Incidents incidents, Clinic clinic, Police police, Brawls brawls, Crashes crashes, Walks walks, ParkLife park, Rallies rallies, Realm.Api.Travel.Buses buses, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Conversations conversations, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Festivals festivals, Incidents incidents, Clinic clinic, Police police, Brawls brawls, Crashes crashes, Walks walks, ParkLife park, Rallies rallies, Realm.Api.Travel.Buses buses, Realm.Api.Homes.SuiteBook suites, Indoors indoors, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
-    public const double TopSpeed = 5.8; public static readonly double[] Speeds = [0, 1.5, 3.4, TopSpeed];   // m/s: stand, walk, jog, sprint
+    public const double TopSpeed = 5.8; public static readonly double[] Speeds = [0, 1.5, 3.4, TopSpeed], CourtSpeeds = [0, 3.2, 6, 7.4];   // m/s: stand, walk, jog, sprint
     public static readonly HashSet<string> Emotes = ["wave", "talk", "phone", "clap", "dance", "nod", "sit"];
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public static byte[] Pack(object message) => JsonSerializer.SerializeToUtf8Bytes(message, Json);
@@ -182,6 +182,8 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     private object LotMessage(int i) { var l = map.Lots[i]; return new { i, l.Kind, l.Zone, l.Building, l.Grounds, l.Site }; }
     /// <summary>Everybody sees what stands on a plot now.</summary>
     public void ShowLot(int index) => Tell(new { t = "lots", now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lots = new[] { LotMessage(index) } });
+    /// <summary>Whether any character of an account plays, and heard it.</summary>
+    public bool TellUser(Guid user, object message) { var any = false; foreach (var c in clients.Values) if (c.UserId == user) { c.Send(message); any = true; } return any; }
     public void Tell(object message) { foreach (var c in clients.Values) c.Send(message); }
     public void Tell(Guid characterId, object message) { foreach (var c in clients.Values) if (c.CharacterId == characterId) c.Send(message); }
     /// <summary>The building is about to be cleared: whoever is inside goes out.</summary>
@@ -213,13 +215,14 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        await LoadResidentsAsync(); residents.Tick(0, CityClock.Minute(DateTimeOffset.UtcNow), []); clinic.Open(activities.Room, Cast); clinic.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await garage.LoadAsync(); await bicycles.LoadAsync(); police.Open(activities.Room, Cast); police.Lodge += Lodge; police.Forgiven += brawls.Forgive; brawls.Join(residents, traffic); crashes.Open();   // everybody is in place before the first player comes, who would wait for it otherwise
+        await LoadResidentsAsync(); residents.Tick(0, CityClock.Minute(DateTimeOffset.UtcNow), []); clinic.Open(activities.Room, Cast); clinic.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await suites.LoadAsync(); indoors.Open(activities.Room, Cast); indoors.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await garage.LoadAsync(); await bicycles.LoadAsync(); police.Open(activities.Room, Cast); police.Lodge += Lodge; police.Forgiven += brawls.Forgive; brawls.Join(residents, traffic); crashes.Open();   // everybody is in place before the first player comes, who would wait for it otherwise
         await gardens.LoadAsync(); await matches.LoadAsync(); await rallies.LoadAsync(); gardens.Changed += Tell; gardens.Told += Tell; await farms.LoadAsync(); farms.Changed += Tell; farms.Told += Tell; await angling.LoadAsync(); angling.Seen += (actor, message) => { foreach (var c in clients.Values) if (c.Actor == actor || c.Known.Contains(actor.Id)) c.Send(message); };
         garage.Horn += car => { Honk(car.Body.X, car.Body.Z); walks.Noise(car.Body.X, car.Body.Z); }; garage.Struck += (car, blow, _) => { if (blow.Speed > 2) walks.Noise(car.Body.X, car.Body.Z); };
         bicycles.Bell += (bx, bz) => RingBell(bx, bz);
         activities.RoomMessage += (space, message) => { foreach (var c in clients.Values) if (c.Actor.Space == space) c.Send(message); };
         activities.Everybody += Tell; festivals.Cleaned += who => { foreach (var c in clients.Values.Where(c => who.Contains(c.CharacterId))) { Activities.Feel(c, c.Needs.Plus(mood: Festivals.Thanks)); c.Send(new { t = "notice", text = "Công viên sạch rồi. Cả khu phố cảm ơn bạn!" }); } };
         homes.Built += h => { foreach (var c in clients.Values) c.Send(new { t = "home", home = h.Message() }); };
+        suites.Changed += (lot, code) => { activities.Refit(lot, code); foreach (var c in clients.Values) if (c.Actor.Space > 0 && Activities.LotOf(c.Actor.Space) == lot && Activities.SuiteOf(c.Actor.Space) == code) c.Results.Enqueue(() => activities.Recheck(c)); };
         activities.Rebuilt += lot => { foreach (var c in clients.Values) if (c.Actor.Space > 0 && Activities.LotOf(c.Actor.Space) == lot) activities.Reenter(c); };
         residents.Dressed += a => { foreach (var c in clients.Values) c.Known.Remove(a.Id); };   // shown again as they look now
         incidents.Thanked += (who, what) => Tell(who, new { t = "reward", amount = Trouble.Thanks, from = "Thành phố cảm ơn bạn", title = "gọi giúp kịp lúc, thêm 1 uy tín" });
@@ -230,7 +233,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             try
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart(); marks.Clear(); void Mark(string what) => marks.Add((what, clock.Elapsed.TotalMilliseconds));
-                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); activities.Approach(c, dt); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); races.Greet(c); rallies.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast); races.Tick(clients.Values.ToArray(), dt, Cast); rallies.Tick(clients.Values.ToArray(), dt, Cast); brawls.Tick(dt, clients.Values.ToArray()); police.Tick(dt, clients.Values.ToArray()); walks.Tick(dt, clients.Values.ToArray()); park.Tick(clients.Values.ToArray(), dt); buses.Tick(clients.Values.ToArray(), BringAsync, who => Kept(who) is null && !Working(who)); farms.Tick(clients.Values.ToArray(), dt, garage.Weather.Kind); Mark("players");
+                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); activities.Approach(c, dt); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); races.Greet(c); rallies.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast); races.Tick(clients.Values.ToArray(), dt, Cast); rallies.Tick(clients.Values.ToArray(), dt, Cast); brawls.Tick(dt, clients.Values.ToArray()); police.Tick(dt, clients.Values.ToArray()); walks.Tick(dt, clients.Values.ToArray()); park.Tick(clients.Values.ToArray(), dt); indoors.Tick(dt, clients.Values.ToArray()); buses.Tick(clients.Values.ToArray(), BringAsync, who => Kept(who) is null && !Working(who)); farms.Tick(clients.Values.ToArray(), dt, garage.Weather.Kind); Mark("players");
                 if (tick % 20 == 1) { Look(Weather.At(DateTimeOffset.UtcNow)); if (garage.Weather.Rains) { gardens.Rain(DateTimeOffset.UtcNow); farms.Rain(DateTimeOffset.UtcNow, garage.Weather.Kind == "storm"); } Celebrate(DateTimeOffset.UtcNow); } garage.Tick(dt); bicycles.Tick(dt); Mark("cars");
                 if (!clients.IsEmpty)
                 {
@@ -241,7 +244,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
                     foreach (var v in traffic.Horns) Honk(v.X, v.Z);
                 }
                 else residents.Sleep(dt);
-                if (tick % 2 == 0) { var visible = clients.Values.Select(c => c.Actor).Concat(residents.All.Select(r => r.Actor).Where(a => a.Space != Neighbours.Away)).Concat(festivals.Performers).Concat(rallies.Performers).Concat(incidents.People).Concat(clinic.People).Concat(police.People).ToArray(); foreach (var c in clients.Values) Snapshot(c, visible); }
+                if (tick % 2 == 0) { var visible = clients.Values.Select(c => c.Actor).Concat(residents.All.Select(r => r.Actor).Where(a => a.Space != Neighbours.Away)).Concat(festivals.Performers).Concat(rallies.Performers).Concat(incidents.People).Concat(clinic.People).Concat(indoors.People).Concat(police.People).ToArray(); foreach (var c in clients.Values) Snapshot(c, visible); }
                 var spent = clock.Elapsed.TotalMilliseconds; if (spent > Slow) logger.LogWarning("Step {Tick} took {Spent:0} ms: {Parts}", tick, spent, string.Join(", ", marks.Select(m => $"{m.What} {m.At:0}"))); Load = (Load.Usual * 0.98 + spent * 0.02, Math.Max(Load.Worst, spent));
                 if (tick % 600 == 0) _ = SaveAsync(clients.Values.ToArray());
             }
@@ -347,7 +350,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             if (length < 0.01 || i.Pace == 0) { c.Actor.Motion = c.Emote ?? "idle"; continue; }
             activities.Cancel(c); angling.Stop(c); c.Emote = null; if (c.Rise is { } rise) { (c.Actor.X, c.Actor.Z) = rise; c.Rise = null; }
             // Tired people cannot sprint.
-            var pace = c.Energy < ShiftPay.Tired ? Math.Min(i.Pace, 2) : i.Pace; var speed = Speeds[pace] * Step / length; double x = c.Actor.X + i.Dx * speed, z = c.Actor.Z + i.Dz * speed;
+            var pace = c.Energy < ShiftPay.Tired ? Math.Min(i.Pace, 2) : i.Pace; var speed = (c.Rally is null ? Speeds : CourtSpeeds)[pace] * Step / length; double x = c.Actor.X + i.Dx * speed, z = c.Actor.Z + i.Dz * speed;
             if (c.Room is null) { (x, z) = traffic.PushOut(x, z); (x, z) = FestivalGround.PushOut(x, z, festivals.Stage); }
             var (fromX, fromZ) = (c.Actor.X, c.Actor.Z); (c.Actor.X, c.Actor.Z) = c.Threshold is { } door && (c.Room is null || c.Room == door.Room) ? door.Resolve(map, x, z, fromX, fromZ) : c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z); if (c.Rally is { } rally) (c.Actor.X, c.Actor.Z) = rally.Court.Hold(rally.Side, c.Actor.X, c.Actor.Z, fromX, fromZ);
             if (c.Threshold is not null) activities.Cross(c);

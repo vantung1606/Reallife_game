@@ -42,7 +42,7 @@ export class FollowCamera {
   }
   /** Where the view is: before the front wall of the house with the open door, or in its rooms. */
   get indoors() { const g = this.gate, c = this.camera.position; return g ? (c.z - g.line) * g.front < -0.16 && c.x > g.room.x0 - 0.3 && c.x < g.room.x1 + 0.3 && c.z > g.room.z0 - 0.3 && c.z < g.room.z1 + 0.3 : !!this.room; }
-  enter(room: FollowCamera['room'], yaw: number) { this.room = room; this.yaw = yaw + Math.PI; if (this.mode === 'sky') this.mode = 'follow'; if (room) this.distance = this.shown = Math.min(this.shown, this.settings.distance); this.pitch = 0.22; }
+  enter(room: FollowCamera['room'], yaw: number) { this.room = room; this.yaw = yaw + Math.PI; if (this.mode === 'sky') this.mode = 'follow'; if (room) this.distance = this.shown = Math.min(this.shown, this.settings.distance); this.pitch = 0.22; /* In a hall the wall with the door is right behind: look in from the side, where there is room for the camera. */ if (room && !this.gate && room.x1 - room.x0 > 9 && room.z1 - room.z0 > 9) { this.yaw -= 1.12; this.pitch = 0.34; } }
   get wide() { return (this.mode === 'follow' || this.mode === 'build' || this.mode === 'sky') && this.shown > 70; }
   get closeUp() { return this.mode === 'follow' && this.shown < 1.6; }
   /** The place on the ground the view is about. */

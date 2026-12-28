@@ -62,6 +62,26 @@ export const GUIDES: GuideText[] = [
     { title: 'Chọn tuyến và chờ', text: 'Tới quầy vé hoặc chỗ đỗ, chọn tuyến rồi đứng đợi. Cứ 40 giây có một chuyến. Xe chạy mới trừ tiền vé.' },
     { title: 'Đổi ý', text: 'Bấm Thôi trên bảng chờ, hoặc đi khỏi bến. Bạn không mất đồng nào.' },
     { title: 'Đi về', text: 'Xuống xe ở đâu thì bảng trạm ở ngay đó. Tới gần bảng, bấm Đi xe buýt để về lại bến.' }
+  ] },
+  { code: 'flat', title: 'Chung cư', about: 'Thuê hoặc mua căn hộ, vào nhà, mời bạn, bán lại.', steps: [
+    { title: 'Chọn tòa nhà', text: 'Có 27 tòa chung cư ở phố Kỹ Sư và Đổi Mới. Chọn một tòa ở đây, hoặc hỏi quầy lễ tân ngay trong sảnh.' },
+    { title: 'Thuê hay mua', text: 'Thuê tính theo ngày thật, có cọc và được trả lại khi hết hợp đồng. Mua thì ở mãi, có giấy chứng nhận, mỗi ngày tốn một ít phí điện nước.' },
+    { title: 'Lên nhà', text: 'Vào sảnh, bấm thang máy và chọn tầng. Số trên cửa cho biết tầng và căn: 0501 là tầng 5, căn 1. Bấm nút ở cửa để vào.' },
+    { title: 'Mời bạn', text: 'Đưa chìa cho người tin cậy, hoặc mở cửa đón khách khi có tiệc. Người lạ chỉ bấm chuông được thôi.' },
+    { title: 'Bán hoặc cho thuê', text: 'Chủ nhà treo biển bán hay cho thuê bao nhiêu tùy ý. Tiền thuê về ví của bạn sau khi trừ 10% thuế.' }
+  ] },
+  { code: 'hotel', title: 'Khách sạn', about: 'Nhận phòng, thời gian thuê, trả phòng, tự mở khách sạn.', steps: [
+    { title: 'Chọn hạng phòng', text: 'Phòng thường, cao cấp, gia đình, VIP và phòng tổng thống. Phòng càng rộng, càng ở tầng cao thì càng đắt.' },
+    { title: 'Nhận phòng', text: 'Chọn số đêm rồi trả tiền ở quầy lễ tân hoặc ngay trên điện thoại. Một đêm dài 48 phút, bằng một ngày trong thành phố.' },
+    { title: 'Vào phòng', text: 'Đi thang máy lên đúng tầng, tìm số phòng trên cửa. Khách sạn cho thêm bốn chìa cho người đi cùng.' },
+    { title: 'Trả phòng', text: 'Hết giờ phòng tự trả. Muốn ở thêm thì gia hạn trước khi hết giờ. Trả sớm không được hoàn tiền.' },
+    { title: 'Mở khách sạn', text: 'Có đất thương mại đủ rộng thì xây được khách sạn. Khách thuê phòng nào, tiền về ví bạn sau khi trừ 10% thuế.' }
+  ] },
+  { code: 'casino', title: 'Casino', about: 'Nhận chip, luật từng trò, giới hạn mỗi ngày.', steps: [
+    { title: 'Chip để chơi cho vui', text: 'Quầy chip phát miễn phí một lần mỗi ngày. Chip không mua được bằng tiền và không đổi ra tiền hay quà.' },
+    { title: 'Năm trò', text: 'Poker, xì dách, roulette, xúc xắc và máy kéo. Tới bàn nào thì bấm nút ở bàn đó.' },
+    { title: 'Xem trước cơ hội thắng', text: 'Trò nào cũng ghi rõ tỷ lệ thắng và số chip nhận về. Kết quả do máy chủ rút, mọi ván đều nằm trong lịch sử.' },
+    { title: 'Dừng đúng lúc', text: 'Mỗi ngày có số ván tối đa. Tính lâu dài thì nhà cái luôn lợi hơn, nên hãy coi đây là trò giải trí.' }
   ] }
 ];
 /** The guide that opens by itself with a page of the drawing board. */

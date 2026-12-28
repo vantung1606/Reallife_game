@@ -93,7 +93,7 @@ export class Props {
   /** Light pools on the ground, shop light on the pavement, and a soft halo around every bulb. */
   private light(map: WorldMap, lamps: Kind['places']) {
     const bulbs = lamps.map(l => ({ x: l.x + Math.sin(l.turn) * LAMP_OUT, z: l.z + Math.cos(l.turn) * LAMP_OUT }));
-    const POWER: Record<string, number> = { shophouse: 0.55, mall: 0.6, tower: 0.4, apartment: 0.4, hospital: 0.45, civic: 0.2, school: 0.15 }, spills: Spill[] = [];
+    const POWER: Record<string, number> = { shophouse: 0.55, mall: 0.6, tower: 0.4, apartment: 0.4, hotel: 0.55, casino: 0.9, hospital: 0.45, civic: 0.2, school: 0.15 }, spills: Spill[] = [];
     for (const l of map.lots) { const b = l.building; if (b && POWER[b.style]) spills.push({ x0: b.footprint.x0, x1: b.footprint.x1, z: b.facing > 0 ? b.footprint.z1 : b.footprint.z0, toward: b.facing, power: POWER[b.style] }); }
     const area = map.limits; paintLamps({ x0: area.x0 - 36, z0: area.z0 - 36, x1: area.x1 + 36, z1: area.z1 + 36 }, [...[...bulbs, ...pierLanterns(map)].map(b => ({ ...b, radius: 20, power: 0.46 })), ...(map.sports ? sportsGlow(map.sports) : []), ...(map.park ? parkGlow(map.park) : []), ...stationGlow(map.petrol, map.bus)], spills);
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(255,225,170,1)'); f.addColorStop(0.12, 'rgba(255,205,135,.55)'); f.addColorStop(0.4, 'rgba(255,180,95,.13)'); f.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64);

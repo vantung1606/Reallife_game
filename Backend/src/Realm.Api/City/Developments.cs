@@ -72,7 +72,7 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
     public async Task<long> StartAsync(NpgsqlConnection db, Guid parcelId, Guid? characterId, BuildingType type, Ground area, int floors, string reason, Func<Lot, BuildingType, Ground, int, string?> shortage)
     {
         var lot = map.Lots[map.IndexOf(parcelId)]; if (Protected(lot)) throw AppException.Conflict("protected", "Lô đất này không được xây lại."); if (lot.Site is not null) throw AppException.Conflict("already_building", "Lô đất này đang được xây rồi.");
-        await EnsureNoShopAsync(db, parcelId); var zone = await ZoneAsync(db, parcelId); if (LandRules.Problem(PlotOf(lot), zone, type, area, floors) is { } problem) throw AppException.Conflict("land_rule", Explain(problem, zone));
+        await EnsureNoShopAsync(db, parcelId); await EnsureNobodyLivesThereAsync(db, parcelId); var zone = await ZoneAsync(db, parcelId); if (LandRules.Problem(PlotOf(lot), zone, type, area, floors) is { } problem) throw AppException.Conflict("land_rule", Explain(problem, zone));
         if (shortage(lot, type, area, floors) is { } missing) throw AppException.Conflict("infrastructure", missing);
         var price = LandRules.Cost(type, area, floors); var seconds = settings.GetValue<double?>("Realm:BuildSeconds") ?? LandRules.Minutes(area, floors) * 60;
         try
@@ -126,6 +126,9 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
         if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM businesses WHERE parcel_id = @parcelId AND status = 'active')", new { parcelId })) throw AppException.Conflict("shop_open", "Đang có cửa hàng hoạt động ở đây. Cửa hàng phải đóng cửa trước.");
     }
 
+    /// <summary>Nobody pulls down a house in which others own or rent flats.</summary>
+    public static async Task EnsureNobodyLivesThereAsync(NpgsqlConnection db, Guid parcelId) { if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM suite_ownership WHERE parcel_id = @parcelId AND released_at IS NULL) OR EXISTS (SELECT 1 FROM suite_leases WHERE parcel_id = @parcelId AND ended_at IS NULL AND ends_at > now())", new { parcelId })) throw AppException.Conflict("inhabited", "Trong tòa nhà còn căn hộ hoặc phòng có người mua hay thuê, chưa xây lại được."); }
+
     private static bool Lane(Lot lot) => lot.Grounds is { Style: "lane" };
     /// <summary>Work begins on both halves of a new lane. The caller pays and commits, then calls OpenAsync for both plots.</summary>
     public async Task StartLaneAsync(NpgsqlConnection db, LanePlan lane, string reason)
@@ -133,7 +136,7 @@ public sealed class Developments(NpgsqlDataSource source, WorldMap map, WorldSer
         var seconds = settings.GetValue<double?>("Realm:BuildSeconds") ?? LandRules.Minutes(lane.NorthPart, 1) * 120;
         foreach (var (lot, part) in new[] { (lane.North, lane.NorthPart), (lane.South, lane.SouthPart) })
         {
-            if (Protected(lot)) throw AppException.Conflict("protected", "Đường phải đi qua một lô đất được bảo vệ."); if (lot.Site is not null) throw AppException.Conflict("already_building", "Một trong hai lô đất đang được xây."); await EnsureNoShopAsync(db, lot.ParcelId);
+            if (Protected(lot)) throw AppException.Conflict("protected", "Đường phải đi qua một lô đất được bảo vệ."); if (lot.Site is not null) throw AppException.Conflict("already_building", "Một trong hai lô đất đang được xây."); await EnsureNoShopAsync(db, lot.ParcelId); await EnsureNobodyLivesThereAsync(db, lot.ParcelId);
             try
             {
                 await db.ExecuteAsync("INSERT INTO developments(parcel_id, type_code, floors, footprint, price, reason, ends_at) VALUES (@ParcelId, @Code, 0, box(point(@X0, @Z0), point(@X1, @Z1)), @price, @reason, now() + make_interval(secs => @seconds))",

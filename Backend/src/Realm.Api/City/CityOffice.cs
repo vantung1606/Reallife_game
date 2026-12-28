@@ -105,7 +105,7 @@ public sealed class CityOffice(NpgsqlDataSource source, WorldMap map, CityState 
     }
 
     /// <summary>What may rise on empty building land of a zone.</summary>
-    private static readonly Dictionary<string, string[]> Suits = new() { ["R1"] = ["house"], ["RM"] = ["townhouses", "apartments"], ["R2"] = ["apartments"], ["C1"] = ["office", "townhouses", "mall"], ["O1"] = ["office"], ["S1"] = ["market", "townhouses"], ["E1"] = ["mall", "townhouses"], ["I1"] = ["factory"] };
+    private static readonly Dictionary<string, string[]> Suits = new() { ["R1"] = ["house"], ["RM"] = ["townhouses", "apartments"], ["R2"] = ["apartments"], ["C1"] = ["office", "townhouses", "mall", "hotel"], ["O1"] = ["office"], ["S1"] = ["market", "townhouses"], ["E1"] = ["mall", "townhouses"], ["I1"] = ["factory"] };
     /// <summary>The city grows by itself while people play: whenever fewer sites than wanted are going, work starts on another empty plot; when none is left, a small old building makes way for a larger one. True when work began.</summary>
     public async Task<bool> BuildOnAsync(int wanted)
     {

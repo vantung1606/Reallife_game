@@ -23,6 +23,7 @@ function funPlaces(map: Game['map']): Choice[] {
   return [
     ...(map.farm ? [{ id: 'farm', name: map.farm.name, note: 'trồng cây, mua đất, chợ nông sản' }] : []), ...(map.racing ? [{ id: 'racing', name: map.racing.name, note: 'đua xe, drift, showroom, garage' }] : []), ...(map.bus ? [{ id: 'bus', name: map.bus.name, note: 'xe buýt đi khắp thành phố, vé từ 2 RC' }] : []), ...(map.petrol ? [{ id: 'petrol', name: map.petrol.name, note: 'đổ xăng, mua đồ ăn nhanh' }] : []), ...(map.sports ? [{ id: 'sports', name: map.sports.name, note: 'đá bóng năm người, cửa hàng, khán đài' }] : []), ...(map.piers ?? []).map((p, i) => ({ id: `pier-${i}`, name: p.name, note: p.kind === 'sea' ? 'biển, bãi cát, câu cá biển' : 'câu cá' })),
     ...(tower ? [{ id: tower.parcelId, name: `Tòa tháp ${tower.building!.floors} tầng`, note: 'đi thang máy lên sân thượng ngắm cả thành phố' }] : []), ...(mall ? [{ id: mall.parcelId, name: mall.name ?? 'Trung tâm thương mại', note: 'nhiều tầng: mua sắm, ăn uống, giải trí' }] : []),
+    ...stand.filter(l => l.kind === 'hotel' || l.kind === 'casino').map(l => ({ id: l.parcelId, name: l.name ?? (l.kind === 'hotel' ? 'Khách sạn' : 'Casino'), note: l.kind === 'hotel' ? 'thuê phòng theo đêm' : 'chơi bài, roulette bằng chip miễn phí' })),
     ...(park ? [{ id: park.parcelId, name: park.name ?? 'Công viên', note: 'dạo chơi, đêm nhạc, dọn rác nhận quà' }] : []), ...(school ? [{ id: school.parcelId, name: school.name ?? 'Trường học', note: 'lớp học và thư viện trên lầu' }] : [])
   ];
 }

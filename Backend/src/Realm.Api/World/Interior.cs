@@ -36,6 +36,8 @@ public sealed class Interior(string style, string name, string? job, bool isPriv
     /// <summary>Which floor of a home this is, and what the owner chose for it.</summary>
     public int Floor { get; init; }
     public HomeDesign? Design { get; init; }
+    /// <summary>The number of this flat or hotel room, or 0; and its paint and floor.</summary>
+    public int Suite { get; init; } public (string Name, int Wall, int Floor) Finish { get; init; }
     /// <summary>Height of this floor above the ground floor, and the names of all floors a lift stops at.</summary>
     public double Above { get; init; }
     public IReadOnlyList<string> Storeys { get; init; } = [];
@@ -97,6 +99,10 @@ public sealed class Interior(string style, string name, string? job, bool isPriv
     /// <summary>People of the hospital who stand at their own places: the stop they serve, and where.</summary>
     public IReadOnlyList<(string Role, double X, double Z, double Yaw)> Medics => medics; private readonly List<(string, double, double, double)> medics = [];
     internal void Medic(string role, double x, double z) { var (wx, wz) = World(x, z); medics.Add((role, wx, wz, Front > 0 ? 0 : Math.PI)); }
+    /// <summary>Places where people are who stay for a while: in a bed of the hospital, or behind bars. Yaw as they look.</summary>
+    public IReadOnlyList<(double X, double Z, double Yaw, string Motion)> Held => held; private readonly List<(double, double, double, string)> held = [];
+    internal void Patient(Furniture bed) => held.Add((bed.X, bed.Z, bed.Turn * Math.PI / 2, "lie"));
+    internal void Hold(double x, double z, string motion, int look) { var (wx, wz) = World(x, z); held.Add((wx, wz, (look + (Front > 0 ? 0 : 2)) * Math.PI / 2, motion)); }
     internal void Clerk(double x, double z) { var (wx, wz) = World(x, z); Staff = (wx, wz, Front > 0 ? 0 : Math.PI); }
 
     /// <summary>The same rules as in the browser: slide out of furniture, then stay within the walls.</summary>
@@ -115,7 +121,7 @@ public sealed class Interior(string style, string name, string? job, bool isPriv
     public Station? StationAt(double x, double z) => stations.Where(s => Distance(s, x, z) < 1.1).MinBy(s => Distance(s, x, z));
     public static double Distance(Station s, double x, double z) => Math.Sqrt((s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z));
 
-    public object View() => new { Style, Name, Job, Bounds.X0, Bounds.Z0, Bounds.X1, Bounds.Z1, Height, Front, DoorX, Floor, Above, Storeys, flights = flights.Select(f => new[] { f.Area.X0, f.Area.Z0, f.Area.X1, f.Area.Z1, f.AlongX ? 1 : 0, f.Foot, f.Head, f.Rise, f.By }), level = Design?.Level ?? 0, floors = Design is { } d ? HomePlan.Floors(d.Level) : 1, floorStyle = Design?.FloorStyle ?? 0, roomColor = Design?.RoomColor ?? 0, items = Items.Select(i => new object[] { i.Kind, i.X, i.Z, i.Turn, i.Color }), Stations, partitions = partitions.Select(r => new[] { r.X0, r.Z0, r.X1, r.Z1 }), doorways = doorways.Select(r => new[] { r.X0, r.Z0, r.X1, r.Z1 }), solids = solids.Select(r => new[] { r.X0, r.Z0, r.X1, r.Z1 }) };
+    public object View() => new { Style, Name, Job, Bounds.X0, Bounds.Z0, Bounds.X1, Bounds.Z1, Height, Front, DoorX, Floor, Above, Storeys, flights = flights.Select(f => new[] { f.Area.X0, f.Area.Z0, f.Area.X1, f.Area.Z1, f.AlongX ? 1 : 0, f.Foot, f.Head, f.Rise, f.By }), level = Design?.Level ?? 0, floors = Design is { } d ? HomePlan.Floors(d.Level) : 1, suite = Suite, floorStyle = Design?.FloorStyle ?? Finish.Floor, roomColor = Design?.RoomColor ?? Finish.Wall, items = Items.Select(i => new object[] { i.Kind, i.X, i.Z, i.Turn, i.Color }), Stations, partitions = partitions.Select(r => new[] { r.X0, r.Z0, r.X1, r.Z1 }), doorways = doorways.Select(r => new[] { r.X0, r.Z0, r.X1, r.Z1 }), solids = solids.Select(r => new[] { r.X0, r.Z0, r.X1, r.Z1 }) };
 }
 
 public static partial class InteriorPlan
@@ -137,10 +143,10 @@ public static partial class InteriorPlan
         {
             "hospital" => ("hospital", "Khoa nội trú", "nurse_aide", 28d, 22d, 4d), "school" => ("school", "Phòng học", "tutor", 26, 19, 4), "mall" or "shop" => ("mall", "Siêu thị", "stocker", lot.Kind == "shop" ? 24 : 28, lot.Kind == "shop" ? 16 : 22, lot.Kind == "shop" ? 4 : 4.4),
             "post_office" => ("post", "Sảnh bưu điện", "mail_sorter", 24, 18, 4), "city_hall" or "court" or "land_registry" or "police" => ("civic", "Phòng tiếp dân", "clerk", 24, 18, 4), "bank" => ("office", "Sàn giao dịch", "office", 26, 20, 4),
-            "garage" => ("factory", "Gara sửa xe", null, 28, 16, 5.2), "pet_center" => ("hall", "Trung tâm thú cưng", null, 24, 17, 4), "utility" => ("factory", "Xưởng kỹ thuật", "packer", 30, 22, 5.2), "bus_station" or "fire_station" or "military" => ("hall", "Sảnh chờ", null, 24, 17, 4),
+            "hotel" => ("hotel", "Khách sạn", null, 28, 20, 4.4), "casino" => ("casino", "Casino", null, 30, 22, 5), "garage" => ("factory", "Gara sửa xe", null, 28, 16, 5.2), "pet_center" => ("hall", "Trung tâm thú cưng", null, 24, 17, 4), "utility" => ("factory", "Xưởng kỹ thuật", "packer", 30, 22, 5.2), "bus_station" or "fire_station" or "military" => ("hall", "Sảnh chờ", null, 24, 17, 4),
             _ => b.Style switch
             {
-                "cottage" => ("cottage", "Nhà", null, StarterHome.Width, StarterHome.Depth + HomePlan.Back(home.Level), StarterHome.Height), "tower" => ("office", "Văn phòng", "office", 26, 20, 4), "shophouse" => ("cafe", "Quán cà phê", "barista", 22, 15, 4), "industrial" => ("factory", "Nhà xưởng", "packer", 30, 22, 5.2),
+                "cottage" => ("cottage", "Nhà", null, StarterHome.Width, StarterHome.Depth + HomePlan.Back(home.Level), StarterHome.Height), "tower" => ("office", "Văn phòng", "office", 26, 20, 4), "shophouse" => ("cafe", "Quán cà phê", "barista", 22, 15, 4), "industrial" => ("factory", "Nhà xưởng", "packer", 30, 22, 5.2), "apartment" => ("lobby", "Chung cư", null, 26, 19, 4),
                 _ => ("home", "Nhà ở", (string?)null, 13, 11, 3.2)
             }
         };
@@ -174,15 +180,15 @@ public static partial class InteriorPlan
         var climb = floors.Count > 1; if (climb) Core(room, x, z, floor, floors.Count, height);
         // Small buildings have their stairs on one side, big ones a lounge opposite so that the main room stays in the middle.
         var small = x < 9.5; var inner = small ? climb ? x - Side / 2 : x : x - Side; room.Aside = small && climb ? -Side / 2 : 0;
-        if (floor == 0 && lot.Kind == "police") FurnishPolice(room, inner, z); else if (floor == 0 && lot.Kind == "garage") FurnishGarage(room, inner, z); else if (floor == 0 && lot.Kind == "pet_center") FurnishPets(room, inner, z); else if (floor == 0) Furnish(room, style, inner, z); else FurnishUpper(room, theme, inner, z);
-        room.Aside = 0; if (!small && theme != "roof") Lounge(room, x, z, climb, style); room.UseSeats(); return room;
+        if (floor == 0 && lot.Kind == "police") FurnishPolice(room, inner, z); else if (floor == 0 && lot.Kind == "garage") FurnishGarage(room, inner, z); else if (floor == 0 && lot.Kind == "pet_center") FurnishPets(room, inner, z); else if (floor == 0 && style is "lobby" or "hotel" && floor == 0) FurnishLobby(room, style == "hotel", x, z); else if (floor == 0 && style == "casino") FurnishCasino(room, x, z); else if (theme == "corridor") FurnishCorridor(room, lot, x, z, floor, floors.Count); else if (floor == 0) Furnish(room, style, inner, z); else FurnishUpper(room, theme, inner, z);
+        if (theme == "ward" || floor == 0 && style == "hospital") foreach (var i in room.Items.Where(i => i.Kind == "hospitalbed").ToArray()) room.Patient(i); room.Aside = 0; if (!small && theme is not ("roof" or "corridor") && !(floor == 0 && (style is "lobby" or "hotel" or "casino" || lot.Kind == "police"))) Lounge(room, x, z, climb, style); room.UseSeats(); return room;
     }
 
     /// <summary>A desk where cases are settled, files behind it, a row of benches to wait on, and officers.</summary>
     private static void FurnishPolice(Interior r, double x, double z)
     {
         for (var at = -x + 1.2; at < x - 2.4; at += 2) r.Put("counter", at, -z + 3.6); for (var at = -x + 1.4; at < x - 1; at += 2.6) { r.Put("shelf", at, -z + 0.35); r.Spot("work", at, -z + 1.2, 2, "Xếp hồ sơ"); }
-        r.Clerk(-1.2, -z + 2.7); r.Medic("desk", 1.6, -z + 2.7); r.Spot("police", 1.6, -z + 4.7, 2, "Xử lý vi phạm"); r.Medic("guard", x - 1, z - 1.4);
+        r.Clerk(-1.2, -z + 2.7); r.Medic("desk", 1.6, -z + 2.7); r.Spot("police", 1.6, -z + 4.7, 2, "Xử lý vi phạm"); r.Medic("guard", x - 1, z - 1.4); Cell(r, x + Side, z);
         foreach (var s in new[] { -1, 1 }) { for (var k = 0; k < 3; k++) r.Put("bench", s * (x * 0.55), z - 1.5 - k * 1.5, 2); r.Put("plant", s * (x - 0.4), z - 0.5); r.Put("picture", s * x * 0.5, -z + 0.03); }
     }
     private static void FurnishGarage(Interior r, double x, double z)

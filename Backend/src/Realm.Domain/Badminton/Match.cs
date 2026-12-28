@@ -25,7 +25,7 @@ public sealed class Player(int side, int level = -1)
 /// <summary>One match of singles. It knows nothing of the network: it is told where people stand and when they swing, and says what happens.</summary>
 public sealed class Match
 {
-    public const double Reach = 1.8, Window = 0.42, Between = 1.9, Interval = 9, Patience = 14; private readonly Random random;
+    public const double Reach = 2, Window = 0.42, Between = 1.9, Interval = 9, Patience = 14; private readonly Random random;
     public Score Score { get; } public Player[] Players { get; } public Phase Phase { get; private set; } = Phase.Ready; public double Left { get; private set; } = 3; public List<Event> News { get; } = [];
     /// <summary>The flight that goes on, since when, and who struck it last; null while the shuttle is in the hand of the server.</summary>
     public Flight? Flight { get; private set; } public double Flown { get; private set; } public int Last { get; private set; } = -1; public int Strokes { get; private set; } public int Longest { get; private set; } public double Played { get; private set; }

@@ -28,6 +28,9 @@ public static class RoomWays
         return list;
     }
 
+    /// <summary>Finds ways in one room again and again.</summary>
+    public static Func<double, double, List<Footstep>?> Guide(Interior room) { var walk = new Floor(room); return (x, z) => walk.To(x, z); }
+
     private sealed class Floor
     {
         private readonly Interior room; private readonly int wide, deep; private readonly int[] back; private readonly double[] far;

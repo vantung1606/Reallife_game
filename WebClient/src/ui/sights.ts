@@ -9,6 +9,8 @@ export const SIGHTS: Sight[] = [
   { id: 'bank', name: 'Ngân hàng', color: '#3b5b8c', icon: 'M4 10l8-5 8 5zM6 10v7M10 10v7M14 10v7M18 10v7M4 19h16', is: kinds('bank') },
   { id: 'hospital', name: 'Bệnh viện', color: '#b3262e', icon: 'M12 5v14M5 12h14', is: kinds('hospital') },
   { id: 'school', name: 'Trường học', color: '#8a6a12', icon: 'M3 9l9-4 9 4-9 4zM7 11v5q5 3 10 0v-5', is: kinds('school') },
+  { id: 'stay', name: 'Chung cư, khách sạn', color: '#2f7d86', icon: 'M5 20V4h9v16M14 9h5v11M3 20h18M8 8h.01M11 8h.01M8 12h.01M11 12h.01M8 16h.01M11 16h.01', is: l => l.kind === 'hotel' || l.building?.style === 'apartment' },
+  { id: 'casino', name: 'Casino', color: '#8f3f63', icon: 'M12 3l2.600 5.600 6 .8-4.400 4.200 1.100 6L12 16.700 6.700 19.600l1.100-6L3.400 9.400l6-.8z', is: kinds('casino') },
   { id: 'park', name: 'Công viên', color: '#3d7a3a', icon: 'M12 20v-6M12 4l5 7h-3l3 4H7l3-4H7z', is: l => l.kind === 'park' || l.grounds?.style === 'garden' },
   { id: 'fishing', name: 'Câu cá', color: '#2b8fa3', icon: 'M3 12q7-8 14-2l4-3v10l-4-3q-7 6-14-2zM8 11v.01', is: () => false },
   { id: 'farm', name: 'Nông trại', color: '#4f8230', icon: 'M3 20h18M5 20v-8l4.500-3.500L14 12v8M8 20v-4h3v4M17 20v-9M17 13c0-2 1-3 3-3.200M17 15.500c0-2-1-3-2.500-3.200M17 11c-1.500-1-1.500-3 0-4.500 1.500 1.500 1.500 3.500 0 4.500', is: () => false },

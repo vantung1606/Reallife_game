@@ -12,6 +12,7 @@ public sealed record BuildingType(string Code, string Name, string About, string
         new("office", "Tòa văn phòng", "Văn phòng cho thuê, sảnh ốp đá.", "tower", "lot", ["O1", "C1"], 5, 40, 22, 18, 210, 0, 11),
         new("market", "Siêu thị nhỏ", "Bán đồ hằng ngày cho cả khu.", "shophouse", "shop", ["RM", "R2", "C1", "S1", "E1"], 2, 3, 18, 14, 160, 0, 10),
         new("mall", "Trung tâm thương mại", "Nhiều cửa hàng dưới một mái nhà.", "mall", "mall", ["C1", "E1"], 3, 6, 34, 26, 230, 0, 12),
+        new("hotel", "Khách sạn", "Phòng cho thuê theo đêm, tiền phòng về tay chủ.", "hotel", "hotel", ["C1", "O1", "E1"], 5, 20, 26, 18, 240, 0, 6),
         new("factory", "Nhà xưởng", "Sản xuất và kho bãi.", "industrial", "lot", ["I1"], 1, 2, 20, 18, 90, 0, 8),
         new("park", "Công viên", "Bãi cỏ, lối dạo, ghế đá và cây bóng mát.", "garden", "garden", ["R1", "RM", "R2", "G1", "P1", "E1"], 0, 0, 20, 20, 25, 0, 0, true),
         new("school", "Trường học", "Mỗi tầng thêm chỗ cho khoảng 150 học sinh.", "school", "school", ["RM", "R2", "R1", "P1"], 2, 5, 34, 16, 190, 0, 7, true),

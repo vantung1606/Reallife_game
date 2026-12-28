@@ -44,7 +44,7 @@ public sealed class CityState(NpgsqlDataSource source, WorldMap map, IConfigurat
     {
         if (b is null) return default; double size = b.Footprint.Width * b.Footprint.Depth, floor = size * Math.Max(1, b.Floors);
         if (b.Style == "cottage") return (4, 0, (long)floor * 250);
-        var type = BuildingType.Of(b.Style switch { "house" => "house", "shophouse" => kind == "shop" ? "market" : "townhouses", "apartment" => "apartments", "tower" => "office", "mall" => "mall", "industrial" => "factory", "school" => "school", "hospital" => "clinic", "garden" => "park", _ => "" });
+        var type = BuildingType.Of(b.Style switch { "house" => "house", "shophouse" => kind == "shop" ? "market" : "townhouses", "apartment" => "apartments", "tower" => "office", "mall" => "mall", "hotel" => "hotel", "industrial" => "factory", "school" => "school", "hospital" => "clinic", "garden" => "park", _ => "" });
         return type is null ? (0, floor * 9 / 1000, (long)floor * 200) : (floor * type.People / 1000, floor * type.Jobs / 1000, (long)floor * type.Cost);
     }
     private static double SchoolPlaces(Lot l) => l.Building is { Style: "school" } b ? b.Footprint.Width * b.Footprint.Depth * b.Floors * 0.22 : 0;
