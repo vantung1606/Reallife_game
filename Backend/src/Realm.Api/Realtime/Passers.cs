@@ -15,8 +15,8 @@ public static class Folk
 /// <summary>People in the streets around whoever plays: on their way from one door to another, running, sweeping the pavement, or talking with a friend. They fill up what the residents leave empty, and are gone once nobody is near. Runs on the simulation loop.</summary>
 public sealed class Passers(WorldMap map)
 {
-    private const double Near = 65, From = 22, To = 75, Gone = 105, Hears = 3.4; private const int MostAround = 30, MostInCity = 240;
-    private sealed class Walker(Actor who, string role) { public Actor Who { get; } = who; public string Role { get; } = role; public Stroll? Stroll; public double Rest, Quiet; public double Speed = 1.2; public int Lot, Stops, Turn; }
+    private const double Near = 48, From = 20, To = 62, Gone = 90, Hears = 3.4; private const int MostAround = 30, MostInCity = 240;
+    private sealed class Walker(Actor who, string role) { public Actor Who { get; } = who; public string Role { get; } = role; public Stroll? Stroll; public double Rest, Quiet; public double Speed = 1.2; public int Lot, Stops, Turn; public Actor About = null!; }
     private readonly List<Walker> all = []; private readonly Crowd crowd = new(); private double next; private readonly Func<double, double, (double X, double Z)> solid = (x, z) => map.Resolve(x, z, 0.22);
     public event Action<Actor, string>? Said; public IEnumerable<Actor> People => all.Select(w => w.Who); public int Count => all.Count;
     private static readonly Dictionary<string, string[]> lines = new()
@@ -25,7 +25,7 @@ public sealed class Passers(WorldMap map)
         ["friends"] = ["Cuối tuần đi câu cá không?", "Ông thấy trận bóng tối qua chưa?", "Để tôi kể nghe này.", "Bữa nào qua nhà tôi ăn lẩu nhé."], ["student"] = ["Mai có bài kiểm tra rồi.", "Học xong đi ăn kem không?"], ["courier"] = ["Đơn này giao nốt là xong.", "Bạn biết số nhà này ở đâu không?"]
     };
     /// <summary>How many people belong around a player at this hour, the residents among them.</summary>
-    private static int Wanted(double minute, bool rain) { var h = minute / 60; var n = h is >= 7 and < 21 ? 34 : h is >= 5.5 and < 7 ? 18 : h is >= 21 and < 23 ? 18 : 7; return rain ? n / 2 : n; }
+    private static int Wanted(double minute, bool rain) { var h = minute / 60; var n = h is >= 7 and < 21 ? 26 : h is >= 5.5 and < 7 ? 14 : h is >= 21 and < 23 ? 14 : 6; return rain ? n / 2 : n; }
 
     public void Tick(double dt, double minute, bool rain, IReadOnlyCollection<Client> clients, Neighbours residents, Traffic traffic, Func<string, string, string[]?, Actor> cast)
     {
@@ -46,21 +46,24 @@ public sealed class Passers(WorldMap map)
     /// <summary>Out of a door some way off, so that nobody is seen to come from nowhere.</summary>
     private void Appear(Actor about, double minute, Population city, Func<string, string, string[]?, Actor> cast)
     {
-        var doors = map.Lots.Select((l, i) => (l, i)).Where(p => p.l.Building is { Style: not "cottage" } b && p.l.Site is null && map.Stands(p.i)).Select(p => (p.i, d: Distance(about, p.l))).Where(p => p.d is > From and < To).ToArray(); if (doors.Length == 0) return; var lot = doors[Random.Shared.Next(doors.Length)].i; var draw = Random.Shared.NextDouble(); var h = minute / 60;
-        var role = h is >= 5 and < 9 && draw < 0.3 || draw < 0.08 ? "jog" : h is >= 6 and < 17 && draw < 0.24 ? "sweep" : h is >= 6.5 and < 18 && draw < 0.42 ? "student" : draw < 0.5 ? "courier" : draw < 0.72 ? "friends" : "walk"; var first = Make(role, lot, cast); if (!Send(first, city, 0.3)) return; all.Add(first);
-        if (role is not ("friends" or "student")) return; var second = Make(role, lot, cast); second.Speed = first.Speed; second.Stops = first.Stops; var way = Way(lot, first.Lot, city, 1.05); if (way is null) return; second.Lot = first.Lot; second.Stroll = new(second.Who.Id, way, second.Speed); (second.Who.X, second.Who.Z) = (way[0].X + 0.6, way[0].Z); all.Add(second);
+        var doors = map.Lots.Select((l, i) => (l, i)).Where(p => p.l.Building is { Style: not "cottage" } b && p.l.Site is null && map.Stands(p.i)).Select(p => (p.i, d: Distance(about, p.l))).Where(p => p.d is > From and < To).ToArray(); if (doors.Length == 0) return;
+        // Mostly out of the houses of the street the player is in.
+        var street = map.Lots[doors.MinBy(p => p.d).i].Street; if (Random.Shared.NextDouble() < 0.8 && doors.Where(p => map.Lots[p.i].Street == street).ToArray() is { Length: > 0 } same) doors = same; var lot = doors[Random.Shared.Next(doors.Length)].i; var draw = Random.Shared.NextDouble(); var h = minute / 60;
+        var role = h is >= 5 and < 9 && draw < 0.3 || draw < 0.08 ? "jog" : h is >= 6 and < 17 && draw < 0.24 ? "sweep" : h is >= 6.5 and < 18 && draw < 0.42 ? "student" : draw < 0.5 ? "courier" : draw < 0.72 ? "friends" : "walk"; var first = Make(role, lot, about, cast); if (!Send(first, city, 0.3)) return; all.Add(first);
+        if (role is not ("friends" or "student")) return; var second = Make(role, lot, about, cast); second.Speed = first.Speed; second.Stops = first.Stops; var way = Way(lot, first.Lot, city, 1.05); if (way is null) return; second.Lot = first.Lot; second.Stroll = new(second.Who.Id, way, second.Speed); (second.Who.X, second.Who.Z) = (way[0].X + 0.6, way[0].Z); all.Add(second);
     }
-    private static Walker Make(string role, int lot, Func<string, string, string[]?, Actor> cast)
+    private static Walker Make(string role, int lot, Actor about, Func<string, string, string[]?, Actor> cast)
     {
         var woman = Random.Shared.Next(2) == 0; var clothes = role == "sweep" ? Uniforms.For("factory", woman, 2) : null; var a = cast(role switch { "sweep" => "Lao công ", "courier" => "Giao hàng ", _ => "" } + Folk.Name(woman), woman ? "female" : "male", clothes); a.Space = 0;
-        return new(a, role) { Lot = lot, Speed = role == "jog" ? 2.9 + Random.Shared.NextDouble() * 0.5 : 1.1 + Random.Shared.NextDouble() * 0.4, Quiet = 1 + Random.Shared.NextDouble() * 3, Stops = role == "sweep" ? 6 : role == "jog" ? 4 : Random.Shared.Next(1, 3) };
+        return new(a, role) { Lot = lot, About = about, Speed = role == "jog" ? 2.9 + Random.Shared.NextDouble() * 0.5 : 1.1 + Random.Shared.NextDouble() * 0.4, Quiet = 1 + Random.Shared.NextDouble() * 3, Stops = role == "sweep" ? 8 : role == "jog" ? 6 : Random.Shared.Next(3, 6) };
     }
     private static double Distance(Actor a, Lot l) { var f = l.Building!.Footprint; double x = (f.X0 + f.X1) / 2 - a.X, z = (l.Building.Facing > 0 ? f.Z1 : f.Z0) - a.Z; return Math.Sqrt(x * x + z * z); }
-    /// <summary>To another door, not far and not next to this one.</summary>
+    /// <summary>To another door, on the same side of the street as a rule, so that people pass by the player instead of waiting at the lights at its ends.</summary>
     private bool Send(Walker w, Population city, double side)
     {
-        var (x, z) = Middle(w.Lot); var near = w.Role == "sweep" ? 80 : 130; var goals = map.Lots.Select((l, i) => (l, i)).Where(p => p.i != w.Lot && p.l.Building is not null && p.l.Site is null).Select(p => (p.i, q: Middle(p.i))).Where(p => Math.Abs(p.q.X - x) + Math.Abs(p.q.Z - z) is > 25 and var d && d < near).ToArray(); if (goals.Length == 0) return false;
-        var to = goals[Random.Shared.Next(goals.Length)].i; if (Way(w.Lot, to, city, side) is not { } way) return false; w.Stroll = new(w.Who.Id, way, w.Speed); if (w.Who is { X: 0, Z: 0 }) (w.Who.X, w.Who.Z) = (way[0].X, way[0].Z); w.Lot = to; return true;
+        var (x, z) = Middle(w.Lot); var here = map.Lots[w.Lot]; bool Close(int i, double most) { var (gx, gz) = Middle(i); return Math.Abs(gx - w.About.X) + Math.Abs(gz - w.About.Z) < most && Math.Abs(gx - x) + Math.Abs(gz - z) > 16; }
+        var all_ = Enumerable.Range(0, map.Lots.Count).Where(i => i != w.Lot && map.Lots[i] is { Building: not null, Site: null } && Close(i, 110)).ToArray(); var goals = Random.Shared.NextDouble() < 0.85 ? all_.Where(i => map.Lots[i].Street == here.Street && map.Lots[i].Building!.Facing == here.Building!.Facing && Close(i, 75)).ToArray() : all_; if (goals.Length == 0) goals = all_; if (goals.Length == 0) return false;
+        var to = goals[Random.Shared.Next(goals.Length)]; if (Way(w.Lot, to, city, side) is not { } way) return false; w.Stroll = new(w.Who.Id, way, w.Speed); if (w.Who is { X: 0, Z: 0 }) (w.Who.X, w.Who.Z) = (way[0].X, way[0].Z); w.Lot = to; return true;
     }
     private (double X, double Z) Middle(int lot) { var f = map.Lots[lot].Building!.Footprint; return ((f.X0 + f.X1) / 2, (f.Z0 + f.Z1) / 2); }
     private static List<Footstep>? Way(int from, int to, Population city, double side) { var way = Footways.KeepRight(city.Ways.Route(city.Door(from), city.Door(to)), side); return way.Count > 1 ? way : null; }
