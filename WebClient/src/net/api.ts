@@ -7,6 +7,9 @@ export interface Parameter { key: string; category: string; min: number; max: nu
 export interface SavedLook { place: number; gender: Gender; appearance: Record<string, number>; items: string[] }
 export interface Outfit { id: string; name: string; isEquipped: boolean; items: string[] }
 export interface Parcel { parcelId: string; parcelCode: string; placeName: string | null; kind: string; address: string; position: { x: number; z: number }; areaM2: number; zoningCode: string; referencePrice: number; owner: { type: string; name: string | null; mine: boolean }; listing: { id?: string; listingId?: string; price: number } | null }
+/** A racing car with what is the player's: built in parts, damage in percent, and what the next step costs. */
+export interface RacingCar { code: string; name: string; class: string; about: string; price: number; rent: number; level: number; drive: number; loan: boolean; owned: boolean; until: string | null; color: number; rim: number; wing: number; damage: number[]; repair: number; parts: { part: string; step: number; price: number | null }[]; facts: { power: number; mass: number; top: number; grip: number; brake: number; loose: number; shift: number; nitro: number } }
+export interface RacingInfo { xp: number; level: number; from: number; next: number | null; total: { races: number; won: number; earned: number; top: number; drift: number }; fee: number; style: number; rentMinutes: number; cars: RacingCar[]; boards: { track: string; rows: { rank: number; name: string; model: string; best: number; mine: boolean }[] }[]; last: { track: string; mode: string; endedAt: string; place: number; cars: number; timeMs: number | null; bestLapMs: number | null; score: number; reward: number; model: string }[] }
 /** Something from the football shop. until: rented up to then. */
 export interface FootballGood { code: string; kind: string; name: string; about: string; price: number; rent: number | null; rentMinutes: number | null; minLevel: number; owned: boolean; until: string | null }
 export interface FootballKit { items: string[]; number: number }
@@ -159,6 +162,9 @@ export class Api {
   async travel() { return (await this.call<Travel>('GET', '/travel')).data; }
   async garden(id: string) { return (await this.call<GardenInfo>('GET', `/characters/${id}/garden`)).data; }
   async sellProduce(id: string, code: string, quantity: number, key: string) { return (await this.call<{ paid: number }>('POST', `/characters/${id}/garden/sales`, { code, quantity }, { 'Idempotency-Key': key })).data.paid; }
+  async racing(id: string) { return (await this.call<RacingInfo>('GET', `/characters/${id}/racing`)).data; }
+  /** what: buy, rent, repair, style or parts/engine and so on. */
+  async racingCar(id: string, model: string, what: string, key: string, body: unknown = {}) { return (await this.call<RacingInfo>('POST', `/characters/${id}/racing/cars/${model}/${what}`, body, { 'Idempotency-Key': key })).data; }
   async football(id: string) { return (await this.call<FootballInfo>('GET', `/characters/${id}/football`)).data; }
   async footballGood(id: string, code: string, rent: boolean, key: string) { return (await this.call<FootballInfo>('POST', `/characters/${id}/football/goods/${code}`, { rent }, { 'Idempotency-Key': key })).data; }
   async saveKit(id: string, kit: FootballKit) { return (await this.call<FootballKit>('PUT', `/characters/${id}/football/kit`, kit)).data; }

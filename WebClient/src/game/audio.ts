@@ -48,6 +48,8 @@ export class Sound {
   private people(bed: (buffer: AudioBuffer, type: BiquadFilterType, frequency: number, q: number) => { g: GainNode; f: BiquadFilterNode }, c: AudioContext) {
     const low = bed(this.noise, 'bandpass', 620, 1.1), swell = c.createGain(); swell.gain.value = 0.75; low.g.disconnect(); low.g.connect(swell).connect(this.buses.ambience); for (const [rate, to, depth] of [[0.31, swell.gain, 0.2], [0.83, swell.gain, 0.1], [0.47, low.f.frequency, 130], [1.9, low.f.frequency, 60]] as const) { const o = c.createOscillator(), d = c.createGain(); o.frequency.value = rate; d.gain.value = depth; o.connect(d).connect(to); o.start(); } return low.g;
   }
+  /** For the voices of racing cars, which are a thing of their own. Null until the browser lets the page be heard. */
+  get booth(): { context: AudioContext; out: AudioNode; noise: AudioBuffer } | null { const c = this.context; return c ? { context: c, out: this.buses.effects, noise: this.noise } : null; }
   // --- football
   /** How loud the people around a pitch are, 0 to 1. */ crowd(level: number) { if (this.context) this.ease(this.beds.crowd.gain, level * 0.42, 0.25); }
   /** A foot against a ball. */ kick(gain: number, pan: number) { if (gain < 0.02) return; this.tone(190, 62, 0.42 * gain, 0.11, 'sine', 0, pan); this.burst(1500 + 1800 * gain, 0.5 * gain, 0.045, pan); }

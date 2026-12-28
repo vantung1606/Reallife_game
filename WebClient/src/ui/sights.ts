@@ -11,6 +11,7 @@ export const SIGHTS: Sight[] = [
   { id: 'school', name: 'Trường học', color: '#8a6a12', icon: 'M3 9l9-4 9 4-9 4zM7 11v5q5 3 10 0v-5', is: kinds('school') },
   { id: 'park', name: 'Công viên', color: '#3d7a3a', icon: 'M12 20v-6M12 4l5 7h-3l3 4H7l3-4H7z', is: l => l.kind === 'park' || l.grounds?.style === 'garden' },
   { id: 'fishing', name: 'Câu cá', color: '#2b8fa3', icon: 'M3 12q7-8 14-2l4-3v10l-4-3q-7 6-14-2zM8 11v.01', is: () => false },
+  { id: 'racing', name: 'Khu đua xe', color: '#c0392b', icon: 'M4 15l1.800-4.500A3 3 0 0 1 8.600 8.500h6a3 3 0 0 1 2.300 1.100L20 13v3.500h-2M4 15v1.500h2M10 16.500h4M8 18.200a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400M16 18.200a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400M3 5h5M2 8h3', is: () => false },
   { id: 'football', name: 'Sân bóng', color: '#3f8f3a', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 8.200l3.700 2.700-1.400 4.300H9.700l-1.400-4.300zM12 8.200V3.200M15.700 10.900l4.900-1.500M14.300 15.200l2.900 4M9.700 15.200l-2.900 4M8.300 10.900 3.400 9.400', is: () => false },
   { id: 'office', name: 'Cơ quan', color: '#4b4f6b', icon: 'M6 20V6h12v14M10 10h4M10 14h4M4 20h16', is: kinds('city_hall', 'court', 'land_registry', 'police', 'post_office') },
   { id: 'site', name: 'Công trường', color: '#a8620f', icon: 'M4 20h16M7 20V5h11M7 5l-3 3M15 5v6M13 11h4v3h-4z', is: l => !!l.site },
@@ -18,4 +19,4 @@ export const SIGHTS: Sight[] = [
 ];
 export const sightOf = (l: Lot) => SIGHTS.find(s => s.is(l));
 /** Where on the map a kind of place is found. Piers stand in the water and not on a plot. */
-export const spotsOf = (map: WorldMap, s: Sight): { x: number; z: number }[] => s.id === 'fishing' ? (map.piers ?? []) : s.id === 'football' ? (map.sports ? [{ x: (map.sports.bounds.x0 + map.sports.bounds.x1) / 2, z: (map.sports.bounds.z0 + map.sports.bounds.z1) / 2 }] : []) : map.lots.filter(l => sightOf(l) === s).map(({ bounds: b }) => ({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }));
+export const spotsOf = (map: WorldMap, s: Sight): { x: number; z: number }[] => s.id === 'fishing' ? (map.piers ?? []) : s.id === 'racing' ? (map.racing ? [{ x: map.racing.bounds.x1 - 14, z: (map.racing.gate[0] + map.racing.gate[1]) / 2 }] : []) : s.id === 'football' ? (map.sports ? [{ x: (map.sports.bounds.x0 + map.sports.bounds.x1) / 2, z: (map.sports.bounds.z0 + map.sports.bounds.z1) / 2 }] : []) : map.lots.filter(l => sightOf(l) === s).map(({ bounds: b }) => ({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }));
