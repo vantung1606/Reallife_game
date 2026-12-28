@@ -57,6 +57,8 @@ export interface Emergency { thanks: number; fine: number; helped: number; wrong
 export interface Fine { id: string; law: string; reason: string; amount: number; status: 'unpaid' | 'paid' | 'cancelled' | 'refunded'; custody: boolean; served: boolean; issuedAt: string; dueAt: string }
 /** missing: cents that are not in the purse; serve: seconds of waiting that would do instead; serving: seconds that are left. */
 export interface PoliceView { held: boolean; serving: number | null; whole: number; cash: number; due: number; custody: number; missing: number; serve: number; fines: Fine[] }
+export interface FuelView { car: { /** Percent. */ left: number; litres: number; range: number; full: number; atPump: boolean; filling: number | null; still: boolean; x: number; z: number } | null; perLitre: number; low: number; flow: number; can: number; canFills: number }
+export interface BusView { every: number; lines: { code: string; name: string; about: string; fare: number; wait: number }[] }
 export interface RepairView { car: { parts: { name: string; value: number }[]; level: number; state: string; cost: number; fast: number; seconds: number; fastSeconds: number; here: boolean; until: string | null; driving: boolean } | null; tow: number; garage: { name: string; x: number; z: number } | null; crashes: { against: 'traffic' | 'player' | 'wall' | 'post'; speed: number; blame: number; own: number; other: number; settled: number; owed: boolean; at: string }[] }
 /** needs: food, water, cleanness, rest, mood, friendship; 100 is best. */
 export interface PetRow { id: string; breed: string; name: string; needs: number[]; state: string; companion: boolean; walking: boolean; order: string | null; walked: number; adoptedAt: string }
@@ -252,6 +254,12 @@ export class Api {
   async police(id: string) { return (await this.call<PoliceView>('GET', `/characters/${id}/police`)).data; }
   async payFine(id: string, fine: string | null) { return (await this.call<PoliceView>('POST', `/characters/${id}/police/pay`, { fine })).data; }
   async serveTime(id: string) { return (await this.call<PoliceView>('POST', `/characters/${id}/police/serve`, {})).data; }
+  async fuel(id: string) { return (await this.call<FuelView>('GET', `/characters/${id}/vehicle/fuel`)).data; }
+  /** to: percent of the tank; can: somebody brings petrol to where the car stands. */
+  async refuel(id: string, to: number, expectedCost: number, can: boolean, key: string) { return (await this.call<FuelView>('POST', `/characters/${id}/vehicle/fuel`, { to, expectedCost, can }, { 'Idempotency-Key': key })).data; }
+  async buses() { return (await this.call<BusView>('GET', '/travel/bus')).data; }
+  /** Waits for the next bus of a line; null: no longer. */
+  async boardBus(id: string, line: string | null) { await this.call('POST', `/characters/${id}/travel/bus`, { line }); }
   async repairs(id: string) { return (await this.call<RepairView>('GET', `/characters/${id}/vehicle/repair`)).data; }
   async repair(id: string, fast: boolean, expectedCost: number, key: string) { return (await this.call<RepairView>('POST', `/characters/${id}/vehicle/repair`, { fast, expectedCost }, { 'Idempotency-Key': key })).data; }
   async towToGarage(id: string, key: string) { return (await this.call<RepairView>('POST', `/characters/${id}/vehicle/repair/tow`, {}, { 'Idempotency-Key': key })).data; }

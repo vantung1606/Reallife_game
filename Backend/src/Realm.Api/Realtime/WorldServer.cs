@@ -133,7 +133,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Conversations conversations, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Festivals festivals, Incidents incidents, Clinic clinic, Police police, Brawls brawls, Crashes crashes, Walks walks, ParkLife park, Rallies rallies, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Conversations conversations, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Festivals festivals, Incidents incidents, Clinic clinic, Police police, Brawls brawls, Crashes crashes, Walks walks, ParkLife park, Rallies rallies, Realm.Api.Travel.Buses buses, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
     public const double TopSpeed = 5.8; public static readonly double[] Speeds = [0, 1.5, 3.4, TopSpeed];   // m/s: stand, walk, jog, sprint
@@ -230,7 +230,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             try
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart(); marks.Clear(); void Mark(string what) => marks.Add((what, clock.Elapsed.TotalMilliseconds));
-                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); activities.Approach(c, dt); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); races.Greet(c); rallies.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast); races.Tick(clients.Values.ToArray(), dt, Cast); rallies.Tick(clients.Values.ToArray(), dt, Cast); brawls.Tick(dt, clients.Values.ToArray()); police.Tick(dt, clients.Values.ToArray()); walks.Tick(dt, clients.Values.ToArray()); park.Tick(clients.Values.ToArray(), dt); farms.Tick(clients.Values.ToArray(), dt, garage.Weather.Kind); Mark("players");
+                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); activities.Approach(c, dt); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); races.Greet(c); rallies.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast); races.Tick(clients.Values.ToArray(), dt, Cast); rallies.Tick(clients.Values.ToArray(), dt, Cast); brawls.Tick(dt, clients.Values.ToArray()); police.Tick(dt, clients.Values.ToArray()); walks.Tick(dt, clients.Values.ToArray()); park.Tick(clients.Values.ToArray(), dt); buses.Tick(clients.Values.ToArray(), BringAsync, who => Kept(who) is null && !Working(who)); farms.Tick(clients.Values.ToArray(), dt, garage.Weather.Kind); Mark("players");
                 if (tick % 20 == 1) { Look(Weather.At(DateTimeOffset.UtcNow)); if (garage.Weather.Rains) { gardens.Rain(DateTimeOffset.UtcNow); farms.Rain(DateTimeOffset.UtcNow, garage.Weather.Kind == "storm"); } Celebrate(DateTimeOffset.UtcNow); } garage.Tick(dt); bicycles.Tick(dt); Mark("cars");
                 if (!clients.IsEmpty)
                 {

@@ -21,7 +21,13 @@ public sealed class OwnedCar(int id, Guid key, Guid owner, Lot? home, CarModel m
     /// <summary>What is broken, what the car cost new, and until when it stands in the garage being repaired.</summary>
     public CarDamage Damage { get; init; } = new(); public long Price { get; init; } = 45_000; public DateTimeOffset? RepairUntil;
     /// <summary>The car drives as well as its parts allow.</summary>
-    public void Tune() => (Body.TopLeft, Body.PullLeft, Body.Drift) = (Damage.Top, Damage.Pull, Damage.Drift);
+    public void Tune() => (Body.TopLeft, Body.PullLeft, Body.Drift) = Fuel > 0 ? (Damage.Top, Damage.Pull, Damage.Drift) : (Math.Min(Damage.Top, PetrolGround.Limp / Body.Model.Top), Math.Min(Damage.Pull, 0.5), Damage.Drift);
+    /// <summary>Percent of the tank, and up to where it is being filled at the moment.</summary>
+    public double Fuel = 100; public double? Filling;
+    /// <summary>What the driver was told last.</summary>
+    internal int Told = -1;
+    /// <summary>For the database: petrol that is paid for is in the tank.</summary>
+    public double Owned => Math.Max(Fuel, Filling ?? 0);
     public Client? Driver, Passenger;
     /// <summary>Seconds without moving or being steered.</summary>
     public double Idle;
@@ -38,6 +44,8 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
     private const double RoadPerVehicle = 190;
     /// <summary>A car left on the carriageway is towed after this many seconds; with someone at the wheel later.</summary>
     private const double TowEmpty = 45, TowDriven = 150, Reach = 1.4, KeyRange = 40, StopToLeave = 0.6;
+    /// <summary>How many times faster petrol runs out; for play tests on the development machine.</summary>
+    public static double Thirst { get; set; } = 1;
     private readonly TrafficRoad[] roads = map.Roads.Select(r => new TrafficRoad(r.X0, r.Z0, r.X1, r.Z1, r.Width)).ToArray();
     private readonly Dictionary<Guid, OwnedCar> cars = [];
     private readonly ConcurrentQueue<Action> requests = new();
@@ -55,14 +63,14 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
     /// <summary>A car has run against something: the blow, and its speed before.</summary>
     public event Action<OwnedCar, (double Speed, double X, double Z), double>? Struck;
 
-    private sealed record Row { public Guid Id { get; init; } public int Number { get; init; } public Guid CharacterId { get; init; } public string ModelCode { get; init; } = ""; public int Color { get; init; } public double X { get; init; } public double Z { get; init; } public double Yaw { get; init; } public bool IsLocked { get; init; } public short[] Damage { get; init; } = []; public DateTime? RepairUntil { get; init; } public long Price { get; init; } public Guid? HomeParcel { get; init; } }
+    private sealed record Row { public Guid Id { get; init; } public int Number { get; init; } public Guid CharacterId { get; init; } public string ModelCode { get; init; } = ""; public int Color { get; init; } public double X { get; init; } public double Z { get; init; } public double Yaw { get; init; } public bool IsLocked { get; init; } public short[] Damage { get; init; } = []; public DateTime? RepairUntil { get; init; } public double Fuel { get; init; } public long Price { get; init; } public Guid? HomeParcel { get; init; } }
     public async Task LoadAsync()
     {
         await using var db = await source.OpenConnectionAsync();
-        foreach (var r in await db.QueryAsync<Row>("SELECT v.id, v.number, v.character_id, v.model_code, v.color::int, v.x, v.z, v.yaw, v.is_locked, v.damage, v.repair_until, m.price, g.parcel_id AS home_parcel FROM vehicles v JOIN vehicle_models m ON m.code = v.model_code JOIN characters c ON c.id = v.character_id LEFT JOIN starter_grants g ON g.user_id = c.user_id WHERE v.category = 'car' AND v.sold_at IS NULL AND c.deleted_at IS NULL")) Put(Make(r.Number, r.Id, r.CharacterId, r.HomeParcel is { } p && map.Find(p) is { } i ? map.Lots[i] : null, r.ModelCode, r.Color, new(r.X, r.Z, r.Yaw), r.IsLocked, r.Price, [.. r.Damage.Select(d => (int)d)], r.RepairUntil is { } until ? new DateTimeOffset(DateTime.SpecifyKind(until, DateTimeKind.Utc)) : null));
+        foreach (var r in await db.QueryAsync<Row>("SELECT v.id, v.number, v.character_id, v.model_code, v.color::int, v.x, v.z, v.yaw, v.is_locked, v.damage, v.repair_until, v.fuel, m.price, g.parcel_id AS home_parcel FROM vehicles v JOIN vehicle_models m ON m.code = v.model_code JOIN characters c ON c.id = v.character_id LEFT JOIN starter_grants g ON g.user_id = c.user_id WHERE v.category = 'car' AND v.sold_at IS NULL AND c.deleted_at IS NULL")) Put(Make(r.Number, r.Id, r.CharacterId, r.HomeParcel is { } p && map.Find(p) is { } i ? map.Lots[i] : null, r.ModelCode, r.Color, new(r.X, r.Z, r.Yaw), r.IsLocked, r.Price, [.. r.Damage.Select(d => (int)d)], r.RepairUntil is { } until ? new DateTimeOffset(DateTime.SpecifyKind(until, DateTimeKind.Utc)) : null, r.Fuel));
         Refresh();
     }
-    private static OwnedCar Make(int number, Guid id, Guid owner, Lot? home, string model, int color, Spot at, bool locked, long price, int[]? damage = null, DateTimeOffset? repair = null) { var c = new OwnedCar(number, id, owner, home, CarModel.Of(model), color) { Locked = locked, Price = price, Damage = new(damage), RepairUntil = repair }; c.Tune(); (c.Body.X, c.Body.Z, c.Body.Yaw) = (at.X, at.Z, at.Yaw); return c; }
+    private static OwnedCar Make(int number, Guid id, Guid owner, Lot? home, string model, int color, Spot at, bool locked, long price, int[]? damage = null, DateTimeOffset? repair = null, double fuel = 100) { var c = new OwnedCar(number, id, owner, home, CarModel.Of(model), color) { Locked = locked, Price = price, Damage = new(damage), RepairUntil = repair, Fuel = fuel }; c.Tune(); (c.Body.X, c.Body.Z, c.Body.Yaw) = (at.X, at.Z, at.Yaw); return c; }
     private void Put(OwnedCar car) => cars[car.Owner] = car;
 
     /// <summary>Runs something on the simulation loop, where cars may be read and changed.</summary>
@@ -93,12 +101,13 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
         {
             if (car.Driver is { Gone: true }) car.Driver = null; if (car.Passenger is { Gone: true }) car.Passenger = null;
             if (car.Driver is null && car.Body.Speed != 0) Advance(car, 0, 0, true);   // nobody at the wheel: it stops
+            if (car.Filling is { } to) { car.Fuel = Math.Min(to, car.Fuel + PetrolGround.Flow * dt); if (car.Fuel >= to) { car.Filling = null; car.Unsaved = true; Refit(car); } } Gauge(car);
             car.Idle = Math.Abs(car.Body.Speed) > 0.3 ? 0 : car.Idle + dt;
             if (car.Idle > (car.Driver is null ? TowEmpty : TowDriven) && InRoad(car)) Tow(car);
             foreach (var c in new[] { car.Driver, car.Passenger }) if (c is not null) (c.Actor.X, c.Actor.Z, c.Actor.Yaw, c.Actor.Motion) = (car.Body.X, car.Body.Z, car.Body.Yaw, c == car.Driver ? "drive" : "ride");
         }
         Refresh();
-        if ((sinceSave += dt) > 10) { sinceSave = 0; var list = cars.Values.Where(c => c.Unsaved && c.Body.Speed == 0).ToArray(); foreach (var c in list) c.Unsaved = false; if (list.Length > 0) _ = SaveAsync(list.Select(c => (c.Key, c.Body.X, c.Body.Z, c.Body.Yaw, c.Locked)).ToArray()); }
+        if ((sinceSave += dt) > 10) { sinceSave = 0; var list = cars.Values.Where(c => c.Unsaved && c.Body.Speed == 0).ToArray(); foreach (var c in list) c.Unsaved = false; if (list.Length > 0) _ = SaveAsync(list.Select(c => (c.Key, c.Body.X, c.Body.Z, c.Body.Yaw, c.Locked, c.Owned)).ToArray()); }
     }
     private void Refresh() => Traffic.Others = cars.Values.Select(c => c.AsBody(InRoad(c))).ToArray();
     private bool InRoad(OwnedCar car)
@@ -114,6 +123,7 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
         if (b.Blow.Speed > Crash.Notable) Struck?.Invoke(car, b.Blow, was);
         // The last word: no movement that would touch somebody who stood free before.
         if (was != 0 || b.Speed != 0) foreach (var p in People) if (Math.Abs(p.X - b.X) < 5 && Math.Abs(p.Z - b.Z) < 5 && b.Covers(p.X, p.Z, 0.25)) { (b.X, b.Z, b.Yaw, b.Speed) = (x, z, yaw, 0); break; }
+        if (car.Fuel > 0 && b.Speed != 0) { car.Fuel = Math.Max(0, car.Fuel - Math.Abs(b.Speed) * DrivenCar.Dt / b.Model.Range * 100 * Thirst); if (car.Fuel == 0) { Refit(car); car.Driver?.Send(new { t = "notice", text = "Hết xăng rồi! Xe chỉ còn lết chậm. Mở mục Xăng để gọi người mang xăng tới." }); } }
         car.Braking = handbrake || (pedal < 0 && was > 0) || (pedal > 0 && was < 0); if (x != b.X || z != b.Z) car.Unsaved = true;
     }
 
@@ -132,7 +142,7 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
         if (car.RepairUntil is not null) { c.Send(new { t = "notice", text = "Thợ đang sửa xe, đợi xong rồi hãy lên." }); return true; }
         if (mine && car.Driver is null) car.Driver = c; else if (!mine && car.Passenger is null) car.Passenger = c; else { c.Send(new { t = "notice", text = "Xe đã đủ người." }); return true; }
         c.Car = car; c.Emote = null; c.Rise = null; c.Inputs.Clear(); car.Idle = 0; var m = car.Body.Model;
-        c.Send(new { t = "car", id = car.Id, seat = mine ? "driver" : "passenger", model = Array.IndexOf(CarModel.All, m), top = m.Top * car.Body.TopLeft, pull = m.Pull * car.Body.PullLeft, drift = car.Body.Drift, d = car.Damage.Parts, x = car.Body.X, z = car.Body.Z, yaw = car.Body.Yaw, speed = car.Body.Speed, steer = car.Body.Steer }); return true;
+        c.Send(new { t = "car", id = car.Id, seat = mine ? "driver" : "passenger", model = Array.IndexOf(CarModel.All, m), top = m.Top * car.Body.TopLeft, pull = m.Pull * car.Body.PullLeft, drift = car.Body.Drift, d = car.Damage.Parts, x = car.Body.X, z = car.Body.Z, yaw = car.Body.Yaw, speed = car.Body.Speed, steer = car.Body.Steer }); car.Told = -1; Gauge(car); return true;
     }
     public void Leave(Client c)
     {
@@ -165,7 +175,7 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
         if (car.Driver != c) { c.Inputs.Clear(); return; }
         if (c.Inputs.IsEmpty) { if ((c.Quiet += elapsed) > 0.3 && car.Body.Speed != 0) Advance(car, 0, 0, true); return; }   // a lost connection brakes
         c.Quiet = 0;
-        while (c.Budget >= 1 && c.Inputs.TryDequeue(out var i)) { c.Budget--; c.LastSeq = i.Seq; if (i.Pace > 0) { car.Idle = i.Dz != 0 ? 0 : car.Idle; Advance(car, i.Dx, i.Dz, i.Pace == 2); } }
+        while (c.Budget >= 1 && c.Inputs.TryDequeue(out var i)) { c.Budget--; c.LastSeq = i.Seq; if (i.Pace > 0) { if (car.Filling is not null) { i = i with { Dx = 0, Dz = 0, Pace = 2 }; } car.Idle = i.Dz != 0 ? 0 : car.Idle; Advance(car, i.Dx, i.Dz, i.Pace == 2); } }
     }
     public void ToggleLock(Client c)
     {
@@ -174,6 +184,17 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
         car.Locked = !car.Locked; car.Unsaved = true; c.Send(new { t = "lock", locked = car.Locked });
     }
     public void SoundHorn(Client c) { if (c.Car is { } car && car.Driver == c && Environment.TickCount64 - car.LastHorn > 700) { car.LastHorn = Environment.TickCount64; Horn?.Invoke(car); } }
+
+    /// <summary>The driver learns how much petrol is left, whenever the needle moves.</summary>
+    private static void Gauge(OwnedCar car)
+    {
+        if (car.Driver is not { } c) return; var left = (int)Math.Ceiling(car.Fuel); var told = car.Told; if (told == left) return; car.Told = left; c.Send(new { t = "fuel", left, range = Math.Round(car.Body.Model.Range * car.Fuel / 100), filling = car.Filling is not null });
+        if (told > PetrolGround.Low && left <= PetrolGround.Low && car.Filling is null) c.Send(new { t = "notice", text = $"Sắp hết xăng, còn chạy được khoảng {car.Body.Model.Range * car.Fuel / 100000:0.0} km. Trạm xăng ở Đại lộ Nova." });
+    }
+    /// <summary>The car drives as its parts and its tank allow; the driver's browser reckons with the same numbers.</summary>
+    private static void Refit(OwnedCar car) { car.Tune(); car.Told = -1; var b = car.Body; car.Driver?.Send(new { t = "tune", top = b.Model.Top * b.TopLeft, pull = b.Model.Pull * b.PullLeft, drift = b.Drift, level = car.Damage.Level, d = car.Damage.Parts }); }
+    /// <summary>Petrol that was paid for runs into the tank.</summary>
+    public void Fill(OwnedCar car, double to) { car.Filling = Math.Max(car.Fuel, to); car.Told = -1; car.Unsaved = true; }
 
     /// <summary>The mechanics have the car: nobody sits in it until they are done.</summary>
     public void Rest(OwnedCar car, DateTimeOffset until) { Empty(car); car.RepairUntil = until; }
@@ -219,11 +240,11 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
         PutDown(car, HomeSpot(car.Home, car.Body.Model, car.Id));
     }
 
-    private async Task SaveAsync((Guid Key, double X, double Z, double Yaw, bool Locked)[] list)
+    private async Task SaveAsync((Guid Key, double X, double Z, double Yaw, bool Locked, double Fuel)[] list)
     {
-        try { await using var db = await source.OpenConnectionAsync(); await db.ExecuteAsync("UPDATE vehicles SET x = @X, z = @Z, yaw = @Yaw, is_locked = @Locked WHERE id = @Key", list.Select(c => new { c.X, c.Z, c.Yaw, c.Locked, c.Key })); }
+        try { await using var db = await source.OpenConnectionAsync(); await db.ExecuteAsync("UPDATE vehicles SET x = @X, z = @Z, yaw = @Yaw, is_locked = @Locked, fuel = @Fuel WHERE id = @Key", list.Select(c => new { c.X, c.Z, c.Yaw, c.Locked, c.Fuel, c.Key })); }
         catch (Exception e) { logger.LogError(e, "Cars could not be saved"); }
     }
     /// <summary>When the server stops, cars stay where they are.</summary>
-    public Task SaveAllAsync() => SaveAsync(cars.Values.Where(c => c.Unsaved).Select(c => (c.Key, c.Body.X, c.Body.Z, c.Body.Yaw, c.Locked)).ToArray());
+    public Task SaveAllAsync() => SaveAsync(cars.Values.Where(c => c.Unsaved).Select(c => (c.Key, c.Body.X, c.Body.Z, c.Body.Yaw, c.Locked, c.Owned)).ToArray());
 }

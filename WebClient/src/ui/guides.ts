@@ -50,6 +50,18 @@ export const GUIDES: GuideText[] = [
     { title: 'Giao cầu', text: 'Khi hiện "Tới lượt bạn giao cầu", bấm Giao ngắn hoặc Giao dài. Cầu phải rơi vào ô chéo bên kia.' },
     { title: 'Đánh trả', text: 'Vòng vàng dưới đất là chỗ cầu sẽ rơi. Chạy tới đó rồi bấm Đập, Cao sâu hoặc Bỏ nhỏ. Giữ hướng nào, cầu bay về hướng đó.' },
     { title: 'Ghi điểm', text: 'Lượt nào thắng cũng được một điểm và được giao cầu tiếp. Với xa hay chạy quá nhanh thì đánh kém chính xác.' }
+  ] },
+  { code: 'petrol', title: 'Đổ xăng', about: 'Xem đồng hồ xăng, tìm trạm, đổ xăng, làm gì khi hết.', steps: [
+    { title: 'Đồng hồ xăng', text: 'Thanh vàng dưới số km/h là xăng còn trong bình. Một bình đầy chạy được hơn 12 km. Thanh đỏ là sắp hết.' },
+    { title: 'Tới trạm', text: 'Trạm xăng Nova nằm ở cuối phía đông Đại lộ Nova. Vào lối bên trái, dừng sát cột bơm.' },
+    { title: 'Đổ xăng', text: 'Bấm nút Đổ xăng, chọn mức muốn đổ rồi trả tiền. Đợi vài giây cho xăng vào bình.' },
+    { title: 'Lỡ hết xăng', text: 'Xe vẫn lết được thật chậm. Mở Quản lý, mục Xăng, gọi người mang một can tới tận nơi.' }
+  ] },
+  { code: 'bus', title: 'Đi xe buýt', about: 'Năm tuyến từ Bến xe Nova, rẻ hơn taxi.', steps: [
+    { title: 'Ra bến', text: 'Bến xe Nova ở cuối phía đông Đại lộ Nova, đối diện trạm xăng. Mỗi tuyến có một chỗ đỗ riêng.' },
+    { title: 'Chọn tuyến và chờ', text: 'Tới quầy vé hoặc chỗ đỗ, chọn tuyến rồi đứng đợi. Cứ 40 giây có một chuyến. Xe chạy mới trừ tiền vé.' },
+    { title: 'Đổi ý', text: 'Bấm Thôi trên bảng chờ, hoặc đi khỏi bến. Bạn không mất đồng nào.' },
+    { title: 'Đi về', text: 'Xuống xe ở đâu thì bảng trạm ở ngay đó. Tới gần bảng, bấm Đi xe buýt để về lại bến.' }
   ] }
 ];
 /** The guide that opens by itself with a page of the drawing board. */

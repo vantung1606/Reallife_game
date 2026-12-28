@@ -1,4 +1,5 @@
 // Development page: the city from chosen viewpoints and hours, with measured cost. Not part of the game build.
+import { waitingBuses } from '../stations/plan';
 import { NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { PRESETS, qualityOf, type PresetName } from '../game/graphics';
 import { City } from './city';
@@ -10,7 +11,7 @@ let q = new URLSearchParams(location.search); const n = (k: string, d: number) =
 const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(quality.pixelRatio); renderer.shadowMap.enabled = true; renderer.toneMapping = NeutralToneMapping; document.body.append(renderer.domElement);
 const map = (await (await fetch('/api/v1/world/map')).json()).data, scene = new Scene(), sky = new Sky(scene, renderer, quality.shadow), city = await City.create(map, quality, 4), camera = new PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 5000); scene.add(city.object);
 const gl = renderer.getContext(), pixel = new Uint8Array(4); let frames = 0, start = 0;
-let cars = 0, view: InteriorView | null = null; const traffic = new TrafficView(city.surface, await loadVehicles()); scene.add(traffic.object); traffic.park(map.taxiStands, map.sports?.parked, 0.21); traffic.announce(Array.from({ length: 12 }, (_, i) => [i % 4, i % 8] as [number, number]));
+let cars = 0, view: InteriorView | null = null; const traffic = new TrafficView(city.surface, await loadVehicles()); scene.add(traffic.object); traffic.park(map.taxiStands, [...(map.sports?.parked ?? []), ...waitingBuses(map.bus)], 0.21); traffic.announce(Array.from({ length: 12 }, (_, i) => [i % 4, i % 8] as [number, number]));
 /** Moves the camera without rebuilding the city. */
 async function show(search: string) {
   view?.dispose(); view = null; sky.indoors = false; city.hide('');

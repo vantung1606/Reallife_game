@@ -2,6 +2,23 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 28/12/2026: Trạm xăng, bến xe buýt, bóng đổ nhẹ hơn
+
+**Đã làm**
+
+- Trạm xăng Nova (Đại lộ Nova, phía đông): bốn cột bơm, mái che, cửa hàng, chỗ đỗ, bảng giá, người đứng bơm. Xe nay có bình xăng: đồng hồ dưới số km/h, một bình đầy chạy 12–14 km, 0,5 RC một lít. Dưới 15% thì nhắc. Hết xăng xe vẫn lết 4 m/s, và gọi được người mang xăng tới (8 RC, thêm 20%). Xe đang có của mọi người bắt đầu với bình đầy.
+- Bến xe Nova đối diện: nhà chờ, quầy vé có người bán, năm chỗ đỗ. Năm tuyến: Cổng Bắc, Sáng Tạo, Làng Nam Sông, Racing World, Nông trại; vé 2–4 RC, 40 giây một chuyến, mỗi đầu có biển trạm để đi về. Xe chạy mới trừ tiền; đi khỏi bến thì không mất gì.
+- Cả hai có trong Bản đồ, Đi chơi, taxi, chỉ đường và Sổ tay.
+- Cấu hình thấp và vừa: nhà ở gần đổ bóng bằng khối đơn giản. Số tam giác mỗi hình ở điểm bắt đầu 378 nghìn còn 206 nghìn, trung tâm 342 còn 226 nghìn; bóng trên đường giống hệt. Trên máy vẽ bằng CPU thời gian vẽ không đổi rõ rệt (254 và 242 ms, 240 và 257 ms); lợi ích trên card đồ họa chưa đo.
+
+**Tệp chính.** `Realm.Domain/PetrolGround.cs`, `BusGround.cs`; `Realm.Api/Vehicles/Fuel.cs`, `Garage.cs`; `Realm.Api/Travel/Buses.cs`; `Database/Migrations/0045_fuel.sql`; `WebClient/src/stations/`, `src/ui/stations.tsx`; `Tools/tests/stations.mjs`.
+
+**Kiểm thử.** Server 260/260 (5 bài mới); trình duyệt 309/309 (4 bài mới); với cơ sở dữ liệu: xăng, xe buýt, taxi, lái xe đều đạt. Trong game: máy tính 18/18; điện thoại 390×844: xăng 11/11, xe buýt 8/8.
+
+**Lỗi đã sửa trong lúc làm.** Xe giao ở lề Đại lộ Nova bị cây và đèn chặn, không chạy được: đã lùi cây, đèn vào 0,65 m. Trên điện thoại, dấu × của bản tin ngắn rơi ra ngoài khung. Bài thử `A_race_is_driven…` hỏng từ trước vì đã cũ: đã cập nhật.
+
+**Chưa chắc.** `Blows_make_people_angry…` trượt một lần khi chạy chung (xe cảnh sát kẹt trong phố), chạy riêng thì đạt.
+
 ## 28/12/2026: Xích đu, Sổ tay, soát lại lỗi cũ
 
 - Ngồi đu xích đu thật (ghế và người chuyển động cùng nhau, người khác cũng thấy). Sổ tay có thêm bài "Dạo công viên" và "Đánh cầu lông".
@@ -31,7 +48,8 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 
 - Cầu lông đôi; giải đấu; đổi bên giữa các ván.
 - Cầu trượt, bập bênh, đu quay mới để ngắm; cư dân chưa chơi ở khu trẻ em.
-- Trung tâm thương mại, bến xe, trạm xăng: thành phố đang mở chưa có.
+- Trung tâm thương mại: thành phố đang mở chưa có.
+- Xe buýt đỗ ở bến để ngắm; chuyến đi là một màn hình ngắn, chưa ngồi xe chạy trong phố. Xe đua ở Racing World và xe đạp không dùng xăng.
 
 ## BUG
 
@@ -41,7 +59,6 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 ## PERFORMANCE
 
 - Chưa đo trên điện thoại thật hay máy có card đồ họa. Mọi số đo là Chrome vẽ bằng CPU, chỉ để so sánh. Chưa khẳng định được 60 hình/giây.
-- Bóng đổ của nhà ở gần là phần đắt nhất còn lại.
 
 ## UI/UX
 

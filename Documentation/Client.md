@@ -156,6 +156,13 @@ HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): tha
 - Thú cưng: `sculpt.ts` và `breeds.ts` nặn hình, `Tools/art/build-pets.mjs` ghi ra `pets.bin` (4,1 MB, chỉ tải khi có thú cưng cần vẽ), `pet.ts` cho chuyển động. Chân đi theo quãng đường thật. `tests/streetlife.test.ts` kiểm tra mười hình khác nhau và không lún đất.
 - `PetStage` vẽ thú cưng trong menu bằng chính renderer của game, mỗi khung hình một ô.
 
+## Trạm xăng và bến xe (`src/stations`)
+
+- Bản vẽ ở server: `PetrolGround`, `BusGround`, gửi trong `GET /world/map` mục `petrol` và `bus`. `plan.ts` giữ các luật dùng chung hai bên (`atPump`, `waitFor`), lối xe vào, cây và đèn; `place.ts` dựng hình và người đứng quầy. Đổi chỗ một món thì chạy `StationTests` (xe to nhất phải tới được mọi cột bơm, người phải tới được mọi quầy).
+- Biển trạm ở xa không được nằm trên đường đi bộ (mép đường + 3 m), nếu không `nav.test.ts` sẽ báo đường đi xuyên vật cản.
+- Tin nhắn từ server: `fuel` (`left`, `range`, `filling`), `bus` (`state`: `wait`, `ride`, `there`, `missed`, `off`). Hết xăng thì server gửi `tune` với tốc độ thấp, nên phép đoán của client vẫn khớp.
+- Thử nhanh: chạy server với `Realm__Thirst=60` (chỉ ở môi trường phát triển) rồi `Tools/tests/stations.mjs`.
+
 ## Công viên và cầu lông (`src/park`, `src/badminton`)
 
 - Server giữ bản vẽ: `ParkGround` (Realm.Domain) sinh từ thửa đất và cổng, gửi trong `GET /world/map` mục `park`. `plan.ts` thêm lối đi, cây, cỏ, ánh đèn; `shapes.ts` dựng hình; `place.ts` ghép vào thành phố. Đổi chỗ một món thì sửa ở server, rồi chạy `ParkTests` (mọi món phải đi tới được, không món nào chồng nhau).

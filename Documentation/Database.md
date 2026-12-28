@@ -62,3 +62,7 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 ## Đấm, va chạm, thú cưng (0042)
 
 `fines` thêm lý do, tạm giữ và đã chấp hành. `vehicles` thêm hư hỏng và giờ sửa xong. Bảng mới: va chạm xe, thú cưng. Seed `0025` đổi "Bãi đỗ xe Sáng Tạo" thành "Gara Sáng Tạo" và dùng một lô đất trống của thành phố làm "Trung tâm Thú cưng Nova".
+
+## Xăng (0045)
+
+`vehicles.fuel`: phần trăm bình xăng, 0–100, mặc định 100. Giá và mức hao nằm trong `Realm.Domain/PetrolGround.cs` và `CarModel`.
