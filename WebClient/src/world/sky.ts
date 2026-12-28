@@ -52,7 +52,7 @@ export class Sky {
     // At the far end of the depths and after everything solid: clouds are dear, and most of the sky is behind houses and trees.
     this.dome.frustumCulled = false; this.dome.renderOrder = 8; this.studio.add(this.dome.clone()); this.pmrem = new PMREMGenerator(renderer);
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(shadowSize, shadowSize); this.sun.shadow.normalBias = 0.05; this.sun.shadow.bias = -0.0004;
-    scene.fog = new Fog('#fff', 120, 1500); scene.add(this.dome, this.sun, this.sun.target, this.fill); this.setTime(600); this.studioLight = this.pmrem.fromScene(this.studio, 0.02).texture;
+    scene.fog = new Fog('#fff', 120, 1500); scene.add(this.dome, this.sun, this.sun.target, this.fill); this.setTime(600); const other = new PMREMGenerator(renderer); this.studioLight = other.fromScene(this.studio, 0.02).texture; other.dispose();
   }
   /** Another size of the shadow map, or none at all. */
   setShadows(on: boolean, size: number) { this.sun.castShadow = on; const s = this.sun.shadow; if (s.mapSize.x === size) return; s.mapSize.set(size, size); s.map?.dispose(); s.map = null; }
@@ -69,7 +69,10 @@ export class Sky {
       if (!this.indoors) { this.sun.intensity *= 1 - 0.93 * Math.max(cover ** 1.5, a.fog * 0.9); grey(this.fill.color, cover * 0.8, 1); this.fill.intensity *= 1 + 0.35 * cover - 0.3 * a.rain; this.fill.intensity += (weather!.flash) * 2.2; }
     }
     const state = cover + this.air.fog; if (Math.abs(minute - this.reflected) < REFRESH && Math.abs(state - this.mirrored) < 0.12) return;
-    this.mirrored = state; this.reflected = minute; const old = this.reflection; this.reflection = this.pmrem.fromScene(this.studio, 0.02) as WebGLRenderTarget; this.scene.environment = this.reflection.texture; this.scene.environmentIntensity = 0.75; old?.dispose();
+    this.mirrored = state; this.reflected = minute; if (this.reflection) { this.pmrem.fromScene(this.studio, 0.02); return; }
+    this.reflection = this.pmrem.fromScene(this.studio, 0.02) as WebGLRenderTarget; this.scene.environment = this.reflection.texture; this.scene.environmentIntensity = 0.75;
+    // Later pictures go into this same one: a new one would have every material set up again, all in one frame.
+    const same = this.pmrem as unknown as { _allocateTarget?: () => WebGLRenderTarget }, first = this.reflection; if (typeof same._allocateTarget === 'function') same._allocateTarget = () => first; else this.reflection = null;
   }
   update(focus: Vector3, radius: number, time: number, altitude: number) {
     this.uniforms.time.value = time;

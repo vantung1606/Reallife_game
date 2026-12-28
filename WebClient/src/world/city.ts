@@ -23,6 +23,7 @@ import { Piers } from './piers';
 import { sportsLawns, SportsPlace } from '../football/place';
 import { RacingPlace } from '../racing/place';
 import type { People } from '../people/people';
+import { Smith, type Shape } from './smith';
 import { builtArea, placeName, rgb, standing, type BuildingInfo, type HomeState, type Lot, type LotState, type WorldMap } from './types';
 
 /** What the drawing code needs to know; made from the player's choices in game/graphics.ts. */
@@ -160,18 +161,26 @@ export class City {
       this.due(focus.x, focus.z, all); this.sharpen(focus);
     }
     if (this.raiseCity() && !this.queue.length) this.sharpen(focus);
-    this.props.aim(wide ? undefined : eye); const next = this.queue.shift(); if (next) this.raise(next);
+    this.props.aim(wide ? undefined : eye); this.detail(focus);
   }
   /** Chooses the buildings that are close enough for full detail, and frees those that no longer are. */
   private sharpen(focus: Vector3) {
     const away = (l: Lot) => this.away(l, focus.x, focus.z); for (const [code, n] of this.near) { const l = this.built.find(b => b.code === code)!; if (away(l) > this.quality.release) this.drop(code, n); }
-    this.queue = this.tints ? [] : this.built.filter(l => !this.near.has(l.code) && away(l) < this.quality.detail).sort((a, b) => away(a) - away(b));
+    this.queue = this.tints ? [] : this.built.filter(l => !this.near.has(l.code) && !this.smith.works(l) && away(l) < this.quality.detail).sort((a, b) => away(a) - away(b));
   }
   /** Finishes everything nearby at once, for loading screens. */
   settle(focus: Vector3) { this.last.set(1e9, 0, 0); this.update(focus, 0, false); while (this.next.length && this.away(this.next[0], focus.x, focus.z) < STANDS.start) this.lay(this.next.shift()!); this.sharpen(focus); while (this.queue.length) this.raise(this.queue.shift()!); }
 
-  private raise(l: Lot) {
-    const shape = this.shape(l, true), mesh = new Mesh(shape.build(), this.material); mesh.applyMatrix4(this.matrix(l)); mesh.castShadow = mesh.receiveShadow = true; this.object.add(mesh);
+  private readonly smith = new Smith();
+  /** What the detail of a plot depends on. */
+  private look(l: Lot) { return JSON.stringify([standing(l), l.grounds, l.made, l.shop, l.site && stageOf(l.site, this.now), l.code === this.ajar]); }
+  /** Puts up the building that has been finished beside the picture, if it is still wanted, and orders the next one. */
+  private detail(focus: Vector3) {
+    const d = this.smith.take(); if (d && !this.near.has(d.lot.code) && !this.tints && this.built.includes(d.lot) && this.away(d.lot, focus.x, focus.z) < this.quality.release) { if (d.key === this.look(d.lot)) this.raise(d.lot, d.shape); else this.queue.unshift(d.lot); }
+    while (!this.smith.busy && this.queue.length) { const l = this.queue.shift()!; if (this.near.has(l.code)) continue; const drawn = l.code === this.ajar && l.building ? { ...l, building: { ...l.building, open: true } } : l; if (!this.smith.order(l, this.look(l), drawn, l.site ? stageOf(l.site, this.now) : undefined)) this.raise(l); break; }
+  }
+  private raise(l: Lot, made?: Shape) {
+    const shape: Shape = made ?? this.shape(l, true), mesh = new Mesh(shape.build(), this.material); mesh.applyMatrix4(this.matrix(l)); mesh.castShadow = mesh.receiveShadow = true; this.object.add(mesh);
     const garden = l.code === this.ajar && l.building ? new Mesh(homeYard({ ...l, building: { ...l.building, open: true } }).build(), this.material) : undefined; if (garden) { garden.applyMatrix4(this.matrix(l)); garden.castShadow = garden.receiveShadow = true; this.object.add(garden); }
     const entry: Near = { mesh, yard: garden }, middle = l.shop && shape.boards.length ? shape.boards.reduce((a, b) => Math.hypot(b.at[0], b.at[2] - front(l)) < Math.hypot(a.at[0], a.at[2] - front(l)) ? b : a) : null, boards = shape.boards.filter(b => b !== middle);
     // The shop of a player hangs its own board over the door, in place of the painted one.

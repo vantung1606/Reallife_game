@@ -23,7 +23,8 @@ async function strip(url: string, color: boolean, anisotropy: number): Promise<D
 export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial> {
   const [color, normal] = await Promise.all([strip('/assets/world/surface_color.webp', true, anisotropy), strip('/assets/world/surface_normal.webp', false, anisotropy)]);
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1 });
-  m.onBeforeCompile = shader => {
+  // Without a name of its own three compares the whole text below, several times for every picture.
+  m.customProgramCacheKey = () => 'city'; m.onBeforeCompile = shader => {
     lampLit(shader); Object.assign(shader.uniforms, wetness);
     shader.uniforms.surfaceColor = { value: color }; shader.uniforms.surfaceNormal = { value: normal };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float surface;\nattribute vec2 metres;\nflat varying float vSurface;\nflat varying float vSeed;\nvarying vec2 vMetres;')

@@ -1,4 +1,4 @@
-import { type BatchedMesh, type DirectionalLight, type InstancedMesh, type Light, type Mesh, type Object3D, type PerspectiveCamera, type Scene, UnsignedIntType, DepthFormat, DepthTexture, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { type BatchedMesh, type DirectionalLight, type InstancedMesh, type Light, type Mesh, type Object3D, type PerspectiveCamera, type Scene, UnsignedIntType, DepthFormat, DepthTexture, MeshDepthMaterial, type WebGLRenderer, WebGLRenderTarget } from 'three';
 
 /** Pictures in a row in which a thing must not have changed before it counts as standing still, and pictures between two takes that only add things. */
 const STILL = 10, GATHER = 45;
@@ -20,6 +20,7 @@ function markOf(m: Caster): number {
  */
 export class KeptShadows {
   private readonly known = new WeakMap<Mesh, Known>(); private kept: Known[] = []; private frame = 0; private taken = -1e9; private store: WebGLRenderTarget | null = null; private readonly light = new Float64Array(20); private clean = false; private casters: Known[] = [];
+  /** One for every way of placing things: a shared one would be looked up anew each time the way changes. */ private readonly depth = { batched: new MeshDepthMaterial(), instanced: new MeshDepthMaterial(), colored: new MeshDepthMaterial(), skinned: new MeshDepthMaterial(), plain: new MeshDepthMaterial() };
   /** For measuring. */ takes = 0;
   on = true;
   constructor(private readonly renderer: WebGLRenderer, private readonly sun: DirectionalLight) {
@@ -28,7 +29,7 @@ export class KeptShadows {
   }
   private look(o: Object3D, camera: PerspectiveCamera) { if (!o.visible) return; const m = o as Caster; if (m.isMesh && m.castShadow && m.layers.test(camera.layers)) this.watch(m); const c = o.children; for (let i = 0; i < c.length; i++) this.look(c[i], camera); }
   private watch(m: Caster) {
-    let k = this.known.get(m); const e = m.matrixWorld.elements; if (!k) { k = { mark: NaN, matrix: new Float32Array(16), calm: 0, seen: 0, kept: false, mesh: m }; this.known.set(m, k); } let same = !m.isSkinnedMesh && k.seen === this.frame - 1; const mark = m.isSkinnedMesh ? 0 : markOf(m); if (mark !== k.mark) { same = false; k.mark = mark; } const at = k.matrix; for (let i = 0; i < 16; i++) { const v = Math.fround(e[i]); if (at[i] !== v) { at[i] = v; same = false; } }
+    let k = this.known.get(m); const e = m.matrixWorld.elements; if (!k) { k = { mark: NaN, matrix: new Float32Array(16), calm: 0, seen: 0, kept: false, mesh: m }; this.known.set(m, k); const w = Array.isArray(m.material) ? null : m.material as { alphaTest: number; alphaToCoverage: boolean }; if (!m.customDepthMaterial && w && !w.alphaTest && !w.alphaToCoverage) m.customDepthMaterial = this.depth[m.isBatchedMesh ? 'batched' : m.isInstancedMesh ? m.instanceColor ? 'colored' : 'instanced' : m.isSkinnedMesh ? 'skinned' : 'plain']; } let same = !m.isSkinnedMesh && k.seen === this.frame - 1; const mark = m.isSkinnedMesh ? 0 : markOf(m); if (mark !== k.mark) { same = false; k.mark = mark; } const at = k.matrix; for (let i = 0; i < 16; i++) { const v = Math.fround(e[i]); if (at[i] !== v) { at[i] = v; same = false; } }
     k.calm = same ? k.calm + 1 : 0; k.seen = this.frame; this.casters.push(k);
   }
   /** Whether the sun shines from elsewhere, on another place or into another map. */
