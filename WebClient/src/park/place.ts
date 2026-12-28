@@ -1,5 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Group, type Material, Mesh, MeshStandardMaterial, PlaneGeometry, Points, ShaderMaterial, SRGBColorSpace, Vector2, type Vector3 } from 'three';
 import { meshMaterial } from '../football/goal';
+import { swingAt } from '../people/motions';
 import { Builder } from '../world/builder';
 import { SURFACE } from '../world/material';
 import { nightLight, underLamps } from '../world/night';
@@ -51,9 +52,9 @@ export class ParkPlace {
   /** What the board of a court says now. */
   say(i: number, s: CourtSign) { const q = this.signs[i], key = s.text + s.busy; if (!q || q.said === key) return; q.said = key; const g = q.canvas.getContext('2d')!; g.fillStyle = '#23454a'; g.fillRect(0, 0, 512, 190); g.fillStyle = s.busy ? '#ff7f6e' : '#8fd17a'; g.beginPath(); g.arc(46, 58, 17, 0, 7); g.fill(); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#ffc24d'; g.font = `700 60px ${LETTERS}`; g.fillText(`Sân ${i + 1}`, 80, 62); g.fillStyle = '#fff8e8'; g.font = '600 35px "Be Vietnam Pro", sans-serif'; g.fillText(s.text, 28, 138, 460); q.map.needsUpdate = true; }
   /** Whether small things give shade too. */ set shade(on: boolean) { for (const m of this.little) m.castShadow = on; }
-  update(focus: Vector3, now: number, wide: boolean, sight: number, tall: number) {
+  update(focus: Vector3, now: number, wide: boolean, sight: number, tall: number, on: readonly { body: { since: number }; x: number; z: number }[] = []) {
     const b = this.plan.bounds, away = Math.hypot(Math.max(b.x0 - focus.x, 0, focus.x - b.x1), Math.max(b.z0 - focus.z, 0, focus.z - b.z1)); this.object.visible = away < sight; if (!this.object.visible) return; this.fine.visible = wide || away < Math.min(240, sight * 0.8); if (!this.fine.visible) return;
-    const night = nightLight.night.value, u = this.jets.material.uniforms; this.jets.visible = !wide && away < 60; u.time.value = now % 1000; u.light.value = 1 - 0.55 * night; u.screen.value.set(1, tall); this.lamps.emissiveIntensity = night > 0.1 ? 4.5 * Math.min(1, night * 2) : 0; for (const m of this.boards) (m.material as MeshStandardMaterial).emissiveIntensity = night * 0.8; for (const [i, m] of this.swings.entries()) m.rotation.x = Math.sin(now * 1.35 + i * 1.9) * (0.07 + 0.05 * Math.sin(now * 0.21 + i));
+    const night = nightLight.night.value, u = this.jets.material.uniforms; this.jets.visible = !wide && away < 60; u.time.value = now % 1000; u.light.value = 1 - 0.55 * night; u.screen.value.set(1, tall); this.lamps.emissiveIntensity = night > 0.1 ? 4.5 * Math.min(1, night * 2) : 0; for (const m of this.boards) (m.material as MeshStandardMaterial).emissiveIntensity = night * 0.8; for (const [i, m] of this.swings.entries()) { const who = on.find(q => Math.hypot(q.x - m.position.x, q.z - m.position.z) < 0.6); m.rotation.x = who ? -swingAt(who.body.since) : Math.sin(now * 1.35 + i * 1.9) * (0.07 + 0.05 * Math.sin(now * 0.21 + i)); }
   }
 }
 /** The park from above, for the board at the gate and for the page about it. */

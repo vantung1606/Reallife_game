@@ -2,6 +2,15 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 28/12/2026: Xích đu, Sổ tay, soát lại lỗi cũ
+
+- Ngồi đu xích đu thật (ghế và người chuyển động cùng nhau, người khác cũng thấy). Sổ tay có thêm bài "Dạo công viên" và "Đánh cầu lông".
+- Lỗi GPS tìm lại đường ở góc cua: không phải lỗi game. Bài thử đếm chung lượt tìm đường của chế độ tự đi; đã tách riêng, `ways.mjs` phần đi bộ 11/11 trên máy tính.
+- Cửa sổ: 360×640 đạt 46/46; 1920×1080 chạy được 38 mục đều đạt rồi hết thời gian thử.
+- Kiểm thử: trình duyệt 305/305, `ParkTests` 14/14, xích đu và Sổ tay 3/3 trong game.
+- Commit: "Swings to sit on, and the park and badminton in the handbook". Đã đẩy lên `main`.
+- Tiếp theo: xem TODO.
+
 ## 28/12/2026: Công viên Cổng Bắc và cầu lông
 
 **Đã làm**
@@ -16,17 +25,16 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 
 **Lỗi đã sửa trong lúc làm.** Mặt lát nhiều lớp làm công viên vẽ chậm gấp đôi các khu khác: 78 ms còn 42 ms.
 
-**Commit.** Xem `git log`, commit "The city park and badminton".
+**Commit.** `a697418`, đã đẩy lên `main`. **Tiếp theo.** Xích đu, hướng dẫn, soát lỗi cũ.
 
 ## TODO
 
 - Cầu lông đôi; giải đấu; đổi bên giữa các ván.
-- Trẻ em và cư dân dùng cầu trượt, xích đu; người chơi chưa ngồi được xích đu.
+- Cầu trượt, bập bênh, đu quay mới để ngắm; cư dân chưa chơi ở khu trẻ em.
 - Trung tâm thương mại, bến xe, trạm xăng: thành phố đang mở chưa có.
 
 ## BUG
 
-- GPS trên máy tính tìm lại đường 2 lần ở một góc cua khi tự đi (`ways.mjs`, cho phép 1).
 - `drive.mjs` và `plan.mjs` dừng giữa chừng vì bài thử cũ, không phải vì game.
 - `streetlife.mjs` không mở được menu ngay sau khi nộp phạt ở đồn.
 

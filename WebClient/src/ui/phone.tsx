@@ -135,7 +135,7 @@ export function Phone(p: Props) {
       {app === 'feats' && <Feats game={p.game} api={p.api} id={p.me.character.id} />}
       {app === 'profile' && <Profile {...p} />}
       {app === 'reports' && <Complaints api={p.api} />}
-      {app === 'handbook' && <Handbook api={p.api} id={p.me.character.id} onOpen={code => (code === 'vip' ? p.onVip() : p.onBuild(code))} onLessons={() => p.onLessons()} />}
+      {app === 'handbook' && <Handbook api={p.api} id={p.me.character.id} onOpen={code => (code === 'park' || code === 'badminton' ? (void p.api.markGuide(p.me.character.id, code, 'done', 0).catch(() => {}), onApp(code)) : code === 'vip' ? p.onVip() : p.onBuild(code))} onLessons={() => p.onLessons()} />}
       {app === 'settings' && <Settings onReports={() => onApp('reports')} api={p.api} id={p.me.character.id} onClose={p.onClose} onTaxi={() => onApp('taxi')} touch={!!p.touch} onArrange={p.onArrange} game={p.game} onLeave={p.onLeave} />}
     </div>;
   const look = APPS.find(a => a.id === app), mark = chat ? { d: PATHS.chat, color: '#3a7ca5' } : look ? { d: look.icon, color: look.color } : app === 'build' ? { d: PATHS.build, color: '#a4572c' } : { d: PATHS.grid, color: '#6b4a30' }, large = app === 'map' || app === 'taxi' || app === 'fishing' || app === 'football' || app === 'badminton' || app === 'park' || app === 'racing' || app === 'garden' || app === 'pets' || app === 'farm';

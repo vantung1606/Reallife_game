@@ -37,6 +37,19 @@ export const GUIDES: GuideText[] = [
     { title: 'Ngắm từ mọi phía', text: 'Kéo trên người nhân vật để xoay 360 độ, hai ngón hoặc lăn chuột để phóng. Nút Động tác cho đi, chạy, nhảy thử trong bộ đồ.' },
     { at: 'vip-compare', title: 'So với bộ đang mặc', text: 'Giữ nút này để thấy lại bộ cũ, thả ra để thấy bộ mới.' },
     { at: 'vip-buy', title: 'Xem giá rồi mới mua', text: 'Món nào đã có thì không tính tiền nữa. Mua các món còn thiếu cùng lúc rẻ hơn mua lẻ. Game luôn hỏi lại trước khi trừ kim cương.' }
+  ] },
+  { code: 'park', title: 'Dạo công viên', about: 'Chạy bộ tính giờ, tập thể dục, xích đu, nghỉ chân.', steps: [
+    { title: 'Tìm đường vào', text: 'Cổng chính ở Phố Mới Nova, giữa quán cà phê và tiệm tạp hóa. Cổng sau thông ra Đại lộ Nova.' },
+    { title: 'Dùng các món trong công viên', text: 'Tới gần máy tập, xích đu, vòi nước hay ghế, nút của món đó sẽ hiện ra. Muốn dừng thì cứ bước đi.' },
+    { title: 'Chạy bộ tính giờ', text: 'Chạy trên đường màu cam. Qua góc đầu tiên đồng hồ bắt đầu, chạy đủ bốn cạnh là xong một vòng.' },
+    { title: 'Đêm nhạc', text: 'Khoảng 18:30 mỗi tối có nhạc ở sân khấu phía nam. Đứng nghe một lúc thì vui hơn.' }
+  ] },
+  { code: 'badminton', title: 'Đánh cầu lông', about: 'Thuê vợt, chọn sân, giao cầu và ghi điểm.', steps: [
+    { title: 'Thuê vợt', text: 'Quầy mái xanh cạnh sân. Vợt của sân 15 RC cho 30 phút, kèm cầu.' },
+    { title: 'Chọn đối thủ', text: 'Đấu với máy ba mức, hoặc đứng chờ người vào và mời bạn bè. Thuê sân riêng để chơi 21 điểm, ba ván.' },
+    { title: 'Giao cầu', text: 'Khi hiện "Tới lượt bạn giao cầu", bấm Giao ngắn hoặc Giao dài. Cầu phải rơi vào ô chéo bên kia.' },
+    { title: 'Đánh trả', text: 'Vòng vàng dưới đất là chỗ cầu sẽ rơi. Chạy tới đó rồi bấm Đập, Cao sâu hoặc Bỏ nhỏ. Giữ hướng nào, cầu bay về hướng đó.' },
+    { title: 'Ghi điểm', text: 'Lượt nào thắng cũng được một điểm và được giao cầu tiếp. Với xa hay chạy quá nhanh thì đánh kém chính xác.' }
   ] }
 ];
 /** The guide that opens by itself with a page of the drawing board. */

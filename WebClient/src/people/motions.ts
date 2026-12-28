@@ -59,6 +59,8 @@ export function rally(p: Puppet, u: number, overhead: boolean, back: boolean, ha
   const s = back ? -1 : 1; p.spine(0.14 + 0.08 * meet, s * (0.5 * wind - 0.4 * on), 0.05 * s); p.head(-0.05, -s * (0.35 * wind - 0.2 * on), 0); const h = back ? at([0.14, 0.86, 0.17], [-0.2, 0.74, 0.14], [0.14, 0.78, 0.31], [0.33, 0.95, 0.12]) : at([0.14, 0.86, 0.17], [0.33, 0.6, -0.08], [0.24, 0.66, 0.27], [-0.05, 0.98, 0.26]);
   p.hand(-1, ...h, { elbow: [1, -0.5, back ? 0.1 : -0.6], fingers: [back ? -0.8 * wind + 0.6 * on : 0.4 * wind - 0.4 * on, 0.35 + 0.5 * on - 0.4 * wind, 0.8], palm: [back ? 0.6 : -0.8, 0.2, 0.3], curl: 0.95 }); p.hand(1, 0.2, 0.76 + 0.05 * wind, 0.1 - 0.05 * on, { elbow: [1, -0.6, -0.3], fingers: [0.3, 0.1, 0.9], palm: [-0.4, -0.8, 0], curl: 0.2 });
 }
+/** How far a swing with somebody on it is from hanging straight, t seconds after they sat down. */
+export const SWING = Math.PI * 2 / 2.9, swingAt = (t: number) => 0.52 * Math.min(1, t / 5) * Math.sin(t * SWING);
 const guard = (p: Puppet, t: number, tight = 1) => both(k => p.hand(k, 0.095, 0.88 + 0.012 * Math.sin(t * 6 + k), 0.15 * tight, { elbow: [0.75, -1, -0.2], fingers: [-0.25, 0.85, 0.45], palm: [-0.9, 0, -0.2], curl: 1 }));
 
 export const MOTIONS: Record<string, Motion> = {
@@ -87,6 +89,10 @@ export const MOTIONS: Record<string, Motion> = {
   stepper: { loop: true, long: 1.7, mood: 'happy', play: (p, u) => { const s = wave(u); p.hips(0, 0.1 / p.scale - 0.02 + 0.012 * Math.cos(TURN * 2 * u), 0, 0.05, 0.1 * s); p.spine(0.05, -0.12 * s, 0); p.head(-0.03, 0.06 * s, 0); both(k => { p.foot(k, 0.03, 0.13 / p.scale + 0.03 * Math.max(0, k * wave(u, 1, 0.25)), 0.17 * k * s, { pitch: 0.2 * k * s, knee: 0.1 }); p.hand(k, 0.2, 0.8, 0.2 - 0.06 * k * s, { elbow: [0.8, -1, -0.4], fingers: [0, 0.35, 1], palm: [-0.9, 0, 0], curl: 0.9 }); }); } },
   /** On the slanting bench: down to the pad and up to the knees. */
   situp: { loop: true, long: 2.2, mood: 'focused', play: (p, u) => { const up = ease(0.1, 0.42, u) * (1 - ease(0.55, 0.95, u)); p.hips(0, 0.56 / p.scale - 0.47, -0.02, -1.0 + 0.95 * up); p.spine(-0.12 + 0.5 * up, 0, 0); p.head(0.18 + 0.1 * up, 0, 0); both(k => { p.leg(k, 0.35 + 0.95 * up, 0.08, 1.5, { pitch: 0.1 }); p.hand(k, 0.12, 0.99, -0.03, { elbow: [1, 0.25, 0.35 * up], fingers: [-0.6, 0.6, -0.4], palm: [0, 0, 1], curl: 0.35 }); }); } },
+  /** On a swing that hangs two metres down: the whole body goes with the ropes (SWING in park/place.ts moves the seat alike). */
+  swinging: { loop: true, long: 2.9, mood: 'laugh', play: (p, _, t) => {
+    const a = swingAt(t), k = 2.02 / p.scale, go = Math.cos(t * SWING); p.hips(0, 0.42 / p.scale + 0.078 - 0.55 + (1 - Math.cos(a)) * k, Math.sin(a) * k, -a - 0.12 * go); p.spine(0.02 + 0.16 * go, 0, 0); p.head(0.04 - 0.1 * go, 0, 0); both(s => { p.leg(s, 1.42, 0.06, 0.95 - 0.8 * go, { pitch: 0.3 }); p.hand(s, 0.155, 0.93, 0.06, { elbow: [0.9, -1, -0.2], fingers: [-0.2, 0.75, 0.6], palm: [-0.9, 0, 0.1], curl: 0.95 }); });
+  } },
   /** Slow figures on a mat: arms to the sky, the tree, and a bow. */
   yoga: { loop: true, long: 12, mood: 'happy', play: (p, u, t) => {
     const sky = during(u, 0.06, 0.3, 0.06), tree = during(u, 0.36, 0.66, 0.05), bow = during(u, 0.74, 0.92, 0.06), b = Math.sin(t * 1.4) * 0.008; stand(p, t, { sway: 0.25 }); p.hips(0.02 * tree, -0.01 * tree, -0.05 * bow, 0.55 * bow); p.spine(-0.12 * sky + 0.75 * bow, 0, 0.03 * tree * Math.sin(t)); p.head(-0.18 * sky + 0.25 * bow, 0, 0);

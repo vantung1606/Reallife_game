@@ -76,6 +76,7 @@ export class Character {
   /** Where the hips are, in the space of the object. */
   hips(out: Vector3) { return out.copy(this.bones[0].position).multiply(this.figure.scale); }
 
+  /** Seconds since the movement began. */ get since() { return this.time; }
   /** Seconds into the movement to show instead of letting it run, for one that has to meet something at a moment. */ pin: number | null = null;
   /** Optional procedural pose override (e.g., riding a bicycle with live handlebar/pedal IK). */ postPose: ((p: Puppet, dt: number) => void) | null = null;
   /** A foot on its way to something: the ankle in metres before the body, w how far it is led there. */ readonly foot = { side: 1 as 1 | -1, x: 0, y: 0, z: 0, w: 0, pitch: 0, yaw: 0 };
