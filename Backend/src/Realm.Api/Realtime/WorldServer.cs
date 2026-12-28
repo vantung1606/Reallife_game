@@ -292,12 +292,16 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     private void Honk(double x, double z) { foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - x) + Math.Abs(c.Actor.Z - z) < HornDistance) c.Send(new { t = "horn", x = Math.Round(x, 1), z = Math.Round(z, 1) }); }
     private void RingBell(double x, double z) { foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - x) + Math.Abs(c.Actor.Z - z) < 42) c.Send(new { t = "bell", x = Math.Round(x, 1), z = Math.Round(z, 1) }); }
     /// <summary>A player gets somewhere without walking. Out of the car, the room or the work first; the car stays where it is.</summary>
-    public Task<bool> BringAsync(Guid characterId, double x, double z, double? yaw) => garage.Ask(() =>
+    public async Task<bool> BringAsync(Guid characterId, double x, double z, double? yaw) => await BringAsync(characterId, [new Stop(x, z)], _ => yaw, false) is not null;
+    /// <summary>To the first of these stops that nothing stands on now. Null when the player is not here or no stop is free; then nothing happens.</summary>
+    public Task<Stop?> BringAsync(Guid characterId, IReadOnlyList<Stop> stops, Func<Stop, double> yaw) => BringAsync(characterId, stops, s => yaw(s), true);
+    private Task<Stop?> BringAsync(Guid characterId, IReadOnlyList<Stop> stops, Func<Stop, double?> yaw, bool strict) => garage.Ask<Stop?>(() =>
     {
-        if (clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is not { } c) return false;
+        if (strict) { stops = [.. stops.Where(s => SafePosition.Free(map, s) && garage.Traffic.PushOut(s.X, s.Z, 0.35) == (s.X, s.Z))]; if (stops.Count == 0) return null; }
+        if (clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is not { } c) return null;
         if (c.Car is { } car) garage.StepOut(c, car); if (c.Bike is { } bike) bicycles.StepOff(c, bike); matches.Leave(c); races.Leave(c); activities.Cancel(c); angling.Stop(c); if (c.Room is not null) activities.Leave(c);
-        c.Emote = null; c.Rise = null; c.Inputs.Clear(); var a = c.Actor; (a.X, a.Z) = map.Resolve(x, z); a.Yaw = yaw ?? a.Yaw; a.Motion = "idle";
-        c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); return true;
+        c.Emote = null; c.Rise = null; c.Inputs.Clear(); var a = c.Actor; (a.X, a.Z) = map.Resolve(stops[0].X, stops[0].Z); a.Yaw = yaw(stops[0]) ?? a.Yaw; a.Motion = "idle";
+        c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); return new Stop(a.X, a.Z);
     });
     public bool Working(Guid characterId) => clients.Values.Any(c => c.CharacterId == characterId && c.Shift is not null);
     /// <summary>Where a player is in the open city, or the door of the building they are in.</summary>

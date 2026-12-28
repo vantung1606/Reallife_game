@@ -7,6 +7,7 @@ import { hearAnyway, loudAnyway, switchable } from '../game/speaker';
 import { Handling } from './mobile/handling';
 import { ScreenChoices } from './mobile/screen-help';
 import { Handbook } from './coach';
+import { Search } from './search';
 import { BuildHub } from './buildhub';
 import { PATHS } from './mobile/icons';
 import { Window } from './window/window';
@@ -34,7 +35,7 @@ import { FishingPage, type FishingTab } from './fishing/page';
 import { GardenPage } from './garden';
 import { FootballPage, type FootballTab } from './football/page';
 import { RacingPage, type RacingTab } from './racing/page';
-import { Empty, Failed, Loading } from './window/states';
+import { Failed, Loading } from './window/states';
 
 export type AppName = 'handbook' | 'racing' | 'build' | 'health' | 'reports' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are in the menu, sorted by what a player wants to do. */
@@ -82,7 +83,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'clothes'; name: string; colo
   ]]
 ];
 const APPS = GROUPS.flatMap(g => g[1]);
-interface Props { /** The page about fishing that is open first. */ fishing?: FishingTab; /** The page about racing that is open first. */ racing?: RacingTab; /** The page about football that is open first, and the pitch it is about. */ football?: { tab: FootballTab; pitch: number }; journey: JourneyState; /** Where the page of the tasks begins. */ chapter: JourneyTab; favourites: Favourites; /** Moves the buttons of the touch screen. */ onArrange?: () => void; /** On a touch screen: the phone itself, or one of its pages as a panel of its own. */ touch?: 'phone' | 'panel'; onCover?: (bottom: number, right: number) => void; notices: ReturnType<typeof useNotices>; contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: { label: string; position: { x: number; z: number } } | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** The missions of the first days. */ onLessons: () => void; /** Opens the drawing board of the own house. */ /** guide: a guide of the handbook to begin with. */ onBuild: (guide?: string) => void; onLeave: () => void }
+interface Props { /** The page about fishing that is open first. */ fishing?: FishingTab; /** The page about racing that is open first. */ racing?: RacingTab; /** The page about football that is open first, and the pitch it is about. */ football?: { tab: FootballTab; pitch: number }; journey: JourneyState; /** Where the page of the tasks begins. */ chapter: JourneyTab; favourites: Favourites; /** Moves the buttons of the touch screen. */ onArrange?: () => void; /** On a touch screen: the phone itself, or one of its pages as a panel of its own. */ touch?: 'phone' | 'panel'; onCover?: (bottom: number, right: number) => void; notices: ReturnType<typeof useNotices>; contacts: ReturnType<typeof useContacts>; /** The player whose messages are open, if chat is set. */ person: Person | null; onPerson: (p: Person | null) => void; onCity: () => void; game: Game; api: Api; me: CharacterDetail; app: AppName; clock: string; wallet: Wallet | null; quest: Quest | null; home: Home | null; target: Target | null; onApp: (a: AppName) => void; onClose: () => void; onGuide: (p: Target | null) => void; onParcel: (id: string) => void; onChange: () => void; onWardrobe: () => void; /** The missions of the first days. */ onLessons: () => void; /** Opens the drawing board of the own house. */ /** guide: a guide of the handbook to begin with. */ onBuild: (guide?: string) => void; onLeave: () => void }
 
 export function Phone(p: Props) {
   const { app, onApp } = p, here = app === 'lift' ? { name: 'Thang máy' } : app === 'reports' ? { name: 'Báo cáo' } : app === 'build' ? { name: 'Xây dựng' } : APPS.find(a => a.id === app), chat = app === 'messages' && p.person?.chat ? p.person : null, social = { game: p.game, api: p.api, id: p.me.character.id, contacts: p.contacts };
@@ -105,8 +106,8 @@ export function Phone(p: Props) {
       {app === 'fishing' && <FishingPage game={p.game} api={p.api} id={p.me.character.id} name={p.me.character.name} start={p.fishing} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'health' && <HealthPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'lift' && <Lift game={p.game} onClose={p.onClose} />}
-      {app === 'fun' && <Taxi fun game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={null} onClose={p.onClose} onChange={p.onChange} />}
-      {app === 'taxi' && <Taxi game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={p.target} onClose={p.onClose} onChange={p.onChange} />}
+      {app === 'fun' && <Taxi fun onGuide={p.onGuide} game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={null} onClose={p.onClose} onChange={p.onChange} />}
+      {app === 'taxi' && <Taxi onGuide={p.onGuide} game={p.game} api={p.api} id={p.me.character.id} home={p.home} target={p.target} onClose={p.onClose} onChange={p.onChange} />}
       {app === 'sos' && <EmergencyPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'work' && <Jobs {...p} />}
       {app === 'map' && <MapApp {...p} />}
@@ -121,7 +122,7 @@ export function Phone(p: Props) {
       {app === 'handbook' && <Handbook api={p.api} id={p.me.character.id} onOpen={p.onBuild} onLessons={() => p.onLessons()} />}
       {app === 'settings' && <Settings onReports={() => onApp('reports')} api={p.api} id={p.me.character.id} onClose={p.onClose} onTaxi={() => onApp('taxi')} touch={!!p.touch} onArrange={p.onArrange} game={p.game} onLeave={p.onLeave} />}
     </div>;
-  const look = APPS.find(a => a.id === app), mark = chat ? { d: PATHS.chat, color: '#3a7ca5' } : look ? { d: look.icon, color: look.color } : app === 'build' ? { d: PATHS.build, color: '#a4572c' } : { d: PATHS.grid, color: '#6b4a30' }, large = app === 'map' || app === 'fishing' || app === 'football' || app === 'racing' || app === 'garden';
+  const look = APPS.find(a => a.id === app), mark = chat ? { d: PATHS.chat, color: '#3a7ca5' } : look ? { d: look.icon, color: look.color } : app === 'build' ? { d: PATHS.build, color: '#a4572c' } : { d: PATHS.grid, color: '#6b4a30' }, large = app === 'map' || app === 'taxi' || app === 'fishing' || app === 'football' || app === 'racing' || app === 'garden';
   return <Window id="app" kind={here ? 'phone' : 'phone home'} title={chat ? chat.name : here?.name ?? 'Quản lý'} mark={mark} tall={large} wide={large || app === 'home'} foldable onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onBack={back} onCover={p.onCover}>{page}</Window>;
 }
 
@@ -132,7 +133,7 @@ function Jobs({ api, me, game, onGuide, onClose }: Props) {
   return <><p>Bậc nghề {work.level}{work.nextLevelXp !== null && `, ${work.xp}/${work.nextLevelXp} điểm để lên bậc`}. Hôm nay đã làm {work.shiftsToday}/{work.maxShifts} ca.</p><ul class="rows">{work.jobs.map(j => <li key={j.code}><span>{j.title}<small>{j.about}</small><small>{money(j.wage)} một ca, {j.tasks} việc, tốn {j.energyCost} thể lực</small>{j.minLevel > work.level && <small class="error">Cần bậc nghề {j.minLevel}</small>}</span><button onClick={() => go(j.code, j.title)}>Chỉ đường</button></li>)}</ul><small>Tới nơi, vào trong rồi bấm “Vào ca”. Làm đúng ngay lần đầu được thưởng tới {work.care}% lương.</small></>;
 }
 function MapApp({ game, api, target, favourites, onApp, onParcel, onGuide, onClose }: Props) {
-  return <><Search api={api} onPick={p => { onParcel(p.parcelId); onGuide({ label: p.placeName ?? p.address.split(',')[0], position: p.position }); }} /><CityMap game={game} target={target} onPick={onParcel} onSpot={onGuide} />{target && <div class="row"><button class="primary" onClick={() => onApp('taxi')}>Đi taxi tới đó</button><button onClick={() => onGuide(null)}>Bỏ chỉ đường tới {target.label}</button></div>}<Places game={game} favourites={favourites} onGuide={onGuide} onClose={onClose} /></>;
+  return <><Search api={api} onPick={p => { onParcel(p.parcelId); onGuide({ label: p.placeName ?? p.address.split(',')[0], position: p.position, id: p.parcelId }); }} /><CityMap game={game} target={target} onPick={onParcel} onSpot={onGuide} />{target && <div class="row"><button class="primary" onClick={() => onApp('taxi')}>Đi taxi tới đó</button><button onClick={() => onGuide(null)}>Bỏ chỉ đường tới {target.label}</button></div>}<Places game={game} favourites={favourites} onGuide={onGuide} onClose={onClose} /></>;
 }
 export function HomeCard({ home }: { home: Home }) {
   return <dl><dt>Địa chỉ</dt><dd>{home.address}</dd><dt>Khu</dt><dd>{SETTINGS[home.setting] ?? home.setting}</dd><dt>Địa hình</dt><dd>{home.terrain}</dd><dt>Diện tích đất</dt><dd>{home.areaM2.toLocaleString('vi-VN')} m²</dd><dt>Giá trị đất</dt><dd>{money(home.referencePrice)}</dd></dl>;
@@ -145,11 +146,6 @@ function Profile({ game, api, me, wallet, home, onWardrobe, onApp }: Props) {
   const id = me.character.id, [work, setWork] = useState<Work | null>(null), [bank, setBank] = useState<number | null>(null), [land, setLand] = useState<Parcel[]>([]); useEffect(() => { api.work(id).then(setWork, () => {}); api.bank(id).then(b => setBank(b.balance), () => {}); api.properties(id).then(setLand, () => {}); }, []);
   const ground = land.reduce((s, l) => s + l.referencePrice, 0), things = home?.furniture.reduce((s, f) => s + f.referencePrice, 0) ?? 0, ready = wallet && bank !== null;
   return <><h3 class="name">{me.character.name}</h3><p>{me.character.age} tuổi{work && `, bậc nghề ${work.level}`}</p><HealthLine game={game} onOpen={() => onApp('health')} /><dl><dt>Tiền mặt</dt><dd>{wallet ? money(wallet.balance) : '…'}</dd><dt>Trong ngân hàng</dt><dd>{bank === null ? '…' : money(bank)}</dd><dt>Đất</dt><dd>{money(ground)}</dd><dt>Đồ đạc</dt><dd>{money(things)}</dd><dt>Tổng tài sản</dt><dd><b>{ready ? money(wallet.balance + bank + ground + things) : '…'}</b></dd></dl><small>Đất và đồ đạc tính theo giá tham khảo.</small><div class="row"><button onClick={onWardrobe}>Tủ quần áo</button><button onClick={() => onApp('feats')}>Thành tựu và danh hiệu</button></div></>;
-}
-function Search({ api, onPick }: { api: Api; onPick: (p: Parcel) => void }) {
-  const [query, setQuery] = useState(''), [page, setPage] = useState(1), [found, setFound] = useState<{ data: Parcel[]; total: number } | null>(null), [error, setError] = useState('');
-  useEffect(() => { if (query.trim().length < 2) { setFound(null); return; } let live = true; const t = setTimeout(() => api.search(query.trim(), page).then(r => { if (live) { setFound(r); setError(''); } }, e => live && setError(e.message)), 250); return () => { live = false; clearTimeout(t); }; }, [query, page]);
-  return <><input autofocus type="search" placeholder="Số nhà, tên đường, bệnh viện…" value={query} onInput={e => { setQuery(e.currentTarget.value); setPage(1); }} />{error && <p class="error">{error}</p>}{found && (found.data.length ? <><ul class="rows">{found.data.map(p => <li key={p.parcelId}><button onClick={() => onPick(p)}><span>{p.placeName ?? p.address.split(',').slice(0, 1)}<small>{p.address}</small></span>{p.listing && <b>{money(p.listing.price)}</b>}</button></li>)}</ul><div class="pages"><button disabled={page === 1} onClick={() => setPage(page - 1)}>Trước</button><span>{page} / {Math.ceil(found.total / 8)}</span><button disabled={page * 8 >= found.total} onClick={() => setPage(page + 1)}>Sau</button></div></> : <Empty>Không có địa chỉ nào khớp. Thử tên đường ngắn hơn.</Empty>)}</>;
 }
 
 const FLAGS = [['invertY', 'Đảo chiều lên xuống'], ['auto', 'Tự xoay theo hướng đi'], ['collision', 'Tránh tường khi ở ngoài trời']] as const;

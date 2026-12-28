@@ -200,7 +200,8 @@ export class Api {
   /** Tells everybody nearby about the best one of a kind. */
   async boastFish(id: string, code: string) { await this.call('POST', `/characters/${id}/fishing/boasts`, { code }); }
   async goHome(id: string) { await this.call('POST', `/characters/${id}/travel/home`, {}); }
-  async taxi(id: string, to: { x: number; z: number }, expectedFare: number, key: string) { return (await this.call<{ fare: number }>('POST', `/characters/${id}/travel/taxi`, { ...to, expectedFare }, { 'Idempotency-Key': key })).data.fare; }
+  /** place: the number of a place; where the taxi stops there is the server's business. */
+  async taxi(id: string, place: string, stop: number, expectedFare: number, key: string) { return (await this.call<{ fare: number; x: number; z: number }>('POST', `/characters/${id}/travel/taxi`, { place, stop, expectedFare }, { 'Idempotency-Key': key })).data; }
   async city(character: string) { return (await this.call<CityView>('GET', `/city?character=${character}`)).data; }
   async lots() { return (await this.call<LotRow[]>('GET', '/city/lots')).data; }
   async traffic() { return (await this.call<Stretch[]>('GET', '/city/traffic')).data; }

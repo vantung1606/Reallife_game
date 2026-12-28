@@ -135,3 +135,13 @@ Bốn mức chất lượng và từng mục riêng trong Cài đặt (`graphics
 - `football/`: sân, cỏ, lưới, khu nhà, bóng, đồ đá bóng, động tác, máy quay, hiệu ứng; `session.ts` là cửa vào duy nhất cho phần còn lại của game. `ui/football/`: thuê sân, cửa hàng, thử đồ, phòng chờ, màn hình trận đấu, kết quả, lịch sử.
 - `world/coast.ts`: bờ cát và sóng; `world/offing.ts`: đảo, hải đăng, thuyền ở xa; `world/piers.ts`: cầu câu.
 - `game/speaker.ts` giữ cho tiếng luôn bật trên điện thoại; `game/audio.ts` tạo từng tiếng. `Tools/tests/sound.mjs` đo tiếng thật ngay trước khi ra loa.
+
+## Chỉ đường và địa điểm (`src/nav`, `src/ui/nav.tsx`)
+
+GPS và taxi đọc chung một sổ địa điểm. **Không lấy tâm lô đất làm điểm đến**, và không tự tính cửa ở từng trang.
+
+- Server: `World/Places.cs`. `EntranceResolver` tìm cửa hoặc cổng từ hướng mặt tiền đã có lúc quy hoạch (`Building.Facing`), `DropoffResolver` tìm chỗ taxi dừng trên vỉa hè trước mặt tiền và các chỗ dự phòng, `SafePosition` kiểm tra đất trống, ngoài lòng đường, đi bộ được tới cửa. `PlaceRegistry` giữ kết quả, chỉ tính lại khi thửa đất đổi. `GET /world/places` gửi cho trình duyệt.
+- Taxi: `POST /characters/{id}/travel/taxi` nhận `place` (mã thửa đất, `stand-0`, `pier-0`, `sports`, `racing`), không nhận tọa độ. `stop` chọn một trong các chỗ dừng của server, vì ghế và cây chỉ trình duyệt biết.
+- `places.ts` bản phía trình duyệt; `resolveTarget` (ui/map.tsx) đổi mọi đích thành cửa vào. Đích là đúng một điểm (xe đang đỗ, sự cố, luống rau) thì đặt `exact: true`.
+- `graph.ts` mạng lưới đường và A*; `planner.ts` thêm đoạn từ chỗ đứng ra đường và từ đường vào cửa; không có đường thì trả `null`, không bao giờ vẽ đường thẳng. `navigator.ts` theo dõi, báo rẽ, tìm lại đường (lệch 11 m đi bộ hoặc 13 m lái xe quá 1 giây, cách nhau ít nhất 2,5 giây). `ribbon.ts` vẽ vạch trên mặt đất.
+- Kiểm tra: `tests/nav.test.ts` chạy trên thành phố thật trong `tests/city.json.gz` (ghi lại bằng `node Tools/tests/citymap.mjs`), `TravelTests.cs`, `node Tools/tests/ways.mjs <ảnh-> chrome phone|desktop`.

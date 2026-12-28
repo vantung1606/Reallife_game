@@ -282,3 +282,11 @@ Giai đoạn 1 tới 3 của tài liệu "Advanced home building", cùng phần 
 - Kiểm tra: `tall.mjs` 23/23 trên khung máy tính và 23/23 ở khung điện thoại 390×844. Chạy Chrome trên Linux, chip đồ họa giả lập, mức hình thấp nhất, nên **chưa đo tốc độ hình**; chưa thử trên điện thoại thật.
 - Chưa làm (giai đoạn 4 tới 8): thêm mẫu nội thất, cây và công cụ sân vườn, 55 loại cây, kho, gara và nhiều xe, hồ bơi, tầng hầm, gara tích hợp, chọn riêng kiểu cửa, cột, lan can. Vật liệu xây dựng mới là bảng kê tính trong giá, chưa phải món hàng phải mua. Giá và thời gian các cấp mới chưa cân bằng bằng số liệu người chơi thật.
 - Gộp với nhánh khu đua xe (28/12): cửa của 12 kiểu mới mở và đi qua được (`styles.ts` `SQUARE_DOORS`, cánh cửa vuông trong `porch.ts`). `homes.house_model` chỉ có tác dụng khi `homes.style` là 0 và nhà ở cấp 1 hoặc 2, nên màn hình chỉ hiện lựa chọn đó lúc ấy. Kết quả sau khi gộp: unit 217/217, client 231/231, `tall.mjs` 23/23 (khung điện thoại), `build.mjs` 15/15, `door.mjs` 8/8 với kiểu 0, 2 và 9; integration chỉ còn trượt hai bài `Api_role_lacks_dangerous_rights` như trước.
+
+## GPS theo đường phố, taxi trả khách trước cửa (28/12/2026)
+
+- Lỗi cũ: đích là tâm lô đất, taxi đẩy người chơi ra mép nhà gần nhất. Tính trên 188 lô có thể tới: cả 188 rơi vào trong lô, 141 ở sau nhà. GPS vẽ đường thẳng khi không tìm được đường, và bước tìm đường 1,5 m có thể nhảy qua hàng rào mỏng.
+- Mọi thửa đất (cả các phố chưa mở) và khu công cộng đều có chỗ dừng hợp lệ trước mặt tiền. Ruộng sau dãy nhà vào bằng lối giữa hai nhà. Sân bóng dùng cổng gần đường hơn.
+- Bấm taxi nhiều lần chỉ trả một lần; không trả khách được thì hoàn tiền.
+- `ways.mjs`: 13 loại địa điểm trên điện thoại và máy tính.
+- Thành phố không có vòng xuyến, đường một chiều hay đường bị chặn. Mã đã hỗ trợ và có unit test, chưa thử được trong game. Lái xe theo GPS mới thử bằng test trên bản đồ thật, chưa lái thử trong game.

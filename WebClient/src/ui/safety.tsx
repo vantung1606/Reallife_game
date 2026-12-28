@@ -17,7 +17,7 @@ const SIGHT = 60, HEARD = 95;
 const metres = (game: Game, i: { x: number; z: number }) => Math.hypot(i.x - game.player.x, i.z - game.player.z), near = (d: number) => `${Math.max(5, Math.round(d / 5) * 5)} m`;
 /** The incidents around the player, nearest first; looked at again every second, because people walk. */
 function useIncidents(game: Game) { const [, tick] = useState(0); useEffect(() => { const again = () => tick(n => n + 1), off = game.on('incidents', again), t = setInterval(again, 1000); return () => { off(); clearInterval(t); }; }, []); return game.incidents.map(i => ({ ...i, away: metres(game, i) })).sort((a, b) => a.away - b.away); }
-const way = (i: Incident): Target => ({ label: i.title, position: { x: i.x, z: i.z } });
+const way = (i: Incident): Target => ({ label: i.title, position: { x: i.x, z: i.z }, exact: true });
 
 /** A line near something that happens: what it is, and the number to call. */
 export function Alarm({ game, api, id, onGuide }: { game: Game; api: Api; id: string; onGuide: (t: Target) => void }) {

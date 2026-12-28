@@ -2,53 +2,18 @@ import type { CameraMode } from '../game/camera';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Game } from '../game/game';
 import type { Going } from '../game/autopilot';
-import { routeLength, type Spot } from '../game/route';
+import type { Spot } from '../game/route';
+import type { Place } from '../nav/places';
+import { NavStrip, PlaceInfo } from './nav';
 import { drawCity, GRASS } from './cityplan';
 import { SIGHTS, spotsOf } from './sights';
 
 /** A place the player is being shown the way to. */
-export interface Target { label: string; position: { x: number; z: number } }
+export interface Target { label: string; position: { x: number; z: number }; /** Its entrance and the stop of the taxis, once they are known. */ place?: Place | null; /** The number of the place, where it is known. */ id?: string; /** Exactly this spot, such as a parked car, and not the door of the house beside it. */ exact?: boolean }
+/** The door or gate that is meant, for the way finder and for taxis alike: never the middle of a plot. */
+export function resolveTarget(game: Game, t: Target): Target { if (t.exact) return { ...t, place: null }; const place = game.places.find(t.id) ?? game.places.at(t.position.x, t.position.z); return place ? { ...t, position: place.entrance, place } : { ...t, place: null }; }
 
 const MIN_ZOOM = 0.2, MAX_ZOOM = 3.2, ROUTE_COLOR = '#e2571c';
-
-/** Tracks the real walking polyline from the player to the chosen destination. */
-function useRoute(game: Game, target: Target | null) {
-  const way = useRef<Spot[] | null>(null);
-  const start = useRef<Spot | null>(null);
-  const [meters, setMeters] = useState<number | null>(null);
-
-  useEffect(() => {
-    way.current = null;
-    start.current = null;
-    setMeters(null);
-    if (!target) return;
-    let live = true, run = 0;
-
-    const solve = async () => {
-      const id = ++run;
-      const from = { x: game.player.x, z: game.player.z };
-      start.current = from;
-      const next = await game.routeTo(target.position);
-      if (!live || id !== run) return;
-      way.current = next && next.length > 1 ? next : [from, { x: target.position.x, z: target.position.z }];
-      setMeters(Math.round(routeLength(way.current)));
-    };
-
-    void solve();
-    const timer = setInterval(() => {
-      const s = start.current;
-      if (!s) return;
-      const moved = Math.hypot(game.player.x - s.x, game.player.z - s.z);
-      if (moved > 14) void solve();
-      else if (way.current && way.current.length > 1) {
-        setMeters(Math.round(routeLength([{ x: game.player.x, z: game.player.z }, ...way.current.slice(1)])));
-      }
-    }, 1200);
-    return () => { live = false; clearInterval(timer); };
-  }, [game, target?.position.x, target?.position.z, target?.label]);
-
-  return { way, meters };
-}
 
 /** Draws a solid Google-Maps-style route line with white casing and directional chevrons. */
 function drawRouteLine(
@@ -135,7 +100,6 @@ export function CityMap({ game, target, onPick, onSpot }: { game: Game; target: 
   const [only, setOnly] = useState('');
   const shown = useRef(only);
   shown.current = only;
-  const { way, meters } = useRoute(game, target);
   const targetRef = useRef(target);
   targetRef.current = target;
 
@@ -194,10 +158,11 @@ export function CityMap({ game, target, onPick, onSpot }: { game: Game; target: 
 
       const t = targetRef.current;
       if (t) {
-        const pts = way.current && way.current.length > 1
-          ? [{ x: game.player.x, z: game.player.z }, ...way.current.slice(1)]
-          : [{ x: game.player.x, z: game.player.z }, t.position];
+        const nav = game.navigator, pts = nav?.ahead ?? [];
         drawRouteLine(o, pts, x => (x - v.x) * v.scale, z => (z - v.z) * v.scale, 6.5, 34);
+        for (const q of nav?.way?.turns ?? []) if (q.kind !== 'arrive' && q.at > nav!.progress) { o.beginPath(); o.arc((q.x - v.x) * v.scale, (q.z - v.z) * v.scale, 4, 0, 7); o.fillStyle = '#fff'; o.fill(); o.lineWidth = 2; o.strokeStyle = ROUTE_COLOR; o.stroke(); }
+        // The stop of the taxis, where it does not lie under the pin.
+        const d = t.place?.drop; if (d && Math.hypot(d.x - t.position.x, d.z - t.position.z) * v.scale > 13) pin(d.x, d.z, '#3fa877', 6);
       }
 
       if (home) pin((home.bounds.x0 + home.bounds.x1) / 2, (home.bounds.z0 + home.bounds.z1) / 2, '#2c6b4f', 8);
@@ -343,8 +308,9 @@ export function CityMap({ game, target, onPick, onSpot }: { game: Game; target: 
         <i class="me" />Bạn{' '}
         {game.home && <><i class="home" />Nhà bạn</>}
         {game.parked && <><i class="car" />Xe</>}
-        {target && <><i class="goal" />{target.label}{meters !== null ? ` (${meters} m)` : ''}</>}
+        {target && <><i class="goal" />Lối vào</>}{target?.place && <><i class="drop" />Taxi dừng</>}
       </p>
+      {target && <PlaceInfo game={game} target={target} />}
     </div>
   );
 }
@@ -358,8 +324,7 @@ export function Walk({ game, target }: { game: Game; target: Target | null }) {
 }
 
 export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** A touch opens the large map; the choices of view are elsewhere then. */ onOpen?: () => void; homes: number; game: Game; target: Target | null; online: number; onClear: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null), [away, setAway] = useState(0), [view, setView] = useState<CameraMode>('follow');
-  const { way, meters } = useRoute(game, target);
+  const canvas = useRef<HTMLCanvasElement>(null), [view, setView] = useState<CameraMode>('follow');
   useEffect(() => game.on('view', setView), []);
   useEffect(() => {
     const S = 1, { base, px, pz } = drawCity(game, S);
@@ -384,10 +349,7 @@ export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** 
       o.rotate(game.heading);
 
       if (target) {
-        const pts = way.current && way.current.length > 1
-          ? [{ x: p.x, z: p.z }, ...way.current.slice(1)]
-          : [{ x: p.x, z: p.z }, target.position];
-        drawRouteLine(o, pts, x => (x - p.x) * 0.85, z => (z - p.z) * 0.85, 5.5, 28);
+        drawRouteLine(o, game.navigator?.ahead ?? [], x => (x - p.x) * 0.85, z => (z - p.z) * 0.85, 5.5, 28);
       }
 
       const car = game.car ? null : game.parked;
@@ -414,7 +376,6 @@ export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** 
         } else {
           drawGoalPin(o, dx, dz, 7.5);
         }
-        setAway(Math.round(Math.hypot(target.position.x - p.x, target.position.z - p.z)));
       }
       o.rotate(-p.yaw + Math.PI);
       o.fillStyle = '#573a26'; o.strokeStyle = '#fff'; o.lineWidth = 2;
@@ -424,12 +385,11 @@ export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** 
     return () => clearInterval(timer);
   }, [target, homes]);
 
-  const dist = meters ?? away;
   if (onOpen) {
     return (
       <div class="map">
         <button class="radar" aria-label="Mở bản đồ lớn" onClick={onOpen}><canvas ref={canvas} width={208} height={208} /></button>
-        {target && <p><span>{target.label}</span>: còn {dist} m <Walk game={game} target={target} /><button aria-label="Bỏ chỉ đường" onClick={onClear}>×</button></p>}
+        {target && <p><NavStrip game={game} target={target} /><Walk game={game} target={target} /><button aria-label="Bỏ chỉ đường" onClick={onClear}>×</button></p>}
         {!target && <Walk game={game} target={null} />}
       </div>
     );
@@ -439,7 +399,7 @@ export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** 
       <canvas ref={canvas} width={208} height={208} aria-label="Bản đồ quanh bạn" />
       <div class="views"><button onClick={() => game.zoomTo(0.75)}>Mặt</button><button onClick={() => game.zoomTo(4.2)}>Người</button><button onClick={() => game.zoomTo(45)}>Phố</button><button onClick={() => game.zoomTo(1500)}>Toàn cảnh</button></div>
       <div class="views modes">{([['eyes', 'Mắt nhìn', 'V'], ['cinema', 'Điện ảnh', 'K'], ['sky', 'Bay', 'G']] as const).map(([m, n, k]) => <button key={m} title={`Phím ${k}`} aria-pressed={view === m} onClick={() => game.watch(view === m ? 'follow' : m)}>{n}</button>)}</div>
-      {target && <p>{target.label}: còn {dist} m <Walk game={game} target={target} /><button onClick={onClear}>Bỏ</button></p>}
+      {target && <p><NavStrip game={game} target={target} /><Walk game={game} target={target} /><button onClick={onClear}>Bỏ</button></p>}
       <small>{online} người đang chơi</small>
     </div>
   );
