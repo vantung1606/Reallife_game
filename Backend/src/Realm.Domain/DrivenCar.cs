@@ -2,10 +2,11 @@ namespace Realm.Domain;
 
 /// <param name="Top">Highest speed forwards, m/s.</param>
 /// <param name="Pull">Acceleration from standstill, m/s².</param>
-public sealed record CarModel(string Code, VehicleKind Body, double Top, double Pull)
+/// <param name="Tank">Litres of petrol, and how many metres they last.</param>
+public sealed record CarModel(string Code, VehicleKind Body, double Top, double Pull, double Tank, double Range)
 {
     /// <summary>Names, texts and prices are in the table vehicle_models. The hatchback shares the saloon's size.</summary>
-    public static readonly CarModel[] All = [new("hatch", Traffic.Kinds[0], 15, 2.6), new("sedan", Traffic.Kinds[0], 17, 3), new("suv", Traffic.Kinds[1], 16, 2.8), new("van", Traffic.Kinds[2], 13.5, 2.1)];
+    public static readonly CarModel[] All = [new("hatch", Traffic.Kinds[0], 15, 2.6, 40, 14_000), new("sedan", Traffic.Kinds[0], 17, 3, 48, 13_500), new("suv", Traffic.Kinds[1], 16, 2.8, 58, 12_500), new("van", Traffic.Kinds[2], 13.5, 2.1, 66, 12_000)];
     public static CarModel Of(string code) => All.First(m => m.Code == code);
 }
 

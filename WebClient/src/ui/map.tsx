@@ -324,7 +324,7 @@ export function Walk({ game, target }: { game: Game; target: Target | null }) {
 }
 
 export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** A touch opens the large map; the choices of view are elsewhere then. */ onOpen?: () => void; homes: number; game: Game; target: Target | null; online: number; onClear: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null), [view, setView] = useState<CameraMode>('follow');
+  const canvas = useRef<HTMLCanvasElement>(null), [lens, setLens] = useState(false), [view, setView] = useState<CameraMode>('follow');
   useEffect(() => game.on('view', setView), []);
   useEffect(() => {
     const S = 1, { base, px, pz } = drawCity(game, S);
@@ -397,10 +397,9 @@ export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** 
   return (
     <div class="map">
       <canvas ref={canvas} width={208} height={208} aria-label="Bản đồ quanh bạn" />
-      <div class="views"><button onClick={() => game.zoomTo(0.75)}>Mặt</button><button onClick={() => game.zoomTo(4.2)}>Người</button><button onClick={() => game.zoomTo(45)}>Phố</button><button onClick={() => game.zoomTo(1500)}>Toàn cảnh</button></div>
-      <div class="views modes">{([['eyes', 'Mắt nhìn', 'V'], ['cinema', 'Điện ảnh', 'K'], ['sky', 'Bay', 'G']] as const).map(([m, n, k]) => <button key={m} title={`Phím ${k}`} aria-pressed={view === m} onClick={() => game.watch(view === m ? 'follow' : m)}>{n}</button>)}</div>
+      <div class="under"><button class="lens-open" aria-expanded={lens} onClick={() => setLens(!lens)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8" /></svg>Góc nhìn</button><small>{online} người chơi</small></div>
+      {lens && <div class="lens-menu" role="group" aria-label="Góc nhìn">{([['Mặt', 0.75], ['Người', 4.2], ['Phố', 45], ['Toàn cảnh', 1500]] as const).map(([n, far]) => <button key={n} onClick={() => game.zoomTo(far)}>{n}</button>)}{([['eyes', 'Mắt nhìn', 'V'], ['cinema', 'Điện ảnh', 'K'], ['sky', 'Bay', 'G']] as const).map(([m, n, key]) => <button key={m} aria-pressed={view === m} onClick={() => game.watch(view === m ? 'follow' : m)}>{n}<kbd>{key}</kbd></button>)}</div>}
       {target && <p><NavStrip game={game} target={target} /><Walk game={game} target={target} /><button onClick={onClear}>Bỏ</button></p>}
-      <small>{online} người đang chơi</small>
     </div>
   );
 }

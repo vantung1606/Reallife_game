@@ -2,6 +2,41 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 28/12/2026: Trung tâm thương mại Nova Plaza
+
+- Mảnh đất công còn trống gần giữa Đại lộ Nova thành Nova Plaza: siêu thị ở tầng trệt (mua đồ, suất ăn, việc làm), nội thất, khu ăn uống, khu giải trí, có thang máy và cầu thang. Dùng lại tòa nhà và các tầng đã có trong mã.
+- Seed `0027_shopping_centre.sql` chỉ lấy đất của thành phố chưa ai mua, thuê, xây hay bỏ phiếu. Nếu không còn mảnh nào như vậy thì không tạo.
+- Kiểm thử: `Tools/tests/plaza.mjs` trên máy tính 8/8 (vào cửa, đi thang máy đủ bốn tầng); thành phố, cửa hàng, kinh doanh, taxi với cơ sở dữ liệu 17/17. Chưa thử trên cỡ điện thoại.
+- Mọi cửa sổ: 360×640 đạt 48/48 (gồm Xăng và Xe buýt), 390×844 đạt 46/46, 1366×768 đạt 45/45.
+
+## 28/12/2026: Soát lỗi cũ
+
+- Nộp phạt xong thì cửa sổ đồn công an tự đóng (trước đây phải tự tắt, bấm P lần đầu chỉ đóng cửa sổ). `streetlife.mjs` phần cảnh sát, va chạm, thú cưng trên máy tính: 22/22.
+- Đồng hồ chạy bộ và bảng chờ xe buýt lùi xuống khi có tin cứu hộ.
+
+## 28/12/2026: Bốn góc màn hình trên máy tính
+
+- Tên, giờ, thể lực, nhu cầu và nhiệm vụ nay nằm trên thẻ nền sáng, đọc được trên mọi cảnh; trước đây là chữ trắng chìm vào tường và trời.
+- Bảy nút góc máy dưới bản đồ nhỏ gom vào một nút "Góc nhìn", chỉ mở khi cần. Phím V, K, G giữ nguyên.
+- Tệp: `src/ui/desk.css`, `map.tsx`. Kiểm thử: `Tools/tests/corners.mjs` ở 1920×1080, 1366×768, 1280×640, 1024×768: không gì chồng nhau hay tràn màn hình, 10/10. Đã xem cả lúc lái xe.
+
+## 28/12/2026: Trạm xăng, bến xe buýt
+
+**Đã làm**
+
+- Trạm xăng Nova (Đại lộ Nova, phía đông): bốn cột bơm, mái che, cửa hàng, chỗ đỗ, bảng giá, người đứng bơm. Xe nay có bình xăng: đồng hồ dưới số km/h, một bình đầy chạy 12–14 km, 0,5 RC một lít. Dưới 15% thì nhắc. Hết xăng xe vẫn lết 4 m/s, và gọi được người mang xăng tới (8 RC, thêm 20%). Xe đang có của mọi người bắt đầu với bình đầy.
+- Bến xe Nova đối diện: nhà chờ, quầy vé có người bán, năm chỗ đỗ. Năm tuyến: Cổng Bắc, Sáng Tạo, Làng Nam Sông, Racing World, Nông trại; vé 2–4 RC, 40 giây một chuyến, mỗi đầu có biển trạm để đi về. Xe chạy mới trừ tiền; đi khỏi bến thì không mất gì.
+- Cả hai có trong Bản đồ, Đi chơi, taxi, chỉ đường và Sổ tay.
+- Bóng đổ: bản thử của phần này (đổ bóng bằng khối đơn giản) đã bỏ, vì phiên làm việc song song có cách tốt hơn: bóng của vật đứng yên vẽ một lần rồi giữ lại (`world/shade.ts`). Hai phần đã gộp.
+
+**Tệp chính.** `Realm.Domain/PetrolGround.cs`, `BusGround.cs`; `Realm.Api/Vehicles/Fuel.cs`, `Garage.cs`; `Realm.Api/Travel/Buses.cs`; `Database/Migrations/0045_fuel.sql`; `WebClient/src/stations/`, `src/ui/stations.tsx`; `Tools/tests/stations.mjs`.
+
+**Kiểm thử.** Server 260/260 (5 bài mới); trình duyệt 313/313 sau khi gộp (4 bài mới); với cơ sở dữ liệu: xăng, xe buýt, taxi, lái xe đều đạt. Trong game: máy tính 18/18; điện thoại 390×844: xăng 11/11, xe buýt 8/8.
+
+**Lỗi đã sửa trong lúc làm.** Xe giao ở lề Đại lộ Nova bị cây và đèn chặn, không chạy được: đã lùi cây, đèn vào 0,65 m. Trên điện thoại, dấu × của bản tin ngắn rơi ra ngoài khung. Bài thử `A_race_is_driven…` hỏng từ trước vì đã cũ: đã cập nhật.
+
+**Chưa chắc.** `Blows_make_people_angry…` trượt một lần khi chạy chung (xe cảnh sát kẹt trong phố), chạy riêng thì đạt.
+
 ## 28/12/2026: Xích đu, Sổ tay, soát lại lỗi cũ
 
 - Ngồi đu xích đu thật (ghế và người chuyển động cùng nhau, người khác cũng thấy). Sổ tay có thêm bài "Dạo công viên" và "Đánh cầu lông".
@@ -31,21 +66,19 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 
 - Cầu lông đôi; giải đấu; đổi bên giữa các ván.
 - Cầu trượt, bập bênh, đu quay mới để ngắm; cư dân chưa chơi ở khu trẻ em.
-- Trung tâm thương mại, bến xe, trạm xăng: thành phố đang mở chưa có.
+- Xe buýt đỗ ở bến để ngắm; chuyến đi là một màn hình ngắn, chưa ngồi xe chạy trong phố. Xe đua ở Racing World và xe đạp không dùng xăng.
 
 ## BUG
 
 - `drive.mjs` và `plan.mjs` dừng giữa chừng vì bài thử cũ, không phải vì game.
-- `streetlife.mjs` không mở được menu ngay sau khi nộp phạt ở đồn.
 
 ## PERFORMANCE
 
 - Chưa đo trên điện thoại thật hay máy có card đồ họa. Mọi số đo là Chrome vẽ bằng CPU, chỉ để so sánh. Chưa khẳng định được 60 hình/giây.
-- Bóng đổ của nhà ở gần là phần đắt nhất còn lại.
 
 ## UI/UX
 
-- Thông báo cứu hộ che đồng hồ chạy bộ khi hiện cùng lúc.
+- Chưa xem lại từng cửa sổ con ở 1920×1080 sau khi đổi bốn góc màn hình.
 
 ## GRAPHICS
 

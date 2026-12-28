@@ -57,7 +57,7 @@ if (TopUpAccount.From(builder.Configuration) is { } topUpAccount) builder.Servic
 builder.Services.AddSingleton<JourneyService>().AddSingleton<TopUps>().AddSingleton<GemService>().AddSingleton<FashionService>().AddSingleton<SpeedUps>().AddSingleton<Realm.Api.Tutorials.GuideBook>();
 builder.Services.AddSingleton<RateLimiter>();
 if (settings.MailDirectory is { Length: > 0 }) builder.Services.AddSingleton<IEmailSender, FileEmailSender>(); else builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
-builder.Services.AddSingleton<PlaceRegistry>().AddSingleton<Realm.Api.Realtime.ParkLife>().AddSingleton<Realm.Api.Realtime.Rallies>().AddSingleton<Realm.Api.Badminton.BadmintonService>().AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<SavedLooks>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<HomeWorks>().AddHostedService(services => services.GetRequiredService<HomeWorks>()).AddSingleton<BankService>().AddSingleton<GoodsService>().AddSingleton<GardenService>().AddSingleton<Gardens>().AddSingleton<FarmService>().AddSingleton<Farms>().AddSingleton<FootballService>().AddSingleton<Matches>().AddSingleton<Races>().AddSingleton<RacingService>().AddSingleton<Guests>().AddSingleton<SocialService>().AddSingleton<TutorialService>().AddSingleton<FishingService>().AddSingleton<Angling>().AddSingleton<Activities>().AddSingleton<Garage>().AddSingleton<BicycleFleet>().AddSingleton<VehicleService>().AddSingleton<TravelService>().AddSingleton<Conversations>();
+builder.Services.AddSingleton<PlaceRegistry>().AddSingleton<Realm.Api.Realtime.ParkLife>().AddSingleton<Realm.Api.Vehicles.Fuel>().AddSingleton<Realm.Api.Travel.Buses>().AddSingleton<Realm.Api.Realtime.Rallies>().AddSingleton<Realm.Api.Badminton.BadmintonService>().AddSingleton<AuthService>().AddSingleton<CharacterService>().AddSingleton<SavedLooks>().AddSingleton<PropertyService>().AddSingleton<JobService>().AddSingleton<HomeService>().AddSingleton<HomeWorks>().AddHostedService(services => services.GetRequiredService<HomeWorks>()).AddSingleton<BankService>().AddSingleton<GoodsService>().AddSingleton<GardenService>().AddSingleton<Gardens>().AddSingleton<FarmService>().AddSingleton<Farms>().AddSingleton<FootballService>().AddSingleton<Matches>().AddSingleton<Races>().AddSingleton<RacingService>().AddSingleton<Guests>().AddSingleton<SocialService>().AddSingleton<TutorialService>().AddSingleton<FishingService>().AddSingleton<Angling>().AddSingleton<Activities>().AddSingleton<Garage>().AddSingleton<BicycleFleet>().AddSingleton<VehicleService>().AddSingleton<TravelService>().AddSingleton<Conversations>();
 builder.Services.AddExceptionHandler<ErrorHandler>().AddProblemDetails();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -84,8 +84,8 @@ var app = builder.Build();
 if (settings.MailDirectory is not null && !app.Environment.IsDevelopment()) app.Logger.LogWarning("No mail server is configured: password reset letters are not sent. Set Realm__SmtpHost, Realm__SmtpPort, Realm__SmtpUser, Realm__SmtpPassword, Realm__SmtpTls and Realm__MailFrom.");
 if (settings.TrustedProxies.Length > 0)
 {
-    // X-Forwarded-For is believed only when the connection comes from a listed proxy network (CIDR).
-    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
+    // The header with the player's address is believed only when the connection comes from a listed proxy network (CIDR).
+    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto, ForwardedForHeaderName = settings.AddressHeader };
     forwarded.KnownProxies.Clear();
     forwarded.KnownIPNetworks.Clear();
     foreach (var network in settings.TrustedProxies) forwarded.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
@@ -123,12 +123,13 @@ api.MapWorld();
 api.MapJobs(); api.MapGet("/characters/{id:guid}/health", async (Guid id, Clinic clinic, WorldServer world, HttpContext h) => Reply.Ok(await clinic.PageAsync(h.User.UserId(), id, world.Playing(id)))); api.MapGoods(); api.MapGardens(); api.MapFarms(); api.MapShops(); api.MapSocial(); api.MapGrowth(); api.MapJourney(); api.MapGems(); api.MapFashion(); api.MapFavourites(); api.MapEmergency(); api.MapPolice(); api.MapRepairs(); api.MapPets(); api.MapFishing(); api.MapFootball(); Realm.Api.Badminton.BadmintonEndpoints.MapBadminton(api); api.MapRacing();
 api.MapHomes(); api.MapSpeedUps(); Realm.Api.Tutorials.GuideEndpoints.MapGuides(api);
 api.MapBank();
-api.MapVehicles(); api.MapTravel();
+api.MapVehicles(); api.MapFuel(); api.MapTravel(); api.MapBuses();
 api.MapCity();
 api.MapCityAdmin();
 // Development only: room layouts for the drawing preview page.
 if (app.Environment.IsDevelopment() && app.Configuration.GetValue<double?>("Realm:Hour") is { } hour) CityClock.Shift = (hour * 60 - CityClock.Minute(DateTimeOffset.UtcNow) + 1440) % 1440;
 if (app.Environment.IsDevelopment() && app.Configuration["Realm:Festival"] is { Length: > 0 } feast) Festival.Fixed = Festival.Kinds.Contains(feast) || feast == "none" ? feast : throw new InvalidOperationException($"Unknown festival '{feast}'.");
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<double?>("Realm:Thirst") is > 0 and var thirst) Realm.Api.Vehicles.Garage.Thirst = thirst;
 if (app.Environment.IsDevelopment() && app.Configuration["Realm:Weather"] is { Length: > 0 } sky) Weather.Fixed = Weather.Of(sky);
 if (app.Environment.IsDevelopment()) api.MapGet("/world/load", (WorldServer world) => { var (usual, worst) = world.Load; world.ResetLoad(); return Reply.Ok(new { residents = world.Residents.All.Count, outdoors = world.Residents.Outdoors.Count(), players = world.Online, usual = Math.Round(usual, 2), worst = Math.Round(worst, 2), memory = Environment.WorkingSet / 1048576 }); });
 if (app.Environment.IsDevelopment()) api.MapGet("/world/interiors/{code}", (string code, int? floor, WorldMap map) => map.Lots.FirstOrDefault(l => l.Code == code && l.Building is not null) is { } lot ? Reply.Ok(InteriorPlan.For(lot, null, floor ?? 0).View()) : throw AppException.NotFound("Building")).AllowAnonymous();

@@ -110,6 +110,9 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `POST .../police/pay` `{fine}`, `POST .../police/serve` | Nộp một khoản (`null` là mọi khoản đang bị giữ) hoặc ngồi chờ thay cho nộp. Thiếu tiền thì không trừ gì |
 | `GET /characters/{id}/vehicle/repair` | Sáu bộ phận của xe, mức hỏng, giá và thời gian sửa, các va chạm gần đây |
 | `POST .../vehicle/repair` `{fast, expectedCost}`, `POST .../vehicle/repair/tow` | Sửa khi xe ở gara; kéo xe về gara. Cần `Idempotency-Key`; giá đổi giữa chừng thì bị từ chối |
+| `GET /characters/{id}/vehicle/fuel` | Xăng còn (phần trăm, lít, quãng đường), giá một lít, xe có đứng cạnh cột bơm không |
+| `POST .../vehicle/fuel` `{to, expectedCost, can}` | Đổ tới mức `to` (phần trăm) ở cột bơm; `can: true` là gọi mang xăng tới khi còn dưới 15%. Cần `Idempotency-Key` |
+| `GET /travel/bus`; `POST /characters/{id}/travel/bus` `{line}` | Giờ xe buýt; chờ chuyến tới của một tuyến, `line: null` là thôi chờ. Tiền vé trừ khi xe chạy |
 | `GET /characters/{id}/pets`, `POST .../pets` `{breed, name}` | Thú cưng của mình và mười giống; nhận nuôi khi đang ở Trung tâm Thú cưng, cần `Idempotency-Key` |
 | `POST .../pets/{pet}/name`, `/companion`, `/care`, `/walk`, `DELETE .../pets/walk` | Đặt tên, chọn bạn đồng hành, chăm sóc (`feed`, `water`, `wash`, `play`, `stroke`, `rest`), dắt đi dạo, gọi về |
 | WebSocket `p`, `yield`, `post`, `pet` | Đấm theo hướng nhìn, hợp tác với công an, báo xe đâm cây hay cột, ra lệnh cho thú cưng. Dạng tin server trả về: `WebClient/src/net/street.ts` |
