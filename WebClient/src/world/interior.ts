@@ -1,5 +1,6 @@
 import { Group, Mesh, type Material } from 'three';
 import { Builder, Frame } from './builder';
+import { DOORWAY, passage } from './cottage';
 import { DARK, WHITE } from './facade';
 import { archCorners, archFrame, ball, CREAM } from './story';
 import { HOME_FLOORS, HOME_PAINTS, homeShell, STOREY } from './home-interior';
@@ -53,9 +54,9 @@ function shell(room: Room, b: Builder) {
     pierced(room.front > 0 ? back : far, w, row(w)); pierced(left, d, row(d)); pierced(right, d, row(d)); if (room.floor) { pierced(front, w, row(w)); lamps(); return; }
   }
   // Street side: the door in the middle, windows on both sides, open to the real street outside.
-  const c = room.front > 0 ? x1 - room.doorX : room.doorX - x0, half = 0.85, doorTop = Y + 2.35, sill = Y + look.sill, head = top - look.head;
+  const c = room.front > 0 ? x1 - room.doorX : room.doorX - x0, half = small ? DOORWAY.half + 0.06 : 0.85, doorTop = small ? KERB + DOORWAY.top : Y + 2.35, sill = Y + look.sill, head = top - look.head;
   wall(front, c - half - 0.08, c + half + 0.08, doorTop, top); b.block(front, c - half - 0.1, c - half, Y, doorTop + 0.1, -0.02, 0.06, SURFACE.plain, CREAM, 'flr'); b.block(front, c + half, c + half + 0.1, Y, doorTop + 0.1, -0.02, 0.06, SURFACE.plain, CREAM, 'flr'); b.block(front, c - half, c + half, doorTop, doorTop + 0.1, -0.02, 0.06, SURFACE.plain, CREAM, 'ftb');
-  for (const s of [-1, 1]) { const a = s < 0 ? c - half : c + 0.01, e = s < 0 ? c - 0.01 : c + half, wood = small || room.style === 'home' ? rgb(0xc58a5c) : mix(look.lower ?? rgb(0xc58a5c), rgb(0xb57a50), 0.35); b.block(front, a, e, Y, doorTop, -0.05, 0, SURFACE.oak, wood); b.block(front, a + 0.14, e - 0.14, Y + 0.2, Y + 0.95, 0, 0.025, SURFACE.oak, mix(wood, WHITE, 0.25), 'ftblr'); b.block(front, a + 0.14, e - 0.14, Y + 1.2, Y + 2.12, 0, 0.012, SURFACE.plain, rgb(0xbfe3ef), 'f'); archCorners(b, front, a + 0.14, e - 0.14, Y + 2.12, 0.26, 0.014, SURFACE.oak, wood); archFrame(b, front, a + 0.14, e - 0.14, Y + 1.2, Y + 2.12, 0.26, 0.05, 0.035, 0, CREAM); b.block(front, a + 0.09, e - 0.09, Y + 1.15, Y + 1.21, 0, 0.035, SURFACE.plain, CREAM, 'ftblr'); const q = front.at(s < 0 ? e - 0.08 : a + 0.08, Y + 1.05, 0.05); ball(b, q[0], q[1], q[2], 0.045, rgb(0xf0bd55)); }
+  if (small) passage(b, front, c, 0, -DOORWAY.wall, KERB); else for (const s of [-1, 1]) { const a = s < 0 ? c - half : c + 0.01, e = s < 0 ? c - 0.01 : c + half, wood = small || room.style === 'home' ? rgb(0xc58a5c) : mix(look.lower ?? rgb(0xc58a5c), rgb(0xb57a50), 0.35); b.block(front, a, e, Y, doorTop, -0.05, 0, SURFACE.oak, wood); b.block(front, a + 0.14, e - 0.14, Y + 0.2, Y + 0.95, 0, 0.025, SURFACE.oak, mix(wood, WHITE, 0.25), 'ftblr'); b.block(front, a + 0.14, e - 0.14, Y + 1.2, Y + 2.12, 0, 0.012, SURFACE.plain, rgb(0xbfe3ef), 'f'); archCorners(b, front, a + 0.14, e - 0.14, Y + 2.12, 0.26, 0.014, SURFACE.oak, wood); archFrame(b, front, a + 0.14, e - 0.14, Y + 1.2, Y + 2.12, 0.26, 0.05, 0.035, 0, CREAM); b.block(front, a + 0.09, e - 0.09, Y + 1.15, Y + 1.21, 0, 0.035, SURFACE.plain, CREAM, 'ftblr'); const q = front.at(s < 0 ? e - 0.08 : a + 0.08, Y + 1.05, 0.05); ball(b, q[0], q[1], q[2], 0.045, rgb(0xf0bd55)); }
   // Inner walls that meet the front must not run into a window.
   const meets = small ? [...(room.partitions ?? []), ...(room.doorways ?? [])].filter(q => q[2] - q[0] < q[3] - q[1] && (room.front > 0 ? q[3] > z1 - 0.1 : q[1] < z0 + 0.1)).map(q => (room.front > 0 ? x1 - (q[0] + q[2]) / 2 : (q[0] + q[2]) / 2 - x0)) : [];
   for (const [a, e] of ([[0, c - half - 0.08], [c + half + 0.08, w]] as const).flatMap(([a, e]) => between(e - a, meets.map(m => m - a)).map(([p, q]) => [a + p, a + q]))) {

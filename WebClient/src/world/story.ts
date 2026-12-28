@@ -43,9 +43,11 @@ export function flowerBox(b: Builder, f: Frame, l: number, r: number, y: number,
     blossoms(b, p[0], p[2], y - 0.06, s, 3, random, 0.055, tone); }
 }
 /** A chunky arched door of boards with a round window and a brass knob. c: middle, y0: threshold. */
-export function archDoor(b: Builder, f: Frame, c: number, y0: number, half: number, top: number, color: Rgb, frame: Rgb = CREAM, back = -0.12) {
+export function archDoor(b: Builder, f: Frame, c: number, y0: number, half: number, top: number, color: Rgb, frame: Rgb = CREAM, back = -0.12) { archFrame(b, f, c - half, c + half, y0, top, half * 0.92, 0.16, 0.1, back, frame, 8); archLeaf(b, f, c, y0, half, top, color, back); }
+/** The boards of such a door with its window and knob, seen from one side. */
+export function archLeaf(b: Builder, f: Frame, c: number, y0: number, half: number, top: number, color: Rgb, back = 0) {
   const rise = half * 0.92, spring = top - rise, line = arch(c - half, c + half, spring, rise, 8), pale = mix(color, CREAM, 0.18), dark = mix(color, COCOA, 0.4); b.face([f.at(c - half, y0, back), f.at(c + half, y0, back), ...line.map(p => f.at(p[0], p[1], back))], SURFACE.plain, color);
-  archFrame(b, f, c - half, c + half, y0, top, rise, 0.16, 0.1, back, frame, 8); const boards = 4; for (let k = 1; k < boards; k++) { const u = c - half + k * half * 2 / boards, h = spring + Math.sqrt(Math.max(0, 1 - ((u - c) / half) ** 2)) * rise; b.panel(f, u - 0.015, u + 0.015, y0, h, back + 0.006, SURFACE.plain, dark); }
+  const boards = 4; for (let k = 1; k < boards; k++) { const u = c - half + k * half * 2 / boards, h = spring + Math.sqrt(Math.max(0, 1 - ((u - c) / half) ** 2)) * rise; b.panel(f, u - 0.015, u + 0.015, y0, h, back + 0.006, SURFACE.plain, dark); }
   for (const y of [y0 + 0.32, spring - 0.42]) b.block(f, c - half, c + half, y, y + 0.13, back, back + 0.04, SURFACE.plain, dark, 'ftb');
   const eye = spring + rise * 0.18, R = half * 0.4, ring = (k: number, d: number) => Array.from({ length: 12 }, (_, i) => { const q = i / 12 * 6.283; return f.at(c + Math.cos(q) * R * k, eye + Math.sin(q) * R * k, d); }); b.face(ring(1.32, back + 0.05), SURFACE.plain, pale); b.face(ring(1, back + 0.055), SURFACE.glass, rgb(0xffd98a));
   const knob = f.at(c + half * 0.68, 0, back + 0.1); b.lathe(knob[0], knob[2], [[0.015, y0 + 0.93], [0.05, y0 + 0.97], [0.05, y0 + 1.02], [0.015, y0 + 1.06]], 8, SURFACE.metal, rgb(0xf0bf4c));
@@ -84,10 +86,14 @@ export function saddleRoof(b: Builder, x0: number, x1: number, front: readonly (
   const [z, y] = front[front.length - 1]; ridge(b, Array.from({ length: n }, (_, j) => [across(j), y + thick + 0.04 + lift(j), z] as V3), 0.14, dark, fine, fine ? 8 : 4);
 }
 /** A roof whose gable looks at the street, with the pointed walls under it. x0…x1, z0…z1: the walls it covers. */
-export function gableRoof(b: Builder, x0: number, x1: number, z0: number, z1: number, y: number, rise: number, tiles: Rgb, surface: Surface, color: Rgb, fine = true, over = 0.42) {
+export function gableRoof(b: Builder, x0: number, x1: number, z0: number, z1: number, y: number, rise: number, tiles: Rgb, surface: Surface, color: Rgb, fine = true, over = 0.42, /** An opening in the front wall: half its width and its height above the ground. */ hole?: readonly [half: number, top: number]) {
   const h = (x1 - x0) / 2, c = (x0 + x1) / 2, k = sweep(over / (h + over)), low = k * rise / (1 - k), steps = fine ? 5 : 2, line = Array.from({ length: steps + 1 }, (_, i) => { const t = i / steps; return [(h + over) * (1 - t), y - low + sweep(t) * (rise + low)] as const; });
   const roof = new Builder(); saddleRoof(roof, -z1 - 0.4, -z0 + 0.3, line, line.map(p => [-p[0], p[1]] as const), tiles, CREAM, fine, 0.18, fine ? 0.1 : 0); b.append(roof, 0, c, true);
-  const wall = line.slice(1).map(p => [p[0], p[1] + 0.1] as const).filter(p => p[0] < h), all = [[-h, y] as const, ...wall.map(p => [-p[0], p[1]] as const), ...wall.slice(0, -1).reverse(), [h, y] as const]; for (const [f, at] of [[new Frame(x0, z1, 1, 0), h], [new Frame(x1, z0, -1, 0), h]] as const) gable(b, f, y, all.map(([u, v]) => [u + at, v] as const), surface, color);
+  const wall = line.slice(1).map(p => [p[0], p[1] + 0.1] as const).filter(p => p[0] < h), all = [[-h, y] as const, ...wall.map(p => [-p[0], p[1]] as const), ...wall.slice(0, -1).reverse(), [h, y] as const]; for (const f of [new Frame(x0, z1, 1, 0), new Frame(x1, z0, -1, 0)]) {
+    const whole = all.map(([u, v]) => [u + h, v] as const); if (!hole || f.ux < 0) { gable(b, f, y, whole, surface, color); continue; }
+    const [half, top] = hole, l = h - half, r = h + half, over = (u: number) => { const k = whole.findIndex(p => p[0] >= u), [a, c] = [whole[k - 1], whole[k]]; return a[1] + (c[1] - a[1]) * (u - a[0]) / (c[0] - a[0]); }, up = over(l);
+    gable(b, f, y, [...whole.filter(p => p[0] < l), [l, up], [l, y]], surface, color); gable(b, f, y, [[r, y], [r, up], ...whole.filter(p => p[0] > r)], surface, color); gable(b, f, top, [[l, top], [l, up], ...whole.filter(p => p[0] > l && p[0] < r), [r, up], [r, top]], surface, color);
+  }
 }
 /** A tall front whose top swings up in the shape of a bell, before a flat roof. */
 export function bellGable(b: Builder, f: Frame, length: number, y: number, rise: number, surface: Surface, color: Rgb, fine = true) {

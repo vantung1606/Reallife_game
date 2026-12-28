@@ -79,6 +79,8 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public volatile bool Talking;
     public volatile bool Gone;
     public double DoorX, DoorZ;
+    /// <summary>The house whose front door stands open for this player, who may walk in and out of it.</summary>
+    internal Threshold? Threshold; internal double DoorRest; internal (int Lot, double Left) Refused; internal bool Knocking;
     public Shift? Shift;
     /// <summary>The car this player sits in.</summary>
     public OwnedCar? Car;
@@ -216,7 +218,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             try
             {
                 var dt = Math.Min(0.25, clock.Elapsed.TotalSeconds); clock.Restart(); marks.Clear(); void Mark(string what) => marks.Add((what, clock.Elapsed.TotalMilliseconds));
-                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); races.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast); races.Tick(clients.Values.ToArray(), dt, Cast); Mark("players");
+                foreach (var c in clients.Values) { activities.Tick(c, dt); angling.Tick(c, dt); Talk(c); activities.Approach(c, dt); Move(c, dt); Feel(c, dt); Hop(c, dt); if (!c.Greeted) { c.Greeted = true; matches.Greet(c); races.Greet(c); } } matches.Tick(clients.Values.ToArray(), dt, Cast); races.Tick(clients.Values.ToArray(), dt, Cast); Mark("players");
                 if (tick % 20 == 1) { Look(Weather.At(DateTimeOffset.UtcNow)); if (garage.Weather.Rains) gardens.Rain(DateTimeOffset.UtcNow); Celebrate(DateTimeOffset.UtcNow); } garage.Tick(dt); bicycles.Tick(dt); Mark("cars");
                 if (!clients.IsEmpty)
                 {
@@ -324,7 +326,8 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             // Tired people cannot sprint.
             var pace = c.Energy < ShiftPay.Tired ? Math.Min(i.Pace, 2) : i.Pace; var speed = Speeds[pace] * Step / length; double x = c.Actor.X + i.Dx * speed, z = c.Actor.Z + i.Dz * speed;
             if (c.Room is null) { (x, z) = traffic.PushOut(x, z); (x, z) = FestivalGround.PushOut(x, z, festivals.Stage); }
-            var (fromX, fromZ) = (c.Actor.X, c.Actor.Z); (c.Actor.X, c.Actor.Z) = c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z);
+            var (fromX, fromZ) = (c.Actor.X, c.Actor.Z); (c.Actor.X, c.Actor.Z) = c.Threshold is { } door && (c.Room is null || c.Room == door.Room) ? door.Resolve(map, x, z, fromX, fromZ) : c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z);
+            if (c.Threshold is not null) activities.Cross(c);
             if (c.Room?.Passing(c.Actor.X, c.Actor.Z) is { } by and not 0) activities.Pass(c, by);
             tutorial.Note(c, pace == 3 ? "run" : "walk", Math.Sqrt(Math.Pow(c.Actor.X - fromX, 2) + Math.Pow(c.Actor.Z - fromZ, 2)));
             c.Actor.Yaw = Math.Atan2(i.Dx, i.Dz);

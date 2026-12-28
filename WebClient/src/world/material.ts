@@ -100,7 +100,7 @@ export async function cityMaterial(anisotropy = 4): Promise<MeshStandardMaterial
       }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = layer < 14 ? packed4.b : layer == 14 ? 0.68 : layer == 16 ? 0.34 : layer == 23 ? 0.18 : layer == 24 ? 0.08 : mix(0.75, 0.05, glassy); roughnessFactor = mix(roughnessFactor, layer == 0 ? 0.34 : 0.42, damp * 0.8); roughnessFactor = mix(roughnessFactor, 0.06, puddle);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = layer == 16 ? 0.42 : layer == 23 ? 0.12 : layer == 24 ? 0.28 : 0.35 * glassy;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow * (layer == 20 ? (indoors > 0.0 ? roomLamp * max(night, 0.65) : night) : night) + (layer == 21 ? diffuseColor.rgb * 0.95 : vec3(0.0));')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow * (layer == 20 ? (indoors > 0.5 ? roomLamp * max(night, 0.65) : night) : night) + (layer == 21 ? diffuseColor.rgb * 0.95 : vec3(0.0));')
       .replace('#include <normal_fragment_maps>', `if (layer < 14) {
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), q1p = cross(q1, normal), q0p = cross(normal, q0);
         vec3 T = q1p * dx.x + q0p * dy.x, B = q1p * dx.y + q0p * dy.y; float det = max(dot(T, T), dot(B, B)), k = det == 0.0 ? 0.0 : inversesqrt(det);

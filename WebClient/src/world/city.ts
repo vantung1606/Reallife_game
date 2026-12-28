@@ -1,5 +1,5 @@
 import { BatchedMesh, BufferGeometry, Color, Group, type Material, Matrix4, Mesh, type MeshBasicMaterial, type MeshStandardMaterial, type PerspectiveCamera, Vector3 } from 'three';
-import { buildLot } from './buildings';
+import { buildLot, homeYard } from './buildings';
 import { Builder } from './builder';
 import { cityMaterial, SURFACE } from './material';
 import { nightLight } from './night';
@@ -38,7 +38,7 @@ const TILE = { large: 160, small: 80 };
 const TRIFLE = 1.6, TRIFLES_REACH = 170;
 /** Metres within which buildings exist at all, how much farther for every floor, because towers are seen from afar, and milliseconds a picture may spend on building them. */
 const STANDS = { reach: 340, floor: 22, start: 260, time: 3 };
-interface Near { mesh: Mesh; sign?: Mesh; shops?: Mesh }
+interface Near { mesh: Mesh; /** The garden of a house whose door is in use. */ yard?: Mesh; sign?: Mesh; shops?: Mesh }
 
 /** The visible city. A building gets its light form when the player first comes into its part of the city; full detail is built only nearby and freed later. */
 export class City {
@@ -53,7 +53,12 @@ export class City {
   private readonly last = new Vector3(1e9, 0, 0); private readonly trifles: Mesh[] = [];
   private queue: Lot[] = []; private hidden = ''; private readonly jibs = new Map<string, Mesh>(); private readonly stages = new Map<string, string>(); private ahead = 0; private checked = 0; private tints: ((l: Lot) => Color | null) | null = null;
   /** Takes away the building the player is inside of, so that its rooms can be shown. */
-  hide(code: string) { const show = (c: string, on: boolean) => { const n = this.near.get(c); if (n) n.mesh.visible = on; else if (this.farIds.has(c)) this.far.setVisibleAt(this.farIds.get(c)!, on); const j = this.jibs.get(c); if (j) j.visible = on; }; show(this.hidden, true); this.hidden = code; show(code, false); }
+  hide(code: string) { if (code === this.hidden) return; const show = (c: string, on: boolean) => { const n = this.near.get(c); if (n) n.mesh.visible = on; else if (this.farIds.has(c)) this.far.setVisibleAt(this.farIds.get(c)!, on); const j = this.jibs.get(c); if (j) j.visible = on; }; show(this.hidden, true); this.hidden = code; show(code, false); }
+  private ajar = '';
+  /** Draws this house with an opening in place of its front door, which is then a mesh of its own (see Porch). */
+  open(code: string) { if (this.ajar === code) return; const old = this.ajar; this.ajar = code; for (const c of [old, code]) { const n = this.near.get(c), l = this.map.lots.find(q => q.code === c); if (n && l) { this.drop(c, n); this.raise(l); } } }
+  /** Whether a house is drawn in full detail, which only happens close by. */
+  detailed(code: string) { return this.near.has(code); }
   get surface() { return this.material; }
 
   private constructor(readonly map: WorldMap, private quality: Quality) {
@@ -89,7 +94,7 @@ export class City {
   private due(x: number, z: number, wide: boolean) { this.next = this.waiting.size ? [...this.waiting].map(l => ({ l, far: this.away(l, x, z) })).filter(q => wide || q.far < STANDS.reach + standing(q.l)!.floors * STANDS.floor).sort((a, b) => a.far - b.far).map(q => q.l) : []; }
   /** Builds what is due for a few milliseconds. True when something new stands. */
   private raiseCity() { if (!this.next.length) return false; const until = performance.now() + STANDS.time; do this.lay(this.next.shift()!); while (this.next.length && performance.now() < until); return true; }
-  private shape(l: Lot, near: boolean) { return buildLot(l, near, l.site ? stageOf(l.site, this.now) : undefined); }
+  private shape(l: Lot, near: boolean) { if (near && l.code === this.ajar && l.building) l = { ...l, building: { ...l.building, open: true } }; return buildLot(l, near, l.site ? stageOf(l.site, this.now) : undefined); }
   /** The server's clock, which decides how far a building site has come. */
   get now() { return Date.now() + this.ahead; }
   set clock(now: number) { this.ahead = now - Date.now(); }
@@ -167,13 +172,14 @@ export class City {
 
   private raise(l: Lot) {
     const shape = this.shape(l, true), mesh = new Mesh(shape.build(), this.material); mesh.applyMatrix4(this.matrix(l)); mesh.castShadow = mesh.receiveShadow = true; this.object.add(mesh);
-    const entry: Near = { mesh }, middle = l.shop && shape.boards.length ? shape.boards.reduce((a, b) => Math.hypot(b.at[0], b.at[2] - front(l)) < Math.hypot(a.at[0], a.at[2] - front(l)) ? b : a) : null, boards = shape.boards.filter(b => b !== middle);
+    const garden = l.code === this.ajar && l.building ? new Mesh(homeYard({ ...l, building: { ...l.building, open: true } }).build(), this.material) : undefined; if (garden) { garden.applyMatrix4(this.matrix(l)); garden.castShadow = garden.receiveShadow = true; this.object.add(garden); }
+    const entry: Near = { mesh, yard: garden }, middle = l.shop && shape.boards.length ? shape.boards.reduce((a, b) => Math.hypot(b.at[0], b.at[2] - front(l)) < Math.hypot(a.at[0], a.at[2] - front(l)) ? b : a) : null, boards = shape.boards.filter(b => b !== middle);
     // The shop of a player hangs its own board over the door, in place of the painted one.
     if (boards.length) { entry.shops = signMesh(boards); mesh.add(entry.shops); } if (placeName(l) && l.building) { entry.sign = sign(l); if (middle) { const k = Math.min(1.35, middle.width / entry.sign.geometry.boundingBox!.max.x / 2); entry.sign.position.set(middle.at[0], middle.at[1], middle.at[2] + 0.02); entry.sign.scale.set(k, k, 1); } mesh.add(entry.sign); }
     if (l.building?.owner) { entry.sign = ownerBoard(l.building.owner, `Số ${l.number} · ${l.street}`, NAME_BOARD.wide, NAME_BOARD.high); entry.sign.position.set(0, NAME_BOARD.y, yardOf(l).front - 0.08 + NAME_BOARD.out); mesh.add(entry.sign); }
     mesh.visible = l.code !== this.hidden; this.near.set(l.code, entry); this.far.setVisibleAt(this.farIds.get(l.code)!, false);
   }
-  private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); n.shops?.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, code !== this.hidden); }
+  private drop(code: string, n: Near) { n.mesh.removeFromParent(); n.mesh.geometry.dispose(); n.yard?.removeFromParent(); n.yard?.geometry.dispose(); n.shops?.geometry.dispose(); if (n.sign) { n.sign.geometry.dispose(); const m = n.sign.material as MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.near.delete(code); this.far.setVisibleAt(this.farIds.get(code)!, code !== this.hidden); }
 }
 
 const PLAIN = new Color(1, 1, 1);

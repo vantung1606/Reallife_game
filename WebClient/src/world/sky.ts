@@ -6,6 +6,7 @@ import type { Weather } from './weather';
 /** Reflections are refreshed after this many city minutes; drawing them takes several milliseconds. */
 const REFRESH = 10;
 /** The sky through a whole day, with the sun or moon light that follows the player. */
+const UNDER_ROOF = new Vector3(0.28, 1, 0.2).normalize(), LAMP = new Color().setRGB(1, 0.94, 0.85);
 export class Sky {
   readonly sun = new DirectionalLight('#fff', 3.4); now: Daylight = daylight(600);
   private readonly fill = new HemisphereLight('#fff', '#fff', 0.75); private readonly direction = new Vector3(); private readonly dome: Mesh<SphereGeometry, ShaderMaterial>; private readonly studio = new Scene(); private readonly pmrem: PMREMGenerator; private reflected = -1e9; private reflection: WebGLRenderTarget | null = null;
@@ -55,10 +56,10 @@ export class Sky {
   /** Another size of the shadow map, or none at all. */
   setShadows(on: boolean, size: number) { this.sun.castShadow = on; const s = this.sun.shadow; if (s.mapSize.x === size) return; s.mapSize.set(size, size); s.map?.dispose(); s.map = null; }
   /** In a room the shadow-casting light hangs under the ceiling. */
-  indoors = false;
+  indoors = false; /** The light changes over a few frames when somebody walks through a door. */ glide = false; private shelter = 0;
   setTime(minute: number, weather?: Weather) {
     const d = this.now = daylight(minute), u = this.uniforms; u.sun.value.set(...d.sun); u.zenith.value.setRGB(...d.zenith); u.haze.value.setRGB(...d.haze); u.night.value = d.night; u.day.value = Math.min(1, Math.max(0, (d.sun[1] + 0.1) / 0.34));
-    this.direction.set(...d.light); this.sun.color.setRGB(...d.lightColor); this.sun.intensity = d.lightPower; this.fill.color.setRGB(...d.skyFill); this.fill.groundColor.setRGB(...d.groundFill); this.fill.intensity = d.fillPower; if (this.indoors) { this.direction.set(0.28, 1, 0.2).normalize(); this.sun.color.setRGB(1, 0.94, 0.85); this.sun.intensity = 1.5; } const fog = (this.scene.fog as Fog).color.setRGB(...d.haze); nightLight.night.value = d.night; nightLight.lit.value = d.lit;
+    this.direction.set(...d.light); this.sun.color.setRGB(...d.lightColor); this.sun.intensity = d.lightPower; this.fill.color.setRGB(...d.skyFill); this.fill.groundColor.setRGB(...d.groundFill); this.fill.intensity = d.fillPower; { const to = this.indoors ? 1 : 0; this.shelter = this.glide && Math.abs(to - this.shelter) > 0.02 ? this.shelter + (to - this.shelter) * 0.16 : to; const k = this.shelter; if (k) { this.direction.lerp(UNDER_ROOF, k).normalize(); this.sun.color.lerp(LAMP, k); this.sun.intensity += (1.5 - this.sun.intensity) * k; } } const fog = (this.scene.fog as Fog).color.setRGB(...d.haze); nightLight.night.value = d.night; nightLight.lit.value = d.lit;
     const a = weather?.air, cover = a?.cover ?? 0; u.cover.value = cover; u.flash.value = weather?.flash ?? 0; u.mist.value = Math.min(1, (a?.fog ?? 0) * 1.15); this.air.fog = a?.fog ?? 0; this.air.rain = a?.rain ?? 0;
     if (a && (cover > 0.001 || a.fog > 0.001)) {
       // Clouds take the sun away, make the light even and the colours grey; heavy weather switches the lamps on by day.

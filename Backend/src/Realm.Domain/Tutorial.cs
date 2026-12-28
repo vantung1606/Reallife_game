@@ -23,7 +23,7 @@ public static class Tutorial
         ]),
         new(2, "Căn nhà của mình", "Giờ vào nhà xem đồ đạc đi em. Nhà nhỏ thôi nhưng là của em, không ai khác mở cửa được.", "Nhà cửa ổn rồi. Mệt thì cứ về đây ngủ, không tốn đồng nào.", 2000,
         [
-            new("in:home", "Vào nhà của em", "Đứng trước cửa rồi nhấn E.", Target: "home"),
+            new("in:home", "Vào nhà của em", "Cứ đi tới, cửa tự mở. Bước thẳng vào trong.", Target: "home"),
             new("sit", "Ngồi thử một chiếc ghế", "Tới chỗ có vòng vàng rồi nhấn E. Muốn đứng dậy thì bước đi.", Station: "sit"),
             new("light", "Bật tắt đèn", "Công tắc ở cạnh cửa ra vào.", Station: "light"),
             new("rest", "Nằm nghỉ một lát", "Giường ở phòng trong. Ngủ khoảng 15 giây thì hồi 50 thể lực.", Station: "rest"),
@@ -31,7 +31,7 @@ public static class Tutorial
         ]),
         new(3, "Quanh khu nhà mình", "Ra ngoài đi em, chị chỉ cho mấy chỗ hay lui tới. Gặp ai cứ hỏi chuyện, người ở đây dễ mến lắm.", "Vậy là biết chỗ mua đồ rồi. Tiệm đó cũng đang cần người làm.", 2000,
         [
-            new("out", "Ra khỏi nhà", "Đứng ở cửa rồi nhấn E."),
+            new("out", "Ra khỏi nhà", "Đi thẳng ra cửa trước."),
             new("in:shop", "Ghé tiệm tạp hóa", "Đi theo cột sáng vàng. Tới cửa thì nhấn E.", Target: "shop"),
             // Inside the shop, because there is always someone behind the counter; streets can be empty.
             new("talk", "Hỏi chuyện người trong tiệm", "Tới gần người bán hàng rồi nhấn T. Gặp ai ngoài đường cũng hỏi được như vậy.", "Tới gần người bán hàng rồi chạm nút hỏi chuyện.")

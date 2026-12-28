@@ -27,6 +27,21 @@ export class FollowCamera {
   alight(yaw: number) { if (this.mode === 'sky') return; this.mode = 'follow'; this.distance = this.settings.distance; this.pitch = this.settings.tilt; this.yaw = yaw + Math.PI; }
   /** Walls and ceiling that hold the camera while the player is indoors. */
   room: (Rect & { floor: number; height: number }) | null = null;
+  /** An open front door between the street and a room: the view may look and go through it. */
+  gate: { x: number; line: number; front: number; half: number; top: number; room: Rect & { floor: number; height: number } } | null = null;
+  /** The view goes through the open door now, and seconds in which it may still glide back from there. */ private through = false; private slack = 0;
+  /** How far the view reaches through the open door, or null when the door is not in its way. */
+  private beyond(o: Vector3, d: Vector3, wanted: number, p: Subject): number | null {
+    const g = this.gate; if (!g || Math.abs(d.z) < 1e-6) return null; const here = (o.z - g.line) * g.front, out = d.z * g.front > 0, inside = !!this.room;
+    if (inside ? !out && here < -0.3 : out || here > 7) return !inside && here < 0 ? Math.min(wanted, 7) : null;
+    // Both faces of the wall must be crossed within the opening.
+    for (const plane of [g.line, g.line - 0.3 * g.front]) { const t = (plane - o.z) / d.z; if (t < 0) continue; if (t > wanted) continue; if (Math.abs(o.x + d.x * t - g.x) > g.half || o.y + d.y * t > g.top || o.y + d.y * t < g.room.floor + 0.1) return null; }
+    if ((g.line - o.z) / d.z > wanted && !inside) return null;
+    if (out) return Math.min(wanted, 7, d.y < 0 ? Math.max(0.5, (o.y - p.y - 0.05) / -d.y) : 7);
+    const r = g.room, edge = (at: number, v: number, a: number, b: number) => Math.abs(v) < 1e-6 ? Infinity : ((v > 0 ? b - 0.18 : a + 0.18) - at) / v; return Math.max(0.35, Math.min(wanted, 7, edge(o.x, d.x, r.x0, r.x1), edge(o.y, d.y, r.floor, r.floor + r.height), d.z > 0 ? (r.z1 - 0.18 - o.z) / d.z : (r.z0 + 0.18 - o.z) / d.z));
+  }
+  /** Where the view is: before the front wall of the house with the open door, or in its rooms. */
+  get indoors() { const g = this.gate, c = this.camera.position; return g ? (c.z - g.line) * g.front < -0.16 && c.x > g.room.x0 - 0.3 && c.x < g.room.x1 + 0.3 && c.z > g.room.z0 - 0.3 && c.z < g.room.z1 + 0.3 : !!this.room; }
   enter(room: FollowCamera['room'], yaw: number) { this.room = room; this.yaw = yaw + Math.PI; if (this.mode === 'sky') this.mode = 'follow'; if (room) this.distance = this.shown = Math.min(this.shown, this.settings.distance); this.pitch = 0.22; }
   get wide() { return (this.mode === 'follow' || this.mode === 'build' || this.mode === 'sky') && this.shown > 70; }
   get closeUp() { return this.mode === 'follow' && this.shown < 1.6; }
@@ -99,17 +114,18 @@ export class FollowCamera {
     this.focus.lerp(this.city, clamp((s - 350) / 900, 0, 1));
     const d = this.aim(this.yaw, pitch), open = this.free(this.focus, d, s, p);
     // A wall pulls the camera in at once; when it is gone the camera drifts back instead of jumping.
-    this.reach = open < this.reach || s > 60 ? open : Math.min(open, this.reach + (open - this.reach) * (1 - Math.exp(-dt * 6)) + 0.002); const reach = this.reach;
+    this.slack = Math.max(0, this.slack - dt); this.reach = open < this.reach && this.slack > 0 && s < 60 ? open + (this.reach - open) * Math.exp(-dt * 12) : open < this.reach || s > 60 ? open : Math.min(open, this.reach + (open - this.reach) * (1 - Math.exp(-dt * 6)) + 0.002); const reach = this.reach;
     // With a wall right behind the player the view moves over the shoulder, so the player does not fill the screen.
-    if (this.room && s > 1.6) { const r = this.room, tight = Math.max(0, 1 - reach / 2.6), side = tight * 0.95 * Math.min(1, this.camera.aspect / 1.6), keep = (v: number, a: number, b: number) => clamp(v, a + 0.25, b - 0.25); this.focus.set(keep(this.focus.x + Math.cos(this.yaw) * side, r.x0, r.x1), Math.min(this.ceiling - 0.3, this.focus.y + tight * 0.3), keep(this.focus.z - Math.sin(this.yaw) * side, r.z0, r.z1)); }
+    if (this.room && s > 1.6 && !this.through && !this.slack) { const r = this.room, tight = Math.max(0, 1 - reach / 2.6), side = tight * 0.95 * Math.min(1, this.camera.aspect / 1.6), keep = (v: number, a: number, b: number) => clamp(v, a + 0.25, b - 0.25); this.focus.set(keep(this.focus.x + Math.cos(this.yaw) * side, r.x0, r.x1), Math.min(this.ceiling - 0.3, this.focus.y + tight * 0.3), keep(this.focus.z - Math.sin(this.yaw) * side, r.z0, r.z1)); }
     this.camera.position.copy(this.focus).addScaledVector(d, reach); const sway = s < 12 ? this.sway(p.pace) : 0; this.camera.position.y += Math.sin(this.step) * 0.008 * sway; this.stayInside(); this.camera.lookAt(this.focus);
   }
   /** 0…1: how much the player is on a flight of stairs. There the view rises and looks down over the shoulder, and the opening in the ceiling lets it through. */ private steep = 0;
   private get ceiling() { const r = this.room!; return r.floor + r.height + this.steep * 2.6; }
   /** The last word on walls: shoulder shifts and shaking may not carry the camera through them. */
-  private stayInside() { const r = this.room, p = this.camera.position; if (r) p.set(clamp(p.x, r.x0 + 0.12, r.x1 - 0.12), clamp(p.y, r.floor + 0.12, this.ceiling - 0.12), clamp(p.z, r.z0 + 0.12, r.z1 - 0.12)); }
+  private stayInside() { const r = this.room, p = this.camera.position; if (r && !this.through && !this.slack) p.set(clamp(p.x, r.x0 + 0.12, r.x1 - 0.12), clamp(p.y, r.floor + 0.12, this.ceiling - 0.12), clamp(p.z, r.z0 + 0.12, r.z1 - 0.12)); }
   /** How far the camera can go in this direction before a wall, ceiling or the ground. */
   private free(o: Vector3, d: Vector3, wanted: number, p: Subject): number {
+    const past = this.beyond(o, d, wanted, p); if (past === null && this.through) this.slack = 0.45; this.through = past !== null; if (past !== null) return past;
     const r = this.room; if (r) { const edge = (at: number, v: number, a: number, b: number) => (Math.abs(v) < 1e-6 ? Infinity : ((v > 0 ? b - 0.18 : a + 0.18) - at) / v); return Math.max(0.35, Math.min(wanted, 7, edge(o.x, d.x, r.x0, r.x1), edge(o.y, d.y, Math.min(r.floor, o.y - 0.4), this.ceiling), edge(o.z, d.z, r.z0, r.z1))); }
     if (wanted >= 60) return wanted; let reach = wanted;
     if (this.settings.collision) for (const l of this.map.lots) { const b = l.building; if (!b || Math.abs((b.footprint.x0 + b.footprint.x1) / 2 - p.x) > 95 || Math.abs((b.footprint.z0 + b.footprint.z1) / 2 - p.z) > 95) continue; reach = Math.min(reach, Math.max(0.5, rayBox(o, d, b.footprint, 0, 4.5 + b.floors * 3.5) - 0.3)); }

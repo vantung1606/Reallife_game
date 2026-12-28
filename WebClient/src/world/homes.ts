@@ -1,5 +1,5 @@
 import { Builder, FLAT, Frame } from './builder';
-import { entrance, HOME_DOORS, HOME_ROOFS, HOME_WALLS } from './cottage';
+import { entrance, setBack, HOME_DOORS, HOME_ROOFS, HOME_WALLS } from './cottage';
 import { cottage } from './cottages';
 import { DARK, edges, flatRoof, pane, planter, rectangle, shrub, wall, WHITE, type Random, type WallStyle } from './facade';
 import { archCorners, archDoor, archFrame, ball, blossoms, bush, chimney, COCOA, dome, dormer, gableRoof, hatRoof, HONEY } from './story';
@@ -13,7 +13,7 @@ const DEEP = 8, STOREY = 3.1, TIMBER = mix(HONEY, COCOA, 0.2), FIELDSTONE = rgb(
 /** Footprint of a house of this level: it grows to the back, the front stays. The same rule as WorldMap.Raise. */
 export function footprintAt(i: BuildingInfo, level: number): Rect { const f = i.footprint, d = DEEP + HOME_SHAPES[level - 1].back; return i.facing > 0 ? { ...f, z0: f.z1 - d } : { ...f, z1: f.z0 + d }; }
 
-interface Site { b: Builder; x: number; z: number; near: boolean; random: Random; color: Rgb; tiles: Rgb; door: Rgb }
+interface Site { b: Builder; x: number; z: number; near: boolean; random: Random; color: Rgb; tiles: Rgb; door: Rgb; open?: boolean }
 
 /** A player's house. z runs to the street; 0,0 is the middle of the footprint. */
 export function home(b: Builder, i: BuildingInfo, near: boolean, random: Random) {
@@ -21,7 +21,7 @@ export function home(b: Builder, i: BuildingInfo, near: boolean, random: Random)
   if (level < 3) {
     const front = new Builder(); cottage(front, { ...i, footprint: footprintAt(i, 1) }, near, random); b.append(front, z - DEEP / 2);
     if (level === 2) extension({ b, x, z, near, random, color: HOME_WALLS[i.wall ?? 0], tiles: HOME_ROOFS[i.roof ?? 0], door: HOME_DOORS[i.door ?? 0] });
-  } else [family, modern, villa][level - 3]({ b, x, z, near, random, color: HOME_WALLS[i.wall ?? 0], tiles: HOME_ROOFS[i.roof ?? 0], door: HOME_DOORS[i.door ?? 0] });
+  } else [family, modern, villa][level - 3]({ b, x, z, near, random, color: HOME_WALLS[i.wall ?? 0], tiles: HOME_ROOFS[i.roof ?? 0], door: HOME_DOORS[i.door ?? 0], open: i.open });
   if (i.target) scaffold(b, x, z, HOME_SHAPES[i.target - 1].back - HOME_SHAPES[level - 1].back, HOME_SHAPES[i.target - 1].floors, near, random);
 }
 
@@ -37,7 +37,7 @@ function rearWall(s: Site, style: WallStyle, storey: number) {
 /** Field stones round the foot of a house, open at the front door (door: half its width) and at the garden door. */
 function foot(b: Builder, sides: ReturnType<typeof edges>, door: number, color: Rgb, high = 0.5) { sides.forEach(({ frame, length }, k) => { const c = length / 2; for (const [a, e] of k % 2 ? [[-0.07, length + 0.07]] : [[-0.07, c - (k ? 0.67 : door)], [c + (k ? 0.67 : door), length + 0.07]]) { b.block(frame, a, e, 0, high, 0, 0.09, SURFACE.sidewalk, mix(color, WHITE, 0.7), 'ftlr'); b.block(frame, a - 0.02, e + 0.02, high, high + 0.1, 0, 0.12, SURFACE.plain, WHITE, 'ftblr'); } }); }
 /** The bit of wall round the front door; the door itself stands a little inside it. */
-function doorway(b: Builder, f: Frame, c: number, gap: number, y1: number, surface: WallStyle['surface'], color: Rgb) { b.panel(f, c - gap, c - 0.84, 0, y1, 0, surface, color); b.panel(f, c + 0.84, c + gap, 0, y1, 0, surface, color); b.panel(f, c - 0.84, c + 0.84, 2.45, y1, 0, surface, color); b.panel(f, c - 0.84, c + 0.84, 0, 2.6, -0.13, surface, color); }
+function doorway(b: Builder, f: Frame, c: number, gap: number, y1: number, surface: WallStyle['surface'], color: Rgb, open?: boolean) { b.panel(f, c - gap, c - 0.84, 0, y1, 0, surface, color); b.panel(f, c + 0.84, c + gap, 0, y1, 0, surface, color); b.panel(f, c - 0.84, c + 0.84, 2.45, y1, 0, surface, color); setBack(b, f, c, 0.84, 2.6, surface, color, open); }
 /** Plump posts that stand under a porch. */
 const post = (b: Builder, x: number, z: number, y0: number, y1: number, near: boolean, r = 0.15) => b.lathe(x, z, [[r * 1.8, y0], [r * 1.9, y0 + 0.2], [r * 1.5, y0 + 0.42], [r, y0 + 0.55], [r * 0.95, y1 - 0.45], [r * 1.6, y1 - 0.15], [r * 1.6, y1]], near ? 12 : 6, SURFACE.plain, WHITE);
 
@@ -58,7 +58,7 @@ function family(s: Site) {
   b.box(-2.3, 2.3, 0, 0.12, z, z + 1.7, SURFACE.plaza, WHITE); b.box(-1.2, 1.2, 0, 0.06, z + 1.7, z + 2.05, SURFACE.plaza, WHITE); b.box(-2.45, 2.45, STOREY - 0.22, STOREY + 0.02, z, z + 1.85, SURFACE.plain, WHITE, 'ftblr'); for (const p of [-2.1, 2.1]) post(b, p, z + 1.45, 0.12, STOREY - 0.2, near);
   if (!near) { far(s, plan, 0, top, color); b.box(-2.3, 2.3, STOREY + 0.1, STOREY + 0.95, z + 1.7, z + 1.76, SURFACE.plain, WHITE); return; }
   const style = windows(color, WHITE, { shutters: mix(s.door, WHITE, 0.15) }), f = sides[0].frame, c = x, gap = 0.9;
-  wall(b, f, c - gap, 0, 1, style, random, STOREY); wall(b, new Frame(gap, z, 1, 0), c - gap, 0, 1, style, random, STOREY); doorway(b, f, c, gap, STOREY, SURFACE.painted, color); entrance(b, f, c, random, s.door);
+  wall(b, f, c - gap, 0, 1, style, random, STOREY); wall(b, new Frame(gap, z, 1, 0), c - gap, 0, 1, style, random, STOREY); doorway(b, f, c, gap, STOREY, SURFACE.painted, color, s.open); entrance(b, f, c, random, s.door, s.open);
   // Upstairs in front: two windows and the balcony door between them.
   wall(b, new Frame(-x, z, 1, 0), 3, STOREY, 1, style, random, STOREY); wall(b, new Frame(1.5, z, 1, 0), 3, STOREY, 1, style, random, STOREY); balconyDoor(b, new Frame(-1.5, z, 1, 0), 3, STOREY, STOREY, color, s.door);
   for (const k of [1, 3]) wall(b, sides[k].frame, sides[k].length, 0, 2, { ...style, ac: 0.3 }, random, STOREY); rearWall(s, { ...style, shutters: undefined }, STOREY); wall(b, sides[2].frame, sides[2].length, STOREY, 1, style, random, STOREY);
@@ -96,7 +96,7 @@ function modern(s: Site) {
   for (let k = 0; k < 7; k++) { const q = (k - 1.5) / 7 * 3.9 + 0.35, f = new Frame(tx + Math.sin(q) * R - Math.cos(q) * 0.3, tz + Math.cos(q) * R + Math.sin(q) * 0.3, Math.cos(q), -Math.sin(q)); if (k % 2 && (tx + Math.sin(q) * R > x - 0.05 || tz + Math.cos(q) * R > z)) { b.panel(f, 0, 0.6, STOREY + 1, STOREY + 2.4, 0.06, SURFACE.glass, rgb(0x9fd3e2)); archFrame(b, f, 0, 0.6, STOREY + 1, STOREY + 2.6, 0.32, 0.11, 0.14, 0.05, color); } }
   const [front, right, rear, left] = edges(plan), f = front.frame, c = x, g = new Frame(0.9, z, 1, 0), w = x - 0.9;
   // Ground floor: a big arched window on either side of the door.
-  framed(b, f, 0, c - 0.9, 0, STOREY, [0.6, c - 1.4, 0.55, 2.5], SURFACE.painted, color); glazing(b, f, 0.6, c - 1.4, 0.55, 2.5, 3, random, SURFACE.painted, color); framed(b, g, 0, w, 0, STOREY, [0.5, w - 0.6, 0.55, 2.3], SURFACE.painted, color); glazing(b, g, 0.5, w - 0.6, 0.55, 2.3, 3, random, SURFACE.painted, color); doorway(b, f, c, 0.9, STOREY, SURFACE.painted, color); entrance(b, f, c, random, s.door);
+  framed(b, f, 0, c - 0.9, 0, STOREY, [0.6, c - 1.4, 0.55, 2.5], SURFACE.painted, color); glazing(b, f, 0.6, c - 1.4, 0.55, 2.5, 3, random, SURFACE.painted, color); framed(b, g, 0, w, 0, STOREY, [0.5, w - 0.6, 0.55, 2.3], SURFACE.painted, color); glazing(b, g, 0.5, w - 0.6, 0.55, 2.3, 3, random, SURFACE.painted, color); doorway(b, f, c, 0.9, STOREY, SURFACE.painted, color, s.open); entrance(b, f, c, random, s.door, s.open);
   b.panel(new Frame(bay, z, 1, 0), 0, x - bay, STOREY, top, 0, SURFACE.painted, color);
   const uf = new Frame(-x - 0.12, z + out, 1, 0), ul = x + 0.12 + bay; framed(b, uf, 0, ul, STOREY - 0.2, top, [0.9, ul - 0.9, STOREY + 0.65, STOREY + 2.6], SURFACE.oak, wood); glazing(b, uf, 0.9, ul - 0.9, STOREY + 0.65, STOREY + 2.6, 4, random, SURFACE.oak, wood, 0.24); b.block(uf, -0.04, ul + 0.04, STOREY - 0.26, STOREY - 0.08, 0, 0.1, SURFACE.plain, WHITE); b.block(uf, -0.04, ul + 0.04, top - 0.1, top + 0.08, 0, 0.1, SURFACE.plain, WHITE); for (const u of [0, ul - 0.2]) b.block(uf, u, u + 0.2, STOREY - 0.1, top, 0, 0.09, SURFACE.plain, WHITE, 'flr');
   { const eye = top + 0.95, r = 0.42, ring = (d: number) => Array.from({ length: 16 }, (_, j) => { const q = j / 16 * 6.283; return uf.at(ul / 2 + Math.cos(q) * r, eye + Math.sin(q) * r, d); }); b.face(ring(0.03), SURFACE.glass, rgb(0x9fd3e2)); b.tube([...ring(0.05), ring(0.05)[0]], Array(17).fill(0.09), 6, SURFACE.plain, WHITE); }
@@ -120,7 +120,7 @@ function villa(s: Site) {
   for (const k of [-1, 1]) { const cx = k * (x - 0.75), cz = z - 0.75; b.lathe(cx, cz, [[R + 0.1, 0], [R + 0.1, 0.5], [R, 0.6], [R, two - 0.1], [R + 0.12, two], [R + 0.12, two + 0.12], [R, two + 0.2], [R, two + 2.1]], near ? 18 : 9, SURFACE.painted, WHITE); dome(b, cx, cz, two + 2.05, R + 0.14, tiles, 1.35, near); if (near) for (const [y, h] of [[0.95, 1.4], [floor + 0.8, 1.5], [two + 0.6, 1.15]]) for (const q of [k * 0.25, k * 1.35]) { const f = new Frame(cx + Math.sin(q) * R - Math.cos(q) * 0.33, cz + Math.cos(q) * R + Math.sin(q) * 0.33, Math.cos(q), -Math.sin(q)); b.panel(f, 0, 0.66, y, y + h - 0.2, 0.07, SURFACE.glass, rgb(0x9fd3e2)); archFrame(b, f, 0, 0.66, y, y + h, 0.33, 0.11, 0.15, 0.06, color); } }
   if (!near) { far(s, plan, 0, two, color); far(s, attic, two, top, color); return; }
   const sides = edges(plan), f = sides[0].frame, c = x, style = windows(color, WHITE, { width: 1.3, sill: 0.75, head: 2.5, bay: 2.9, flowers: 0.7 });
-  wall(b, f, c - 0.9, 0, 1, style, random, floor); wall(b, new Frame(0.9, z, 1, 0), c - 0.9, 0, 1, style, random, floor); doorway(b, f, c, 0.9, floor, SURFACE.painted, color); entrance(b, f, c, random, s.door);
+  wall(b, f, c - 0.9, 0, 1, style, random, floor); wall(b, new Frame(0.9, z, 1, 0), c - 0.9, 0, 1, style, random, floor); doorway(b, f, c, 0.9, floor, SURFACE.painted, color, s.open); entrance(b, f, c, random, s.door, s.open);
   wall(b, new Frame(-x, z, 1, 0), 3, floor, 1, style, random, floor); wall(b, new Frame(1.5, z, 1, 0), 3, floor, 1, style, random, floor); balconyDoor(b, new Frame(-1.5, z, 1, 0), 3, floor, floor, color, s.door); railing(b, -2.95, 2.95, z + out - 0.7, z, floor + 0.02);
   for (const k of [1, 3]) wall(b, sides[k].frame, sides[k].length, 0, 2, { ...style, bay: 3.2, shutters: mix(s.door, WHITE, 0.15) }, random, floor); rearWall(s, style, floor); wall(b, sides[2].frame, sides[2].length, floor, 1, style, random, floor);
   edges(attic).forEach(({ frame, length }, k) => { if (k) wall(b, frame, length, two, 1, style, random, floor); else { framed(b, frame, 0, length, two, top, [0.8, length - 0.8, two + 0.1, two + 2.5], SURFACE.painted, color); glazing(b, frame, 0.8, length - 0.8, two + 0.1, two + 2.5, 6, random, SURFACE.painted, color); } });

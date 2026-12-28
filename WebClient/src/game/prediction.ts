@@ -1,5 +1,5 @@
 /** What stops a walking person: the city's buildings, or the walls and furniture of a room. */
-export interface Obstacles { resolve(x: number, z: number): [number, number] }
+export interface Obstacles { resolve(x: number, z: number, fromX?: number, fromZ?: number): [number, number] }
 export const STEP = 0.05;
 interface Input { q: number; x: number; z: number; p: number }
 /** Moves the player at once and corrects itself from the server's answers. The server always wins. */
@@ -16,7 +16,7 @@ export class Prediction {
   /** The server put the player on a seat. */
   sit(x: number, z: number, rise: [number, number]) { this.jump(x, z, this.collision); this.rise = rise; this.rose = 0; }
   place(x: number, z: number, speeds = this.speeds) { this.x = this.px = x; this.z = this.pz = z; this.ex = this.ez = 0; this.pending = []; this.rise = null; this.seq = 0; this.speeds = speeds; }
-  private apply(i: Input) { const l = Math.hypot(i.x, i.z); if (l < 0.01 || !i.p) return; if (this.rise && (!this.rose || this.rose === i.q)) { this.rose = i.q; [this.x, this.z] = this.rise; } const s = this.speeds[i.p] * STEP / l; [this.x, this.z] = this.collision.resolve(this.x + i.x * s, this.z + i.z * s); }
+  private apply(i: Input) { const l = Math.hypot(i.x, i.z); if (l < 0.01 || !i.p) return; if (this.rise && (!this.rose || this.rose === i.q)) { this.rose = i.q; [this.x, this.z] = this.rise; } const s = this.speeds[i.p] * STEP / l; [this.x, this.z] = this.collision.resolve(this.x + i.x * s, this.z + i.z * s, this.x, this.z); }
   /** bend: may turn a step aside, asked anew for every step, because a slow picture holds several. */
   update(dt: number, dir: { x: number; z: number }, pace: number, send: (i: Input) => void, bend?: (go: { x: number; z: number; pace: number }) => { x: number; z: number; pace: number }) {
     this.acc = Math.min(this.acc + dt, 0.25);

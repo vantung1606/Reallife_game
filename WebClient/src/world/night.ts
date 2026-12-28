@@ -3,7 +3,7 @@ import { DataTexture, LinearFilter, RedFormat, type Material, Vector2, Vector4, 
 /** Values shared by every material that street lamps can light. */
 export const nightLight = { night: { value: 0 }, lit: { value: 0.5 }, lampMap: { value: new DataTexture(new Uint8Array([0]), 1, 1, RedFormat) }, lampArea: { value: new Vector4(0, 0, 1, 1) },
   /** The room the player is in: its walls (x0, z0, x1, z1), then ceiling height and the z of the street side. */
-  indoors: { value: 0 }, /** 1 when the ceiling lamps are on. */ roomLamp: { value: 1 }, room: { value: new Vector4() }, roomShape: { value: new Vector2() },
+  indoors: { value: 0 }, /* 1 with the view inside, a little above 0 when one only looks in through the open door */ /** 1 when the ceiling lamps are on. */ roomLamp: { value: 1 }, room: { value: new Vector4() }, roomShape: { value: new Vector2() },
   /** Warm light over a stage: where it hangs, and how strong it is. */ stageLight: { value: new Vector4() },
   /** Floodlights over the two football pitches: how bright, and where (middle x, z and half sizes). */ floodPower: { value: new Vector2() }, floodPlace: { value: [new Vector4(), new Vector4()] }, /** Under the roof of the football hall lamps burn all day. */ hallPlace: { value: new Vector4(1e9, 1e9, -1e9, -1e9) },
   /** Floodlights over Racing World: where (x0, z0, x1, z1) and how bright. */ trackPlace: { value: new Vector4(1e9, 1e9, -1e9, -1e9) }, trackLight: { value: 0 } };
@@ -25,7 +25,7 @@ export function lampLit(shader: WebGLProgramParametersWithUniforms, share = 1) {
         float window = exp(-abs(spot.z - roomShape.y) * 0.33) * (1.0 - night);
         reflectedLight.indirectDiffuse *= 0.30; reflectedLight.indirectSpecular *= 0.45;
         reflectedLight.indirectDiffuse += material.diffuseContribution * (vec3(1.0, 0.95, 0.87) * (0.70 + 0.16 * max(facing.y, 0.0) + 0.16 * max(-facing.y, 0.0)) * mix(0.13 + 0.22 * (1.0 - night), 1.0, roomLamp) + vec3(0.75, 0.88, 1.0) * window * 0.45) * mix(0.55, 1.0, corner);
-      } else if (indoors > 0.0) reflectedLight.directDiffuse *= 1.0 - 0.93 * night;
+      } else if (indoors > 0.5) reflectedLight.directDiffuse *= 1.0 - 0.93 * night;
       if (!within) {
         float pool = texture2D(lampMap, (spot.xz - lampArea.xy) / lampArea.zw).r; pool *= pool;
         reflectedLight.indirectDiffuse += material.diffuseContribution * vec3(1.0, 0.76, 0.48) * pool * night * ${(2.3 * share).toFixed(2)} * (0.42 + 0.58 * max(facing.y, 0.0)) * (1.0 - smoothstep(4.0, 11.0, spot.y));
