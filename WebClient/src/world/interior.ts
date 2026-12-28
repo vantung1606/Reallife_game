@@ -2,6 +2,8 @@ import { Group, Mesh, type Material } from 'three';
 import { Builder, Frame } from './builder';
 import { DOORWAY, passage } from './cottage';
 import { DARK, WHITE } from './facade';
+import { DEEP, NEON, PLUM } from './nightbar';
+import { PartyLights } from './party';
 import { archCorners, archFrame, ball, CREAM } from './story';
 import { HOME_FLOORS, HOME_PAINTS, homeShell, STOREY } from './home-interior';
 import { addFurniture } from './furniture';
@@ -14,7 +16,7 @@ import { KERB } from './streets';
 import { between } from '../build/rooms';
 import { mix, rgb, type Rect, type Rgb } from './types';
 
-export interface Station { id: number; action: 'work' | 'eat' | 'rest' | 'sit' | 'light' | 'wardrobe' | 'up' | 'down' | 'lift' | 'register' | 'measure' | 'doctor'; x: number; z: number; yaw: number; label: string }
+export interface Station { id: number; action: 'work' | 'eat' | 'rest' | 'sit' | 'light' | 'wardrobe' | 'up' | 'down' | 'lift' | 'register' | 'dance' | 'menu' | 'measure' | 'doctor'; x: number; z: number; yaw: number; label: string }
 /** The inside of a building exactly as the server describes it. */
 export interface Room extends Rect { style: string; name: string; job: string | null; height: number; front: number; doorX: number; items: [kind: string, x: number, z: number, turn: number, color?: number][]; /** Homes: which floor this is, of how many, and what the owner chose. */ floor?: number; floors?: number; level?: number; floorStyle?: number; roomColor?: number; /** Height of the floor when it is not where it would be in the house. */ base?: number; /** Height above the ground floor, the stairs one walks on, and the names of all floors the lift stops at. */ above?: number; flights?: Flight[]; storeys?: string[]; /** The player owns this home. */ mine?: boolean; stations: Station[]; solids: Area[]; /** Inner walls and the openings between them. */ partitions?: Area[]; doorways?: Area[] }
 type Area = [x0: number, z0: number, x1: number, z1: number];
@@ -31,6 +33,7 @@ const LOOKS: Record<string, Look> = {
   hospital: { floor: SURFACE.marble, floorColor: rgb(0xdfeceb), wall: rgb(0xfbfaf2), lower: rgb(0xa6ddd6), sill: 0.9, head: 0.6 }, school: { floor: SURFACE.oak, floorColor: rgb(0xe6c493), wall: rgb(0xfff4dc), lower: rgb(0xa9d198), sill: 0.9, head: 0.5 }, mall: { floor: SURFACE.marble, floorColor: rgb(0xf4f0e6), wall: rgb(0xfff6e6), lower: rgb(0xf6a48c), sill: 0.12, head: 1 },
   open: { floor: SURFACE.oak, floorColor: rgb(0xe9cfa8), wall: rgb(0xfff6e6), lower: rgb(0xa9d3c4), sill: 0.9, head: 0.5 }, meeting: { floor: SURFACE.oak, floorColor: rgb(0xd9a878), wall: rgb(0xfdf0da), lower: rgb(0x8fb6d4), sill: 0.9, head: 0.5 }, canteen: { floor: SURFACE.tile, floorColor: rgb(0xf0e2c8), wall: rgb(0xfff3d6), lower: rgb(0xf3a988), sill: 0.9, head: 0.5 }, seats: { floor: SURFACE.oak, floorColor: rgb(0xd9a878), wall: rgb(0xffefd2), lower: rgb(0x92c9b0), sill: 0.9, head: 0.5 }, library: { floor: SURFACE.oak, floorColor: rgb(0xc99468), wall: rgb(0xfbeccb), lower: rgb(0x8fae7c), sill: 0.9, head: 0.5 },
   lounge: { floor: SURFACE.oak, floorColor: rgb(0xe0b98c), wall: rgb(0xfdeadb), lower: rgb(0xd9a5bf), sill: 0.9, head: 0.5 }, class: { floor: SURFACE.oak, floorColor: rgb(0xe6c493), wall: rgb(0xfff4dc), lower: rgb(0xa9d198), sill: 0.9, head: 0.5 }, ward: { floor: SURFACE.marble, floorColor: rgb(0xdfeceb), wall: rgb(0xfbfaf2), lower: rgb(0xa6ddd6), sill: 0.9, head: 0.5 }, furniture: { floor: SURFACE.oak, floorColor: rgb(0xe6c69c), wall: rgb(0xfff6e6), lower: rgb(0xf1b4a4), sill: 0.9, head: 0.5 }, bedrooms: { floor: SURFACE.oak, floorColor: rgb(0xdeb183), wall: rgb(0xeef3ea), sill: 0.85, head: 0.45 }, roof: { floor: SURFACE.oak, floorColor: rgb(0xe2b888), wall: rgb(0xffe9c9), sill: 0.9, head: 0.5 },
+  bar: { floor: SURFACE.oak, floorColor: rgb(0x6f5068), wall: PLUM, lower: DEEP, sill: 0.9, head: 0.9 },
   cafe: { floor: SURFACE.oak, floorColor: rgb(0xd9a878), wall: rgb(0xfff0d6), lower: rgb(0x92c9b0), sill: 0.3, head: 0.6 }, factory: { floor: SURFACE.concrete, floorColor: rgb(0xd6d2c6), wall: rgb(0xeef0e8), lower: rgb(0x9cc2d4), sill: 2.4, head: 1, }, hall: { floor: SURFACE.marble, floorColor: rgb(0xeee6d6), wall: rgb(0xfff4e0), lower: rgb(0x9fbbdc), sill: 0.9, head: 0.7 }, home: { floor: SURFACE.oak, floorColor: rgb(0xdeb183), wall: rgb(0xfff3e0), sill: 0.85, head: 0.45 }, cottage: { floor: SURFACE.oak, floorColor: rgb(HOME_FLOORS[0].color), wall: rgb(0xfff4dc), sill: 0.85, head: 0.5, surface: SURFACE.plaster }
 };
 
@@ -38,7 +41,7 @@ const LOOKS: Record<string, Look> = {
 function shell(room: Room, b: Builder) {
   const { x0, z0, x1, z1, height: h } = room, look = lookOf(room), w = x1 - x0, d = z1 - z0, Y = floorOf(room), top = Y + h, paint = look.surface ?? SURFACE.painted, lower = look.lower, rail = 1.05;
   const small = room.style === 'cottage', open = holes(room, 1); if (!small) {
-    for (const [p, q, r, s] of without([x0, z0, x1, z1], holes(room, -1))) b.face([[p, Y, s], [r, Y, s], [r, Y, q], [p, Y, q]], look.floor, look.floorColor); for (const [p, q, r, s] of without([x0, z0, x1, z1], open)) b.face([[p, top, q], [r, top, q], [r, top, s], [p, top, s]], SURFACE.plain, rgb(0xfffaf0));
+    for (const [p, q, r, s] of without([x0, z0, x1, z1], holes(room, -1))) b.face([[p, Y, s], [r, Y, s], [r, Y, q], [p, Y, q]], look.floor, look.floorColor); for (const [p, q, r, s] of without([x0, z0, x1, z1], open)) b.face([[p, top, q], [r, top, q], [r, top, s], [p, top, s]], SURFACE.plain, room.style === 'bar' ? DEEP : rgb(0xfffaf0));
     stairs(b, room, Y, top); lift(b, room, Y);
   }
   const wall = (f: Frame, u0: number, u1: number, y0: number, y1: number) => { if (lower && y0 < Y + rail) { b.panel(f, u0, u1, y0, Math.min(y1, Y + rail), 0, paint, lower); if (y1 > Y + rail) { b.panel(f, u0, u1, Y + rail, y1, 0, paint, look.wall); b.block(f, u0, u1, Y + rail - 0.045, Y + rail + 0.045, 0, 0.035, SURFACE.plain, CREAM, 'ftb'); } } else b.panel(f, u0, u1, y0, y1, 0, paint, look.wall); if (y0 <= Y) b.block(f, u0, u1, Y, Y + 0.14, 0, 0.03, SURFACE.plain, CREAM, 'ft'); };
@@ -50,7 +53,7 @@ function shell(room: Room, b: Builder) {
   const pierced = (f: Frame, length: number, windows: readonly (readonly [number, number, number, number])[]) => { let u = 0; for (const [l, r, s, h] of windows) { wall(f, u, l, Y, top); wall(f, l, r, Y, Y + s); wall(f, l, r, Y + h, top); opening(f, l, r, Y + s, Y + h); u = r; } wall(f, u, length, Y, top); };
   if (small) { homeShell(room, b, { back, far, left, right, pierced }, Y, top); if (room.floor) return; } else {
     // Daylight from every side; big rooms get wide arched windows.
-    const row = (l: number) => { const n = Math.max(1, Math.round(l / 3.6)), half = Math.min(1.15, l / n / 2 - 0.4), s = look.sill > 2 ? look.sill : 0.95; return Array.from({ length: n }, (_, k) => [(k + 0.5) * l / n - half, (k + 0.5) * l / n + half, s, h - s - 0.55] as const); };
+    const row = (l: number) => { if (room.style === 'bar') return []; const n = Math.max(1, Math.round(l / 3.6)), half = Math.min(1.15, l / n / 2 - 0.4), s = look.sill > 2 ? look.sill : 0.95; return Array.from({ length: n }, (_, k) => [(k + 0.5) * l / n - half, (k + 0.5) * l / n + half, s, h - s - 0.55] as const); };
     pierced(room.front > 0 ? back : far, w, row(w)); pierced(left, d, row(d)); pierced(right, d, row(d)); if (room.floor) { pierced(front, w, row(w)); lamps(); return; }
   }
   // Street side: the door in the middle, windows on both sides, open to the real street outside.
@@ -64,10 +67,11 @@ function shell(room: Room, b: Builder) {
     const n = Math.max(1, Math.round((e - a) / 2.6)), bay = (e - a) / n, pier = 0.22; wall(front, a, e, Y, sill); wall(front, a, e, head, top);
     for (let k = 0; k < n; k++) { const l = a + k * bay + pier, r = a + (k + 1) * bay - pier; wall(front, a + k * bay, l, sill, head); wall(front, r, a + (k + 1) * bay, sill, head); opening(front, l, r, sill, head); }
   }
+  if (room.style === 'bar') for (const [f, l] of [[back, w], [far, w], [left, d], [right, d]] as const) { b.block(f, 0, l, top - 0.42, top - 0.34, 0, 0.05, SURFACE.screen, NEON[0], 'ftb'); if (f !== front) b.block(f, 0, l, Y + 1.16, Y + 1.2, 0, 0.04, SURFACE.screen, NEON[1], 'ftb'); }
   if (!small) lamps();
   // Ceiling lamps, but not where the stairs go up.
   function lamps() { const far = w * d > 260 ? 4.6 : 3.4, nx = Math.max(1, Math.round(w / far)), nz = Math.max(1, Math.round(d / far)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = x0 + (i + 0.5) * w / nx, z = z0 + (j + 0.5) * d / nz; if (open.some(o => x > o[0] - 0.5 && x < o[2] + 0.5 && z > o[1] - 0.5 && z < o[3] + 0.5)) continue;
-    if (['cafe', 'home', 'seats', 'library', 'lounge', 'bedrooms', 'canteen'].includes(room.style)) { if ((i + j) % 2) continue; b.tube([[x, top, z], [x, top - 0.5, z]], [0.014, 0.014], 6, SURFACE.plain, DARK); b.lathe(x, z, [[0.29, top - 0.86], [0.28, top - 0.76], [0.2, top - 0.62], [0.08, top - 0.53], [0.03, top - 0.47]], 20, SURFACE.plain, room.style === 'cafe' ? rgb(0xf3a07a) : rgb(0xffe2ae)); b.lathe(x, z, [[0.03, top - 0.93], [0.1, top - 0.88], [0.09, top - 0.78]], 12, SURFACE.lamp, WHITE); }
+    if (['cafe', 'bar', 'home', 'seats', 'library', 'lounge', 'bedrooms', 'canteen'].includes(room.style)) { if ((i + j) % 2) continue; b.tube([[x, top, z], [x, top - 0.5, z]], [0.014, 0.014], 6, SURFACE.plain, DARK); b.lathe(x, z, [[0.29, top - 0.86], [0.28, top - 0.76], [0.2, top - 0.62], [0.08, top - 0.53], [0.03, top - 0.47]], 20, SURFACE.plain, room.style === 'bar' ? NEON[(i + j) % 4] : room.style === 'cafe' ? rgb(0xf3a07a) : rgb(0xffe2ae)); b.lathe(x, z, [[0.03, top - 0.93], [0.1, top - 0.88], [0.09, top - 0.78]], 12, SURFACE.lamp, WHITE); }
     else { b.lathe(x, z, [[0.06, top - 0.13], [0.26, top - 0.11], [0.35, top - 0.05], [0.35, top - 0.02]], 20, SURFACE.lamp, WHITE); b.lathe(x, z, [[0.39, top - 0.05], [0.39, top]], 20, SURFACE.plain, rgb(0xf7d9a0)); } }
   if (room.style === 'factory') for (let x = x0 + 2.5; x < x1; x += 5) { b.box(x - 0.08, x + 0.08, top - 0.45, top, z0, z1, SURFACE.plain, rgb(0x9cc2d4), 'ftblrk'); for (const z of [z0 + 0.1, z1 - 0.1]) b.box(x - 0.1, x + 0.1, Y, top - 0.45, z - 0.1, z + 0.1, SURFACE.plain, rgb(0x9cc2d4), 'flrk'); } }
 }
@@ -88,12 +92,15 @@ export function buildRoom(room: Room): { shell: Builder; furniture: Builder } {
 /** The room on screen. Only one exists at a time. */
 export class InteriorView {
   readonly object = new Group();
-  private readonly walls: { mesh: Mesh; area: Area }[] = [];
+  private readonly walls: { mesh: Mesh; area: Area }[] = []; private readonly party: PartyLights | null = null;
   constructor(readonly room: Room, material: Material) {
     for (const [list, open] of [[room.partitions, false], [room.doorways, true]] as const) for (const area of list ?? []) { const mesh = new Mesh(buildPartition(area, room, open).build(), material); mesh.receiveShadow = true; this.walls.push({ mesh, area }); this.object.add(mesh); }
     const parts = buildRoom(room), walls = new Mesh(parts.shell.build(), material), things = new Mesh(parts.furniture.build(), material); walls.receiveShadow = things.receiveShadow = things.castShadow = true; this.object.add(walls, things);
     nightLight.room.value.set(room.x0, room.z0, room.x1, room.z1); nightLight.roomShape.value.set(floorOf(room) + room.height, room.front > 0 ? room.z1 : room.z0); nightLight.indoors.value = room.style === 'roof' ? 0 : 1;
+    const floor = room.items.find(i => i[0] === 'dancefloor'), dj = room.items.find(i => i[0] === 'djbooth'); if (floor && dj) { this.party = new PartyLights(floor[1], floor[2], floorOf(room), floorOf(room) + room.height, { x: dj[1], wall: room.front > 0 ? room.z0 : room.z1, front: room.front }); this.object.add(this.party.object); }
   }
+  /** Once a frame: what moves in a bar. */
+  tick(party: boolean, lit: boolean) { this.party?.update(party, lit); }
   lights(on: boolean) { nightLight.roomLamp.value = on ? 1 : 0; }
   /** Inner walls between the camera and the player are not drawn. */
   clear(cx: number, cz: number, x: number, z: number) {
@@ -102,7 +109,7 @@ export class InteriorView {
       mesh.visible = from > to;
     }
   }
-  dispose() { nightLight.roomLamp.value = 1; nightLight.indoors.value = 0; this.object.removeFromParent(); for (const m of this.object.children) (m as Mesh).geometry.dispose(); }
+  dispose() { if (this.party) this.party.dispose(); nightLight.roomLamp.value = 1; nightLight.indoors.value = 0; this.object.removeFromParent(); for (const m of this.object.children) (m as Mesh).geometry.dispose(); }
 }
 /** Slides out of furniture, then stays within the walls: the same rules as Interior.Resolve on the server. */
 export class RoomCollision {

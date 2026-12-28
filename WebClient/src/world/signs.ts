@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import type { Board } from './builder';
 import { underLamps } from './night';
 
@@ -22,6 +22,12 @@ export function nameBoard(text: string, h: number): Mesh {
   const c = document.createElement('canvas'), g = c.getContext('2d')!, font = `700 72px ${LETTERS}`; g.font = font; const width = Math.ceil(g.measureText(text).width) + 92; c.width = width; c.height = 112;
   for (const [color, edge] of [['#fff1d8', 1], ['#9a6240', 8]] as const) { g.fillStyle = color; g.beginPath(); g.roundRect(edge, edge, width - edge * 2, 112 - edge * 2, 52 - edge); g.fill(); } g.font = font; g.fillStyle = '#fff6e2'; g.textBaseline = 'middle'; g.fillText(text, 46, 62);
   const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4; const mesh = new Mesh(new PlaneGeometry(h * width / 112, h), underLamps(new MeshStandardMaterial({ map, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0, alphaTest: 0.4, alphaToCoverage: true, roughness: 0.6 }))); mesh.geometry.computeBoundingBox(); return mesh;
+}
+/** Letters of neon on a dark plate, which shine by day and by night. */
+export function neonBoard(text: string, h: number): Mesh {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, font = `700 96px ${LETTERS}`; g.font = font; const width = Math.ceil(g.measureText(text).width) + 110; c.width = width; c.height = 168; g.fillStyle = '#2b2145'; g.beginPath(); g.roundRect(4, 4, width - 8, 160, 60); g.fill(); g.strokeStyle = '#5fe3ff'; g.lineWidth = 6; g.shadowColor = '#5fe3ff'; g.shadowBlur = 14; g.beginPath(); g.roundRect(13, 13, width - 26, 142, 52); g.stroke();
+  g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#ff4fa3'; for (const [blur, color] of [[26, '#ff6fb5'], [10, '#ffe3f2']] as const) { g.shadowBlur = blur; g.fillStyle = color; g.fillText(text, width / 2, 92); }
+  const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4; const mesh = new Mesh(new PlaneGeometry(h * width / 168, h), new MeshBasicMaterial({ map, alphaTest: 0.4 })); mesh.geometry.computeBoundingBox(); return mesh;
 }
 /** The board over the gate of a player's house: the address in small letters, the name of the owner in large ones. */
 export function ownerBoard(owner: string, address: string, wide: number, high: number): Mesh {

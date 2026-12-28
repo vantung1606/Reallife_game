@@ -22,7 +22,7 @@ public sealed class Population
     private readonly WorldMap map;
     private readonly Footways ways;
     private readonly Lot[] lots;
-    private readonly int[] cottages, houses, flats, dwellings, workplaces, posts, cafes, shops, parks;
+    private readonly int[] cottages, houses, flats, dwellings, workplaces, posts, cafes, bars, shops, parks;
     private readonly (int Lot, double Share)[] added;
 
     public Population(WorldMap map) : this(map, [.. map.Lots], Paths(map, map.Lots)) { }
@@ -37,7 +37,7 @@ public sealed class Population
         // People keep the home they had when the city was founded unless something else stands there now.
         cottages = First(l => l.Building?.Style == "cottage" && !l.Starter); houses = First(l => l.Building?.Style == "house"); flats = First(l => l.Building?.Style == "apartment"); dwellings = All(l => Dwelling(l) && !l.Starter); parks = All(l => l.Kind == "park");
         posts = All(l => l.Name is not null && l.Building is not null); workplaces = All(l => l.Building?.Style is "shophouse" or "tower" or "industrial" or "school" or "mall" or "hospital" or "civic");
-        cafes = All(l => l.Kind == "cafe" || l.Kind == "lot" && l.Building?.Style == "shophouse"); shops = All(l => l.Kind is "shop" or "mall");
+        cafes = All(l => l.Kind == "cafe" || l.Kind == "lot" && l.Building?.Style == "shophouse"); shops = All(l => l.Kind is "shop" or "mall"); bars = All(l => l.Kind == "bar");
         added = All(l => Dwelling(l) && !l.Starter).Where(i => !Dwelling(founded[i]) || lots[i].Building!.Floors > founded[i].Building!.Floors + 1).Select(i => (i, Math.Clamp(lots[i].Building!.Footprint.Width * lots[i].Building!.Footprint.Depth * lots[i].Building!.Floors / 1e6, 0.002, 0.01))).ToArray();
     }
     private static bool Dwelling(Lot l) => l.Building?.Style is "cottage" or "house" or "apartment";
@@ -88,8 +88,10 @@ public sealed class Population
             {
                 var wish = Draw(n, 20 + k); var stay = 95 + Draw(n, 30 + k) * 90;
                 var (to, what) = wish < 0.38 ? (Nearest(cafes, lives, 4, Draw(n, 40 + k)), "eat") : wish < 0.55 ? (Nearest(shops, lives, 2, Draw(n, 40 + k)), "shop") : (Nearest(parks, lives, 1, 0), "park"); var walk = Minutes(at, to);
+                // In the evening some would rather go out, and stay longer.
+                var late = 0; if (bars.Length > 0 && from > 1040 && Draw(n, 70 + k) < 0.4 && Minutes(at, bars[0]) < 130) { (to, what, late) = (bars[0], "eat", 150); wish = 0; walk = Minutes(at, to); }
                 // Not too far, and home again at a decent hour.
-                if (wish > 0.92 || walk > 150 || from + walk + stay + Minutes(to, lives) > Bedtime) continue; Go(from, to, what); from += walk + stay; at = to;
+                if (wish > 0.92 || walk > 150 || from + walk + stay + Minutes(to, lives) > Bedtime + late) continue; Go(from, to, what); from += walk + stay; at = to;
             }
             var there = from + Minutes(at, lives); if (lots[lives].Building!.Style is "cottage" or "house" && there is > 420 and < 1290 && Draw(n, 50) < 0.55) { Go(from, lives, "yard"); from = there + 40 + Draw(n, 51) * 90; }
             Go(from, lives, "home");

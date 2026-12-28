@@ -82,6 +82,8 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         {
             if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { shift.Open ??= WorkTasks.For(shift.Job.Code, Random.Shared, streets); c.Send(new { t = "task", shift.Open.Text, shift.Open.Hint, shift.Open.Options, shift.Open.Ordered, picks = shift.Open.Answer.Length, place = s.Label }); return; }
             if (s.Action == "eat") { Begin(c, s, EatSeconds, "eat", () => Run(c, async () => { var energy = await jobs.EatAsync(c.UserId, c.CharacterId, Guid.NewGuid()); return () => { SetEnergy(c, energy); Feel(c, c.Needs.Plus(satiety: 50, hydration: 25, mood: 6)); c.Send(new { t = "money" }); tutorial.Note(c, "meal"); }; })); return; }
+            if (s.Action == "menu") { c.Send(new { t = "open", panel = "shop" }); return; }
+            if (s.Action == "dance") { Begin(c, s, Nightlife.DanceSeconds, "dance", () => Feel(c, c.Needs.Plus(mood: Nightlife.On(CityClock.Minute(DateTimeOffset.UtcNow)) ? Nightlife.Joy : Nightlife.Alone))); return; }
             if (s.Action == "wash") { Begin(c, s, 8, "idle", () => Feel(c, c.Needs.Plus(hygiene: 100, mood: 5))); return; }
             if (s.Action == "drink") { Begin(c, s, 2, "eat", () => Feel(c, c.Needs.Plus(hydration: 45))); return; }
             if (s.Action == "watch") { Begin(c, s, 12, "idle", () => Feel(c, c.Needs.Plus(mood: 20))); return; }

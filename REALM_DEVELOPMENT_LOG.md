@@ -2,6 +2,21 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Quán bar Nova
+
+**Đã làm**
+
+- Quán bar trên Đại lộ Nova, cạnh Nova Plaza: tòa nhà tím viền đèn neon, bên trong có quầy bar, ghế cao, bàn, sofa, sàn nhảy đèn màu, quả cầu gương, bốn đèn chiếu, bàn DJ. Có trong Bản đồ, Đi chơi, taxi và chỉ đường.
+- Mở cả ngày. Từ 18 giờ đến 4 giờ sáng (giờ trong game) có DJ, năm khách quen và nhạc lớn; đứng ngoài đường nghe tiếng trầm vọng ra. Nhạc chơi bằng nốt trong trình duyệt nên không vướng bản quyền, mọi người nghe cùng nhịp. Đèn chuyển màu êm, không chớp.
+- Sáu món chỉ bán ở quán, đồ uống đều không cồn. Nhảy tăng tinh thần 14 khi có DJ, 7 khi vắng. Việc mới: Nhân viên pha chế quán bar.
+- Cư dân đi chơi tối ở đây.
+
+**Sửa lỗi gặp trên đường.** Cư dân né nhau ở mét cuối không còn bị giật về chỗ; công an tuần tra trước nhà mình đi bộ vào sân thay vì hiện vụt vào.
+
+**Tệp chính.** `Realm.Domain/Nightlife.cs`, `Realm.Api/Realtime/Party.cs`, `Interior.FurnishBar`; `Database/Migrations/0046_bar.sql`, `Seeds/0028_bar.sql`; `WebClient/src/world/{nightbar,party}.ts`, `game/music.ts` (`Club`); `Tools/tests/bar.mjs` (chạy server với `Realm__Hour=21` để thấy buổi tối).
+
+**Kiểm thử.** Unit test 261/261, trình duyệt 313/313. Với cơ sở dữ liệu: hai bài mới đạt; còn trượt `Api_role_lacks_dangerous_rights` (2) và `Litter_is_collected…`, cả ba cũng trượt trên `main` trước đó. Trong game: `bar.mjs` 13/13. Chưa đo trên máy thật.
+
 ## 28/12/2026: Trung tâm thương mại Nova Plaza
 
 - Mảnh đất công còn trống gần giữa Đại lộ Nova thành Nova Plaza: siêu thị ở tầng trệt (mua đồ, suất ăn, việc làm), nội thất, khu ăn uống, khu giải trí, có thang máy và cầu thang. Dùng lại tòa nhà và các tầng đã có trong mã.

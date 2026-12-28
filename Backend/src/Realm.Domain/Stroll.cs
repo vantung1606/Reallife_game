@@ -51,6 +51,13 @@ public sealed class Stroll(int id, IReadOnlyList<Footstep> way, double speed)
     {
         Walking = false; if (Done) return; if (wait > 0) { wait -= dt; return; }
         var p = way[next]; double dx = p.X - x, dz = p.Z - z, left = Math.Sqrt(dx * dx + dz * dz), pace = p.Over is null ? speed : Math.Max(speed, HurrySpeed), go = pace * dt;
+        // Somebody who stepped aside just before the goal walks the rest instead of being put there.
+        if (left <= go && next == way.Count - 1 && Math.Sqrt(Math.Pow(p.X - X, 2) + Math.Pow(p.Z - Z, 2)) is > 0.3 and var off)
+        {
+            var step = Math.Min(off, pace * dt * 1.6); double bx = X + (p.X - X) / off * step, bz = Z + (p.Z - Z) / off * step; if (solid is not null) (bx, bz) = solid(bx, bz);
+            // As long as it brings them nearer; round a bench there may be no straight way.
+            if (Math.Sqrt(Math.Pow(p.X - bx, 2) + Math.Pow(p.Z - bz, 2)) < off - step * 0.2) { (x, z) = (p.X, p.Z); Yaw = Math.Atan2(p.X - X, p.Z - Z); (X, Z) = (bx, bz); Walking = true; return; }
+        }
         if (left <= go) { (x, z) = (p.X, p.Z); next++; if (!Done && way[next].Over is { } road && !MayCross(cityMinute, road)) wait = 0.4; (X, Z) = Towards(aside, x, z, dx / Math.Max(left, 1e-9), dz / Math.Max(left, 1e-9), pace * dt); Yaw = left > 1e-6 ? Math.Atan2(dx, dz) : Yaw; Walking = true; return; }
         // At the kerb: only step out when the light leaves enough time.
         if (p.Over is { } over && back <= 0 && AtStart(p, left) && !MayCross(cityMinute, over)) { Yaw = Math.Atan2(dx, dz); return; }

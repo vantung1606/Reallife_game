@@ -13,6 +13,7 @@ public static class Uniforms
         "hospital" => woman && person % 2 == 0 ? [person % 4 == 0 ? "y_ta-1" : "y_ta-2", "mu_y_ta-1", Trainers] : ["bac_si-1", Trainers],
         "bank" or "hall" or "land" => woman ? ["ao_so_mi-1", "chan_vay_xep_ly-1", "giay_bup_be-2"] : [$"ao_vest-{1 + person % 3}", Trousers, Shoes],
         "cafe" => woman ? [person % 2 == 0 ? "phuc_vu-1" : "phuc_vu-2", "giay_bup_be-2"] : ["dau_bep-1", "mu_dau_bep-1", Trainers],
+        "bar" => woman ? ["phuc_vu-1", "giay_bup_be-2"] : ["ao_vest-1", Trousers, Shoes],
         "factory" => [person % 2 == 0 ? "cong_nhan-1" : "cong_nhan-2", person % 2 == 0 ? "mu_bao_ho-1" : "mu_bao_ho-2", Boots],
         _ => null
     };

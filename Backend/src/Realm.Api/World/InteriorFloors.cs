@@ -25,7 +25,7 @@ public static partial class InteriorPlan
             _ => [("bedrooms", "Phòng ngủ"), ("lounge", "Phòng sinh hoạt")]
         };
         // Stairs need a room that is deep enough; the smallest houses keep one floor.
-        var floors = depth < 9.4 || width < 9.5 ? 1 : Math.Min(b.Floors, style == "home" ? 3 : MostFloors); var list = new List<(string, string)> { ("", style switch { "home" => "Phòng khách", "cafe" => "Quán cà phê", "mall" => "Siêu thị", "factory" => "Xưởng", _ => "Sảnh" }) };
+        var floors = style == "bar" || depth < 9.4 || width < 9.5 ? 1 : Math.Min(b.Floors, style == "home" ? 3 : MostFloors); var list = new List<(string, string)> { ("", style switch { "home" => "Phòng khách", "cafe" => "Quán cà phê", "bar" => "Quán bar", "mall" => "Siêu thị", "factory" => "Xưởng", _ => "Sảnh" }) };
         for (var f = 1; f < floors; f++) list.Add(cycle[(f - 1) % cycle.Length]);
         if (b.Style == "tower") list.Add(("roof", "Sân thượng")); return list;
     }

@@ -1,6 +1,7 @@
 import { Builder, FLAT, Frame } from './builder';
 import { HOME_ROOFS, PORCH } from './cottage';
 import { home } from './homes';
+import { nightbar } from './nightbar';
 import { cottageYard } from './yard';
 import { house } from './houses';
 import { SURFACE, type Surface } from './material';
@@ -169,7 +170,7 @@ export function buildLot(lot: Lot, near: boolean, stage?: Stage): Builder {
   if (lot.site) { const b = new Builder(), i = lot.site.plan, whole = localBounds(lot, i); yard(b, whole, i.style, i.footprint.z1 - i.footprint.z0); buildSite(b, i, stage ?? { phase: 'dig', floors: 0 }, near, () => { b.append(buildLot({ ...lot, site: null, made: false, building: i }, false)); }); return b; }
   const b = new Builder(), i = standing(lot)!, f = i.footprint, w = f.x1 - f.x0, d = f.z1 - f.z0, s: Site = { b, w, d, floors: i.floors, random: randomFrom(i.seed), near };
   switch (i.style) {
-    case 'tower': tower(s); break; case 'shophouse': shophouses(s); break; case 'house': house(s); break; case 'apartment': apartment(s); break; case 'civic': civic(s); break; case 'industrial': industrial(s); break;
+    case 'tower': tower(s); break; case 'shophouse': if (lot.kind === 'bar') nightbar(s); else shophouses(s); break; case 'house': house(s); break; case 'apartment': apartment(s); break; case 'civic': civic(s); break; case 'industrial': industrial(s); break;
     case 'hospital': ribbon(s, { color: rgb(0xf3fbf2), accent: rgb(0x55aeb0), glazed: false, canopy: 'cross' }); break; case 'school': ribbon(s, { color: rgb(0xffe6a0), accent: rgb(0xdd6a4c), glazed: false, canopy: 'flag' }); break; case 'mall': ribbon(s, { color: rgb(0xfff0dc), accent: rgb(0xdf7f95), glazed: true, canopy: '' }); break;
     case 'cottage': home(b, i, near, s.random); if (near && !i.open) b.append(homeYard(lot)); return b;
     case 'garden': { const whole = localBounds(lot, i); yard(b, whole, i.style, d); garden(b, i, whole.z1, near, s.random); return b; }

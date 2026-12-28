@@ -17,7 +17,7 @@ public static class RoomWays
         if (room.Staff is { } s && walk.To(s.X, s.Z) is { } behind) list.Add(new("staff", s.X, s.Z, s.Yaw, "idle", behind));
         foreach (var i in room.Items)
         {
-            if (i.Kind == "chair" && room.Style is "cafe" or "office" or "school") { if (walk.To(i.X, i.Z) is { } way) list.Add(new(room.Style == "cafe" ? "eat" : "work", i.X, i.Z, i.Turn * Math.PI / 2, "sit", way)); }
+            if (i.Kind == "chair" && room.Style is "cafe" or "office" or "school" || room.Style == "bar" && i.Kind is "chair" or "stool") { if (walk.To(i.X, i.Z) is { } way) list.Add(new(room.Style is "cafe" or "bar" ? "eat" : "work", i.X, i.Z, i.Turn * Math.PI / 2, "sit", way)); }
             else if (i.Kind == "gondola")
             {
                 // In front of a shelf, unless a worker is meant to stand there.

@@ -31,7 +31,7 @@ public static class WorkTasks
     /// <param name="streets">Streets of the city and the ward each belongs to.</param>
     public static WorkTask For(string job, Random random, IReadOnlyList<(string Street, string Ward)> streets) => job switch
     {
-        "barista" => Barista(random), "stocker" => Stocker(random), "packer" => Packer(random), "mail_sorter" => Mail(random, streets), "clerk" => Clerk(random), "tutor" => Tutor(random), "nurse_aide" => Nurse(random), _ => Office(random)
+        "barista" => Barista(random), "bartender" => Bartender(random), "stocker" => Stocker(random), "packer" => Packer(random), "mail_sorter" => Mail(random, streets), "clerk" => Clerk(random), "tutor" => Tutor(random), "nurse_aide" => Nurse(random), _ => Office(random)
     };
 
     private static T[] Mixed<T>(IEnumerable<T> items, Random random) { var all = items.ToArray(); random.Shuffle(all); return all; }
@@ -44,6 +44,16 @@ public static class WorkTasks
     {
         var (name, steps) = Drinks[r.Next(Drinks.Length)]; var others = Mixed(Drinks.SelectMany(d => d.Steps).Distinct().Except(steps), r).Take(7 - steps.Length);
         return Make($"Khách gọi một ly {name}.", "Cho vào ly theo thứ tự: " + string.Join(", ", steps.Select((s, i) => i == 0 ? s : s.ToLowerInvariant())) + ".", steps, others, true, r);
+    }
+    /// <summary>Drinks of the bar, none with alcohol.</summary>
+    private static readonly (string Name, string[] Steps)[] Mocktails =
+    [
+        ("Hoàng hôn Nova", ["Đá", "Nước cam", "Nước dứa", "Siro lựu"]), ("Biển xanh", ["Đá", "Siro vỏ cam xanh", "Nước chanh", "Soda"]), ("Mojito dâu", ["Lá bạc hà", "Dâu tây", "Đá", "Soda"]), ("Chanh dây tuyết", ["Chanh dây", "Mật ong", "Đá xay"]), ("Dưa hấu bạc hà", ["Dưa hấu", "Lá bạc hà", "Đá xay"])
+    ];
+    private static WorkTask Bartender(Random r)
+    {
+        var (name, steps) = Mocktails[r.Next(Mocktails.Length)]; var others = Mixed(Mocktails.SelectMany(d => d.Steps).Distinct().Except(steps), r).Take(7 - steps.Length);
+        return Make($"Khách gọi một ly {name}.", "Cho vào bình lắc theo thứ tự: " + string.Join(", ", steps.Select((s, i) => i == 0 ? s : s.ToLowerInvariant())) + ".", steps, others, true, r);
     }
     private static WorkTask Stocker(Random r)
     {
