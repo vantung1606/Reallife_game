@@ -1,0 +1,11 @@
+// The corners of the screen on a computer at usual sizes: nothing lies over something else, everything can be read and reached.
+// Usage: node Tools/tests/corners.mjs <screenshot-prefix> [chrome|msedge]
+import { play } from './player.mjs';
+const [prefix, channel] = process.argv.slice(2), { p, check, shot, run } = await play(prefix, channel, 'desktop'), wait = ms => p.waitForTimeout(ms); await p.addInitScript(() => { localStorage.setItem('realm.quality', 'tiny'); });
+const boxes = () => p.evaluate(() => { const out = []; for (const s of ['.who', '.quest', '.top', '.map', '.chat', '.emotes', '.lens-menu', '.bus-note', '.prompt']) for (const e of document.querySelectorAll('.hud > ' + s + ', .map ' + s)) { const r = e.getBoundingClientRect(); if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden') out.push([s, Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]); } return out; });
+await run(async () => {
+  const guided = p.getByRole('button', { name: /Bắt đầu|Đi thôi|Chỉ tôi/ }).first(); for (const [w, h] of [[1920, 1080], [1366, 768], [1280, 640], [1024, 768]]) {
+    await p.setViewportSize({ width: w, height: h }); await wait(900); for (const open of [false, true]) { const b = p.locator('.lens-open'); if ((await b.getAttribute('aria-expanded') === 'true') !== open) await b.click(); await wait(250); const list = await boxes(), over = []; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const [n, a, c, d, e] = list[i], [m, q, r, s, t] = list[j]; if ([n, m].includes('.map') && [n, m].includes('.lens-menu')) continue; if (Math.min(d, s) - Math.max(a, q) > 2 && Math.min(e, t) - Math.max(c, r) > 2) over.push(`${n} on ${m}`); } const out = list.filter(([, a, c, d, e]) => a < 0 || c < 0 || d > w || e > h).map(q => q[0]); check(`${w}x${h}${open ? ', menu open' : ''}: nothing overlaps or leaves the screen`, !over.length && !out.length, [...over, ...out].join(', ')); }
+    await shot(`${w}`); } void guided;
+  const small = await p.evaluate(() => [...document.querySelectorAll('.hud button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && (r.width < 24 || r.height < 24); }).map(e => e.className || e.textContent.slice(0, 20))); check('no button is too small to hit', !small.length, small.join(', '));
+});

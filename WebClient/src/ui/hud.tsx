@@ -43,6 +43,7 @@ import type { CourtTab } from './badminton/page';
 import { useBadminton } from './badminton/parts';
 import { ParkWelcome } from './park';
 import { BusNote } from './stations';
+import './desk.css';
 import { FootballInvite, MatchScreen } from './football/hud';
 import type { FootballTab } from './football/page';
 import { useFootball } from './football/parts';
@@ -99,7 +100,7 @@ export function Hud({ game, api, me, items, arrived, onLook, onLeave }: { /** Tr
     {building && <BuildMode guide={building.guide} quest={quest} game={game} api={api} id={id} balance={wallet?.balance ?? 0} onHome={setHome} onMoney={() => void refresh()} onClose={() => setBuilding(null)} />}
     {planning && <CityMode game={game} api={api} id={id} balance={wallet?.balance ?? 0} start={planning.start} onMoney={() => void refresh()} onGuide={l => { setPlanning(null); guide({ label: l.name ?? `${l.number} ${l.street}`, position: { x: (l.bounds.x0 + l.bounds.x1) / 2, z: (l.bounds.z0 + l.bounds.z1) / 2 }, id: l.parcelId }); }} onClose={() => setPlanning(null)} />}
     {inside && !building && <div class="fix"><button onClick={() => openBuild()}>Sửa nhà <kbd>B</kbd></button>{guests && <button onClick={() => void api.sendGuestsHome(id).then(() => setGuests(false))}>Tiễn khách</button>}</div>}
-    {mobile ? <><TopBar game={game} name={me.character.name} clock={clock} place={place} online={online} state={state} wallet={wallet} bank={bank} fresh={notices.fresh} onApp={openPanel} />{free && <><Stick game={game} off={String(side)} /><Actions game={game} /><Lens game={game} onPhoto={snap} onHide={() => setBare(true)} /><Dock won={won} app={app} waiting={contacts.waiting} onApp={openPanel} /><TalkButton game={game} waiting={contacts.waiting} onApp={openPanel} onCover={cover} /><PickedCard game={game} favourites={favourites} onParcel={setParcel} /></>}</> : <header class="who"><LevelBadge game={game} onOpen={() => phone('feats')} /><b>{me.character.name}</b><span><time>{clock}</time><Sky game={game} />{place || 'NOVA CITY'}</span><Energy game={game} /><NeedsBar game={game} onOpen={() => phone('bag')} /></header>}
+    {mobile ? <><TopBar game={game} name={me.character.name} clock={clock} place={place} online={online} state={state} wallet={wallet} bank={bank} fresh={notices.fresh} onApp={openPanel} />{free && <><Stick game={game} off={String(side)} /><Actions game={game} /><Lens game={game} onPhoto={snap} onHide={() => setBare(true)} /><Dock won={won} app={app} waiting={contacts.waiting} onApp={openPanel} /><TalkButton game={game} waiting={contacts.waiting} onApp={openPanel} onCover={cover} /><PickedCard game={game} favourites={favourites} onParcel={setParcel} /></>}</> : <header class="who"><LevelBadge game={game} onOpen={() => phone('feats')} /><b>{me.character.name}</b><span title={place}><time>{clock}</time><Sky game={game} />{place || 'NOVA CITY'}</span><Energy game={game} /><NeedsBar game={game} onOpen={() => phone('bag')} /></header>}
     <Conversation game={game} onOpen={showPage} onCover={cover} />
     <Activity game={game} api={api} id={id} onShop={openShop} onCover={cover} />
     {free && !dressing && <FishingHud game={game} api={api} id={id} name={me.character.name} onBook={() => (mobile ? openPanel('fishing') : setApp('fishing'))} onCover={cover} />}

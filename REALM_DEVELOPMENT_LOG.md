@@ -2,6 +2,12 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 28/12/2026: Bốn góc màn hình trên máy tính
+
+- Tên, giờ, thể lực, nhu cầu và nhiệm vụ nay nằm trên thẻ nền sáng, đọc được trên mọi cảnh; trước đây là chữ trắng chìm vào tường và trời.
+- Bảy nút góc máy dưới bản đồ nhỏ gom vào một nút "Góc nhìn", chỉ mở khi cần. Phím V, K, G giữ nguyên.
+- Tệp: `src/ui/desk.css`, `map.tsx`. Kiểm thử: `Tools/tests/corners.mjs` ở 1920×1080, 1366×768, 1280×640, 1024×768: không gì chồng nhau hay tràn màn hình, 10/10. Đã xem cả lúc lái xe.
+
 ## 28/12/2026: Trạm xăng, bến xe buýt
 
 **Đã làm**
