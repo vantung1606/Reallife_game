@@ -12,7 +12,7 @@ import type { People } from './people';
 export type { CharacterLook } from './look';
 /** Seconds a punch takes. */
 export const JAB = 0.5;
-const FADE = 0.2, still = (from: number, to: number, dt: number, quick: number) => from + (to - from) * (1 - Math.exp(-dt * quick));
+const FADE = 0.28, GAITS = new Set(['walk', 'stroll', 'jog', 'sprint']), still = (from: number, to: number, dt: number, quick: number) => from + (to - from) * (1 - Math.exp(-dt * quick));
 
 /** One living person: body, hair and clothes as one mesh on the common skeleton. */
 export class Character {
@@ -52,8 +52,17 @@ export class Character {
   /** Moves the face at once instead of over a few frames. */
   settleFace() { if (this.face) { this.face.mood = this.felt(); this.face.settle(); } }
 
-  /** Changes over to a movement. Repeating the current one does nothing. */
-  play(name: string, fade = FADE): void { if (name === this.current && fade > 0) return; if (!MOTIONS[name]) throw new Error(`Unknown movement ${name}`); this.from.copy(this.shown); this.current = name; this.phase = 0; this.rate = 1; this.fade = this.fading = fade; }
+  /** Changes over to a movement. Repeating the current one does nothing; locomotion gaits preserve stride phase. */
+  play(name: string, fade = FADE): void {
+    if (name === this.current && fade > 0) return;
+    if (!MOTIONS[name]) throw new Error(`Unknown movement ${name}`);
+    const keepPhase = GAITS.has(this.current) && GAITS.has(name);
+    this.from.copy(this.shown);
+    this.current = name;
+    if (!keepPhase) this.phase = 0;
+    this.rate = 1;
+    this.fade = this.fading = fade;
+  }
   /** Starts the current movement again. */
   again() { this.from.copy(this.shown); this.phase = 0; this.fade = this.fading = FADE; }
   get playing() { return this.current; }
@@ -99,12 +108,12 @@ export class Character {
     this.grip = still(this.grip, this.hold ? 1 : 0, dt, 7); if (this.grip > 0.02) p.hand(-1, 0.15, 0.8, 0.17, { elbow: [0.6, -1, -0.5], fingers: [-0.5, 0.1, 0.85], palm: [-0.85, 0, -0.5], curl: 0.9 });
     const f = this.foot, sc = this.figure.scale; if (f.w > 0.001) p.meet(f.side, f.x / sc.x, f.y / sc.y, f.z / sc.z, f.w, f.pitch, f.yaw);
     if (this.postPose) { this.postPose(p, dt); this.shown.copy(this.wanted); }
-    else if (this.fading > 0) { this.fading -= dt; const k = 1 - Math.max(0, this.fading) / this.fade; this.shown.copy(this.from); this.shown.mix(this.wanted, k * k * (3 - 2 * k)); if (f.w > 0.001) this.shown.mixSome(this.wanted, this.legs[f.side > 0 ? 1 : 0], f.w); /* a foot that meets something does not wait for the change of movements */ if (this.blow !== null || this.stroke) this.shown.mixSome(this.wanted, this.upper, 0.85); } else this.shown.copy(this.wanted);
+    else if (this.fading > 0) { this.fading -= dt; const t = 1 - Math.max(0, this.fading) / this.fade, s = t * t * t * (t * (t * 6 - 15) + 10); this.shown.copy(this.from); this.shown.mix(this.wanted, s); if (f.w > 0.001) this.shown.mixSome(this.wanted, this.legs[f.side > 0 ? 1 : 0], f.w); /* a foot that meets something does not wait for the change of movements */ if (this.blow !== null || this.stroke) this.shown.mixSome(this.wanted, this.upper, 0.85); } else this.shown.copy(this.wanted);
     this.glance(dt); this.trail(dt); this.shown.show(this.bones, this.people.rig.at[0]); if (this.lod < 2 && this.face) { this.face.mood = this.felt(); this.face.talking = !!m.talks; this.face.update(dt); }
   }
   /** Turns the head, and the eyes a little further, towards something. */
   private glance(dt: number) {
-    const w = this.look, reach = w && Math.abs(w.yaw) < 1.9 ? 1 : 0, t = this.turned; t.yaw = still(t.yaw, reach * Math.max(-1, Math.min(1, w?.yaw ?? 0)), dt, 5); t.pitch = still(t.pitch, reach * Math.max(-0.4, Math.min(0.4, w?.pitch ?? 0)), dt, 5);
+    const w = this.look, reach = w && Math.abs(w.yaw) < 1.9 ? 1 : 0, t = this.turned; t.yaw = still(t.yaw, reach * Math.max(-1, Math.min(1, w?.yaw ?? 0)), dt, 6.5); t.pitch = still(t.pitch, reach * Math.max(-0.4, Math.min(0.4, w?.pitch ?? 0)), dt, 6.5);
     if (Math.abs(t.yaw) + Math.abs(t.pitch) > 0.002) { this.shown.lean(this.id.neck, t.pitch * 0.3, t.yaw * 0.3, 0); this.shown.lean(this.id.head, t.pitch * 0.5, t.yaw * 0.5, 0); } if (this.face) this.face.toward = reach ? { x: t.yaw * 0.22, y: -t.pitch * 0.25 } : null;
   }
   /** Loose hair swings behind the movements of the head. */
@@ -112,7 +121,7 @@ export class Character {
     const s = this.sway, l = this.last, o = this.object, step = Math.min(dt, 0.05); if (step <= 0) return; const yaw = o.rotation.y, bob = this.shown.hips.y, known = l.known, sin = Math.sin(yaw), cos = Math.cos(yaw), dx = o.position.x - l.x, dz = o.position.z - l.z, jumped = Math.hypot(dx, dz) > 2;
     const ahead = known && !jumped ? (dx * sin + dz * cos) / dt : 0, spin = known ? Math.atan2(Math.sin(yaw - l.yaw), Math.cos(yaw - l.yaw)) / dt : 0, rise = known ? (bob - l.y) / dt : 0; Object.assign(l, { x: o.position.x, z: o.position.z, y: bob, yaw, known: true });
     // A spring towards where the wind of the own speed blows it.
-    const goalX = Math.max(-0.1, Math.min(0.62, ahead * 0.1)) - Math.max(-0.4, Math.min(0.4, rise * 0.35)), goalZ = Math.max(-0.5, Math.min(0.5, spin * 0.09)) - this.shown.hips.x * 2; s.vx += ((goalX - s.x) * 90 - s.vx * 9) * step; s.vz += ((goalZ - s.z) * 90 - s.vz * 9) * step; s.x += s.vx * step; s.z += s.vz * step;
+    const goalX = Math.max(-0.1, Math.min(0.62, ahead * 0.1)) - Math.max(-0.4, Math.min(0.4, rise * 0.35)), goalZ = Math.max(-0.5, Math.min(0.5, spin * 0.09)) - this.shown.hips.x * 2; s.vx += ((goalX - s.x) * 82 - s.vx * 10) * step; s.vz += ((goalZ - s.z) * 82 - s.vz * 10) * step; s.x += s.vx * step; s.z += s.vz * step;
     this.shown.lean(this.id.tail, s.x, 0, s.z); this.shown.lean(this.id.tail2, s.x * 0.8, 0, s.z * 0.8);
   }
 
