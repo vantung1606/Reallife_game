@@ -10,6 +10,7 @@ import type { Lot } from '../world/types';
 import { placeName } from '../world/types';
 import { LineChart } from './chart';
 import { ZONES } from './labels';
+import './build.css';
 
 type Tab = 'lot' | 'ward' | 'votes' | 'growth';
 const TABS: { id: Tab; name: string; icon: string }[] = [
@@ -133,5 +134,5 @@ function Growth({ s, city }: Common) {
   const days = city.days; return <><dl><dt>Ngày thứ</dt><dd>{city.day}</dd><dt>Dân số</dt><dd>{count(city.population)} / {count(city.housing)} chỗ ở</dd><dt>Việc làm</dt><dd>{count(city.jobs)}, đủ cho {percent(Math.min(1, city.employment))} người đi làm</dd><dt>Chất lượng sống</dt><dd>{percent(city.quality)}</dd><dt>Ngân sách</dt><dd>{cityMoney(city.treasury)}</dd></dl><Standing city={city} />
     {days.length > 1 ? <><LineChart title="Dân số" points={days.map(d => [d.day, d.population])} format={count} /><LineChart title="Chất lượng sống" points={days.map(d => [d.day, d.quality])} format={percent} /><LineChart title="Ngân sách" points={days.map(d => [d.day, d.treasury])} format={cityMoney} /></> : <p>Biểu đồ hiện ra khi thành phố qua ngày thứ hai.</p>}
     <Roads s={s} />
-    <h3>Tin thành phố</h3>{city.news.length ? <ol class="rows news">{city.news.map(n => { const l = n.parcelId && s.map.lots.find(q => q.parcelId === n.parcelId); return <li key={n.id}><span>{n.body}<small>{new Date(n.createdAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</small></span>{l && <button onClick={() => s.choose(l)}>Xem</button>}</li>; })}</ol> : <p>Chưa có tin.</p>}</>;
+    <h3>Tin thành phố</h3>{city.news.length ? <ol class="rows city-news">{city.news.map(n => { const l = n.parcelId && s.map.lots.find(q => q.parcelId === n.parcelId); return <li key={n.id}><span>{n.body}<small>{new Date(n.createdAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</small></span>{l && <button onClick={() => s.choose(l)}>Xem</button>}</li>; })}</ol> : <p>Chưa có tin.</p>}</>;
 }

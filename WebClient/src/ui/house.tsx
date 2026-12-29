@@ -33,9 +33,9 @@ export function SpeedUp({ api, id, name, parcel, onChange }: { api: Api; id: str
 }
 
 /** The page about work in progress and everything that was built here before. */
-export function Works({ s, api, id, office, onChange }: { s: BuildSession; api: Api; id: string; office: HomeOffice | null; onChange: () => void }) {
+export function Works({ s, api, id, office, onChange, onPage }: { s: BuildSession; api: Api; id: string; office: HomeOffice | null; onChange: () => void; onPage: (page: 'level' | 'style') => void }) {
   const work = s.home.work, name = work && (work.kind === 'style' ? `Đổi sang ${inline(s.catalogue.styles.find(q => q.id === work.style)?.name ?? '')}` : `Xây ${s.catalogue.levels[work.level - 1]?.name.toLowerCase()}`), past = office?.history.filter(h => h.finishedAt) ?? [];
-  return <>{work ? <SpeedUp key={work.startedAt} api={api} id={id} name={name!} onChange={onChange} /> : <p>Hiện không có thợ nào làm ở nhà bạn. Chọn Nâng tầng hoặc Kiểu nhà để gọi thợ.</p>}
+  return <>{work ? <SpeedUp key={work.startedAt} api={api} id={id} name={name!} onChange={onChange} /> : <div class="idle"><p>Hiện không có thợ nào làm ở nhà bạn.</p><div class="row"><button class="primary" onClick={() => onPage('level')}>Nâng tầng</button><button onClick={() => onPage('style')}>Đổi kiểu nhà</button></div></div>}
     <h3>Đã xây</h3>{past.length ? <ul class="rows">{past.map(h => { const gems = h.boosts.reduce((n, b) => n + b.gems, 0); return <li key={h.id}><span>{h.name}<small>{new Date(h.finishedAt!).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}{gems > 0 && `, tăng tốc ${h.boosts.length} lần, ${count(gems)} kim cương`}</small></span><b>{money(h.price)}</b></li>; })}</ul> : <p>{office ? 'Chưa có lần nâng cấp nào.' : 'Đang tải…'}</p>}</>;
 }
 

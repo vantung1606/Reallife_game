@@ -29,3 +29,10 @@ test('styles are found by name without accents, by group, and sorted by price', 
 test('every guide is known to the server and opens with a page', () => { const codes = [.../Codes = \[([^\]]+)\]/.exec(server)![1].matchAll(/"(\w+)"/g)].map(m => m[1]); expect(GUIDES.map(g => g.code)).toEqual(codes); /* these open with pages of their own */ expect([...Object.values(GUIDE_OF), 'vip', 'park', 'badminton', 'petrol', 'bus', 'flat', 'hotel', 'casino', 'club', 'market'].sort()).toEqual([...codes].sort()); for (const g of GUIDES) { expect(g.steps.length).toBeGreaterThan(3); expect(g.steps.length).toBeLessThanOrEqual(30); } });
 test('guides point at things that are on the page', () => { const pages = ['build', 'house', 'creator/creator', 'creator/vip'].map(f => readFileSync(new URL(`../src/ui/${f}.tsx`, import.meta.url), 'utf8')).join(''); for (const s of GUIDES.flatMap(g => g.steps)) if (s.at) expect(s.at.startsWith('tab-') ? 'data-coach={`tab-' : s.at, s.at).toSatisfy((a: string) => pages.includes(a)); });
 test('time and names read well', () => { expect(lasting(7260)).toBe('2 giờ 1 phút'); expect(lasting(61)).toBe('1 phút 1 giây'); expect(lasting(-3)).toBe('0 giây'); expect(inline('Nhà mái Nhật')).toBe('nhà mái Nhật'); });
+
+  // The dice tray of the casino was called .tray as well and turned every page of the board purple.
+  test('the names of the building board are not styled by other pages', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs'), ui = new URL('../src/ui/', import.meta.url), own = ['style.css', 'house.css', 'build.css'], bad: string[] = [];
+    for (const f of readdirSync(ui, { recursive: true }) as string[]) if (f.endsWith('.css') && !own.includes(f)) for (const m of readFileSync(new URL(f, ui), 'utf8').matchAll(/(?:^|[{},])\s*\.(tray|board|goods|picked|acts|paint-row|swatches|tools-row|styles|offer|levels|townplan|gauge|votes|types)\s*(?=[,{])/gm)) bad.push(`${f}: .${m[1]}`);
+    expect(bad).toEqual([]);
+  });

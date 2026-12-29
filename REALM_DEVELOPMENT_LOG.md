@@ -2,6 +2,13 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Làm lại giao diện xây dựng
+
+- **Lỗi gốc:** sòng bài (28/12) đặt tên lớp `.tray` cho khay xúc xắc, trùng với khung của màn hình xây dựng, làm mọi tab thành nền tím và chữ dồn thành cột. Đã đổi tên các lớp trùng (`dice-tray`, `bet-numbers`, `reel-strip`, `club-goal`, `week-ranks`, `city-news`); `tests/styles.test.ts` chặn lặp lại.
+- **Thiết kế mới** (`WebClient/src/ui/build.css`): điện thoại nằm ngang và máy tính có thanh mục dọc, biểu tượng kèm chữ, nội dung cuộn riêng; điện thoại đứng có hàng mục vuốt ngang. Dùng chung cho xây nhà và quy hoạch thành phố.
+- Thảm dệt trước đây không hiện hình, cả trong nhà lẫn trong danh sách; đã sửa.
+- Kiểm thử: `Tools/tests/buildui.mjs` chụp 14 trang và bắt chữ dồn cột, bị cắt, chữ quá nhỏ, nút quá nhỏ; đạt ở điện thoại nằm ngang, đứng và máy tính. `build.mjs` đạt tới bước chờ thợ (cần chạy máy chủ với `-BuildSeconds 20`, lần này không chạy).
+
 ## 29/12/2026: Chat chung nhỏ gọn, nhóm Zalo, bớt nút với NPC
 
 - Khung trò chuyện trên màn hình (`WebClient/src/ui/chat.tsx`): Chung, Gần đây, Riêng; cử chỉ nằm sau nút mặt cười. Tin chung chỉ hiện một dòng trong 4 giây và số tin mới trên nút.
