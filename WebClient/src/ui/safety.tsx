@@ -24,8 +24,15 @@ export function Alarm({ game, api, id, onGuide }: { game: Game; api: Api; id: st
   const list = useIncidents(game), [hidden, setHidden] = useState(0), [busy, setBusy] = useState(false), [said, setSaid] = useState<{ id: number; text: string } | null>(null);
   const i = list.find(q => q.away < HEARD && q.id !== hidden); if (!i || game.room || game.car) return null; const s = SERVICES[i.service], close = i.away < SIGHT;
   const call = async () => { setBusy(true); try { setSaid({ id: i.id, text: (await api.callHelp(id, i.service)).text }); } catch (e) { setSaid({ id: i.id, text: (e as Error).message }); } setBusy(false); };
-  return <div class="news alarm" role="alert"><p><b>{i.state === 'over' ? 'Xong rồi' : i.title}</b> <small>{i.state === 'over' ? i.text : i.state === 'open' ? (said?.id === i.id ? said.text : close ? `Cách bạn ${near(i.away)}` : `Cách bạn ${near(i.away)}, lại gần hơn để gọi`) : i.state === 'coming' ? `${s.comes}, chờ chút nhé` : 'Đang xử lý tại chỗ'}</small></p>
-    {i.state === 'open' && (close ? <button class="call" disabled={busy} onClick={() => void call()}><Icon name={s.icon} />Gọi {s.number}</button> : <button onClick={() => onGuide(way(i))}>Tới xem</button>)}<button aria-label="Đóng tin" onClick={() => setHidden(i.id)}>{i.state === 'over' ? 'Đóng' : 'Bỏ qua'}</button></div>;
+  return <div class="alarm-pill" role="alert">
+    <span class={`alarm-dot ${i.service}`} aria-hidden="true"><Icon name={s.icon} /></span>
+    <span class="alarm-text">
+      <b>{i.state === 'over' ? 'Xong rồi' : i.title}</b>
+      <small>{i.state === 'over' ? i.text : i.state === 'open' ? (said?.id === i.id ? said.text : near(i.away)) : i.state === 'coming' ? s.comes : 'Đang xử lý'}</small>
+    </span>
+    {i.state === 'open' && (close ? <button type="button" class="alarm-act call" disabled={busy} onClick={() => void call()}>Gọi {s.number}</button> : <button type="button" class="alarm-act" onClick={() => onGuide(way(i))}>Xem</button>)}
+    <button type="button" class="alarm-x" aria-label="Đóng tin" onClick={() => setHidden(i.id)}>×</button>
+  </div>;
 }
 
 /** The three numbers, what happens nearby, and what happened today. */
