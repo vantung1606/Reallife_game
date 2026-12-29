@@ -332,7 +332,7 @@ public sealed class TelegramAdminBot(
         var minute = (int)CityClock.Minute(now);
         var clock = $"{minute / 60:00}:{minute % 60:00}";
         var (usual, worst) = world.Load;
-        var fest = festivals.Message(now);
+        var fest = festivals.Now?.Title;
         await using var db = await source.OpenConnectionAsync();
         var migrations = await db.ExecuteScalarAsync<int>("SELECT count(*)::int FROM database_migrations");
         var totalUsers = await db.ExecuteScalarAsync<int>("SELECT count(*)::int FROM users WHERE status <> 'deleted'");
