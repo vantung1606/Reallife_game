@@ -7,12 +7,13 @@ import type { AppName } from './phone';
 import './whatsnew.css';
 
 /** Version marker for the latest announcement set; bump when adding a new top item. */
-export const NEWS_VERSION = '2026-12-city-chat';
+export const NEWS_VERSION = '2026-12-badminton';
 const SEEN_KEY = 'realm.whatsnew.seen';
 
 /** One new thing. To tell of something new, add it on top; take the oldest away when there are more than eight. */
 export interface Item { title: string; text: string; /** The words on the button. */ go: string; /** A picture from the running game in assets/news (Tools/news-pictures.mjs), or a drawing on a coloured ground. */ picture?: string; draws?: { icon: string; color: string }; /** Opens a page, shows a way, or does it at once. */ open?: AppName; act?: (game: Game, guide: (t: Target) => void) => void }
 export const NEWS: readonly Item[] = [
+  { title: 'Cầu lông chơi đã tay hơn', text: 'Nhảy lên đập cầu, chạy nhanh hơn, góc nhìn cao thấy trọn sân. Lúc giao cầu không còn bị chặn.', go: 'Ra sân', draws: { icon: 'M6 4l9 9M15 13l1-6M15 13l-6 1M17 17a2 2 0 1 0 .01 0', color: '#2f7d5b' }, act: (game, guide) => { const s = game.map.park?.stations.find(q => q.action === 'gear'); if (s) guide({ label: 'Sân cầu lông', position: { x: s.x, z: s.z }, exact: true }); } },
   { title: 'Chat chung cả thành phố', text: 'Nói chuyện với mọi người đang chơi. Trong Tin nhắn có thêm liên kết tùy chọn tới nhóm Zalo cộng đồng bên ngoài để hỏi đáp, rủ nhau vào chơi.', go: 'Vào trò chuyện', draws: { icon: 'M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5', color: '#4a7396' }, open: 'messages' },
   { title: 'Xe máy đã về thành phố', text: 'Ba mẫu, tám màu, giá từ 145 RC. Dừng xe là bạn bè ngồi sau được.', go: 'Xem xe máy', picture: 'moto', open: 'cars', act: () => showFirst('motorbike') },
   { title: 'Chở khách kiếm tiền', text: 'Lên ô tô hoặc xe máy của bạn, bấm nút chở khách. Đón đúng chỗ, tới đúng giờ có thêm tiền thưởng.', go: 'Lấy xe', picture: 'fares', open: 'cars', act: () => showFirst('motorbike') },

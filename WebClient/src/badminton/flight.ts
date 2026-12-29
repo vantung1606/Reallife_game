@@ -18,10 +18,9 @@ export class Flight {
   get lasts() { return (this.path.length - 1) * STEP; } get lands() { return this.path[this.path.length - 1]; }
   at(t: number): P3 { const k = Math.min(this.path.length - 1, Math.max(0, t / STEP)), i = Math.floor(k), a = this.path[i], b = this.path[i + 1]; return b ? [a[0] + (b[0] - a[0]) * (k - i), a[1] + (b[1] - a[1]) * (k - i), a[2] + (b[2] - a[2]) * (k - i)] : a; }
 }
-/** The ground somebody may stand on, from the middle of the court; the same rule as Match.Ground. */
-export function groundOf(side: 0 | 1, phase: string, server: number, from: number) {
-  const w = side === 0 ? 1 : -1; let near = -w * 0.55, far = -w * (PARK.courtZ + 1.75), x0 = -PARK.courtX - 1.3, x1 = -x0;
-  if (phase === 'serve' || phase === 'ready') { const right = side === server ? from : -from; near = -w * (PARK.short + 0.25); far = -w * (PARK.courtZ - 0.3); [x0, x1] = right > 0 ? [0.15, PARK.single - 0.1] : [-PARK.single + 0.1, -0.15]; }
+/** The ground somebody may stand on, from the middle of the court: their own half; the same rule as Match.Ground. */
+export function groundOf(side: 0 | 1) {
+  const w = side === 0 ? 1 : -1, near = -w * 0.55, far = -w * (PARK.courtZ + 1.75), x0 = -PARK.courtX - 1.3, x1 = -x0;
   return { x0, x1, z0: Math.min(near, far), z1: Math.max(near, far) };
 }
-export const STRIDE = 0.32;
+export const STRIDE = 0.5;

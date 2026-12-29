@@ -30,6 +30,8 @@ export class Prediction {
     if (off > 0.02) this.corrections++;
     this.px -= dx; this.pz -= dz; if (off < 4) { this.ex += dx; this.ez += dz; }
   }
+  /** Metres per second of the last step, whatever was asked for. */
+  get going() { return Math.hypot(this.x - this.px, this.z - this.pz) / STEP; }
   /** The next input number, for inputs that are not steps. */
   number() { return ++this.seq; }
   /** Position to draw: between the last two steps, with corrections spread over several frames. */

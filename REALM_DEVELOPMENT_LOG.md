@@ -2,6 +2,16 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Cầu lông: hết tường vô hình, nhảy đập, góc nhìn, hiệu năng
+
+- **Bị chặn đường:** luật cũ nhốt người chơi trong ô giao cầu, nhân vật chạy tại chỗ. Nay được đi khắp nửa sân mọi lúc (`Match.Ground`, `groundOf`); chạm mép sân thì đứng lại.
+- **Góc nhìn:** camera thường ghi đè chỗ đứng mỗi khung hình, nên máy càng mượt góc nhìn càng thấp. Camera trận đấu nay giữ vị trí riêng, cao hơn, gần như không lắc ngang, cắt bỏ cây che trước người chơi.
+- **Tốc độ:** 4 / 7,8 / 9 m/s (trước 3,2 / 6 / 7,4); máy cũng nhanh hơn một chút.
+- **Đập là nhảy:** bấm Đập thì bật lên 0,5 m, vợt chạm cầu sau khoảng 0,2 giây, với tới 3,2 m (đứng đất 2,78 m). Máy chủ quyết định; cầu quá thấp thì đánh ngay.
+- Quả cầu to và sáng hơn, có vệt trắng; vòng rơi rõ hơn; không bung ô trong trận; chữ báo điểm nhỏ lại, bảng hướng dẫn ẩn khi cầu đang bay.
+- **Hiệu năng trong trận:** tầm nhìn 75 m, nửa lượng mưa, nhân vật mức vừa; điện thoại giảm một bậc ngay lúc đếm ngược, máy yếu bỏ giới hạn 30 hình; mục tiêu 42 hình/giây thay vì 28. Hết trận trả lại như cũ. Script chỉ tốn vài ms mỗi khung. Chưa đo trên điện thoại thật.
+- Kiểm thử: `badminton.mjs` có màn hình nằm ngang và các mục mới. Các bài chơi thử đã theo màn hình đăng ký và HUD mới.
+
 ## 29/12/2026: Làm lại giao diện xây dựng
 
 - **Lỗi gốc:** sòng bài (28/12) đặt tên lớp `.tray` cho khay xúc xắc, trùng với khung của màn hình xây dựng, làm mọi tab thành nền tím và chữ dồn thành cột. Đã đổi tên các lớp trùng (`dice-tray`, `bet-numbers`, `reel-strip`, `club-goal`, `week-ranks`, `city-news`); `tests/styles.test.ts` chặn lặp lại.

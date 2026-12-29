@@ -138,7 +138,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Conversations conversations, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Trips trips, Festivals festivals, Incidents incidents, Clinic clinic, Party party, Police police, Brawls brawls, Crashes crashes, Walks walks, ParkLife park, Rallies rallies, Realm.Api.Travel.Buses buses, Realm.Api.Homes.SuiteBook suites, Indoors indoors, Passers passers, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
-    public const double TopSpeed = 5.8; public static readonly double[] Speeds = [0, 1.5, 3.4, TopSpeed], CourtSpeeds = [0, 3.2, 6, 7.4];   // m/s: stand, walk, jog, sprint
+    public const double TopSpeed = 5.8; public static readonly double[] Speeds = [0, 1.5, 3.4, TopSpeed], CourtSpeeds = [0, 4, 7.8, 9];   // m/s: stand, walk, jog, sprint
     public static readonly HashSet<string> Emotes = ["wave", "talk", "phone", "clap", "dance", "together", "bow", "celebrate", "nod", "sit"];
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public static byte[] Pack(object message) => JsonSerializer.SerializeToUtf8Bytes(message, Json);

@@ -16,4 +16,5 @@ function fastPhone() { try { return matchMedia('(pointer: coarse)').matches && l
 /** 30 when the player chose it, or on a weak phone where nothing was chosen yet. */
 export const readCap = (saved: string | null, weakPhone: boolean) => (saved === '30' ? 30 : saved === '0' ? 0 : weakPhone ? 30 : 0);
 export function loadCap(weakPhone: boolean) { try { return readCap(localStorage.getItem(KEY), weakPhone); } catch { return weakPhone ? 30 : 0; } }
+/** Whether the player chose a limit, and not the game. */ export const pickedCap = () => { try { return localStorage.getItem(KEY) !== null; } catch { return false; } };
 export function saveCap(cap: number) { try { localStorage.setItem(KEY, String(cap)); } catch { /* the choice then lasts until the page is closed */ } }

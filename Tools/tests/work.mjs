@@ -4,7 +4,7 @@ import { play } from './player.mjs';
 const { p, check, shot, solve, walk, visit, run } = await play(...process.argv.slice(2));
 const cash = async () => Number((await p.locator('.cash').evaluate(e => e.getAttribute('aria-label') ?? e.textContent)).replace(/[^\d,]/g, '').replace(',', '.'));
 await run(async () => {
-  const door = await visit('shop'); check('goes inside', true, await p.locator('.who').textContent()); await shot('inside');
+  const door = await visit('shop'); check('goes inside', true, await p.locator('.av-btn').textContent()); await shot('inside');
   const staff = await p.evaluate(() => window.realm.diagnostics.actors); check('someone works here', staff > 0, String(staff)); await p.getByRole('button', { name: 'Vào ca' }).click(); await p.locator('.job .steps').waitFor({ timeout: 5000 }); const before = await cash(); check('signs on', true);
   for (let k = 0; k < 2; k++) { const s = await p.evaluate(() => { const g = window.realm; return g.room.stations[g.shift.station]; }); const there = await walk(s.x, s.z, 0.6); await p.keyboard.press('KeyE'); await p.locator('.workcard').waitFor({ timeout: 4000 }); if (!k) await shot('ask'); await solve(); await p.locator('.doing').waitFor({ timeout: 4000 }); if (!k) { await p.waitForTimeout(1500); await shot('task'); } await p.waitForFunction(n => window.realm.shift?.done === n, k + 1, { timeout: 12000 }); check('finishes task ' + (k + 1), there, s.label); }
   await shot('shift'); console.log('     indoors: ' + JSON.stringify(await p.evaluate(() => { const d = window.realm.diagnostics; return { fps: d.fps, calls: d.calls, ratio: +d.ratio.toFixed(2) }; })));

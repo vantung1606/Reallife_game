@@ -13,3 +13,7 @@
 .court-end .sheet, .court-end .sheet p, .court-end .sheet .sets { color: var(--ink); text-shadow: none; } .court-end .sheet p { background: none; padding: 0; border-radius: 0; font-size: 1rem; box-shadow: none; } .court-end .sheet .sets span { background: none; padding: 0; color: inherit; } .court-end .sheet .row { justify-content: center; } .court-end .sheet button:not(.primary) { color: var(--ink); background: #f3e6c8; } .courts button[aria-pressed='true'] small { color: #fff8e9cc; }
 .court.touch .shout { top: 17%; } .court.touch .shout.big b { font-size: 2rem; white-space: nowrap; }
 .park-page .rows li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; } .park-page .rows li > span { flex: 1; min-width: 0; } .park-page .rows li > button { flex: none; width: auto; }
+/* A phone lying down: the help is a low strip under the score, and never over the opponent for long (it goes while the shuttle flies). */
+@media (orientation: landscape) and (max-height: 520px) { .court.touch .match-help:not(.paused) { grid-template-columns: 1fr auto; align-items: center; width: min(60vw, 520px); top: calc(var(--t) + 92px); gap: .8rem; padding: .5rem .6rem .5rem .9rem; font-size: .8rem; line-height: 1.3; } }
+/* The opponent stands where a big shout would be: here it stays small, right under the score. */
+.court .shout { top: calc(var(--t) + 60px); } .court .shout.big b, .court .shout b { font-size: clamp(1.15rem, 3.4vmin, 1.7rem); white-space: nowrap; } .court .shout span { font-size: .75rem; }

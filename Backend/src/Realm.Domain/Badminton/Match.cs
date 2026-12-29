@@ -19,13 +19,15 @@ public readonly record struct Event(string What, int Side, string Why = "", Stro
 public sealed class Player(int side, int level = -1)
 {
     public int Side { get; } = side; public int Level { get; } = level; public double X, Z = Court.Way(side) * -3.4; public double Speed; public double Power = 1, Control = 1;
-    internal (Stroke Stroke, double X, double Z, double Until)? Swing; internal double Rest; internal double Plan = -1; internal Spot Goal; internal bool Slips; public int Hits, Smashes, Won;
+    internal (Stroke Stroke, double X, double Z, double Until, double Rises)? Swing; internal bool Leaps; internal double Rest; internal double Plan = -1; internal Spot Goal; internal bool Slips; public int Hits, Smashes, Won;
 }
 
 /// <summary>One match of singles. It knows nothing of the network: it is told where people stand and when they swing, and says what happens.</summary>
 public sealed class Match
 {
-    public const double Reach = 2, Window = 0.42, Between = 1.9, Interval = 9, Patience = 14; private readonly Random random;
+    /// <summary>Leap: how long somebody who smashes is on the way up before the racket comes through. Highest: what is struck from the ground, and in a jump.</summary>
+    public const double Leap = 0.2, Highest = 2.78, Jumping = 3.2;
+    public const double Reach = 2, Window = 0.46, Between = 1.9, Interval = 9, Patience = 14; private readonly Random random;
     public Score Score { get; } public Player[] Players { get; } public Phase Phase { get; private set; } = Phase.Ready; public double Left { get; private set; } = 3; public List<Event> News { get; } = [];
     /// <summary>The flight that goes on, since when, and who struck it last; null while the shuttle is in the hand of the server.</summary>
     public Flight? Flight { get; private set; } public double Flown { get; private set; } public int Last { get; private set; } = -1; public int Strokes { get; private set; } public int Longest { get; private set; } public double Played { get; private set; }
@@ -34,19 +36,20 @@ public sealed class Match
 
     /// <summary>Where the shuttle is: on its way, or in the hand of the server.</summary>
     public Spot Shuttle => Flight is { } f ? f.At(Flown) : Hand(Score.Server); private Spot Hand(int side) => new(Players[side].X + Court.Right(side) * 0.3, 1.05, Players[side].Z + Court.Way(side) * 0.45);
-    /// <summary>The ground somebody may stand on now: their own half, and for a service only the right part of it.</summary>
+    /// <summary>The ground somebody may stand on: their own half, at any time. Nobody is held in a box for a service, which felt like a wall nobody sees; only where the shuttle lands counts.</summary>
     public (double X0, double Z0, double X1, double Z1) Ground(int side)
     {
         var w = Court.Way(side); double near = -w * Court.Near, far = -w * (Court.Back + Court.Behind), x0 = -Court.Double - Court.Beside, x1 = -x0;
-        if (Phase is Phase.Serve or Phase.Ready) { var right = side == Score.Server ? Score.From : -Score.From; near = -w * (Court.Short + 0.25); far = -w * (Court.Back - 0.3); (x0, x1) = right > 0 ? (0.15, Court.Single - 0.1) : (-Court.Single + 0.1, -0.15); }
         return (x0, Math.Min(near, far), x1, Math.Max(near, far));
     }
+    /// <summary>Where a side stands for the service that comes: in the middle of its service court.</summary>
+    public (double X, double Z) Stand(int side) => ((side == Score.Server ? Score.From : -Score.From) * 1.2, -Court.Way(side) * (side == Score.Server ? 2.7 : 4));
     public void Place(int side, double x, double z) => (Players[side].X, Players[side].Z) = (x, z);
     /// <summary>Somebody swings. The swing waits a moment for the shuttle to come within reach. aimX: 1 towards larger x; deep: 1 far, -1 close to the net.</summary>
     public void Swing(int side, Stroke stroke, double aimX, double deep)
     {
         var p = Players[side]; aimX = Math.Clamp(aimX, -1, 1); deep = Math.Clamp(deep, -1, 1); if (Phase == Phase.Serve && side == Score.Server) { Serve(side, stroke, aimX, deep); return; }
-        if (Phase != Phase.Rally || p.Rest > 0 || p.Swing is not null) return; p.Swing = (stroke, aimX, deep, Window); News.Add(new("swing", side, "", stroke));
+        if (Phase != Phase.Rally || p.Rest > 0 || p.Swing is not null) return; p.Swing = (stroke, aimX, deep, Window + (stroke == Stroke.Smash ? Leap : 0), stroke == Stroke.Smash ? Leap : 0); News.Add(new("swing", side, "", stroke));
     }
     public bool Pause(bool on) { if (on) { if (Phase is not (Phase.Serve or Phase.Point or Phase.Rest)) return false; before = Phase; Phase = Phase.Paused; idle = 0; return true; } if (Phase != Phase.Paused) return false; Phase = before; return true; }
     /// <summary>Somebody gives up or has gone.</summary>
@@ -55,7 +58,7 @@ public sealed class Match
 
     public void Step(double dt)
     {
-        if (Phase is Phase.Over) return; if (Phase is Phase.Paused) { idle += dt; if (idle > 60) Pause(false); return; } Played += dt; foreach (var p in Players) { p.Rest = Math.Max(0, p.Rest - dt); if (p.Swing is { } s) { if ((s.Until -= dt) <= 0) { p.Swing = null; p.Rest = 0.3; } else p.Swing = s; } if (p.Level >= 0) Mind(p, dt); }
+        if (Phase is Phase.Over) return; if (Phase is Phase.Paused) { idle += dt; if (idle > 60) Pause(false); return; } Played += dt; foreach (var p in Players) { p.Rest = Math.Max(0, p.Rest - dt); if (p.Swing is { } s) { s.Rises -= dt; if ((s.Until -= dt) <= 0) { p.Swing = null; p.Rest = 0.3; } else p.Swing = s; } if (p.Level >= 0) Mind(p, dt); }
         switch (Phase)
         {
             case Phase.Ready: if ((Left -= dt) <= 0) Begin(); break;
@@ -74,10 +77,10 @@ public sealed class Match
     {
         Flown += dt; var f = Flight!; var at = f.At(Flown); foreach (var p in Players)
         {
-            if (p.Swing is not { } s || Last == p.Side || at.Z * Court.Way(p.Side) > 0.15 || at.Y < 0.18 || at.Y > 2.78) continue; double dx = at.X - p.X, dz = at.Z - p.Z, away = Math.Sqrt(dx * dx + dz * dz); if (away > Reach) continue;
+            if (p.Swing is not { } s || Last == p.Side || at.Z * Court.Way(p.Side) > 0.15 || at.Y < 0.18 || at.Y > (s.Stroke == Stroke.Smash ? Jumping : Highest)) continue; /* first the jump, then the stroke, unless the shuttle would come too low meanwhile */ if (s.Rises > 0.001 && at.Y > 2.1) continue; double dx = at.X - p.X, dz = at.Z - p.Z, away = Math.Sqrt(dx * dx + dz * dz); if (away > Reach) continue;
             p.Swing = null; p.Rest = 0.32; p.Hits++; if (s.Stroke == Stroke.Smash && at.Y > 1.85) p.Smashes++; var way = Court.Way(p.Side); double x = s.X * 2.15, z = way * (s.Stroke switch { Stroke.Clear => 5.75 + s.Z * 0.5, Stroke.Drop => 1.45 + (s.Z + 1) * 0.35, _ => at.Y > 1.85 ? 4.3 + s.Z * 0.9 : 5.3 + s.Z * 0.6 });
             // Reaching far or running hard makes a stroke less exact.
-            var clean = Math.Clamp(1 - Math.Max(0, away - 1.0) * 0.55 - Math.Max(0, p.Speed - 3.6) * 0.07, 0.35, 1); var wild = (0.16 + (1 - clean) * 0.95 + (s.Stroke == Stroke.Smash ? 0.12 : 0)) / p.Control * (p.Level < 0 ? 1 : Wild[p.Level]);
+            var clean = Math.Clamp(1 - Math.Max(0, away - 1.0) * 0.55 - Math.Max(0, p.Speed - 3.6) * 0.03, 0.35, 1); var wild = (0.16 + (1 - clean) * 0.95 + (s.Stroke == Stroke.Smash ? 0.12 : 0)) / p.Control * (p.Level < 0 ? 1 : Wild[p.Level]);
             Launch(p.Side, at, x, z, s.Stroke, wild, Backhand(p, at), false, p.Power * (0.75 + 0.25 * clean)); return;
         }
         if (Flown < f.Lasts) return; Land(f);
@@ -96,20 +99,20 @@ public sealed class Match
     }
 
     // ---- The computer --------------------------------------------------------------------------------------------------
-    private static readonly double[] Pace = [2.7, 3.7, 4.7], Wakes = [0.5, 0.32, 0.18], Misses = [0.16, 0.1, 0.055], Wild = [3.2, 2.3, 1.5], Smashing = [0.08, 0.38, 0.62];
+    private static readonly double[] Pace = [2.9, 4.1, 5.4], Wakes = [0.5, 0.32, 0.18], Misses = [0.16, 0.1, 0.055], Wild = [3.2, 2.3, 1.5], Smashing = [0.08, 0.38, 0.62];
     private void Mind(Player p, double dt)
     {
-        var g = Ground(p.Side); var way = Court.Way(p.Side); var goal = new Spot(0, 0, -way * 3.5); var pace = Pace[p.Level]; if (Phase == Phase.Serve) { goal = new((g.X0 + g.X1) / 2 * 0.75, 0, -way * (p.Side == Score.Server ? 2.7 : 3.6)); if (p.Side == Score.Server && idle > 1.3 + p.Level * 0.2) { Swing(p.Side, random.NextDouble() < 0.35 ? Stroke.Clear : Stroke.Drop, random.NextDouble() * 1.4 - 0.7, 0); return; } }
+        var g = Ground(p.Side); var way = Court.Way(p.Side); var goal = new Spot(0, 0, -way * 3.5); var pace = Pace[p.Level]; if (Phase == Phase.Serve) { var at = Stand(p.Side); goal = new(at.X, 0, at.Z); if (p.Side == Score.Server && idle > 1.3 + p.Level * 0.2) { Swing(p.Side, random.NextDouble() < 0.35 ? Stroke.Clear : Stroke.Drop, random.NextDouble() * 1.4 - 0.7, 0); return; } }
         else if (Phase == Phase.Rally && Last != p.Side && Flight is { } f && Flown > Wakes[p.Level])
         {
-            if (p.Plan < 0) { p.Slips = random.NextDouble() < Misses[p.Level] * (f.Speed.Length > 40 ? 2.6 : 1); (p.Plan, p.Goal) = Meet(p, f, pace, way); } goal = p.Goal; var at = f.At(Flown); var away = Math.Sqrt(Math.Pow(at.X - p.X, 2) + Math.Pow(at.Z - p.Z, 2));
-            if (!p.Slips && p.Swing is null && Flown >= p.Plan - 0.04 && away < Reach - 0.15 && at.Y < 2.7 && at.Z * way < 0) { var other = Players[1 - p.Side]; var high = at.Y > 2.0; var stroke = high && random.NextDouble() < Smashing[p.Level] && Math.Abs(p.Z) < 5.6 ? Stroke.Smash : random.NextDouble() < (Math.Abs(other.Z) > 4.2 ? 0.6 : 0.3) ? Stroke.Drop : Stroke.Clear; var aim = p.Level == 0 ? random.NextDouble() * 1.4 - 0.7 : Math.Clamp((other.X > 0 ? -1 : 1) * (0.45 + random.NextDouble() * 0.55), -1, 1); Swing(p.Side, stroke, aim, random.NextDouble() - 0.5); }
+            if (p.Plan < 0) { p.Slips = random.NextDouble() < Misses[p.Level] * (f.Speed.Length > 40 ? 2.6 : 1); p.Leaps = random.NextDouble() < Smashing[p.Level]; (p.Plan, p.Goal) = Meet(p, f, pace, way); if (p.Goal.Y < 2.2 || Math.Abs(p.Goal.Z) > 5.6) p.Leaps = false; } goal = p.Goal; var at = f.At(Flown); var away = Math.Sqrt(Math.Pow(at.X - p.X, 2) + Math.Pow(at.Z - p.Z, 2));
+            if (!p.Slips && p.Swing is null && Flown >= p.Plan - (p.Leaps ? Leap : 0.04) && away < Reach + (p.Leaps ? 0.6 : -0.15) && at.Y < (p.Leaps ? 4.2 : 2.7) && at.Z * way < 0) { var other = Players[1 - p.Side]; var stroke = p.Leaps ? Stroke.Smash : random.NextDouble() < (Math.Abs(other.Z) > 4.2 ? 0.6 : 0.3) ? Stroke.Drop : Stroke.Clear; var aim = p.Level == 0 ? random.NextDouble() * 1.4 - 0.7 : Math.Clamp((other.X > 0 ? -1 : 1) * (0.45 + random.NextDouble() * 0.55), -1, 1); Swing(p.Side, stroke, aim, random.NextDouble() - 0.5); }
         }
         double dx = goal.X - p.X, dz = goal.Z - p.Z, d = Math.Sqrt(dx * dx + dz * dz), step = Math.Min(d, pace * dt); p.Speed = d > 0.05 ? step / dt : 0; if (d > 1e-6) { p.X = Math.Clamp(p.X + dx / d * step, g.X0, g.X1); p.Z = Math.Clamp(p.Z + dz / d * step, g.Z0, g.Z1); }
     }
     /// <summary>The first moment at which somebody can be under the shuttle, and where to stand then.</summary>
     private (double, Spot) Meet(Player p, Flight f, double pace, int way)
     {
-        var best = (At: f.Lasts, Spot: f.Lands); for (var t = Flown; t < f.Lasts; t += 0.03) { var at = f.At(t); if (at.Z * way > -0.35 || at.Y > 2.55 || at.Y < 0.35) continue; if (Math.Sqrt(Math.Pow(at.X - p.X, 2) + Math.Pow(at.Z - p.Z, 2)) - 0.9 <= pace * (t - Flown)) { best = (t, at); break; } } var s = best.Spot; return (best.At, new(s.X - Court.Right(p.Side) * 0.35, 0, s.Z - way * 0.35));
+        var best = (At: f.Lasts, Spot: f.Lands); for (var t = Flown; t < f.Lasts; t += 0.03) { var at = f.At(t); if (at.Z * way > -0.35 || at.Y > (p.Leaps ? 2.95 : 2.55) || at.Y < 0.35) continue; if (Math.Sqrt(Math.Pow(at.X - p.X, 2) + Math.Pow(at.Z - p.Z, 2)) - 0.9 <= pace * (t - Flown)) { best = (t, at); break; } } var s = best.Spot; return (best.At, new(s.X - Court.Right(p.Side) * 0.35, s.Y, s.Z - way * 0.35));
     }
 }

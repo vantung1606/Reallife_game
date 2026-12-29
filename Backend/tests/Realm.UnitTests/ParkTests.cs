@@ -67,6 +67,20 @@ public class ParkTests(ITestOutputHelper log)
         var m = new Match(new(0), new(1, 1), new(11, 1), new Random(3)); for (var i = 0; i < 20 * 60 * 20 && m.Phase != Phase.Over; i++) { m.Place(0, 2.5, -6.4); m.Swing(0, Stroke.Clear, 0, 0); m.Step(0.05); if (m.Players[0].Hits > 0) { var s = m.News.Where(e => e.What == "hit" && e.Side == 0); foreach (var e in s) if (e.Why != "serve") Assert.InRange(Math.Abs(m.Shuttle.X - 2.5), 0, 6); } m.News.Clear(); } Assert.Equal(Phase.Over, m.Phase);
         var idle = new Match(new(0), new(1, 0), new(11, 1), new Random(5)); for (var i = 0; i < 20 * 60 * 30 && idle.Phase != Phase.Over; i++) { idle.Step(0.05); idle.News.Clear(); } Assert.Equal(1, idle.Score.Winner);
     }
+    [Fact] public void Nobody_is_held_in_a_box_while_somebody_serves()
+    {
+        var m = new Match(new(0), new(1), new(11, 1), new Random(4)); var ready = m.Ground(1); while (m.Phase != Phase.Serve) m.Step(0.05); Assert.Equal(ready, m.Ground(1)); Assert.True(ready.X0 < -Court.Double && ready.X1 > Court.Double && ready.Z0 > 0); for (var side = 0; side < 2; side++) { var at = m.Stand(side); Assert.True(Court.In(at.X, at.Z)); Assert.True(at.Z * Court.Way(side) < 0); } Assert.True(m.Stand(0).X * m.Stand(1).X < 0);
+    }
+    /// <summary>A smash is a jump: the shuttle is struck a moment after the button, and higher than anybody reaches from the ground.</summary>
+    [Fact] public void A_smash_is_struck_in_the_air()
+    {
+        (double After, double High, bool Hit) Try(Stroke stroke, double when)
+        {
+            var m = new Match(new(0), new(1), new(11, 1), new Random(9)); m.Score.Server = 0; while (m.Phase != Phase.Serve) m.Step(0.05); m.Place(0, 0, -4); m.Swing(0, Stroke.Clear, 0, 0); var pressed = -1.0; m.News.Clear();
+            for (var t = 0.0; t < 3 && m.Phase == Phase.Rally; t += 0.05) { m.Place(1, m.Flight!.Lands.X, m.Flight.Lands.Z); if (pressed < 0 && m.Shuttle.Z > 2 && m.Shuttle.Y < when && m.Flown > 0.5) { pressed = t; m.Swing(1, stroke, 0, 0); } var high = m.Shuttle.Y; m.Step(0.05); if (m.News.Any(e => e.What == "hit" && e.Side == 1)) return (t - pressed, m.Flight!.From.Y, true); m.News.Clear(); } return (0, 0, false);
+        }
+        var smash = Try(Stroke.Smash, 4.2); log.WriteLine($"smash {smash.After:0.00} s after the button, at {smash.High:0.00} m"); Assert.True(smash.Hit); Assert.InRange(smash.After, 0.14, 0.5); Assert.True(smash.High > Match.Highest); var late = Try(Stroke.Smash, 1.9); Assert.True(late.Hit); Assert.True(late.After < 0.06); var clear = Try(Stroke.Clear, 4.2); Assert.True(clear.Hit); Assert.True(clear.High <= Match.Highest);
+    }
     /// <summary>The same strokes as the browser's test reads: both sides must work out the same flight.</summary>
     [Fact] public void The_browser_knows_the_same_flights()
     {

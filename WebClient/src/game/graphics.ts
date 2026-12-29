@@ -89,9 +89,9 @@ export class Steady {
   /** See relieve. */ get relief() { return RUNGS[this.rung][1]; }
   /** Another best resolution was chosen; rung: where to begin. */
   reset(top: number, rung = 0) { this.top = top; this.rung = Math.min(RUNGS.length - 1, Math.max(0, Math.round(rung) || 0)); this.ceiling = -1; this.streak = this.since = 0; this.lock = 180; this.climbed = false; }
-  /** Once a second. True when something has to change. With a cap, being close to it means there is room. */
-  tick(fps: number, cap = 0): boolean {
-    this.since++; const way = fps < (cap ? cap * 0.87 : 28) ? -1 : fps > (cap ? cap * 0.96 : 52) ? 1 : 0; this.streak = way && Math.sign(this.streak) === -way ? way : this.streak + way; if (!way) this.streak = 0;
+  /** Once a second. True when something has to change. With a cap, being close to it means there is room. least: fewer pictures than this are too few; a match of quick strokes needs more than a walk. */
+  tick(fps: number, cap = 0, least = 28): boolean {
+    this.since++; const way = fps < (cap ? cap * 0.87 : least) ? -1 : fps > (cap ? cap * 0.96 : 52) ? 1 : 0; this.streak = way && Math.sign(this.streak) === -way ? way : this.streak + way; if (!way) this.streak = 0;
     if (this.streak <= -3 && this.rung < RUNGS.length - 1) { if (this.climbed && this.since < 30) { this.ceiling = this.rung; this.lock *= 2; } this.climbed = false; this.rung = Math.min(RUNGS.length - 1, this.rung + (fps < 14 ? 2 : 1)); this.streak = this.since = 0; return true; }
     if (this.since > this.lock) this.ceiling = -1;
     if (this.streak >= 8 && this.rung > 0 && this.rung - 1 > this.ceiling) { this.rung--; this.climbed = true; this.streak = this.since = 0; return true; }

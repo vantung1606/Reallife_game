@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 interface Sample { p: [number, number, number]; v: [number, number, number]; netted: boolean; lasts: number; at: number[][] }
 describe('badminton', () => {
   it('works out the same flights as the server', () => { for (const s of JSON.parse(readFileSync(new URL('./badminton.json', import.meta.url), 'utf8')) as Sample[]) { const f = new Flight(s.p, s.v); expect(f.netted).toBe(s.netted); expect(f.lasts).toBeCloseTo(s.lasts, 3); [0.1, 0.3, f.lasts].forEach((t, i) => f.at(t).forEach((v, k) => expect(v).toBeCloseTo(s.at[i][k], 3))); } });
-  it('keeps everybody on their own half, and for a service in the right court', () => { for (const side of [0, 1] as const) { const r = groundOf(side, 'rally', 0, 1); expect(Math.sign(r.z0 + r.z1)).toBe(side ? 1 : -1); expect(r.z0 * r.z1).toBeGreaterThan(0); } const a = groundOf(0, 'serve', 0, -1), b = groundOf(1, 'serve', 0, -1); expect(a.x1).toBeLessThan(0); expect(b.x0).toBeGreaterThan(0); expect(Math.abs(a.z1)).toBeGreaterThan(PARK.short); });
+  it('keeps everybody on their own half', () => { for (const side of [0, 1] as const) { const r = groundOf(side); expect(Math.sign(r.z0 + r.z1)).toBe(side ? 1 : -1); expect(r.z0 * r.z1).toBeGreaterThan(0); } });
 });
 describe('the park', () => {
   const raw = JSON.parse(gunzipSync(readFileSync(new URL('./city.json.gz', import.meta.url))).toString()), park = (raw.map ?? raw).park as ParkPlan;

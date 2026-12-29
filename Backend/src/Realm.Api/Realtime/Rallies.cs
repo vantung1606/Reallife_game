@@ -22,7 +22,7 @@ public sealed class RallyCourt(int id, double x, double z)
     {
         if (Match is not { Phase: not Phase.Over } m) return (x, z); var g = m.Ground(side); double cx = Math.Clamp(x, X + g.X0, X + g.X1), cz = Math.Clamp(z, Z + g.Z0, Z + g.Z1), dx = cx - fromX, dz = cz - fromZ, d = Math.Sqrt(dx * dx + dz * dz); return d <= Stride ? (cx, cz) : (fromX + dx / d * Stride, fromZ + dz / d * Stride);
     }
-    public const double Stride = 0.32;
+    public const double Stride = 0.5;
 }
 
 /// <summary>The badminton courts of the park as they live: who plays whom, the shuttle, and everybody who watches. Players stay people of the open city and walk as always; only their ground is limited. Runs on the simulation loop.</summary>
@@ -89,7 +89,7 @@ public sealed class Rallies(BadmintonService badminton, WorldMap map, ILogger<Ra
     private void Start(RallyCourt q)
     {
         Player Of(int side) => new(side, q.Sides[side]!.Who is null ? q.Level : -1) { Power = q.Sides[side]!.Racket?.Power ?? 1, Control = q.Sides[side]!.Racket?.Control ?? 1 }; q.Match = new(Of(0), Of(1), new(q.To, q.Best), Random.Shared); q.Recorded = q.GivenUp = false; q.OverFor = 0; q.PausedBy = null; q.Pauses[0] = q.Pauses[1] = 0; q.Known.Clear(); foreach (var s in q.Sides) s!.Again = false;
-        for (var side = 0; side < 2; side++) { var a = q.Sides[side]!.Actor!; var g = q.Match.Ground(side); (a.X, a.Z, a.Yaw, a.Motion) = (q.X + (g.X0 + g.X1) / 2, q.Z + (g.Z0 + g.Z1) / 2, side == 0 ? 0 : Math.PI, "idle"); q.Match.Place(side, a.X - q.X, a.Z - q.Z); if (around.FirstOrDefault(c => c.CharacterId == q.Sides[side]!.Who) is { } c) Seat(c, q, side); } Tell(q);
+        for (var side = 0; side < 2; side++) { var a = q.Sides[side]!.Actor!; var at = q.Match.Stand(side); (a.X, a.Z, a.Yaw, a.Motion) = (q.X + at.X, q.Z + at.Z, side == 0 ? 0 : Math.PI, "idle"); q.Match.Place(side, a.X - q.X, a.Z - q.Z); if (around.FirstOrDefault(c => c.CharacterId == q.Sides[side]!.Who) is { } c) Seat(c, q, side); } Tell(q);
     }
     private static void Seat(Client c, RallyCourt q, int side) { c.Rally = (q, side); c.Activity = null; c.Rise = null; c.Emote = null; c.Inputs.Clear(); c.Send(new { t = "bplay", court = q.Id, side }); c.Send(new { t = "room", x = c.Actor.X, z = c.Actor.Z, yaw = c.Actor.Yaw, room = (object?)null }); }
 

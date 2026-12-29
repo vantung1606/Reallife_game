@@ -166,7 +166,9 @@ HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): tha
 ## Công viên và cầu lông (`src/park`, `src/badminton`)
 
 - Server giữ bản vẽ: `ParkGround` (Realm.Domain) sinh từ thửa đất và cổng, gửi trong `GET /world/map` mục `park`. `plan.ts` thêm lối đi, cây, cỏ, ánh đèn; `shapes.ts` dựng hình; `place.ts` ghép vào thành phố. Đổi chỗ một món thì sửa ở server, rồi chạy `ParkTests` (mọi món phải đi tới được, không món nào chồng nhau).
-- Trong trận, người chơi vẫn là người đi bộ bình thường; chỉ phần sân được đứng bị giới hạn bởi cùng một luật ở hai bên: `RallyCourt.Hold` và `Badminton.hold`.
+- Trong trận, người chơi vẫn là người đi bộ bình thường; chỉ phần sân được đứng bị giới hạn bởi cùng một luật ở hai bên: `RallyCourt.Hold` và `Badminton.hold`. Phần sân đó là cả nửa sân của mình, kể cả lúc giao cầu.
+- `Badminton.film` giữ vị trí camera riêng (`eye`), vì camera thường ghi đè vị trí mỗi khung hình. `Game.match` làm nhẹ hình khi vào trận và trả lại khi hết trận.
+- Cú đập có nhịp bật nhảy: `Match.Leap`, `Match.Jumping` ở máy chủ; `leap` và `hopped` ở máy khách.
 - Server gửi mỗi cú đánh một lần (`bh`: chỗ và vận tốc). `flight.ts` tính lại đường bay bằng đúng phép tính của `Shuttle.cs`; `tests/badminton.json` do server ghi, hai bên cùng kiểm.
 - Tin nhắn: client gửi `bd` (`open`, `join`, `leave`, `hit`, `pause`, `go`, `again`, `invite`); server gửi `bcourts`, `bplay`, `bm`, `bh`, `bs`, `be`, `binvite`, `bend`, và `lap` cho đường chạy.
 

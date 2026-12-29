@@ -55,6 +55,7 @@ export class Actors {
     a.strode += Math.min(speed, 7) * dt / (speed > 4.5 ? 1.35 : speed > 2.4 ? 1.05 : 0.72); if (a.strode < 1) return; a.strode %= 1; if ((this.ranks.get(a.id) ?? 99) >= 4) return;
     const e = camera.matrixWorld.elements; this.onStep((speed > 4.5 ? 0.2 : speed > 2.4 ? 0.16 : 0.11) * (1 - d / HEARD) ** 1.6, Math.max(-0.9, Math.min(0.9, (dx * e[0] + dz * e[2]) / Math.max(2, d))));
   }
+  /** Those on a badminton court: no umbrella, and quicker feet than anybody in the street. */ onCourt: ReadonlySet<number> = new Set();
   hop(id: number, now: number) { const a = this.all.get(id); if (a) a.hopped = now; }
   /** Somebody swings a fist. */
   strike(id: number, now: number) { const a = this.all.get(id); if (!a) return; a.struck = now; a.body.strike(); if (a.body.playing === 'punch') a.body.again(); }
@@ -103,13 +104,13 @@ export class Actors {
       const far = Math.hypot(x - camera.position.x, z - camera.position.z); const shown = a.body.object.visible; a.body.object.visible = !wide && far < Math.min(this.sight, GONE * this.reach) && (!a.npc || (this.ranks.get(a.id) ?? 0) < CROWD * this.reach + (shown ? 3 : 0)); if (!a.body.object.visible) { a.label.hidden = true; continue; }
       const inCar = from.motion === 'drive' || from.motion === 'ride', seat = inCar ? riders.get(a.id) : undefined; if (inCar && !seat) { a.body.object.visible = false; a.label.hidden = true; continue; }
       const onBike = from.motion === 'bike' ? bicycles?.riderInfo(a.id) ?? null : null; if (from.motion === 'bike' && !onBike) { a.body.object.visible = false; a.label.hidden = true; continue; }
-      const lift = hopHeight(now - a.hopped); if (!inCar && !lift) this.tread(a, speed, dt, player, camera); animate(a.body, lift ? (speed > 2 ? 'leap' : 'jump') : onBike ? 'idle' : now - a.struck < 0.5 && speed < 0.5 ? 'punch' : from.motion, speed); a.body.postPose = onBike ? p => poseBicycleRider(a.body, p, onBike) : null;
+      const lift = hopHeight(now - a.hopped); if (!inCar && !lift) this.tread(a, speed, dt, player, camera); const plays = this.onCourt.has(a.id); animate(a.body, lift ? (speed > 2 && !plays ? 'leap' : 'jump') : onBike ? 'idle' : now - a.struck < 0.5 && speed < 0.5 ? 'punch' : plays && speed > 5 ? 'sprint' : from.motion, speed); a.body.postPose = onBike ? p => poseBicycleRider(a.body, p, onBike) : null;
       if (seat) sitInCar(a.body, seat); else if (onBike) attachRiderToBike(a.body, onBike.rig); else if (from.motion !== 'lie' || !lieDown(a.body.object, this.room, x, this.height(x, z), z, a.body.height)) { a.body.object.position.set(x, this.height(x, z) + lift, z); a.body.object.rotation.set(0, a.yaw, 0); }
       if (from.motion === 'lie') { const bed = bedNear(this.room, x, z); if (bed?.[0] === 'hospitalbed') this.blankets.add(bed[1], this.height(x, z), bed[2], bed[3] * Math.PI / 2); }
       const px = player.x - x, pz = player.z - z, close = Math.hypot(px, pz); a.body.look = close < 4.5 && close > 0.4 && from.motion !== 'sit' && from.motion !== 'lie' && !onBike ? { yaw: Math.atan2(Math.sin(Math.atan2(px, pz) - a.yaw), Math.cos(Math.atan2(px, pz) - a.yaw)), pitch: 0 } : null; if (a.body.mood !== a.mood) a.body.mood = a.mood; if (a.npc) a.mood = a.until ? 'happy' : a.usual; { const rank = this.ranks.get(a.id) ?? 99, k = this.reach, level = far < (a.body.level === 0 ? 9.6 : 9) && rank < FULL * k ? 0 : far < 30 * k && rank < 24 * k ? 1 : 2; a.body.setLod(level, false, level < 2 && far < 26 * k && rank < SHADOWS * k); }
       // Distant people are animated less often.
       a.skipped += dt; if (onBike || far < 25 || a.skipped > (far < 60 ? 0.045 : 0.09)) { a.body.update(a.skipped); a.skipped = 0; }
-      a.body.hold = this.rains && !inCar && !onBike && DRY.has(from.motion) && (!a.npc || a.id % 8 !== 3); if (a.body.hold && far < 70 && a.body.hand(this.palm)) this.umbrellas.add(this.palm, a.yaw, a.id, speed > 0.3);
+      a.body.hold = this.rains && !inCar && !onBike && DRY.has(from.motion) && !this.onCourt.has(a.id) && (!a.npc || a.id % 8 !== 3); if (a.body.hold && far < 70 && a.body.hand(this.palm)) this.umbrellas.add(this.palm, a.yaw, a.id, speed > 0.3);
       if (a.until && now > a.until) { a.until = 0; a.bubble.hidden = true; }
       p.set(x, a.body.object.position.y + (from.motion === 'lie' ? 0.75 : a.body.height + 0.22), z).project(camera); const show = far < (a.npc ? 9 : 40) || (a.until > 0 && far < 45); a.label.hidden = !show || p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1;
       if (!a.label.hidden) a.label.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
