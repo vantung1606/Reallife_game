@@ -8,7 +8,7 @@ import { Failed, Loading } from './window/states';
 import './casino.css';
 
 interface Props { game: Game; api: Api; id: string; open: string; onGuide: (t: Target) => void; onClose: () => void }
-const TABS = [['chips', 'Quầy chip'], ['slot', 'Máy kéo'], ['roulette', 'Roulette'], ['dice', 'Xúc xắc'], ['blackjack', 'Xì dách'], ['poker', 'Poker'], ['history', 'Lịch sử']] as const, NAMES: Record<string, string> = Object.fromEntries(TABS), count = (n: number) => n.toLocaleString('vi-VN'), wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+const TABS = [['chips', 'Quầy chip'], ['slot', 'Máy kéo'], ['roulette', 'Roulette'], ['dice', 'Xúc xắc'], ['blackjack', 'Xì dách'], ['poker', 'Poker'], ['history', 'Lịch sử']] as const, NAMES: Record<string, string> = { ...Object.fromEntries(TABS), tienlen: 'Tiến lên' }, count = (n: number) => n.toLocaleString('vi-VN'), wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const percent = (n: number) => `${(n * 100).toLocaleString('vi-VN', { maximumFractionDigits: n < 0.01 ? 2 : 1 })}%`, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]), WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26], tint = (n: number) => (n === 0 ? 'green' : RED.has(n) ? 'red' : 'black');
 
