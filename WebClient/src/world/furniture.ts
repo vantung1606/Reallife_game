@@ -124,6 +124,38 @@ const MODELS: Record<string, (p: Piece) => void> = {
   roulette(p) { gaming(p, 1.3, 0.65, rgb(0x2f7d58)); const u = -0.72, wood = rgb(0x7a432c); p.round(u, 0, [[0.46, 0.8], [0.5, 0.86], [0.47, 0.93], [0.4, 0.9], [0.36, 0.85], [0.1, 0.87], [0.05, 0.95], [0.03, 1.04], [0.0, 1.06]], SURFACE.oak, wood, 30); for (let k = 0; k < 37; k++) { const a = k / 37 * 6.2832, e = (k + 1) / 37 * 6.2832, q = (r: number, g: number) => p.at(u + Math.cos(g) * r, 0.898, Math.sin(g) * r); p.b.face([q(0.38, a), q(0.27, a), q(0.27, e), q(0.38, e)], SURFACE.plain, k ? k % 2 ? rgb(0xc8323c) : rgb(0x26262b) : rgb(0x2c9a55)); } p.knob(u + 0.3, 0.915, 0.12, 0.018, WHITE); for (let i = 0; i < 12; i++) for (let j = 0; j < 3; j++) p.box(-0.14 + i * 0.105, -0.045 + i * 0.105, 0.838, 0.841, -0.3 + j * 0.18, -0.14 + j * 0.18, SURFACE.plain, (i + j) % 2 ? rgb(0xc8323c) : rgb(0x26262b), 't'); chips(p, 0.3, 0.42); chips(p, 0.85, 0.44); },
   cardtable(p) { gaming(p, 1.15, 0.65, rgb(0x35608c)); for (const [k, u] of [-0.6, -0.1, 0.45].entries()) for (const d of [0, 0.09]) p.box(u + d, u + d + 0.13, 0.84 + d * 0.02, 0.843 + d * 0.02, 0.12, 0.31, SURFACE.plain, k === 1 && d ? rgb(0xd9485a) : WHITE, 'tflr'); p.soft(0.72, 0.92, 0.838, 0.95, -0.4, -0.14, 0.02, SURFACE.plain, rgb(0x7a432c), 1); chips(p, -0.75, -0.25); chips(p, -0.4, 0.44); chips(p, 0.6, 0.44); },
   dicetable(p) { gaming(p, 1.3, 0.65, rgb(0x7d3350)); for (const s of [-1, 1]) p.box(-1.12, 1.12, 0.838, 0.841, s * 0.2 - 0.012, s * 0.2 + 0.012, SURFACE.plain, rgb(0xf2d58c), 't'); for (const [u, d, a] of [[-0.12, 0.04, 0], [0.06, -0.05, 1], [0.16, 0.1, 2]] as const) { p.soft(u - 0.05, u + 0.05, 0.84, 0.94, d - 0.05, d + 0.05, 0.016, SURFACE.plain, WHITE); p.knob(u, 0.94, d, 0.012, a ? DARK : rgb(0xd23b3b)); } p.round(-0.55, 0, [[0.12, 0.84], [0.13, 1.02], [0.1, 1.02], [0.09, 0.86]], SURFACE.plain, rgb(0x7a432c), 18); chips(p, 0.7, 0.4); chips(p, -0.8, 0.42); },
+  // 8-foot luxury pool table (cloth color follows p.cloth: 0 emerald, 1 tournament blue, 2 royal burgundy).
+  pooltable(p) {
+    const isBlue = p.cloth === CLOTH[1], isVip = p.cloth === CLOTH[2];
+    const felt = isVip ? rgb(0x7c263b) : isBlue ? rgb(0x215c9e) : rgb(0x1f7a5c);
+    const wood = isVip ? rgb(0x4b2a1e) : rgb(0x633923), gold = rgb(0xd8b164);
+    for (const u of [-0.95, 0.95]) for (const d of [-0.46, 0.46]) p.round(u, d, [[0.11, 0], [0.12, 0.08], [0.075, 0.16], [0.09, 0.56], [0.12, 0.72]], SURFACE.oak, wood, 12);
+    p.soft(-1.26, 1.26, 0.68, 0.82, -0.70, 0.70, 0.04, SURFACE.oak, wood);
+    p.box(-1.14, 1.14, 0.82, 0.845, -0.58, 0.58, SURFACE.plain, felt, 't');
+    // Raised cushions & brass corner plates
+    for (const s of [-1, 1]) {
+      p.box(-1.22, 1.22, 0.82, 0.885, s > 0 ? 0.58 : -0.68, s > 0 ? 0.68 : -0.58, SURFACE.oak, wood);
+      p.box(-1.26, -1.14, 0.82, 0.885, s > 0 ? -0.68 : -0.68, 0.68, SURFACE.oak, wood);
+      p.box(1.14, 1.26, 0.82, 0.885, -0.68, 0.68, SURFACE.oak, wood);
+    }
+    for (const u of [-1.14, 0, 1.14]) for (const d of [-0.58, 0.58]) {
+      p.round(u, d, [[0.068, 0.825], [0.072, 0.888]], SURFACE.metal, gold, 10);
+      p.round(u, d, [[0.056, 0.84], [0.056, 0.892]], SURFACE.plain, DARK, 10);
+    }
+    // White cue ball & triangle rack of colorful balls
+    const rackColors = [0xf2c938, 0x2462b8, 0xd9383a, 0x7b3fa0, 0xe8732a, 0x26824b, 0x8d2b2b, 0x1e1f22, 0xf2c938, 0x2462b8];
+    const cue = p.at(-0.56, 0.875, 0); ball(p.b, cue[0], cue[1], cue[2], 0.032, WHITE, SURFACE.plain, 8);
+    let idx = 0;
+    for (let row = 0; row < 4; row++) for (let col = 0; col <= row; col++) {
+      const at = p.at(0.46 + row * 0.062, 0.875, (col - row * 0.5) * 0.068);
+      ball(p.b, at[0], at[1], at[2], 0.032, rgb(rackColors[idx++ % rackColors.length]), SURFACE.plain, 8);
+    }
+    // Overhead pool lamp bar
+    p.b.tube([p.at(-0.55, 2.08, 0), p.at(0.55, 2.08, 0)], [0.018, 0.018], 8, SURFACE.metal, gold);
+    p.soft(-0.78, 0.78, 1.98, 2.1, -0.2, 0.2, 0.03, SURFACE.plain, isVip ? rgb(0x52212e) : rgb(0x204d42), 1);
+    p.box(-0.7, 0.7, 1.96, 1.985, -0.14, 0.14, SURFACE.lamp, rgb(0xfff1cf), 'b');
+    for (const s of [-0.45, 0.45]) p.b.tube([p.at(s, 2.1, 0), p.at(s, 3.15, 0)], [0.01, 0.01], 6, SURFACE.metal, gold);
+  },
   // 5-star modern boutique hotel collection: champagne brass, travertine marble, smoked glass & velvet.
   chandelier(p) {
     const gold = rgb(0xd8b164), glow = rgb(0xfff1cf), n = 24;

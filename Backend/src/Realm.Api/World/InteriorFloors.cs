@@ -16,6 +16,7 @@ public static partial class InteriorPlan
         {
             "office" => [("open", "Văn phòng"), ("meeting", "Phòng họp"), ("canteen", "Căng tin"), ("open", "Văn phòng"), ("library", "Thư viện"), ("lounge", "Phòng nghỉ")],
             "cafe" => [("seats", "Chỗ ngồi trên lầu"), ("lounge", "Phòng sinh hoạt"), ("library", "Góc đọc sách")],
+            "bar" => [("billiards", "Khu Phổ Thông"), ("billiards", "Khu Đấu Hạng"), ("billiards_vip", "VIP Penthouse Bi-a")],
             "lobby" => [("corridor", "Căn hộ")], "hotel" => [("canteen", "Nhà hàng"), .. Enumerable.Repeat(("corridor", "Phòng nghỉ"), 60)], "casino" => [("lounge", "Khu VIP"), ("canteen", "Nhà hàng"), ("lounge", "Phòng nghỉ")],
             "mall" => [("furniture", "Đồ nội thất"), ("canteen", "Khu ăn uống"), ("lounge", "Khu giải trí")],
             "school" => [("class", "Lớp học"), ("library", "Thư viện"), ("class", "Lớp học")],
@@ -26,7 +27,7 @@ public static partial class InteriorPlan
             _ => [("bedrooms", "Phòng ngủ"), ("lounge", "Phòng sinh hoạt")]
         };
         // Stairs need a room that is deep enough; the smallest houses keep one floor.
-        var floors = style == "bar" || depth < 9.4 || width < 9.5 ? 1 : Math.Min(b.Floors, style == "home" ? 3 : MostFloors); var list = new List<(string, string)> { ("", style switch { "home" => "Phòng khách", "cafe" => "Quán cà phê", "bar" => "Quán bar", "mall" => "Siêu thị", "factory" => "Xưởng", "lobby" => "Sảnh và quầy quản lý", "hotel" => "Sảnh lễ tân", "casino" => "Sảnh trò chơi", _ => "Sảnh" }) };
+        var floors = depth < 9.4 || width < 9.5 ? 1 : Math.Min(b.Floors, style == "home" ? 3 : MostFloors); var list = new List<(string, string)> { ("", style switch { "home" => "Phòng khách", "cafe" => "Quán cà phê", "bar" => "Sảnh Bi-a & Bar", "mall" => "Siêu thị", "factory" => "Xưởng", "lobby" => "Sảnh và quầy quản lý", "hotel" => "Sảnh lễ tân", "casino" => "Sảnh trò chơi", _ => "Sảnh" }) };
         for (var f = 1; f < floors; f++) list.Add(cycle[(f - 1) % cycle.Length]);
         if (b.Style == "tower") list.Add(("roof", "Sân thượng")); return list;
     }

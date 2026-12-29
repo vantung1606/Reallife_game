@@ -1,0 +1,177 @@
+/* Multi-floor 8-ball Billiards Club & Top-down 2D Pool Arena (mobile-first, zero horizontal overflow). */
+.pool-lobby { display: grid; gap: 10px; min-width: 0; }
+.pool-floors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.pool-floors button {
+  display: grid; justify-items: center; gap: 1px; min-height: 44px; padding: 5px 4px;
+  border-radius: 12px; background: var(--paper-2); color: var(--ink); font-size: 12px; font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(59, 47, 36, 0.08);
+}
+.pool-floors button small { font-size: 10px; font-weight: 600; opacity: 0.72; white-space: nowrap; }
+.pool-floors button[aria-selected='true'] { background: #1f645c; color: #fff8e9; box-shadow: none; }
+.pool-floors button[aria-selected='true'] small { color: #d8f5ea; opacity: 1; }
+
+.pool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
+.pool-card {
+  display: grid; gap: 6px; padding: 9px; border-radius: 16px;
+  background: #fffdf7; box-shadow: inset 0 0 0 1px rgba(59, 47, 36, 0.1), 0 3px 10px rgba(40, 28, 16, 0.08);
+  text-align: left; cursor: pointer; color: var(--ink);
+}
+.pool-card.picked { box-shadow: inset 0 0 0 2.5px #d4a346, 0 5px 14px rgba(40, 28, 16, 0.14); }
+.pool-card-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.pool-card-top b { font: 800 14px/1.1 var(--title); }
+.pool-badge { padding: 2px 7px; border-radius: 999px; font: 700 10px/1.2 'Be Vietnam Pro', sans-serif; white-space: nowrap; }
+.pool-badge.free { background: #dff2e5; color: #266039; }
+.pool-badge.wait { background: #fff0c8; color: #7c5206; }
+.pool-badge.play { background: #fae0dc; color: #8c2d23; }
+.pool-mini-cloth {
+  height: 36px; border-radius: 9px; border: 4px solid #633923; position: relative;
+  display: grid; place-items: center; color: #ffffffe6; font-size: 11px; font-weight: 700;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.pool-mini-cloth.c0 { background: #1f7a5c; }
+.pool-mini-cloth.c1 { background: #215c9e; }
+.pool-mini-cloth.c2 { background: #7c263b; border-color: #4b2a1e; }
+.pool-mini-cloth span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; }
+.pool-card-meta { font-size: 11px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.pool-selected {
+  display: grid; gap: 8px; padding: 12px; border-radius: 18px;
+  background: #f8f2e4; box-shadow: inset 0 0 0 1px rgba(182, 138, 60, 0.25);
+}
+.pool-selected h3 { margin: 0; font: 800 16px/1.2 var(--title); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.pool-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.pool-levels button { min-height: 38px; padding: 0 6px; border-radius: 10px; background: #fffdf7; color: var(--ink); font-size: 12.5px; font-weight: 700; }
+.pool-levels button[aria-pressed='true'] { background: #1f645c; color: #fff; }
+.pool-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pool-actions button { min-height: 42px; font-size: 13px; font-weight: 700; }
+.pool-actions .wide { grid-column: 1 / -1; }
+.pool-way { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 14px; background: #e8f3ee; font-size: 12.5px; }
+.pool-way button { flex: none; min-height: 36px; padding: 0 12px; }
+
+/* Fullscreen 2D Top-Down Pool Table Screen */
+.pool-screen {
+  position: fixed; inset: 0; z-index: 9;
+  display: grid; grid-template-rows: auto 1fr auto;
+  background: radial-gradient(circle at 50% 42%, #294642 0%, #162926 70%, #0d1a18 100%);
+  color: #fff8e9; overflow: hidden;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  -webkit-user-select: none; user-select: none;
+}
+.pool-hud-top {
+  display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: center; gap: 6px;
+  padding: 6px 8px; z-index: 2;
+}
+.pool-player {
+  display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden;
+  padding: 5px 8px; border-radius: 14px;
+  background: rgba(255, 248, 233, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.pool-player > div { min-width: 0; overflow: hidden; }
+.pool-player.turn { background: rgba(255, 214, 107, 0.24); box-shadow: inset 0 0 0 2px #ffd66b; }
+.pool-player.right { flex-direction: row-reverse; text-align: right; }
+.pool-player.right .pool-dots { justify-content: flex-end; }
+.pool-player b { font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.pool-dots { display: flex; gap: 2px; align-items: center; flex-wrap: nowrap; }
+.pool-dots i { width: 8px; height: 8px; border-radius: 50%; display: block; }
+.pool-dots i.solid { background: #f2c938; }
+.pool-dots i.stripe { background: linear-gradient(90deg, #fff 28%, #2462b8 28% 72%, #fff 72%); }
+.pool-dots i.eight { background: #1e1f22; box-shadow: 0 0 0 1.5px #fff; }
+.pool-center {
+  text-align: center; padding: 3px 8px; border-radius: 12px;
+  background: rgba(15, 26, 24, 0.72); font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap;
+}
+.pool-center time { display: block; font-size: 13px; color: #ffd66b; font-variant-numeric: tabular-nums; }
+.pool-top-x {
+  width: 38px; height: 38px; min-height: 38px; padding: 0; border-radius: 50%;
+  background: rgba(255, 248, 233, 0.18); color: #fff8e9; display: grid; place-items: center;
+}
+.pool-top-x .ic { width: 20px; height: 20px; }
+
+.pool-stage { position: relative; min-height: 0; overflow: hidden; }
+.pool-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.pool-status {
+  position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - 16px); padding: 4px 12px; border-radius: 999px;
+  background: rgba(16, 29, 27, 0.84); color: #ffe7a8; font-size: 12px; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+}
+.pool-say {
+  position: absolute; top: 36px; left: 50%; transform: translateX(-50%);
+  padding: 4px 12px; border-radius: 12px; background: #fff8e9; color: #3b2f24;
+  font-size: 12px; font-weight: 700; pointer-events: none; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.pool-hud-bottom {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  background: rgba(12, 24, 22, 0.82); border-top: 1px solid rgba(255, 255, 255, 0.10);
+  flex-wrap: nowrap;
+}
+.pool-power { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; }
+.pool-power span { font-size: 11px; font-weight: 700; white-space: nowrap; opacity: 0.9; }
+.pool-power input[type='range'] { flex: 1; min-width: 0; width: 100%; accent-color: #f4bc4a; height: 28px; cursor: pointer; }
+.pool-shoot {
+  flex: none; min-width: 78px; min-height: 44px; padding: 0 16px; border-radius: 999px;
+  background: linear-gradient(135deg, #ffd46a, #e29e2a); color: #3b2605;
+  font: 800 14px/1 var(--title); box-shadow: 0 3px 0 #9f6a12, 0 6px 14px rgba(0, 0, 0, 0.3);
+}
+.pool-shoot:disabled { opacity: 0.4; box-shadow: none; }
+.pool-spin {
+  position: relative; flex: none; width: 42px; height: 42px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #dcd8ce); box-shadow: inset 0 0 0 2px #8d7f6c;
+  cursor: pointer; touch-action: none; padding: 0;
+}
+.pool-spin i {
+  position: absolute; width: 9px; height: 9px; border-radius: 50%; background: #d9383a;
+  transform: translate(-50%, -50%); pointer-events: none; box-shadow: 0 0 0 1.5px #fff;
+}
+.pool-chat-btn {
+  flex: none; width: 42px; height: 42px; min-height: 42px; padding: 0; border-radius: 50%;
+  background: rgba(255, 248, 233, 0.16); color: #fff8e9; display: grid; place-items: center;
+}
+.pool-chat-btn .ic { width: 20px; height: 20px; }
+.pool-chat-pop {
+  position: fixed; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); right: 10px; z-index: 12;
+  display: grid; grid-template-columns: repeat(2, minmax(110px, 1fr)); gap: 5px;
+  padding: 8px; border-radius: 16px; background: #fff8e9; color: #3b2f24;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+}
+.pool-chat-pop button { min-height: 36px; padding: 0 10px; border-radius: 10px; background: #f0e3c6; color: #3b2f24; font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+.pool-overlay {
+  position: fixed; inset: 0; z-index: 11; display: grid; place-items: center; padding: 16px;
+  background: rgba(10, 20, 18, 0.68);
+}
+.pool-sheet {
+  width: min(23rem, 100%); padding: 18px; border-radius: 22px; background: #fff8e9; color: #3b2f24;
+  text-align: center; display: grid; gap: 10px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+.pool-sheet h2 { margin: 0; font: 800 1.45rem/1.15 var(--title); }
+.pool-sheet h2.won { color: #1f7a5c; }
+.pool-sheet .row { display: flex; gap: 8px; }
+.pool-sheet .row button { flex: 1; min-height: 44px; font-weight: 700; }
+
+@media (max-width: 390px) {
+  .pool-hud-top { gap: 4px; padding: 6px; }
+  .pool-player { padding: 4px 6px; }
+  .pool-player b { font-size: 10.5px; }
+  .pool-dots { gap: 1.5px; }
+  .pool-dots i { width: 6px; height: 6px; }
+  .pool-center { padding: 2px 5px; font-size: 9.5px; }
+  .pool-center time { font-size: 11px; }
+  .pool-top-x { width: 32px; height: 32px; min-height: 32px; }
+  .pool-hud-bottom { gap: 5px; padding: 6px; }
+  .pool-power { gap: 4px; }
+  .pool-power span { font-size: 10px; }
+  .pool-spin { width: 36px; height: 36px; }
+  .pool-shoot { min-width: 58px; min-height: 40px; padding: 0 11px; font-size: 13px; }
+  .pool-chat-btn { width: 36px; height: 36px; min-height: 36px; }
+}
+@media (min-width: 720px) {
+  .pool-hud-top { padding: 10px 18px; gap: 12px; }
+  .pool-player { padding: 6px 14px; }
+  .pool-player b { max-width: 11rem; font-size: 13.5px; }
+  .pool-dots i { width: 10px; height: 10px; }
+  .pool-hud-bottom { padding: 10px 18px; justify-content: center; }
+  .pool-power { max-width: 24rem; }
+}

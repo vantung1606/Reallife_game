@@ -143,7 +143,7 @@ public static partial class InteriorPlan
         {
             "hospital" => ("hospital", "Khoa nội trú", "nurse_aide", 28d, 22d, 4d), "school" => ("school", "Phòng học", "tutor", 26, 19, 4), "mall" or "shop" => ("mall", "Siêu thị", "stocker", lot.Kind == "shop" ? 24 : 28, lot.Kind == "shop" ? 16 : 22, lot.Kind == "shop" ? 4 : 4.4),
             "post_office" => ("post", "Sảnh bưu điện", "mail_sorter", 24, 18, 4), "city_hall" or "court" or "land_registry" or "police" => ("civic", "Phòng tiếp dân", "clerk", 24, 18, 4), "bank" => ("office", "Sàn giao dịch", "office", 26, 20, 4),
-            "hotel" => ("hotel", "Khách sạn", null, 28, 20, 4.4), "casino" => ("casino", "Casino", null, 30, 22, 5), "garage" => ("factory", "Gara sửa xe", null, 28, 16, 5.2), "pet_center" => ("hall", "Trung tâm thú cưng", null, 24, 17, 4), "bar" => ("bar", "Quán bar", "bartender", 24, 17, 4.6), "utility" => ("factory", "Xưởng kỹ thuật", "packer", 30, 22, 5.2), "bus_station" or "fire_station" or "military" => ("hall", "Sảnh chờ", null, 24, 17, 4),
+            "hotel" => ("hotel", "Khách sạn", null, 28, 20, 4.4), "casino" => ("casino", "Casino", null, 30, 22, 5), "garage" => ("factory", "Gara sửa xe", null, 28, 16, 5.2), "pet_center" => ("hall", "Trung tâm thú cưng", null, 24, 17, 4), "bar" => ("bar", "CLB Bi-a & Bar", "bartender", 30, 22, 4.8), "utility" => ("factory", "Xưởng kỹ thuật", "packer", 30, 22, 5.2), "bus_station" or "fire_station" or "military" => ("hall", "Sảnh chờ", null, 24, 17, 4),
             _ => b.Style switch
             {
                 "cottage" => ("cottage", "Nhà", null, StarterHome.Width, StarterHome.Depth + HomePlan.Back(home.Level), StarterHome.Height), "tower" => ("office", "Văn phòng", "office", 26, 20, 4), "shophouse" => ("cafe", "Quán cà phê", "barista", 22, 15, 4), "industrial" => ("factory", "Nhà xưởng", "packer", 30, 22, 5.2), "apartment" => ("lobby", "Chung cư", null, 26, 19, 4),
@@ -179,22 +179,98 @@ public static partial class InteriorPlan
         var room = new Interior(floor == 0 ? style : theme, floor == 0 ? name : $"{title}, tầng {floor + 1}, {lot.Name ?? $"{lot.Number} {lot.Street}"}", floor == 0 ? job : null, style == "home", bounds, floor == 0 ? height : Upper, b.Facing, door) { Floor = floor, Above = floor == 0 ? 0 : height + Slab + (floor - 1) * (Upper + Slab), Storeys = [.. floors.Select(s => s.Name)] };
         var climb = floors.Count > 1; if (climb) Core(room, x, z, floor, floors.Count, height);
         // Small buildings have their stairs on one side, big ones a lounge opposite so that the main room stays in the middle.
-        if (style == "bar") { FurnishBar(room, x, z); room.UseSeats(); return room; }
+        if (style == "bar") { FurnishBilliardsHall(room, floor, x, z, climb); room.UseSeats(); return room; }
         var small = x < 9.5; var inner = small ? climb ? x - Side / 2 : x : x - Side; room.Aside = small && climb ? -Side / 2 : 0;
         if (floor == 0 && lot.Kind == "police") FurnishPolice(room, inner, z); else if (floor == 0 && lot.Kind == "garage") FurnishGarage(room, inner, z); else if (floor == 0 && lot.Kind == "pet_center") FurnishPets(room, inner, z); else if (floor == 0 && style is "lobby" or "hotel" && floor == 0) FurnishLobby(room, style == "hotel", x, z); else if (floor == 0 && style == "casino") FurnishCasino(room, x, z); else if (theme == "corridor") FurnishCorridor(room, lot, x, z, floor, floors.Count); else if (floor == 0) Furnish(room, style, inner, z); else { FurnishUpper(room, theme, inner, z); if (style == "hotel" && theme == "canteen" && inner > 6) { room.Put("chandelier", -inner * 0.42, 1.0); room.Put("chandelier", inner * 0.42, 1.0); room.Put("minibar", 3.3, -z + 1.4, 2); room.Put("sculpture", -inner + 0.85, z - 0.85); } }
         if (theme == "ward" || floor == 0 && style == "hospital") foreach (var i in room.Items.Where(i => i.Kind == "hospitalbed").ToArray()) room.Patient(i); room.Aside = 0; if (!small && theme is not ("roof" or "corridor") && !(floor == 0 && (style is "lobby" or "hotel" or "casino" || lot.Kind == "police"))) Lounge(room, x, z, climb, style); room.UseSeats(); return room;
     }
 
-    /// <summary>The bar along the back on one side, the dance floor under the DJ on the other, booths by the wall and tables by the window. Every drink is without alcohol.</summary>
-    private static void FurnishBar(Interior r, double x, double z)
+    /// <summary>Multi-floor Billiards &amp; Bar Club: every floor hosts real playable pool tables (13 total across floors 1–4).</summary>
+    private static void FurnishBilliardsHall(Interior r, int floor, double x, double z, bool climb)
     {
-        double left = -x + 2.8, back = -z; for (var k = 0; k < 3; k++) { r.Put("cocktailbar", left + k * 2.4, back + 2.4); r.Put("bottles", left + k * 2.4, back + 0.25); }
-        var till = left + 2.4; r.Clerk(till, back + 1.35); r.Spot("menu", till, back + 3.15, 2, "Gọi đồ uống"); r.Spot("work", left + 4.6, back + 1.3, 0, "Pha đồ uống"); r.Spot("work", left + 0.2, back + 1.3, 0, "Lau ly"); foreach (var at in new[] { -3.2, -2.3, -1.4, 1.4, 2.3, 3.2 }) r.Put("stool", till + at, back + 3.25, 2);
-        double fx = 3.4, fz = back + 7.3; r.Put("dancefloor", fx, fz); r.Put("djbooth", fx, back + 1.9); r.Medic("dj", fx, back + 1); foreach (var s in new[] { -1, 1 }) r.Put("speaker", fx + s * 2.6, back + 1);
-        foreach (var (u, v) in new[] { (0.0, 0.0), (-2.1, -2), (2.1, -2) }) r.Spot("dance", fx + u, fz + v, 0, "Nhảy theo nhạc"); foreach (var (u, v) in new[] { (-2.6, 0.2), (2.7, 0.1), (0, -2.6), (-1.3, 2.3), (1.5, 2.4) }) r.Medic("dance", fx + u, fz + v);
-        for (var at = back + 4; at < z - 1.6; at += 3) { r.Put("sofa", x - 0.6, at, 3); r.Put("coffeetable", x - 1.85, at, 1); r.Put("chair", x - 2.9, at, 1); }
-        foreach (var at in new[] { left - 0.2, left + 3.2 }) foreach (var row in new[] { z - 5.2, z - 2.2 }) { r.Put("table", at, row); r.Put("chair", at + 0.8, row, 3); r.Put("chair", at - 0.8, row, 1); } r.Spot("work", left + 1.5, z - 3.7, 0, "Dọn bàn");
-        r.Put("plant", -x + 0.5, z - 0.5); r.Put("plant", x - 0.5, z - 0.5); r.Put("plant", x - 0.5, back + 0.6);
+        var innerRight = climb ? x - Side : x - 0.6;
+        void AddPoolTable(int id, double tx, double tz, int turn, int cloth)
+        {
+            r.Put("pooltable", tx, tz, turn, cloth);
+            var label = $"Bàn bi-a #{id}";
+            if (turn % 2 == 0)
+            {
+                r.Spot("billiard", tx, tz + 1.18, 2, label);
+                r.Spot("billiard", tx, tz - 1.18, 0, label);
+            }
+            else
+            {
+                r.Spot("billiard", tx - 1.72, tz, 1, label);
+                r.Spot("billiard", tx + 1.72, tz, 3, label);
+            }
+        }
+        if (floor == 0)
+        {
+            // Floor 1: Cocktail bar along back-left, lounge seating, DJ corner, and 3 grand emerald tables (1–3).
+            double left = -x + 2.4, back = -z;
+            for (var k = 0; k < 2; k++) { r.Put("cocktailbar", left + k * 2.4, back + 2.3); r.Put("bottles", left + k * 2.4, back + 0.25); }
+            var till = left + 1.2;
+            r.Clerk(till, back + 1.3);
+            r.Spot("menu", till, back + 3.1, 2, "Gọi đồ uống");
+            r.Spot("work", left + 3.2, back + 1.25, 0, "Pha đồ uống");
+            foreach (var at in new[] { -1.2, -0.3, 0.6, 1.5 }) r.Put("stool", till + at, back + 3.2, 2);
+            r.Put("djbooth", -x + 7.8, back + 1.6);
+            r.Medic("dj", -x + 7.8, back + 0.75);
+            r.Put("speaker", -x + 5.7, back + 0.9);
+            r.Put("speaker", -x + 9.9, back + 0.9);
+            var cx = Math.Min(0.8, (innerRight - x) * 0.5 + 1.2);
+            double[] cols = x >= 11 ? [-x + 3.6, cx, Math.Min(innerRight - 2.3, cx + 4.8)] : [-x + 3.2, Math.Min(innerRight - 2.1, -x + 7.6)];
+            for (var i = 0; i < Math.Min(3, cols.Length); i++) AddPoolTable(i + 1, cols[i], Math.Min(z - 3.6, 1.6), 0, 0);
+            r.Put("sofa", -x + 0.65, z - 2.0, 1);
+            r.Put("coffeetable", -x + 1.8, z - 2.0, 1);
+            r.Put("plant", -x + 0.5, z - 0.5);
+            r.Put("plant", innerRight - 0.4, z - 0.5);
+            r.Put("camera", -x + 0.12, z - 0.4, 1);
+            return;
+        }
+
+        if (floor is 1 or 2)
+        {
+            // Floors 2 & 3: 4 tournament-spaced pool tables per floor (4–7 emerald, 8–11 tournament blue).
+            var firstId = floor == 1 ? 4 : 8;
+            var cloth = floor == 1 ? 0 : 1;
+            var xSpan = innerRight + x - 2.4;
+            var xMid = (-x + innerRight) * 0.5;
+            var dx = Math.Max(2.2, Math.Min(4.0, xSpan * 0.27));
+            var zBack = -z + Math.Max(2.8, z * 0.52);
+            var zFront = z - Math.Max(2.8, z * 0.48);
+            AddPoolTable(firstId, xMid - dx, zBack, 0, cloth);
+            AddPoolTable(firstId + 1, xMid + dx, zBack, 0, cloth);
+            AddPoolTable(firstId + 2, xMid - dx, zFront, 0, cloth);
+            AddPoolTable(firstId + 3, xMid + dx, zFront, 0, cloth);
+            r.Put("sofa", -x + 0.65, -1.6, 1);
+            r.Put("sofa", -x + 0.65, 2.2, 1);
+            r.Put("floorlamp", -x + 0.5, -3.5);
+            r.Put("floorlamp", -x + 0.5, 4.1);
+            r.Put("plant", -x + 0.5, z - 0.55);
+            r.Put("plant", innerRight - 0.45, z - 0.55);
+            r.Put("picture", xMid, -z + 0.04);
+            r.Put("chandelier", xMid, 0);
+            return;
+        }
+
+        // Floor 4: VIP Penthouse Bi-a — 2 royal burgundy tables (12–13), minibar, velvet lounge, chandelier.
+        var mid = (-x + innerRight) * 0.5;
+        var spread = Math.Max(2.4, Math.Min(3.9, (innerRight + x) * 0.24));
+        AddPoolTable(12, mid - spread, -0.4, 0, 2);
+        AddPoolTable(13, mid + spread, -0.4, 0, 2);
+        r.Put("chandelier", mid - spread, -0.4);
+        r.Put("chandelier", mid + spread, -0.4);
+        r.Put("minibar", mid, -z + 0.85);
+        r.Medic("bartender", mid, -z + 1.65);
+        r.Spot("menu", mid, -z + 2.35, 2, "Gọi đồ uống VIP");
+        r.Put("rug", mid, z - 2.3);
+        r.Put("sofa", mid - 1.5, z - 1.1, 2);
+        r.Put("sofa", mid + 1.5, z - 1.1, 2);
+        r.Put("coffeetable", mid, z - 2.1, 0);
+        r.Put("displaycase", -x + 0.7, -z + 3.0, 1);
+        r.Put("sculpture", -x + 0.85, z - 0.9);
+        r.Put("plant", innerRight - 0.55, z - 0.6);
     }
 
     /// <summary>A desk where cases are settled, files behind it, a row of benches to wait on, and officers.</summary>

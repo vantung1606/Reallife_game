@@ -102,6 +102,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
             if (s.Action is "unit" or "door") { var code = s.Action == "unit" ? InteriorPlan.CodeOf(s) : room.Suite; var lot = LotOf(a.Space); if (s.Action == "unit" && suites.Admits(c.UserId, c.CharacterId, lot, code)) { InSuite(c, lot, code); return; } c.Send(new { t = "open", panel = "suite", tab = map.Lots[lot].ParcelId.ToString(), pitch = code }); return; }
             if (s.Action == "out") { OutOfSuite(c); return; }
             if (s.Action is "chips" or "roulette" or "blackjack" or "poker" or "dice" or "slot") { c.Send(new { t = "open", panel = "casino", tab = s.Action }); return; }
+            if (s.Action == "billiard" && s.Label.StartsWith("Bàn bi-a #") && int.TryParse(s.Label.AsSpan(10).ToString().Split(' ')[0], out var tableId)) { c.Send(new { t = "open", panel = "billiards", pitch = tableId }); return; }
             if (s.Action == "wardrobe" && c.OwnsRoom) { c.Send(new { t = "open", panel = "wardrobe" }); return; }
             if (s.Action == "light") { SwitchLight(c); tutorial.Note(c, "light"); return; }
             if (s.Action == "rest")
