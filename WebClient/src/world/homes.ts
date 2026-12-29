@@ -1,3 +1,4 @@
+import { COTTAGE_DEPTH } from './blueprint';
 import { Builder, FLAT, Frame } from './builder';
 import { entrance, setBack, HOME_DOORS, HOME_ROOFS, HOME_WALLS } from './cottage';
 import { cottage } from './cottages';
@@ -10,7 +11,7 @@ import { mix, rgb, type BuildingInfo, type Rect, type Rgb } from './types';
 /** The shape of a player's house at each level; the same numbers as HomePlan on the server. */
 export const HOME_SHAPES = [{ floors: 1, back: 0 }, { floors: 1, back: 3.5 }, { floors: 2, back: 3.5 }, { floors: 2, back: 5.5 }, { floors: 3, back: 5.5 }, { floors: 4, back: 5.5 }, { floors: 5, back: 5.5 }] as const;
 export const HOME_NAMES = ['Nhà khởi đầu', 'Nhà cải tạo', 'Nhà đầy đủ tiện nghi', 'Nhà hiện đại', 'Biệt thự', 'Biệt thự bốn tầng', 'Biệt thự năm tầng'] as const;
-const DEEP = 8, TIMBER = mix(HONEY, COCOA, 0.2), FIELDSTONE = rgb(0xf4e2c6), PLANTS = rgb(0x86b85a);
+const DEEP = COTTAGE_DEPTH, TIMBER = mix(HONEY, COCOA, 0.2), FIELDSTONE = rgb(0xf4e2c6), PLANTS = rgb(0x86b85a);
 /** Footprint of a house of this level: it grows to the back, the front stays. The same rule as WorldMap.Raise. */
 export function footprintAt(i: BuildingInfo, level: number): Rect { const f = i.footprint, d = DEEP + HOME_SHAPES[level - 1].back; return i.facing > 0 ? { ...f, z0: f.z1 - d } : { ...f, z1: f.z0 + d }; }
 

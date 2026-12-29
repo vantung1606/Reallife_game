@@ -33,7 +33,7 @@ export function threeBays(h: Cottage) {
 /** A cabin of logs whose ends cross at the corners, with a stone chimney and firewood by the door. */
 export function cabin(h: Cottage) {
   const { b, x, z, near, tiles, random, color } = h, wood = mix(LOG, color, 0.22), end = mix(wood, WHITE, 0.4), peak = EAVES + 3.4, front: Line = [[z + PORCH + 0.35, EAVES - 0.48], [z * 0.9, EAVES + 0.2], [0, peak]], rear: Line = [[-z - 0.7, EAVES - 0.2], [-z * 0.9, EAVES + 0.2], [0, peak]];
-  body({ ...h, color: wood, stone: STONE, skin: { surface: SURFACE.oak, front: { shutters: h.door, flowers: 1 } } }); saddleRoof(b, -x - 0.7, x + 0.7, front, rear, tiles, wood, near, 0.24, 0.1); ends(h, EAVES, front, rear, SURFACE.oak, wood);
+  body({ ...h, color: wood, stone: STONE, skin: { surface: SURFACE.oak, front: { shutters: h.door, flowers: 1 } }, skipRightChimney: true }); saddleRoof(b, -x - 0.7, x + 0.7, front, rear, tiles, wood, near, 0.24, 0.1); ends(h, EAVES, front, rear, SURFACE.oak, wood);
   // The chimney climbs the outer wall.
   b.box(x + 0.02, x + 0.62, 0, EAVES + 1.3, -1.25, 0.15, SURFACE.sidewalk, STONE); b.box(x + 0.08, x + 0.56, EAVES + 1.3, peak + 1.1, -0.95, -0.15, SURFACE.sidewalk, STONE); b.box(x, x + 0.66, peak + 1.1, peak + 1.26, -1.05, -0.05, SURFACE.plain, mix(STONE, COCOA, 0.2), 'ftblrk');
   for (const s of [-1, 1]) for (const u of [x - 0.2, 1.5]) b.lathe(s * u, z + PORCH - 0.25, [[0.17, 0.12], [0.15, 0.3], [0.14, EAVES - 0.45]], near ? 10 : 5, SURFACE.oak, wood); if (!near) return;

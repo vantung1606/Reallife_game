@@ -527,6 +527,10 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 .hud.mobile .greet.is-player {
   box-shadow: 0 0 0 1.5px rgba(88, 140, 98, 0.62), 0 4px 12px rgba(24, 18, 12, 0.24) !important;
 }
+/* Separate interaction prompt (e.g. Đi xe buýt) and NPC/player greet button so they never overlap. */
+.hud.mobile:has(.prompt) .greet {
+  bottom: calc(var(--b) + 142px) !important;
+}
 .hud.mobile .greet span {
   overflow: hidden;
   text-overflow: ellipsis;
