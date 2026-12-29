@@ -34,6 +34,7 @@ import { Conversation, type Page } from './talk';
 import { Dashboard } from './drive';
 import { BikeDashboard } from './bike';
 import { Heart } from './community';
+import { WhatsNew } from './whatsnew';
 import { NeedsBar } from './goods';
 import { TaskCard } from './task';
 import { News, PersonCard, useContacts } from './social';
@@ -61,6 +62,7 @@ export function Hud({ game, api, me, items, arrived, onLook, onLeave }: { /** Tr
   useWindowRules(game); const up = useWindows().active;
   const openBuild = (guide?: string) => { if (game.car || game.bikeId) return; setApp(null); setWardrobe(false); setParcel(null); game.ask('bye'); setBuilding({ guide }); };
   const openCity = (start: string | null = null) => { if (game.car || game.bikeId) return; setApp(null); setWardrobe(false); setParcel(null); game.ask('bye'); setPlanning({ start }); };
+  const [telling, setTelling] = useState(false);
   const parcelOut = useRef(false), contacts = useContacts(game, api, id), [person, setPerson] = useState<Person | null>(null), meet = (p: Person) => { setPerson(p); if (p.chat) setApp('messages'); };
   const guide = (t: Target | null) => { const to = t && resolveTarget(game, t); setTarget(to); game.guide(to && { ...to.position, label: to.label, place: to.place }); };
   useEffect(() => { void refresh(); let gone = false;
@@ -124,10 +126,10 @@ export function Hud({ game, api, me, items, arrived, onLook, onLeave }: { /** Tr
     <WantedCard game={game} onDesk={() => { windows.unfold('app'); setShell('panel'); setApp('police'); }} />{!drawn && !building && !planning && <ClaimCard game={game} onRepair={() => (mobile ? openPanel('repair') : setApp('repair'))} onFines={() => (mobile ? openPanel('police') : setApp('police'))} />}{free && (!drawn || up?.id === 'leash') && <Leash game={game} onPets={() => (mobile ? openPanel('pets') : setApp('pets'))} />}
     {/* Before the other news: while somebody needs help, those wait (.alarm ~ .news). */}
     {!drawn && !building && !planning && <Alarm game={game} api={api} id={id} onGuide={guide} />}
-    <FeastNews game={game} api={api} id={id} quiet={!!app || quest?.status === 'active'} onChange={refresh} /><FestivalNews game={game} guided={target?.label} onGuide={guide} />{!app && quest?.status !== 'active' && <BuildingNews game={game} onGuide={guide} />}
+    <WhatsNew game={game} mobile={mobile} quiet={!!app || welcome || quest?.status === 'active' || !free || kicking || racing || rallying || photo || !!person || !!parcel} asked={app === 'whatsnew'} onAsked={() => setApp(null)} onOpen={a => (mobile ? openPanel(a) : setApp(a))} onGuide={guide} onShown={setTelling} /><FeastNews game={game} api={api} id={id} quiet={telling || !!app || quest?.status === 'active'} onChange={refresh} /><FestivalNews game={game} guided={target?.label} onGuide={guide} />{!app && quest?.status !== 'active' && <BuildingNews game={game} onGuide={guide} />}
     <News reading={app === 'messages' && person?.chat ? person.key : undefined} game={game} onOpen={meet} onGuide={guide} />
     {deeds}
-    {app && <Phone gift={gift} casino={casino} suite={suite} busLine={busLine} farm={farm} racing={paddock} courts={courts} football={football} journey={journey} chapter={chapter} favourites={favourites} onArrange={mobile ? () => { setApp(null); setArranging(true); } : undefined} notices={notices} touch={mobile ? shell : undefined} onCover={cover} contacts={contacts} person={person} onPerson={setPerson} game={game} api={api} me={me} app={app} clock={clock} wallet={wallet} quest={quest} home={home} target={target} onApp={setApp} onClose={() => setApp(null)} onGuide={guide} onParcel={l => { setFromMap(app === 'map'); setParcel(l); }} onChange={refresh} onBuild={openBuild} onLessons={() => { setChapter('guide'); setApp('quests'); }} onCity={() => openCity()} onWardrobe={() => { setApp(null); setWardrobe(true); }} onVip={() => { setApp(null); setWardrobe('vip'); }} onLeave={onLeave} />}
+    {app && app !== 'whatsnew' && <Phone gift={gift} casino={casino} suite={suite} busLine={busLine} farm={farm} racing={paddock} courts={courts} football={football} journey={journey} chapter={chapter} favourites={favourites} onArrange={mobile ? () => { setApp(null); setArranging(true); } : undefined} notices={notices} touch={mobile ? shell : undefined} onCover={cover} contacts={contacts} person={person} onPerson={setPerson} game={game} api={api} me={me} app={app} clock={clock} wallet={wallet} quest={quest} home={home} target={target} onApp={setApp} onClose={() => setApp(null)} onGuide={guide} onParcel={l => { setFromMap(app === 'map'); setParcel(l); }} onChange={refresh} onBuild={openBuild} onLessons={() => { setChapter('guide'); setApp('quests'); }} onCity={() => openCity()} onWardrobe={() => { setApp(null); setWardrobe(true); }} onVip={() => { setApp(null); setWardrobe('vip'); }} onLeave={onLeave} />}
     {card}
     {!mobile && <Chat game={game} />}<Dashboard game={game} /><BikeDashboard game={game} />
     {!mobile && <div class="emotes" aria-label="Cử chỉ">{EMOTES.map(([k, n], i) => <button key={k} onClick={() => game.playEmote(k)}><kbd>{i + 1}</kbd>{n}</button>)}</div>}

@@ -2,6 +2,14 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Bảng "Có gì mới"
+
+**Đã làm.** Vào thành phố thì hiện một bảng giữa màn hình giới thiệu từng chức năng mới: hình chụp trong game, một câu, nút thử ngay, dấu X để đóng. Mỗi đợt tin hiện một lần trên mỗi máy; xem lại trong Điện thoại, mục "Có gì mới". Không hiện khi đang lái xe, thi đấu, xây nhà hay làm bài hướng dẫn.
+
+**Thêm tin mới.** Viết thêm một mục vào đầu `NEWS` trong `WebClient/src/ui/whatsnew.tsx` với `since` lớn hơn 1 đơn vị. Hình: `Tools/news-pictures.mjs`, lưu WebP vào `WebClient/public/assets/news`.
+
+**Kiểm thử.** `Tools/tests/whatsnew.mjs` 11/11 ở cỡ điện thoại đứng, điện thoại nằm ngang và máy tính.
+
 ## 29/12/2026: Thả tim nhà đẹp, sơn lại xe
 
 **Đã làm**

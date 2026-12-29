@@ -15,6 +15,9 @@ const TABS: { id: VehicleCategory; label: string }[] = [
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
+let first: VehicleCategory | null = null;
+/** Which kind of vehicle the page shows when it is opened next. */
+export const showFirst = (kind: VehicleCategory) => { first = kind; };
 /** Vehicle dealership & garage grouped into Xe đạp, Xe máy, and Ô tô. */
 export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
   game: Game;
@@ -26,7 +29,7 @@ export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
   onClose: () => void;
 }) {
   const [g, setG] = useState<Garage | null>(null);
-  const [tab, setTab] = useState<VehicleCategory>('bicycle');
+  const [tab, setTab] = useState<VehicleCategory>(first ?? 'bicycle'); useEffect(() => { first = null; }, []);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const [busy, setBusy] = useState(false);
