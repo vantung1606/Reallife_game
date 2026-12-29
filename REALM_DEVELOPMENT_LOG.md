@@ -6,7 +6,7 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 
 **Đã làm**
 
-- Ngoài phố: quanh người chơi có tới khoảng 34 người vào ban ngày (đi bộ, chạy bộ, đi cùng bạn, học sinh, lao công quét phố, người giao hàng). Họ đi ra từ cửa nhà, theo vỉa hè, đợi đèn, tránh nhau; xe dừng cho họ. Đêm và lúc mưa thì vắng hơn.
+- Ngoài phố: quanh người chơi có khoảng 26 người vào ban ngày (đi bộ, chạy bộ, đi cùng bạn, học sinh, lao công quét phố, người giao hàng). Họ đi ra từ cửa nhà, theo vỉa hè, đợi đèn, tránh nhau; xe dừng cho họ. Đêm và lúc mưa thì vắng hơn.
 - Trong nhà: siêu thị, văn phòng, trường học, thư viện, bệnh viện, bưu điện, nhà xưởng, căng tin, phòng nghỉ có người mua hàng, nhân viên, học sinh, khách chờ. Người chơi ngồi vào ghế đang có người thì người đó đứng dậy nhường.
 - Máy yếu: chỉ vẽ một số người gần nhất (17 ở mức thấp, 34 ở mức vừa), người chơi khác luôn được vẽ.
 - Căn hộ của mình: bản vẽ nhìn từ trên, kéo, xoay, mua thêm, bán lại nửa giá. Máy chủ kiểm tra không chồng nhau, không chắn cửa, không bịt lối.
@@ -15,7 +15,7 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 
 **Tệp chính.** `Realm.Api/Realtime/Passers.cs`, `Indoors.cs`; `Realm.Domain/Suites.cs` (`Problem`); `Realm.Api/Homes/SuiteService.cs`; `Vehicles/Garage.cs` (`Bays`); `Database/Migrations/0049_suite_furniture.sql`; `WebClient/src/ui/furnish.tsx`; `Tools/tests/party.mjs`.
 
-**Kiểm thử.** Với cơ sở dữ liệu, chạy toàn bộ: 207/208; bài còn lại đòi quá nhiều chỗ đỗ ở một tòa do bài thử khác xây, đã sửa và đạt khi chạy riêng. Trình duyệt 313/313. Trong game cỡ điện thoại: `party.mjs` 11/11 (mua căn, kê và mua đồ, mở tiệc, hàng xóm tới, phố có 32 người trong 60 m). Chưa đo trên điện thoại thật.
+**Kiểm thử.** Với cơ sở dữ liệu, chạy toàn bộ: 207/208; bài còn lại đòi quá nhiều chỗ đỗ ở một tòa do bài thử khác xây, đã sửa và đạt khi chạy riêng. Trình duyệt 313/313. Trong game cỡ điện thoại: `party.mjs` 11/11 (mua căn, kê và mua đồ, mở tiệc, hàng xóm tới, khoảng 10 người trên cùng vỉa hè trong 26 m). Chưa đo trên điện thoại thật.
 
 ## 29/12/2026: Chung cư, khách sạn, casino, người trong các tòa nhà
 
