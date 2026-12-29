@@ -3,7 +3,7 @@ import { Builder, Frame, type V3 } from './builder';
 import { DOORWAY, entrance, passage, setBack } from './cottage';
 import { DARK, edges, flatRoof, pane, planter, rectangle, shrub, wall, WHITE, type Random } from './facade';
 import { SURFACE, type Surface } from './material';
-import { ball, blossoms, bush, chimney, COCOA, dormer, gable, gableRoof, hatRoof, HONEY, saddleRoof } from './story';
+import { ball, blossoms, bush, chimney, COCOA, CREAM, dormer, gable, gableRoof, hatRoof, HONEY, saddleRoof } from './story';
 import { mix, rgb, type Rgb } from './types';
 
 /** What a house is drawn with. z runs to the street; 0,0 is the middle of the footprint; x and z are half its width and depth. */
@@ -34,8 +34,43 @@ function squareDoor(b: Builder, f: Frame, c: number, color: Rgb, trim: Rgb, open
   const { half, low, top, wall } = DOORWAY; if (open) passage(b, f, c, -0.13, -wall); else { b.panel(f, c - half, c + half, 0, low, -0.13, SURFACE.plain, trim); squareLeaf(b, f, c - half, c + half, low, top, color, -0.13); }
   for (const [a, e, y0, y1] of [[c - 0.84, c - half, 0, top + 0.12], [c + half, c + 0.84, 0, top + 0.12], [c - half, c + half, top, top + 0.12]]) b.block(f, a, e, y0, y1, -0.13, 0.06, SURFACE.plain, trim); b.block(f, c - 0.5, c + 0.5, 0.12, 0.145, 0.16, 0.72, SURFACE.plain, mix(color, WHITE, 0.4));
 }
-/** Boards, a narrow pane and a long handle. */
-export function squareLeaf(b: Builder, f: Frame, u0: number, u1: number, y0: number, y1: number, color: Rgb, d = 0) { b.panel(f, u0, u1, y0, y1, d, SURFACE.oak, color); b.panel(f, u1 - 0.36, u1 - 0.18, y0 + 0.3, y1 - 0.2, d + 0.006, SURFACE.glass, GLASS); b.block(f, u1 - 0.12, u1 - 0.07, 0.85, 1.45, d, d + 0.07, SURFACE.metal, rgb(0xd8d2c4), 'ftblr'); }
+/** Modern architectural door leaf: perimeter wood stiles, recessed horizontal accent panels, warm framed sidelite with transom bars, brass pull bar & kickplate. */
+export function squareLeaf(b: Builder, f: Frame, u0: number, u1: number, y0: number, y1: number, color: Rgb, d = 0) {
+  const frameCol = mix(color, COCOA, 0.25), panelCol = mix(color, WHITE, 0.16), brass = rgb(0xdcb96e), glow = rgb(0xf7ecd2);
+  const w = u1 - u0, h = y1 - y0, g0 = u1 - 0.44, g1 = u1 - 0.22;
+  // Base panel.
+  b.panel(f, u0, u1, y0, y1, d, SURFACE.oak, color);
+  // Crisp outer stiles & rails.
+  b.block(f, u0, u0 + 0.1, y0, y1, d, d + 0.018, SURFACE.oak, frameCol, 'flr');
+  b.block(f, u1 - 0.1, u1, y0, y1, d, d + 0.018, SURFACE.oak, frameCol, 'flr');
+  b.block(f, u0, u1, y0, y0 + 0.16, d, d + 0.018, SURFACE.oak, frameCol, 'ftb');
+  b.block(f, u0, u1, y1 - 0.12, y1, d, d + 0.018, SURFACE.oak, frameCol, 'ftb');
+  // Brushed brass bottom kickplate.
+  b.block(f, u0 + 0.1, u1 - 0.1, y0, y0 + 0.09, d, d + 0.022, SURFACE.metal, brass, 'ftb');
+  // Three horizontal recessed designer wood panels on the wider left field.
+  const pu0 = u0 + 0.15, pu1 = Math.max(pu0 + 0.2, g0 - 0.1);
+  if (w > 0.7 && h > 1.2) {
+    const gap = 0.06, topP = y1 - 0.18, botP = y0 + 0.24, ph = (topP - botP - gap * 2) / 3;
+    for (let k = 0; k < 3; k++) {
+      const py0 = botP + k * (ph + gap), py1 = py0 + ph;
+      b.block(f, pu0, pu1, py0, py1, d, d + 0.012, SURFACE.oak, frameCol, 'ftblr');
+      b.block(f, pu0 + 0.025, pu1 - 0.025, py0 + 0.025, py1 - 0.025, d + 0.012, d + 0.021, SURFACE.oak, panelCol, 'ftblr');
+      if (k === 1) b.block(f, pu0 + 0.04, pu1 - 0.04, py0 + 0.02, py0 + 0.036, d + 0.018, d + 0.025, SURFACE.metal, brass, 'ftb');
+    }
+  }
+  // Tall frosted-warm vertical architectural glass sidelite with delicate bronze/brass mullions.
+  const gy0 = y0 + 0.24, gy1 = y1 - 0.18;
+  b.block(f, g0 - 0.03, g1 + 0.03, gy0 - 0.03, gy1 + 0.03, d, d + 0.02, SURFACE.plain, CREAM, 'ftblr');
+  b.panel(f, g0, g1, gy0, gy1, d + 0.021, SURFACE.glass, mix(GLASS, glow, 0.38));
+  for (let k = 1; k <= 3; k++) {
+    const my = gy0 + (gy1 - gy0) * k / 4;
+    b.block(f, g0, g1, my - 0.012, my + 0.012, d + 0.02, d + 0.03, SURFACE.metal, brass, 'ftb');
+  }
+  // Full-height sleek brushed-brass architectural pull bar with twin standoff mounts.
+  const px = u1 - 0.135;
+  for (const py of [y0 + 0.72, y0 + 1.56]) b.block(f, px - 0.014, px + 0.014, py - 0.014, py + 0.014, d + 0.018, d + 0.068, SURFACE.metal, brass, 'ftblrk');
+  b.block(f, px - 0.016, px + 0.016, y0 + 0.62, y0 + 1.66, d + 0.062, d + 0.088, SURFACE.metal, brass, 'ftblrk');
+}
 /** The styles with a square front door. */
 export const SQUARE_DOORS: readonly number[] = [2, 4, 5, 6, 7, 10, 11, 12];
 interface Look { skin: (floor: number, side: Side) => Skin; holes: (floor: number, side: Side, length: number) => Hole[]; door: 'arched' | 'square' | 'none'; /** What far houses show instead. */ far?: Rgb }

@@ -44,13 +44,43 @@ export function flowerBox(b: Builder, f: Frame, l: number, r: number, y: number,
 }
 /** A chunky arched door of boards with a round window and a brass knob. c: middle, y0: threshold. */
 export function archDoor(b: Builder, f: Frame, c: number, y0: number, half: number, top: number, color: Rgb, frame: Rgb = CREAM, back = -0.12) { archFrame(b, f, c - half, c + half, y0, top, half * 0.92, 0.16, 0.1, back, frame, 8); archLeaf(b, f, c, y0, half, top, color, back); }
-/** The boards of such a door with its window and knob, seen from one side. */
+/** Handcrafted arched panel door with beveled raised panels, brass kickplate, divided-light arched glass window and brass escutcheon hardware. */
 export function archLeaf(b: Builder, f: Frame, c: number, y0: number, half: number, top: number, color: Rgb, back = 0) {
-  const rise = half * 0.92, spring = top - rise, line = arch(c - half, c + half, spring, rise, 8), pale = mix(color, CREAM, 0.18), dark = mix(color, COCOA, 0.4); b.face([f.at(c - half, y0, back), f.at(c + half, y0, back), ...line.map(p => f.at(p[0], p[1], back))], SURFACE.plain, color);
-  const boards = 4; for (let k = 1; k < boards; k++) { const u = c - half + k * half * 2 / boards, h = spring + Math.sqrt(Math.max(0, 1 - ((u - c) / half) ** 2)) * rise; b.panel(f, u - 0.015, u + 0.015, y0, h, back + 0.006, SURFACE.plain, dark); }
-  for (const y of [y0 + 0.32, spring - 0.42]) b.block(f, c - half, c + half, y, y + 0.13, back, back + 0.04, SURFACE.plain, dark, 'ftb');
-  const eye = spring + rise * 0.18, R = half * 0.4, ring = (k: number, d: number) => Array.from({ length: 12 }, (_, i) => { const q = i / 12 * 6.283; return f.at(c + Math.cos(q) * R * k, eye + Math.sin(q) * R * k, d); }); b.face(ring(1.32, back + 0.05), SURFACE.plain, pale); b.face(ring(1, back + 0.055), SURFACE.glass, rgb(0xffd98a));
-  const knob = f.at(c + half * 0.68, 0, back + 0.1); b.lathe(knob[0], knob[2], [[0.015, y0 + 0.93], [0.05, y0 + 0.97], [0.05, y0 + 1.02], [0.015, y0 + 1.06]], 8, SURFACE.metal, rgb(0xf0bf4c));
+  const rise = half * 0.92, spring = top - rise, line = arch(c - half, c + half, spring, rise, 10);
+  const pale = mix(color, CREAM, 0.24), groove = mix(color, COCOA, 0.28), brass = rgb(0xe0b965), glow = rgb(0xffe6a6);
+  // Base door leaf matching exact arch silhouette.
+  b.face([f.at(c - half, y0, back), f.at(c + half, y0, back), ...line.map(p => f.at(p[0], p[1], back))], SURFACE.oak, color);
+  // Outer side stiles, bottom kick rail & lock rail creating real joinery depth (tucked cleanly inside arch shoulder).
+  b.block(f, c - half + 0.015, c - half + 0.125, y0, spring - 0.04, back, back + 0.016, SURFACE.oak, groove, 'flr');
+  b.block(f, c + half - 0.125, c + half - 0.015, y0, spring - 0.04, back, back + 0.016, SURFACE.oak, groove, 'flr');
+  b.block(f, c - half + 0.015, c + half - 0.015, y0, y0 + 0.22, back, back + 0.016, SURFACE.oak, groove, 'ftb');
+  b.block(f, c - half + 0.11, c + half - 0.11, y0, y0 + 0.12, back, back + 0.022, SURFACE.metal, brass, 'ftb');
+  b.block(f, c - half + 0.015, c + half - 0.015, y0 + 0.96, y0 + 1.1, back, back + 0.016, SURFACE.oak, groove, 'ftb');
+  // Subtle vertical plank seams between raised panels.
+  for (let k = 1; k < 4; k++) {
+    const u = c - half + k * half * 2 / 4, h = spring + Math.sqrt(Math.max(0, 1 - ((u - c) / half) ** 2)) * rise;
+    b.panel(f, u - 0.008, u + 0.008, y0 + 0.22, h - 0.04, back + 0.005, SURFACE.plain, mix(color, COCOA, 0.2));
+  }
+  // Two beveled raised-molding wood panels on the lower half.
+  for (const s of [-1, 1]) {
+    const u0 = s < 0 ? c - half + 0.18 : c + 0.06, u1 = s < 0 ? c - 0.06 : c + half - 0.18;
+    b.block(f, u0, u1, y0 + 0.28, y0 + 0.9, back, back + 0.014, SURFACE.oak, groove, 'ftblr');
+    b.block(f, u0 + 0.04, u1 - 0.04, y0 + 0.32, y0 + 0.86, back + 0.014, back + 0.024, SURFACE.oak, pale, 'ftblr');
+  }
+  // Decorative arched window with warm sunlit glass, molded cream ring & slim brass cross mullions.
+  const eye = spring - 0.04, R = half * 0.44;
+  const ring = (k: number, d: number) => Array.from({ length: 16 }, (_, i) => { const q = i / 16 * 6.283; return f.at(c + Math.cos(q) * R * k, eye + Math.sin(q) * R * k, d); });
+  b.face(ring(1.24, back + 0.024), SURFACE.plain, CREAM);
+  b.face(ring(1.06, back + 0.028), SURFACE.metal, brass);
+  b.face(ring(0.96, back + 0.03), SURFACE.glass, glow);
+  b.block(f, c - 0.014, c + 0.014, eye - R * 0.95, eye + R * 0.95, back + 0.028, back + 0.042, SURFACE.metal, brass, 'flr');
+  b.block(f, c - R * 0.95, c + R * 0.95, eye - 0.014, eye + 0.014, back + 0.028, back + 0.042, SURFACE.metal, brass, 'ftb');
+  // Brushed brass escutcheon backplate + lever handle.
+  const hx = c + half - 0.19;
+  b.block(f, hx - 0.03, hx + 0.03, y0 + 0.9, y0 + 1.14, back + 0.018, back + 0.026, SURFACE.metal, brass, 'ftblr');
+  b.block(f, hx - 0.12, hx + 0.015, y0 + 1.02, y0 + 1.055, back + 0.026, back + 0.072, SURFACE.metal, brass, 'ftblr');
+  const k = f.at(hx, 0, back + 0.038);
+  b.lathe(k[0], k[2], [[0.018, y0 + 0.93], [0.018, y0 + 0.97]], 8, SURFACE.metal, COCOA);
 }
 
 /** How a roof rises from the eaves to the ridge: gently at first and then steeply, like a hat. */

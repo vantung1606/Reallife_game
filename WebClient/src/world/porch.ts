@@ -1,21 +1,30 @@
 import { Group, Mesh, type Material } from 'three';
 import { Builder, Frame } from './builder';
 import { DOORWAY } from './cottage';
-import { DARK, WHITE } from './facade';
+import { WHITE } from './facade';
 import { SURFACE } from './material';
 import { archLeaf, COCOA } from './story';
 import { KERB } from './streets';
 import { squareLeaf } from './styles';
-import { mix, type Rgb } from './types';
+import { mix, rgb, type Rgb } from './types';
 
-const THICK = 0.05, WIDE = Math.PI * 0.49;
-/** The leaf of a front door, seen from both sides. Its hinge is at 0,0; it reaches along +x and looks along +z. */
+const THICK = 0.055, WIDE = Math.PI * 0.49, BRASS = rgb(0xdcb96e);
+/** The leaf of a front door, seen from both sides with matching joinery, brass barrel hinges and finished edges. Its hinge is at 0,0; it reaches along +x and looks along +z. */
 function leaf(color: Rgb, square: boolean): Builder {
   const b = new Builder(), { half, low, top } = DOORWAY, l = half * 2 - 0.02, front = new Frame(0.01, 0, 1, 0), back = new Frame(0.01 + l, -THICK, -1, 0), spring = square ? top - 0.01 : top - half * 0.92;
-  if (square) { squareLeaf(b, front, 0, l, low + 0.01, top - 0.01, color); squareLeaf(b, back, 0, l, low + 0.01, top - 0.01, mix(color, WHITE, 0.2)); b.box(0.01, 0.01 + l, top - 0.02, top - 0.01, -THICK, 0, SURFACE.plain, mix(color, COCOA, 0.3), 't'); }
-  else { archLeaf(b, front, l / 2, low + 0.01, l / 2, top - 0.01, color); archLeaf(b, back, l / 2, low + 0.01, l / 2, top - 0.01, mix(color, WHITE, 0.2)); }
-  for (const [f, u] of [[new Frame(0.01 + l, 0, 0, -1), THICK], [new Frame(0.01, -THICK, 0, 1), THICK]] as const) b.panel(f, 0, u, low + 0.01, spring, 0, SURFACE.plain, mix(color, COCOA, 0.3));
-  for (const y of [low + 0.35, spring - 0.3]) b.box(-0.02, 0.03, y, y + 0.14, -THICK - 0.01, 0.01, SURFACE.metal, DARK, 'ftblrk'); return b;
+  const edgeCol = mix(color, COCOA, 0.28);
+  if (square) {
+    squareLeaf(b, front, 0, l, low + 0.01, top - 0.01, color);
+    squareLeaf(b, back, 0, l, low + 0.01, top - 0.01, mix(color, WHITE, 0.14));
+    b.box(0.01, 0.01 + l, top - 0.022, top - 0.01, -THICK, 0, SURFACE.oak, edgeCol, 't');
+  } else {
+    archLeaf(b, front, l / 2, low + 0.01, l / 2, top - 0.01, color);
+    archLeaf(b, back, l / 2, low + 0.01, l / 2, top - 0.01, mix(color, WHITE, 0.14));
+  }
+  for (const [f, u] of [[new Frame(0.01 + l, 0, 0, -1), THICK], [new Frame(0.01, -THICK, 0, 1), THICK]] as const) b.panel(f, 0, u, low + 0.01, spring, 0, SURFACE.oak, edgeCol);
+  // Three slim brushed-brass barrel hinges matching the door hardware.
+  for (const y of [low + 0.34, (low + spring) * 0.5, spring - 0.3]) b.tube([[0.0, y, -THICK * 0.5], [0.0, y + 0.12, -THICK * 0.5]], [0.015, 0.015], 8, SURFACE.metal, BRASS, true);
+  return b;
 }
 
 /** A front door controlled explicitly by Open/Close actions; it never swings open by itself. */

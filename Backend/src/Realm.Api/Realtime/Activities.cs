@@ -180,12 +180,14 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void Climb(Client c, int by)
     {
         var a = c.Actor; var space = a.Space + by * Storey; var room = Room(space); (a.X, a.Z) = by > 0 ? room.World(HomePlan.Head.X, HomePlan.Head.Z) : room.World(HomePlan.Foot.X, HomePlan.Foot.Z); a.Space = space; a.Yaw = (by > 0 ? -Math.PI / 2 : Math.PI / 2) + (room.Front > 0 ? 0 : Math.PI);
-        c.Room = room; c.Rise = null; c.Inputs.Clear(); Show(c, room, false);
+        c.Room = room; c.Rise = null; c.StairFrom = 0; c.Inputs.Clear(); Show(c, room, false);
     }
     /// <summary>Somebody walked far enough on the stairs to belong to the next floor. The same place on the same steps, so nothing jumps.</summary>
     public void Pass(Client c, int by)
     {
-        var a = c.Actor; var room = Room(a.Space + by * Storey); if (!room.Flights.Any(f => f.By == -by && f.At(a.X, a.Z) is not null)) { Climb(c, by); return; }
+        var a = c.Actor; var room = Room(a.Space + by * Storey); c.StairFrom = 0;
+        if (!room.Flights.Any(f => (f.By == -by || f.By == 0) && f.At(a.X, a.Z) is not null)) { Climb(c, by); return; }
+        if (room.Flights.Any(f => f.By == 0)) { Climb(c, by); return; }
         a.Space += by * Storey; c.Room = room; Show(c, room, true);
     }
     /// <summary>Takes the lift to another floor.</summary>
@@ -213,7 +215,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void Move(Client c, Interior room, int space, bool mine)
     {
         var a = c.Actor; (c.DoorX, c.DoorZ) = (a.X, a.Z); (a.X, a.Z) = room.Inside; a.Space = space; a.Yaw = room.Front > 0 ? Math.PI : 0;
-        c.Room = room; c.Rise = null; c.OwnsRoom = mine; c.Inputs.Clear(); Show(c, room, false); Clinic.Tell(c); tutorial.Note(c, "enter");
+        c.Room = room; c.Rise = null; c.StairFrom = 0; c.OwnsRoom = mine; c.Inputs.Clear(); Show(c, room, false); Clinic.Tell(c); tutorial.Note(c, "enter");
     }
     /// <summary>Loads the front door and interior behind a nearby house, keeping the leaf shut until the player explicitly opens it.</summary>
     public void Approach(Client c, double dt)
@@ -286,7 +288,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     public void Leave(Client c, bool led = false)
     {
         if (c.Held is not null && !led) { c.Send(new { t = "notice", text = "Bạn đang bị tạm giữ. Nộp phạt ở quầy rồi mới được về." }); return; }
-        if (c.Shift?.Job.Code != Courier) Settle(c); var a = c.Actor; (a.X, a.Z) = (c.DoorX, c.DoorZ); a.Space = 0; a.Yaw = c.Room!.Front > 0 ? 0 : Math.PI; c.Room = null; c.Threshold = null; c.Rise = null; c.OwnsRoom = false; c.Inputs.Clear();
+        if (c.Shift?.Job.Code != Courier) Settle(c); var a = c.Actor; (a.X, a.Z) = (c.DoorX, c.DoorZ); a.Space = 0; a.Yaw = c.Room!.Front > 0 ? 0 : Math.PI; c.Room = null; c.Threshold = null; c.Rise = null; c.StairFrom = 0; c.OwnsRoom = false; c.Inputs.Clear();
         c.Send(new { t = "room", x = a.X, z = a.Z, yaw = a.Yaw, room = (object?)null }); tutorial.Note(c, "leave");
     }
 

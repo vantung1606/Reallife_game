@@ -9,8 +9,8 @@ import { mix, rgb, type Rgb } from './types';
 export type Flight = [x0: number, z0: number, x1: number, z1: number, alongX: number, foot: number, head: number, rise: number, by: number];
 type Hole = [number, number, number, number];
 /** Height above the floor of a room where somebody stands, on its stairs or beside them. */
-export function riseAt(room: Pick<Room, 'flights'>, x: number, z: number): number {
-  for (const [x0, z0, x1, z1, along, foot, head, rise, by] of room.flights ?? []) if (x > x0 && x < x1 && z > z0 && z < z1) { const t = Math.min(1, Math.max(0, ((along ? x : z) - foot) / (head - foot))); return by > 0 ? t * rise : (t - 1) * rise; }
+export function riseAt(room: Pick<Room, 'flights'>, x: number, z: number, stairFrom = 0): number {
+  for (const [x0, z0, x1, z1, along, foot, head, rise, by] of room.flights ?? []) if (x > x0 && x < x1 && z > z0 && z < z1) { const t = Math.min(1, Math.max(0, ((along ? x : z) - foot) / (head - foot))); return by > 0 ? t * rise : by < 0 ? (t - 1) * rise : stairFrom < 0 ? (t - 1) * rise : t * rise; }
   return 0;
 }
 /** The holes the stairs need in the floor and in the ceiling. */

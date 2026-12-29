@@ -50,7 +50,7 @@ export function homeShell(room: Room, b: Builder, kit: Kit, Y: number, top: numb
   const bp = roomBlueprint(room), midZ = (room.z0 + room.z1) / 2;
   const worldSpan = (x0: number, z0: number, x1: number, z1: number): Span => (s > 0 ? [cx + x0, midZ + z0, cx + x1, midZ + z1] : [cx - x1, midZ - z1, cx - x0, midZ - z0]);
   const ground = ([x0, z0, x1, z1]: Span, y: number, surface: Surface, c: Rgb) => b.face([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], surface, c);
-  for (const part of down && !up ? around(all, stairs) : [all]) ground(part, Y, look.surface, rgb(look.color));
+  for (const part of down ? around(all, stairs) : [all]) ground(part, Y, look.surface, rgb(look.color));
 
   const ceilingHoles: Span[] = [];
   if (up) ceilingHoles.push(stairs);
@@ -305,25 +305,36 @@ function drawExteriorBalcony(b: Builder, kit: Kit, room: Room, bal: BalconyView,
   }
 }
 
-/** The way up: built-in closed stringers, warm oak treads matching the floor, brass-capped newel posts, and shaft molding aligned to the room walls. */
+/** The way up & down: continuous multi-floor stairwell core with flush stringers, open sloped waist on middle floors, oak/brass portals, and seamless ceiling/floor cutouts. */
 function flight(b: Builder, turned: (s: Span) => Span, hole: Span, Y: number, top: number, up: boolean, down: boolean, trimColor: Rgb) {
   const tread = rgb(0xb87e52), brass = rgb(0xd9b366), rawLuma = trimColor[0] * 0.299 + trimColor[1] * 0.587 + trimColor[2] * 0.114;
   const trim = rawLuma < 0.42 ? mix(trimColor, rgb(0xf6ede0), 0.55) : trimColor;
   const white = mix(trim, rgb(0xfff8ee), 0.72), skirt = mix(tread, rgb(0x523929), 0.42), run = 2.6 / STEPS;
   const box = (r: Span, y0: number, y1: number, s: Surface, c: Rgb, sides = 'ftblrk') => { const [x0, z0, x1, z1] = turned(r); b.box(x0, x1, y0, y1, z0, z1, s, c, sides); };
-  const steps = (y: number) => {
+  const steps = (y: number, openUnder = false) => {
+    const pt = (x: number, yy: number, z: number) => { const [px, pz] = turned([x, z, x, z]); return [px, yy, pz] as const; };
+    const soffitY = (x: number) => Math.max(y, y + (3.2 - x) / 2.6 * STOREY - 0.24);
     for (let k = 0; k < STEPS; k++) {
       const x1 = 3.2 - k * run, h = y + (k + 1) * STOREY / STEPS;
-      box([x1 - run, -4.96, x1, -4.04], y, h - 0.04, SURFACE.painted, white);
-      box([x1 - run, -5.0, x1 + 0.028, -4.0], h - 0.04, h, SURFACE.oak, tread);
-      // Warm brass-bronze anti-slip inlay strip on tread nose for luxury finish.
-      box([x1 - 0.008, -4.96, x1 + 0.026, -4.04], h - 0.002, h + 0.003, SURFACE.metal, brass, 't');
+      const base = openUnder ? Math.min(h - 0.045, soffitY(x1 - run) + 0.01) : y;
+      box([x1 - run, -4.96, x1, -4.04], base, h - 0.04, SURFACE.painted, white);
+      box([x1 - run, -4.985, x1 + 0.024, -4.015], h - 0.04, h, SURFACE.oak, tread);
+      box([x1 - 0.008, -4.95, x1 + 0.022, -4.05], h - 0.002, h + 0.003, SURFACE.metal, brass, 't');
     }
-    // Flush stepped closed stringers hugging both sides cleanly into the floor & upper landing.
-    for (const [z0, z1] of [[-5.03, -4.97], [-4.03, -3.97]] as const) {
-      for (let k = 0; k < STEPS; k++) {
-        const x1 = 3.2 - k * run, h = y + (k + 1) * STOREY / STEPS;
-        box([x1 - run - 0.015, z0, x1 + 0.02, z1], Math.max(y, h - 0.46), h + 0.08, SURFACE.oak, skirt);
+    if (openUnder) {
+      // Smooth continuous sloped stringers + clean plaster soffit beneath the treads (zero sawtooth overhang).
+      for (const z of [-5.0, -4.0]) {
+        b.tube([pt(3.22, y + 0.02, z), pt(0.58, y + STOREY - 0.24, z)], [0.068, 0.068], 8, SURFACE.oak, skirt, true);
+        b.tube([pt(3.22, y + 0.16, z), pt(0.58, y + STOREY + 0.02, z)], [0.052, 0.052], 8, SURFACE.oak, skirt, true);
+      }
+      const p0 = pt(3.0, y, -4.98), p1 = pt(3.0, y, -4.02), p2 = pt(0.58, y + STOREY - 0.24, -4.02), p3 = pt(0.58, y + STOREY - 0.24, -4.98);
+      b.face([p0, p1, p2, p3], SURFACE.painted, white);
+      b.face([p3, p2, p1, p0], SURFACE.painted, white);
+    } else {
+      // Smooth sloped oak stringers hugging the solid stair spandrel walls cleanly from floor to landing.
+      for (const z of [-4.99, -4.01]) {
+        b.tube([pt(3.22, y + 0.14, z), pt(0.58, y + STOREY + 0.02, z)], [0.062, 0.062], 8, SURFACE.oak, skirt, true);
+        b.tube([pt(3.22, y + 0.01, z), pt(0.58, y + STOREY - 0.11, z)], [0.048, 0.048], 8, SURFACE.oak, skirt, true);
       }
     }
   };
@@ -349,28 +360,35 @@ function flight(b: Builder, turned: (s: Span) => Span, hole: Span, Y: number, to
   const shaft = (y0: number, y1: number, c: Rgb) => {
     for (const [f, l] of [[new Frame(x0, z0, 1, 0), x1 - x0], [new Frame(x1, z1, -1, 0), x1 - x0], [new Frame(x0, z1, 0, -1), z1 - z0], [new Frame(x1, z0, 0, 1), z1 - z0]] as const) {
       b.panel(f, 0, l, y0, y1, 0, SURFACE.painted, c);
-      // Matching baseboard & cornice trim sealing the stairwell walls seamlessly.
       b.block(f, 0, l, y0, Math.min(y1, y0 + 0.13), 0, 0.02, SURFACE.plain, trim, 'ft');
       if (y1 - y0 > 0.6) b.block(f, 0, l, y1 - 0.09, y1, 0, 0.025, SURFACE.plain, trim, 'fb');
     }
   };
   if (up) {
-    steps(Y);
+    // On middle floors (`up && down`), keep the underside of the upper flight open above the descending steps so the stairwell reads as one continuous core.
+    steps(Y, down);
     rail(Y + 0.08, Y + STOREY + 0.02, -4.0);
     rail(Y + 0.08, Y + STOREY + 0.02, -5.0);
     shaft(top, top + 2.4, white);
     b.face([[x0, top + 2.4, z0], [x1, top + 2.4, z0], [x1, top + 2.4, z1], [x0, top + 2.4, z1]], SURFACE.plaster, white);
-    // Clean timber fascia framing the stairwell ceiling cutout.
-    for (const [r] of [[[0.56, -5.05, 3.24, -4.97]], [[0.56, -4.03, 3.24, -3.95]], [[3.18, -5.05, 3.24, -3.95]]] as const) box(r as Span, top - 0.04, top + 0.06, SURFACE.oak, skirt);
+    for (const r of [[0.56, -5.05, 3.24, -4.97], [0.56, -4.03, 3.24, -3.95], [3.18, -5.05, 3.24, -3.95]] as Span[]) box(r, top - 0.04, top + 0.06, SURFACE.oak, skirt);
+    if (down) {
+      // Lower descending flight + clean framed portal at the top landing (`x = 0.6`) so going down is visually unmistakable and unblocked.
+      steps(Y - STOREY, false);
+      shaft(Y - STOREY, Y, white);
+      for (const r of [[0.56, -5.06, 3.26, -4.97], [0.56, -4.03, 3.26, -3.94], [3.18, -5.06, 3.26, -3.94]] as Span[]) box(r, Y - 0.03, Y + 0.04, SURFACE.oak, tread);
+      // Warm oak & brass portal frame framing the open entrance to descend at x = 0.6.
+      for (const z of [-5.03, -3.97]) box([0.55, z - 0.035, 0.64, z + 0.035], Y, Y + 2.45, SURFACE.oak, skirt);
+      box([0.55, -5.065, 0.64, -3.935], Y + 2.38, Y + 2.48, SURFACE.oak, skirt);
+      box([0.56, -4.98, 0.66, -4.02], Y, Y + 0.025, SURFACE.metal, brass, 't');
+    }
   } else if (down) {
-    steps(Y - STOREY);
+    steps(Y - STOREY, false);
     shaft(Y - STOREY, Y, white);
-    // Trim fascia & oak nosing framing the landing opening cleanly into the floor.
     for (const r of [[0.56, -5.06, 3.26, -4.97], [0.56, -4.03, 3.26, -3.94], [3.18, -5.06, 3.26, -3.94]] as Span[]) box(r, Y - 0.03, Y + 0.04, SURFACE.oak, tread);
     rail(Y + 0.02, Y + 0.02, -4.0);
     rail(Y + 0.02, Y + 0.02, -5.0);
-    for (const z of [-4.5]) post(3.2, Y + 0.02, z, false);
-    for (const z of [-4.75, -4.25]) post(3.2, Y + 0.02, z, false);
+    for (const z of [-4.75, -4.5, -4.25]) post(3.2, Y + 0.02, z, false);
     box([3.16, -5.02, 3.24, -3.98], Y + 0.9, Y + 0.955, SURFACE.oak, tread, 'ftblrk');
   }
 }

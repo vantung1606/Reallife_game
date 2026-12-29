@@ -3,6 +3,7 @@ import { Builder } from '../world/builder';
 import { DOOR_HEX, ROOF_HEX, WALL_HEX } from '../world/cottage';
 import { addFurniture } from '../world/furniture';
 import { buildPartition, buildRoom, FLOOR, type Room } from '../world/interior';
+import { STOREY } from '../world/home-interior';
 import { nightLight } from '../world/night';
 import type { BuildingInfo } from '../world/types';
 import type { Floor, Look, Piece } from './draft';
@@ -27,13 +28,14 @@ export class BuildStage {
   show(level: number, floor: number, f: Floor, look: Look, picked: Picked, trouble: boolean, dragging: boolean, ext?: { build: number; house: number }) {
     const b = boundsOf(level), { solid, open } = cut(f), plan = JSON.stringify([level, floor, f.walls, f.doors, look.floorStyle, look.roomColor, ext?.build ?? 0, ext?.house ?? 0, look.wall, look.door]);
     // The stage always lies on the ground, whichever floor it shows; the stairs still know theirs.
-    this.room = { style: 'cottage', name: '', job: null, ...b, height: 2.8, front: 1, doorX: 0, items: f.items.map(i => [i.kind, i.x, i.z, i.turn, i.color]), stations: [], solids: [], partitions: solid.map(span), doorways: open.map(span), level, floor, floors: floorsOf(level), floorStyle: look.floorStyle, roomColor: look.roomColor, base: FLOOR, build: ext?.build ?? 0, house: ext?.house ?? 0, wallColor: WALL_HEX[look.wall], roofColor: ROOF_HEX[look.roof], doorColor: DOOR_HEX[look.door] };
+    const h = floorsOf(level) > 1 ? STOREY : 2.8;
+    this.room = { style: 'cottage', name: '', job: null, ...b, height: h, front: 1, doorX: 0, items: f.items.map(i => [i.kind, i.x, i.z, i.turn, i.color]), stations: [], solids: [], partitions: solid.map(span), doorways: open.map(span), level, floor, floors: floorsOf(level), floorStyle: look.floorStyle, roomColor: look.roomColor, base: FLOOR, build: ext?.build ?? 0, house: ext?.house ?? 0, wallColor: WALL_HEX[look.wall], roofColor: ROOF_HEX[look.roof], doorColor: DOOR_HEX[look.door] };
     const wet = plan + JSON.stringify(f.items.filter(i => ['toilet', 'shower', 'basin', 'kitchen'].includes(i.kind)).map(i => [i.kind, i.x, i.z, i.turn]));
     if (wet !== this.shellOf && (!dragging || !this.shell)) { this.shellOf = wet; this.shell = this.replace(this.shell, buildRoom({ ...this.room, items: this.room.items.filter(i => ['toilet', 'shower', 'basin', 'kitchen'].includes(i[0])) }).shell); }
     if (plan !== this.wallsOf) { this.wallsOf = plan; const all = new Builder(); for (const [list, gap] of [[solid, false], [open, true]] as const) for (const w of list) all.append(buildPartition(span(w), this.room, gap, true)); this.walls = this.replace(this.walls, all); this.walls.visible = solid.length + open.length > 0; }
     const alive = new Set(f.items.map(i => i.key)); for (const [key, p] of this.pieces) if (!alive.has(key)) { p.mesh.removeFromParent(); p.mesh.geometry.dispose(); this.pieces.delete(key); } for (const i of f.items) this.place(i);
     this.mark(f, picked, trouble);
-    const [x0, z0, x1, z1] = this.world(b); nightLight.room.value.set(x0, z0, x1, z1); nightLight.roomShape.value.set(FLOOR + 2.8, this.site.z + this.site.front * FRONT); nightLight.indoors.value = 1; nightLight.roomLamp.value = 1;
+    const [x0, z0, x1, z1] = this.world(b); nightLight.room.value.set(x0, z0, x1, z1); nightLight.roomShape.value.set(FLOOR + h, this.site.z + this.site.front * FRONT); nightLight.indoors.value = 1; nightLight.roomLamp.value = 1;
   }
   private replace(old: Mesh | null, b: Builder) { if (old) { old.removeFromParent(); old.geometry.dispose(); } const m = new Mesh(b.build(), this.material); m.receiveShadow = true; this.object.add(m); return m; }
   private place(i: Piece) {

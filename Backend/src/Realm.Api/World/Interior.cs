@@ -64,14 +64,31 @@ public sealed class Interior(string style, string name, string? job, bool isPriv
     internal void Solid(Area r) => solids.Add(Turned(r));
     internal void Wall(Area r) { var w = Turned(r); partitions.Add(w); solids.Add(w); }
     internal void Doorway(Area r) => doorways.Add(Turned(r));
-    /// <summary>Stairs with railings on both sides and across the end that belongs to the other floor.</summary>
+    /// <summary>Stairs with railings on both sides; when by is 0 (middle floors), both ends stay open so players can walk up or down.</summary>
     internal void Stair(Area a, bool alongX, double foot, double head, double rise, int by)
     {
-        const double t = 0.06; var (fx, fz) = World(alongX ? foot : 0, alongX ? 0 : foot); var (hx, hz) = World(alongX ? head : 0, alongX ? 0 : head); flights.Add(new(Turned(a), alongX, Math.Round(alongX ? fx : fz, 3), Math.Round(alongX ? hx : hz, 3), rise, by)); var end = by > 0 ? head : foot;
-        if (alongX) { Solid(new(a.X0, a.Z0 - t, a.X1, a.Z0)); Solid(new(a.X0, a.Z1, a.X1, a.Z1 + t)); Solid(new(end - t, a.Z0, end + t, a.Z1)); } else { Solid(new(a.X0 - t, a.Z0, a.X0, a.Z1)); Solid(new(a.X1, a.Z0, a.X1 + t, a.Z1)); Solid(new(a.X0, end - t, a.X1, end + t)); }
+        const double t = 0.06; var (fx, fz) = World(alongX ? foot : 0, alongX ? 0 : foot); var (hx, hz) = World(alongX ? head : 0, alongX ? 0 : head); flights.Add(new(Turned(a), alongX, Math.Round(alongX ? fx : fz, 3), Math.Round(alongX ? hx : hz, 3), rise, by));
+        if (alongX) { Solid(new(a.X0, a.Z0 - t, a.X1, a.Z0)); Solid(new(a.X0, a.Z1, a.X1, a.Z1 + t)); if (by != 0) { var end = by > 0 ? head : foot; Solid(new(end - t, a.Z0, end + t, a.Z1)); } }
+        else { Solid(new(a.X0 - t, a.Z0, a.X0, a.Z1)); Solid(new(a.X1, a.Z0, a.X1 + t, a.Z1)); if (by != 0) { var end = by > 0 ? head : foot; Solid(new(a.X0, end - t, a.X1, end + t)); } }
     }
     /// <summary>+1 or -1 when somebody on the stairs belongs to the next floor by now, otherwise 0.</summary>
-    public int Passing(double x, double z) { foreach (var f in flights) if (f.At(x, z) is { } t && (f.By > 0 ? t > 0.5 : t < 0.38)) return f.By; return 0; }
+    public int Passing(double x, double z) { foreach (var f in flights) if (f.At(x, z) is { } t && f.By != 0 && (f.By > 0 ? t > 0.5 : t < 0.38)) return f.By; return 0; }
+    /// <summary>Direction-aware crossing check supporting two-way middle-floor flights (By == 0).</summary>
+    public int Passing(double x, double z, double fromX, double fromZ, ref int stairFrom)
+    {
+        foreach (var f in flights)
+        {
+            var cur = f.At(x, z);
+            if (cur is not { } t) continue;
+            if (f.By != 0) { stairFrom = 0; if (f.By > 0 ? t > 0.5 : t < 0.38) return f.By; return 0; }
+            if (f.At(fromX, fromZ) is null || stairFrom == 0) stairFrom = t > 0.5 ? -1 : 1;
+            if (stairFrom > 0 && t > 0.55) { stairFrom = 0; return 1; }
+            if (stairFrom < 0 && t < 0.45) { stairFrom = 0; return -1; }
+            return 0;
+        }
+        stairFrom = 0;
+        return 0;
+    }
     /// <summary>Lets everybody use the seats, and upstairs also books and screens. On the ground floor the chairs belong to the people who live and work here.</summary>
     internal void UseSeats() { Aside = 0; UseFurniture([.. placed.Where(p => p.Kind is "sofa" or "bench" || Floor > 0 && p.Kind is "chair" or "tv" or "shelf").Where(p => { var (px, pz) = World(p.X, p.Z); return !Held.Any(h => Math.Abs(h.X - px) + Math.Abs(h.Z - pz) < 1.2); })], true); }
     /// <summary>Adds the spots from which a person can use the furniture of a home; call when everything is in place.</summary>
@@ -146,7 +163,7 @@ public static partial class InteriorPlan
             "hotel" => ("hotel", "Khách sạn", null, 28, 20, 4.4), "casino" => ("casino", "Casino", null, 30, 22, 5), "garage" => ("factory", "Gara sửa xe", null, 28, 16, 5.2), "pet_center" => ("hall", "Trung tâm thú cưng", null, 24, 17, 4), "bar" => ("bar", "CLB Bi-a & Bar", "bartender", 30, 22, 4.8), "utility" => ("factory", "Xưởng kỹ thuật", "packer", 30, 22, 5.2), "bus_station" or "fire_station" or "military" => ("hall", "Sảnh chờ", null, 24, 17, 4),
             _ => b.Style switch
             {
-                "cottage" => ("cottage", "Nhà", null, StarterHome.Width, StarterHome.Depth + HomePlan.Back(home.Level), StarterHome.Height), "tower" => ("office", "Văn phòng", "office", 26, 20, 4), "shophouse" => ("cafe", "Quán cà phê", "barista", 22, 15, 4), "industrial" => ("factory", "Nhà xưởng", "packer", 30, 22, 5.2), "apartment" => ("lobby", "Chung cư", null, 26, 19, 4),
+                "cottage" => ("cottage", "Nhà", null, StarterHome.Width, StarterHome.Depth + HomePlan.Back(home.Level), HomePlan.Floors(home.Level) > 1 ? HomeStorey : StarterHome.Height), "tower" => ("office", "Văn phòng", "office", 26, 20, 4), "shophouse" => ("cafe", "Quán cà phê", "barista", 22, 15, 4), "industrial" => ("factory", "Nhà xưởng", "packer", 30, 22, 5.2), "apartment" => ("lobby", "Chung cư", null, 26, 19, 4),
                 _ => ("home", "Nhà ở", (string?)null, 13, 11, 3.2)
             }
         };
@@ -162,7 +179,7 @@ public static partial class InteriorPlan
         var room = new Interior(style, lot.Name is null ? $"{name}, {lot.Number} {lot.Street}" : lot.Name, job, style is "home" or "cottage", bounds, h, b.Facing, cx, (b.Facing > 0 ? bounds.Z1 : bounds.Z0) - b.Facing * HomePlan.Front) { Floor = floor, Above = floor * HomeStorey, Design = home };
         {
             var list = home.Items.Where(i => i.Floor == floor).ToArray(); var (walls, gaps) = HomePlan.Cut(home.Plan(floor)); foreach (var part in walls) room.Wall(part); foreach (var gap in gaps) room.Doorway(gap);
-            var floors = HomePlan.Floors(home.Level); if (floors > 1) room.Stair(HomePlan.Stairs, true, HomePlan.Stairs.X1, HomePlan.Stairs.X0, HomeStorey, floor + 1 < floors ? 1 : -1); foreach (var i in list) room.Put(i.Kind, i.X, i.Z, i.Turn, i.Color);
+            var floors = HomePlan.Floors(home.Level); if (floors > 1) room.Stair(HomePlan.Stairs, true, HomePlan.Stairs.X1, HomePlan.Stairs.X0, HomeStorey, floor == 0 ? 1 : floor + 1 < floors ? 0 : -1); foreach (var i in list) room.Put(i.Kind, i.X, i.Z, i.Turn, i.Color);
             if (floor == 0) room.Spot("light", -1.45, 3.2, 0, "Bật hoặc tắt đèn"); else room.Spot("light", HomePlan.Head.X, -3.6, 0, "Bật hoặc tắt đèn");
             if (floor + 1 < floors) room.Spot("up", HomePlan.Foot.X, HomePlan.Foot.Z, 3, $"Lên tầng {floor + 2}"); if (floor > 0) room.Spot("down", HomePlan.Head.X, HomePlan.Head.Z, 1, floor == 1 ? "Xuống tầng trệt" : $"Xuống tầng {floor}");
             room.UseFurniture(list);

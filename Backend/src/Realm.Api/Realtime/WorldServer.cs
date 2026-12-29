@@ -87,7 +87,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public volatile bool Gone;
     public double DoorX, DoorZ;
     /// <summary>The house whose front door stands open for this player, who may walk in and out of it.</summary>
-    internal Threshold? Threshold; internal double DoorRest; internal (int Lot, double Left) Refused; internal bool Knocking;
+    internal Threshold? Threshold; internal double DoorRest; internal (int Lot, double Left) Refused; internal bool Knocking; internal int StairFrom;
     public Shift? Shift;
     /// <summary>The car this player sits in.</summary>
     public OwnedCar? Car;
@@ -374,7 +374,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             if (c.Room is null) { (x, z) = traffic.PushOut(x, z); (x, z) = FestivalGround.PushOut(x, z, festivals.Stage); }
             var (fromX, fromZ) = (c.Actor.X, c.Actor.Z); (c.Actor.X, c.Actor.Z) = c.Threshold is { } door && (c.Room is null || c.Room == door.Room) ? door.Resolve(map, x, z, fromX, fromZ) : c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z); if (c.Rally is { } rally) (c.Actor.X, c.Actor.Z) = rally.Court.Hold(rally.Side, c.Actor.X, c.Actor.Z, fromX, fromZ);
             if (c.Threshold is not null) activities.Cross(c);
-            if (c.Room?.Passing(c.Actor.X, c.Actor.Z) is { } by and not 0) activities.Pass(c, by);
+            if (c.Room?.Passing(c.Actor.X, c.Actor.Z, fromX, fromZ, ref c.StairFrom) is { } by and not 0) activities.Pass(c, by);
             tutorial.Note(c, pace == 3 ? "run" : "walk", Math.Sqrt(Math.Pow(c.Actor.X - fromX, 2) + Math.Pow(c.Actor.Z - fromZ, 2)));
             c.Actor.Yaw = Math.Atan2(i.Dx, i.Dz);
             c.Actor.Motion = pace switch { 1 => "walk", 2 => "jog", _ => "sprint" };
