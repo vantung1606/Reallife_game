@@ -156,6 +156,8 @@ export class Game {
   inKit(items: readonly string[], team: number, keeper: boolean, number: number, back: boolean): Promise<string> { return this.look ? this.kits.person({ ...this.look, items: dressedFor(items, team, keeper) }, number, back) : Promise.resolve(''); }
   /** Players close enough to be asked for a match. */
   get around() { return this.actors.players(); }
+  /** Nearby players with world positions for minimap markers. */
+  get nearbyPlayers() { return this.actors?.playerSpots() ?? []; }
   /** Metres to the football ground; 0 on it. */
   get toGround() { const b = this.map.sports?.bounds, { x, z } = this.player; return b ? Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)) : Infinity; }
   /** The farm land; null where the city has none. */ farm: Farm | null = null; /** Squares along one side the player works at once; the page of the farm tells. */ farmBrush = 1; private farmHoes: Hoes | null = null;

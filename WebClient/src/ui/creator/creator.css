@@ -1,5 +1,5 @@
-/* The dressing room: cream paper, honey and wood around a garden that stays in sight. */
-.creator, .cc-sheet { --cream: #fff8e9; --cream-2: #fcebc9; --edge: #ecd3a2; --wood: #b27a49; --bark: #573a26; --bark-soft: #8a6a50; --honey: #ffc54e; --honey-2: #e39c2c; --leaf: #7fb34d; --leaf-2: #55862f; color: var(--bark); font-weight: 500; }
+/* The dressing room: warm ivory, champagne brass and sage around a garden that stays in sight. */
+.creator, .cc-sheet { --cream: #fcf9f2; --cream-2: #f4eee3; --edge: #ded2bc; --wood: #a38462; --bark: #3b2f24; --bark-soft: #7c6b5b; --honey: #e7cfa0; --honey-2: #b98f46; --leaf: #588c62; --leaf-2: #416d4a; color: var(--bark); font-weight: 500; }
 .creator { position: fixed; inset: 0; z-index: 4; pointer-events: none; user-select: none; -webkit-user-select: none; } .creator > * { pointer-events: auto; }
 .creator h2, .creator h3, .creator button, .cc-sheet h2, .cc-sheet button { font-family: var(--title); font-weight: 600; } .creator button, .cc-sheet button { color: inherit; }
 .creator .ic, .cc-sheet .ic { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } :is(.creator, .cc-sheet) .ic .f { fill: currentColor; fill-opacity: .2; }

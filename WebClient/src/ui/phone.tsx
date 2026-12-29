@@ -156,7 +156,8 @@ export function Phone(p: Props) {
       {app === 'settings' && <Settings onReports={() => onApp('reports')} api={p.api} id={p.me.character.id} onClose={p.onClose} onTaxi={() => onApp('taxi')} touch={!!p.touch} onArrange={p.onArrange} game={p.game} onLeave={p.onLeave} />}
     </div>;
   const look = APPS.find(a => a.id === app), mark = chat ? { d: PATHS.chat, color: '#3a7ca5' } : look ? { d: look.icon, color: look.color } : app === 'build' ? { d: PATHS.build, color: '#a4572c' } : { d: PATHS.grid, color: '#6b4a30' }, large = app === 'casino' || app === 'map' || app === 'taxi' || app === 'fishing' || app === 'football' || app === 'badminton' || app === 'park' || app === 'racing' || app === 'garden' || app === 'pets' || app === 'farm';
-  return <Window id="app" kind={here ? 'phone' : 'phone home'} title={chat ? chat.name : here?.name ?? 'Quản lý'} mark={mark} tall={large} wide={large || app === 'home'} foldable onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onBack={back} onCover={p.onCover}>{page}</Window>;
+  const spStatus = app === 'home' ? <span class="sp-status-bar"><time>{p.clock}</time><span>NOVA Mobile</span><svg class="sp-sys-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19v-3M9 19v-6M14 19v-9M19 19V6" /></svg><svg class="sp-sys-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM21 10.5v3M6 10h9v4H6z" /></svg></span> : undefined;
+  return <Window id="app" kind={here ? 'phone' : 'phone home'} title={chat ? chat.name : here?.name ?? 'Điện thoại'} status={spStatus} mark={mark} tall={large} wide={large || app === 'home'} foldable onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onBack={back} onCover={p.onCover}>{page}</Window>;
 }
 
 function Jobs({ api, me, game, onGuide, onClose }: Props) {

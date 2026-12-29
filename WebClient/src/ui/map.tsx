@@ -165,10 +165,11 @@ export function CityMap({ game, target, onPick, onSpot }: { game: Game; target: 
         const d = t.place?.drop; if (d && Math.hypot(d.x - t.position.x, d.z - t.position.z) * v.scale > 13) pin(d.x, d.z, '#3fa877', 6);
       }
 
-      if (home) pin((home.bounds.x0 + home.bounds.x1) / 2, (home.bounds.z0 + home.bounds.z1) / 2, '#2c6b4f', 8);
-      if (game.parked && !game.car) pin(game.parked.x, game.parked.z, '#1f7f92', 7);
+      if (home) pin((home.bounds.x0 + home.bounds.x1) / 2, (home.bounds.z0 + home.bounds.z1) / 2, '#588c62', 8);
+      if (game.parked && !game.car) pin(game.parked.x, game.parked.z, '#4a89a6', 7);
+      for (const peer of game.nearbyPlayers) pin(peer.x, peer.z, '#5a9978', 6);
       if (t) drawGoalPin(o, (t.position.x - v.x) * v.scale, (t.position.z - v.z) * v.scale, 10.5);
-      pin(game.player.x, game.player.z, '#573a26', 9);
+      pin(game.player.x, game.player.z, '#3b2f24', 9);
     };
     draw();
     const timer = setInterval(draw, 80);
@@ -323,14 +324,21 @@ export function Walk({ game, target }: { game: Game; target: Target | null }) {
   return target && !blocked ? <button class="auto" onClick={() => game.walkTo(target.position, target.label)}>Tự đi</button> : null;
 }
 
-export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** A touch opens the large map; the choices of view are elsewhere then. */ onOpen?: () => void; homes: number; game: Game; target: Target | null; online: number; onClear: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null), [lens, setLens] = useState(false), [view, setView] = useState<CameraMode>('follow');
+export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** Click/tap opens the large map on both desktop and mobile. */ onOpen: () => void; homes: number; game: Game; target: Target | null; online: number; onClear: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null), [lens, setLens] = useState(false), [view, setView] = useState<CameraMode>('follow'), [mini, setMini] = useState(false), [big, setBig] = useState(false), mobile = matchMedia('(pointer: coarse), (max-width: 760px)').matches;
   useEffect(() => game.on('view', setView), []);
   useEffect(() => {
+    if (mini) return;
     const S = 1, { base, px, pz } = drawCity(game, S);
+    const home = game.map.lots.find(l => l.parcelId === game.home);
+    const landmarks = game.map.lots.filter(l => ['hospital', 'park', 'mall', 'school'].includes(l.kind) && l.building).map(l => ({
+      x: (l.building!.footprint.x0 + l.building!.footprint.x1) / 2,
+      z: (l.building!.footprint.z0 + l.building!.footprint.z1) / 2,
+      c: l.kind === 'hospital' ? '#c45c4d' : l.kind === 'park' ? '#588c62' : '#c9a15a'
+    }));
     const draw = () => {
       const c = canvas.current; if (!c) return;
-      const o = c.getContext('2d')!, W = c.width, p = game.player, k = 0.85 / S;
+      const o = c.getContext('2d')!, W = c.width, p = game.player, zoom = big ? 0.68 : 0.88, k = zoom / S;
       o.setTransform(1, 0, 0, 1, 0, 0);
       o.fillStyle = GRASS;
       o.fillRect(0, 0, W, W);
@@ -348,24 +356,45 @@ export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** 
       o.setTransform(1, 0, 0, 1, W / 2, W / 2);
       o.rotate(game.heading);
 
+      for (const m of landmarks) {
+        const mx = (m.x - p.x) * zoom, mz = (m.z - p.z) * zoom;
+        if (Math.hypot(mx, mz) > W / 2) continue;
+        o.fillStyle = m.c; o.strokeStyle = '#fff'; o.lineWidth = 1.5;
+        o.beginPath(); o.arc(mx, mz, 3.6, 0, Math.PI * 2); o.fill(); o.stroke();
+      }
+
       if (target) {
-        drawRouteLine(o, game.navigator?.ahead ?? [], x => (x - p.x) * 0.85, z => (z - p.z) * 0.85, 5.5, 28);
+        drawRouteLine(o, game.navigator?.ahead ?? [], x => (x - p.x) * zoom, z => (z - p.z) * zoom, 5.2, 28);
+      }
+
+      if (home) {
+        const hx = ((home.bounds.x0 + home.bounds.x1) / 2 - p.x) * zoom, hz = ((home.bounds.z0 + home.bounds.z1) / 2 - p.z) * zoom;
+        if (Math.hypot(hx, hz) < W / 2 - 4) {
+          o.fillStyle = '#588c62'; o.strokeStyle = '#fff'; o.lineWidth = 2;
+          o.beginPath(); o.arc(hx, hz, 6.2, 0, Math.PI * 2); o.fill(); o.stroke();
+        }
       }
 
       const car = game.car ? null : game.parked;
       if (car) {
-        o.fillStyle = '#1f7f92'; o.strokeStyle = '#fff'; o.lineWidth = 2;
-        o.beginPath(); o.roundRect((car.x - p.x) * 0.85 - 5, (car.z - p.z) * 0.85 - 5, 10, 10, 3); o.fill(); o.stroke();
+        o.fillStyle = '#4a89a6'; o.strokeStyle = '#fff'; o.lineWidth = 2;
+        o.beginPath(); o.roundRect((car.x - p.x) * zoom - 5, (car.z - p.z) * zoom - 5, 10, 10, 3); o.fill(); o.stroke();
+      }
+
+      for (const peer of game.nearbyPlayers) {
+        const dx = (peer.x - p.x) * zoom, dz = (peer.z - p.z) * zoom;
+        if (Math.hypot(dx, dz) > W / 2 - 6) continue;
+        o.fillStyle = '#5a9978'; o.strokeStyle = '#fff'; o.lineWidth = 1.8;
+        o.beginPath(); o.arc(dx, dz, 4.6, 0, Math.PI * 2); o.fill(); o.stroke();
       }
       o.restore();
 
       o.setTransform(1, 0, 0, 1, W / 2, W / 2);
       o.rotate(game.heading);
       if (target) {
-        const dx = (target.position.x - p.x) * 0.85, dz = (target.position.z - p.z) * 0.85;
+        const dx = (target.position.x - p.x) * zoom, dz = (target.position.z - p.z) * zoom;
         const l = Math.hypot(dx, dz), m = W / 2 - 12;
         if (l > m) {
-          // Crisp directional arrow on the radar edge pointing along the target direction
           const ang = Math.atan2(dz, dx);
           o.save();
           o.translate(Math.cos(ang) * m, Math.sin(ang) * m);
@@ -378,28 +407,51 @@ export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** 
         }
       }
       o.rotate(-p.yaw + Math.PI);
-      o.fillStyle = '#573a26'; o.strokeStyle = '#fff'; o.lineWidth = 2;
+      o.fillStyle = 'rgba(201, 161, 90, 0.25)';
+      o.beginPath(); o.moveTo(0, 0); o.arc(0, 0, 26, -Math.PI / 2 - 0.42, -Math.PI / 2 + 0.42); o.closePath(); o.fill();
+      o.fillStyle = '#3b2f24'; o.strokeStyle = '#fff'; o.lineWidth = 2;
       o.beginPath(); o.moveTo(0, -11); o.lineTo(7, 8); o.lineTo(0, 4); o.lineTo(-7, 8); o.closePath(); o.stroke(); o.fill();
     };
-    const timer = setInterval(draw, 66);
+    draw();
+    const timer = setInterval(draw, 80);
     return () => clearInterval(timer);
-  }, [target, homes]);
+  }, [target, homes, mini, big]);
 
-  if (onOpen) {
+  if (mini) {
     return (
-      <div class="map">
-        <button class="radar" aria-label="Mở bản đồ lớn" onClick={onOpen}><canvas ref={canvas} width={208} height={208} /></button>
-        {target && <p><NavStrip game={game} target={target} /><Walk game={game} target={target} /><button aria-label="Bỏ chỉ đường" onClick={onClear}>×</button></p>}
-        {!target && <Walk game={game} target={null} />}
+      <div class="map mini">
+        <div class="radar-mini-pill">
+          <button type="button" class="radar-mini-open" aria-label="Mở bản đồ lớn (M)" onClick={onOpen}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 3.5 7v13L9 17.5l6 2.5 5.5-2.5v-13L15 7zM9 4.5v13M15 7v13" /></svg>
+            <span>Bản đồ</span>
+          </button>
+          <button type="button" class="radar-mini-expand" aria-label="Hiện minimap" title="Hiện minimap" onClick={() => setMini(false)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6" /></svg>
+          </button>
+        </div>
       </div>
     );
   }
+
   return (
-    <div class="map">
-      <canvas ref={canvas} width={208} height={208} aria-label="Bản đồ quanh bạn" />
-      <div class="under"><button class="lens-open" aria-expanded={lens} onClick={() => setLens(!lens)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8" /></svg>Góc nhìn</button><small>{online} người chơi</small></div>
+    <div class={`map${big ? ' is-big' : ''}`}>
+      <div class="radar-wrap">
+        <button type="button" class="radar" aria-label="Mở bản đồ lớn (M)" title="Nhấn để mở bản đồ lớn (M)" onClick={onOpen}>
+          <canvas ref={canvas} width={big ? 264 : 208} height={big ? 264 : 208} />
+          <span class="radar-north" aria-hidden="true">B</span>
+          <span class="radar-open-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6" /></svg></span>
+        </button>
+        <button type="button" class="radar-size" aria-label={mobile ? 'Thu gọn minimap' : big ? 'Thu gọn minimap' : 'Phóng to minimap'} title={mobile ? 'Thu gọn minimap' : big ? 'Thu gọn minimap' : 'Phóng to minimap'} onClick={e => { e.stopPropagation(); if (mobile) setMini(true); else if (!big) setBig(true); else { setBig(false); setMini(true); } }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={big || mobile ? 'M4 14h6v6M20 10h-6V4M10 14l-6 6M14 10l6-6' : 'M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6'} /></svg>
+        </button>
+      </div>
+      <div class="under">
+        <button class="lens-open" aria-expanded={lens} onClick={() => setLens(!lens)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8" /></svg>Góc nhìn</button>
+        <small>{online} người chơi</small>
+      </div>
       {lens && <div class="lens-menu" role="group" aria-label="Góc nhìn">{([['Mặt', 0.75], ['Người', 4.2], ['Phố', 45], ['Toàn cảnh', 1500]] as const).map(([n, far]) => <button key={n} onClick={() => game.zoomTo(far)}>{n}</button>)}{([['eyes', 'Mắt nhìn', 'V'], ['cinema', 'Điện ảnh', 'K'], ['sky', 'Bay', 'G']] as const).map(([m, n, key]) => <button key={m} aria-pressed={view === m} onClick={() => game.watch(view === m ? 'follow' : m)}>{n}<kbd>{key}</kbd></button>)}</div>}
-      {target && <p><NavStrip game={game} target={target} /><Walk game={game} target={target} /><button onClick={onClear}>Bỏ</button></p>}
+      {target && <p><NavStrip game={game} target={target} /><Walk game={game} target={target} /><button aria-label="Bỏ chỉ đường" onClick={onClear}>×</button></p>}
+      {!target && mobile && <Walk game={game} target={null} />}
     </div>
   );
 }

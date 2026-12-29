@@ -1,0 +1,96 @@
+/* ==========================================================================
+   REALM: Thành phố NOVA — Premium 3D Life Simulation Design System
+   Warm Ivory · Soft Beige · Champagne Brass · Muted Sage · Espresso Ink
+   ========================================================================== */
+
+:root {
+  --rlm-cream: #fcf9f2;
+  --rlm-cream-pure: #fffdf9;
+  --rlm-surface: #f4eee3;
+  --rlm-surface-2: #eae1d0;
+  --rlm-surface-hover: #efe7d8;
+
+  /* Controlled glassmorphism (small floating HUD pills/cards only for 60 FPS) */
+  --rlm-glass: rgba(252, 249, 242, 0.82);
+  --rlm-glass-strong: rgba(252, 249, 242, 0.94);
+  --rlm-glass-solid: rgba(253, 250, 244, 0.97);
+  --rlm-blur: blur(14px) saturate(1.14);
+  --rlm-blur-sm: blur(10px) saturate(1.08);
+
+  /* Ink */
+  --rlm-ink: #3b2f24;
+  --rlm-ink-2: #5c4b3c;
+  --rlm-ink-muted: #7c6b5b;
+  --rlm-ink-faint: #9c8c7b;
+  --rlm-ink-inv: #fffdf8;
+
+  /* Champagne / Brushed Brass Accent */
+  --rlm-gold: #c9a15a;
+  --rlm-gold-light: #e7cfa0;
+  --rlm-gold-soft: #f5e9cf;
+  --rlm-gold-deep: #9c7532;
+  --rlm-gold-tint: rgba(201, 161, 90, 0.16);
+  --rlm-gold-ring: rgba(201, 161, 90, 0.44);
+
+  /* Semantic Status (Muted, Natural) */
+  --rlm-sage: #588c62;
+  --rlm-sage-soft: #e3eee4;
+  --rlm-amber: #d48943;
+  --rlm-amber-soft: #f8ebdc;
+  --rlm-coral: #c45c4d;
+  --rlm-coral-soft: #f6e2de;
+  --rlm-gem: #4a89a6;
+  --rlm-gem-light: #89c4dc;
+  --rlm-gem-soft: #e1eff5;
+
+  /* Borders & Hairlines */
+  --rlm-border: rgba(59, 47, 36, 0.10);
+  --rlm-border-strong: rgba(59, 47, 36, 0.18);
+  --rlm-border-gold: rgba(201, 161, 90, 0.40);
+
+  /* Soft Warm Elevation */
+  --rlm-shadow-xs: 0 1px 3px rgba(42, 31, 20, 0.08);
+  --rlm-shadow-sm: 0 4px 12px rgba(42, 31, 20, 0.10), 0 1px 3px rgba(42, 31, 20, 0.05);
+  --rlm-shadow-md: 0 10px 26px rgba(42, 31, 20, 0.14), 0 2px 6px rgba(42, 31, 20, 0.06);
+  --rlm-shadow-lg: 0 18px 46px rgba(36, 26, 17, 0.22), 0 4px 12px rgba(36, 26, 17, 0.08);
+  --rlm-edge: inset 0 1px 0 rgba(255, 255, 255, 0.86), 0 0 0 1px rgba(59, 47, 36, 0.09);
+
+  /* Radius Scale */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-med: 220ms;
+
+  /* Legacy alias overrides — upgrades every feature module cohesively */
+  --ink: var(--rlm-ink);
+  --ink-soft: var(--rlm-ink-muted);
+  --paper: var(--rlm-cream);
+  --paper-2: var(--rlm-surface);
+  --sun: var(--rlm-gold-light);
+  --brick: var(--rlm-coral);
+  --leaf: var(--rlm-sage);
+  --line: var(--rlm-border);
+  --shade: var(--rlm-shadow-md);
+  --title: 'Baloo 2 Variable', 'Be Vietnam Pro', sans-serif;
+  --win-line: var(--rlm-border);
+  --win-shade: var(--rlm-shadow-lg);
+  --win-r: 20px;
+}
+
+@keyframes rlm-pop-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes rlm-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+

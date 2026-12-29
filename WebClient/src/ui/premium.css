@@ -1,0 +1,553 @@
+/* ==========================================================================
+   REALM Premium Life Simulation UI Polish Layer
+   Cleanly layered over style.css, desk.css, window.css, and mobile.css
+   without altering or removing any origin/main gameplay feature.
+   ========================================================================== */
+
+/* Global refined controls */
+button {
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), box-shadow var(--dur-fast), opacity var(--dur-fast);
+}
+button:active:not(:disabled) { transform: scale(0.97); }
+:focus-visible { outline: 2.5px solid var(--rlm-gold); outline-offset: 2px; }
+
+.primary {
+  background: var(--rlm-ink) !important;
+  color: var(--rlm-ink-inv) !important;
+  box-shadow: 0 3px 10px rgba(42, 31, 20, 0.16) !important;
+  text-shadow: none !important;
+}
+.primary:hover:not(:disabled) { background: #4e3f31 !important; }
+
+input:not([type='range']), select, textarea {
+  border-color: var(--rlm-border-strong);
+  background: var(--rlm-cream-pure);
+}
+input:not([type='range']):focus, select:focus, textarea:focus {
+  border-color: var(--rlm-gold);
+  box-shadow: 0 0 0 3px var(--rlm-gold-tint);
+}
+
+.badge {
+  background: var(--rlm-coral) !important;
+  color: #fff !important;
+  box-shadow: 0 0 0 2px var(--rlm-cream);
+  font-size: 10.5px;
+  min-width: 18px;
+  height: 18px;
+}
+
+/* ==========================================================================
+   Desktop Floating HUD Cards — Compact Cream Glass & Champagne Brass
+   ========================================================================== */
+@media (min-width: 761px) {
+  .hud:not(.mobile) .who {
+    left: 14px;
+    top: 12px;
+    width: 14.8rem;
+    max-width: 14.8rem;
+    padding: 8px 12px 7px 9px;
+    border-radius: 22px;
+    background: var(--rlm-glass) !important;
+    backdrop-filter: var(--rlm-blur);
+    -webkit-backdrop-filter: var(--rlm-blur);
+    box-shadow: var(--rlm-edge), var(--rlm-shadow-sm) !important;
+    border: 0;
+  }
+  .hud:not(.mobile) .who > b {
+    font: 700 14.5px/1.2 'Be Vietnam Pro', sans-serif !important;
+    color: var(--rlm-ink);
+  }
+  .hud:not(.mobile) .who > span:not(.energy) {
+    font-size: 11.5px !important;
+    color: var(--rlm-ink-muted) !important;
+  }
+  .hud:not(.mobile) .who .level {
+    width: 42px;
+    height: 42px;
+    background: var(--rlm-ink) !important;
+    box-shadow: 0 0 0 2px var(--rlm-gold-light);
+    margin-right: 9px;
+  }
+  .hud:not(.mobile) .who .level .full { stroke: var(--rlm-gold-light) !important; }
+  .hud:not(.mobile) .who .level b {
+    font: 700 15px/42px var(--title) !important;
+    color: var(--rlm-gold-light);
+  }
+  .hud:not(.mobile) .who .energy {
+    height: 14px !important;
+    margin-top: 6px !important;
+    border-radius: 999px !important;
+    background: rgba(59, 47, 36, 0.12) !important;
+  }
+  .hud:not(.mobile) .who .energy i {
+    background: var(--rlm-sage) !important;
+    border-radius: 999px;
+  }
+  .hud:not(.mobile) .who .energy.low i { background: var(--rlm-coral) !important; }
+  .hud:not(.mobile) .who .energy b {
+    font: 600 10px/14px 'Be Vietnam Pro', sans-serif !important;
+    padding-left: 8px;
+  }
+  .hud:not(.mobile) .who .needs {
+    min-height: 28px;
+    margin-top: 3px;
+    padding: 2px 0 0;
+  }
+  .hud:not(.mobile) .who .needs svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 1.9;
+    color: var(--rlm-sage);
+  }
+  .hud:not(.mobile) .who .needs .low { color: var(--rlm-coral) !important; }
+  .hud:not(.mobile) .who .needs i {
+    height: 3.5px;
+    border-radius: 999px;
+    background: rgba(59, 47, 36, 0.12) !important;
+  }
+
+  /* Compact Active Quest Tracker under Player HUD */
+  .hud:not(.mobile) .quest {
+    left: 14px;
+    top: 10.6rem;
+    width: 16rem;
+    padding: 10px 36px 10px 12px;
+    border-radius: 16px;
+    background: var(--rlm-glass) !important;
+    backdrop-filter: var(--rlm-blur);
+    -webkit-backdrop-filter: var(--rlm-blur);
+    box-shadow: var(--rlm-edge), var(--rlm-shadow-sm) !important;
+  }
+  .hud:not(.mobile) .quest.small { width: 14.8rem; }
+  .hud:not(.mobile) .quest .chapter {
+    color: var(--rlm-gold-deep) !important;
+    font: 700 11px/1.2 'Be Vietnam Pro', sans-serif !important;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .hud:not(.mobile) .quest .task b {
+    font-size: 13px !important;
+    color: var(--rlm-ink);
+  }
+  .hud:not(.mobile) .quest.next.won {
+    box-shadow: 0 0 0 1.5px var(--rlm-gold), var(--rlm-shadow-sm) !important;
+  }
+  .hud:not(.mobile) .quest.next:hover {
+    background: var(--rlm-glass-strong) !important;
+  }
+
+  /* Top Floating Navigation Pill Bar */
+  .top {
+    top: 12px !important;
+    padding: 4px !important;
+    border-radius: 999px !important;
+    background: var(--rlm-glass) !important;
+    backdrop-filter: var(--rlm-blur);
+    -webkit-backdrop-filter: var(--rlm-blur);
+    box-shadow: var(--rlm-edge), var(--rlm-shadow-sm) !important;
+    border: 0 !important;
+    gap: 2px !important;
+  }
+  .top button {
+    min-height: 36px !important;
+    padding: 0 11px !important;
+    border-radius: 999px !important;
+    font-size: 12.5px !important;
+    color: var(--rlm-ink-2);
+    gap: 5px !important;
+  }
+  .top button:hover, .top button[aria-expanded='true'] {
+    background: var(--rlm-gold-soft) !important;
+    color: var(--rlm-ink) !important;
+  }
+  .top .ic { width: 17px !important; height: 17px !important; }
+  .top .cash {
+    background: linear-gradient(135deg, #ead1a0, #cfa55c) !important;
+    color: #3b260b !important;
+    padding: 0 13px !important;
+    font-weight: 700 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+  .top .cash:hover { filter: brightness(1.04); }
+  .top .nav-fold {
+    width: 30px;
+    padding: 0 !important;
+    color: var(--rlm-ink-muted);
+  }
+  .top .nav-fold .ic { width: 14px !important; height: 14px !important; }
+  .top.is-folded button:not(.cash):not(.nav-fold) { padding: 0 9px !important; }
+  @media (max-width: 1180px) {
+    .top { max-width: calc(100vw - 260px); }
+    .top button:not(.cash):not(.nav-fold) { font-size: 0 !important; gap: 0 !important; padding: 0 9px !important; }
+  }
+  @media (max-width: 960px) {
+    .top { top: 82px !important; max-width: calc(100vw - 24px); }
+    .hud:not(.mobile) .quest { top: 13.6rem !important; }
+  }
+}
+
+/* ==========================================================================
+   Clickable Circular Minimap (Desktop & Mobile!)
+   ========================================================================== */
+.map {
+  right: calc(12px + env(safe-area-inset-right, 0px)) !important;
+  top: calc(12px + env(safe-area-inset-top, 0px)) !important;
+  width: auto !important;
+  justify-items: end !important;
+  gap: 6px !important;
+}
+.radar-wrap { position: relative; }
+.radar {
+  position: relative !important;
+  display: block !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: var(--rlm-cream) !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+  box-shadow: 0 0 0 3px var(--rlm-cream), 0 0 0 4.5px var(--rlm-gold-ring), var(--rlm-shadow-md) !important;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) !important;
+}
+.hud:not(.mobile) .radar { width: 148px !important; height: 148px !important; }
+.hud:not(.mobile) .map.is-big .radar { width: 204px !important; height: 204px !important; }
+.radar:hover {
+  transform: scale(1.025);
+  box-shadow: 0 0 0 3px var(--rlm-cream), 0 0 0 5px var(--rlm-gold), var(--rlm-shadow-lg) !important;
+}
+.radar canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 50% !important;
+}
+.radar-north {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(59, 47, 36, 0.78);
+  color: var(--rlm-gold-light);
+  font: 700 9px/1.2 'Be Vietnam Pro', sans-serif;
+  pointer-events: none;
+}
+.radar-open-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(59, 47, 36, 0.24);
+  color: #fff;
+  opacity: 0;
+  transition: opacity var(--dur-fast);
+  pointer-events: none;
+}
+.radar-open-hint svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.radar:hover .radar-open-hint { opacity: 1; }
+.radar-size {
+  position: absolute;
+  left: -4px;
+  bottom: 4px;
+  width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  display: grid;
+  place-items: center;
+  background: var(--rlm-cream-pure) !important;
+  color: var(--rlm-ink-2) !important;
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-xs) !important;
+}
+.radar-size svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.radar-size:hover { background: var(--rlm-gold-soft) !important; color: var(--rlm-ink) !important; }
+
+.radar-mini-pill {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  background: var(--rlm-glass);
+  backdrop-filter: var(--rlm-blur-sm);
+  -webkit-backdrop-filter: var(--rlm-blur-sm);
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-sm);
+}
+.radar-mini-open, .radar-mini-expand {
+  background: none !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--rlm-ink);
+}
+.radar-mini-expand { padding: 0 7px; }
+.radar-mini-pill svg { width: 14px; height: 14px; fill: none; stroke: var(--rlm-gold-deep); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.hud:not(.mobile) .map .under { gap: 6px !important; }
+.hud:not(.mobile) .map .lens-open,
+.hud:not(.mobile) .map small {
+  background: var(--rlm-glass) !important;
+  backdrop-filter: var(--rlm-blur-sm);
+  -webkit-backdrop-filter: var(--rlm-blur-sm);
+  color: var(--rlm-ink) !important;
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-xs) !important;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  padding: 5px 10px !important;
+  min-height: 28px !important;
+}
+.hud:not(.mobile) .map .lens-open[aria-expanded='true'] {
+  background: var(--rlm-ink) !important;
+  color: var(--rlm-ink-inv) !important;
+}
+.hud:not(.mobile) .map .lens-menu {
+  background: var(--rlm-glass-solid) !important;
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-md) !important;
+  border-radius: 16px !important;
+}
+.hud:not(.mobile) .map > p {
+  background: var(--rlm-glass-solid) !important;
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-sm) !important;
+  border-radius: 14px !important;
+  padding: 6px 8px !important;
+}
+
+/* Mobile Minimap — noticeably smaller than PC */
+.hud.mobile .map { top: var(--head) !important; right: var(--r) !important; }
+.hud.mobile .radar { width: 82px !important; height: 82px !important; box-shadow: 0 0 0 2.5px var(--rlm-cream), 0 0 0 3.5px var(--rlm-gold-ring), var(--rlm-shadow-sm) !important; }
+.hud.mobile .radar-north { font-size: 8px; top: 3px; padding: 0 4px; }
+.hud.mobile .radar-open-hint { display: none; }
+.hud.mobile .radar-size { width: 22px !important; height: 22px !important; left: -3px; bottom: 0; }
+.hud.mobile .radar-size svg { width: 11px; height: 11px; }
+.hud.mobile .map .under { display: none !important; }
+@media (orientation: landscape) {
+  .hud.mobile .radar { width: 70px !important; height: 70px !important; }
+}
+
+/* ==========================================================================
+   Interaction Prompt & Separate Collapsible Emotes Palette
+   ========================================================================== */
+.hud:not(.mobile) .greet {
+  bottom: 24px !important;
+  background: var(--rlm-glass-strong) !important;
+  backdrop-filter: var(--rlm-blur-sm);
+  -webkit-backdrop-filter: var(--rlm-blur-sm);
+  border-radius: 999px !important;
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-md) !important;
+  padding: 9px 18px !important;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.hud:not(.mobile) .greet:hover { background: var(--rlm-gold-soft) !important; }
+.hud:not(.mobile) .prompt {
+  bottom: 78px !important;
+  background: linear-gradient(135deg, #f1dbb0, #d8b36d) !important;
+  color: var(--rlm-ink) !important;
+  border-radius: 999px !important;
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-md) !important;
+}
+
+.emotes-dock {
+  right: 16px;
+  bottom: 14px;
+  z-index: 5;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+.emotes-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px 0 11px;
+  border-radius: 999px;
+  background: var(--rlm-glass);
+  backdrop-filter: var(--rlm-blur);
+  -webkit-backdrop-filter: var(--rlm-blur);
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-sm);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--rlm-ink);
+}
+.emotes-toggle:hover, .emotes-toggle.on { background: var(--rlm-gold-soft); }
+.emotes-toggle .ic { width: 18px; height: 18px; color: var(--rlm-gold-deep); }
+.emotes-pop {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(84px, 1fr));
+  gap: 6px;
+  padding: 10px;
+  border-radius: 18px;
+  background: var(--rlm-glass-solid);
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-lg);
+  animation: rlm-pop-in var(--dur-fast) var(--ease-out) both;
+}
+.emotes-pop button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 9px 6px 8px;
+  border-radius: 12px;
+  background: var(--rlm-surface);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.emotes-pop button:hover { background: var(--rlm-gold-soft); }
+.emotes-pop kbd { font-size: 9.5px; padding: 1px 5px; background: rgba(59, 47, 36, 0.08); }
+.hud.driving .emotes-dock, .hud.playing .emotes-dock, .hud.racing .emotes-dock { display: none; }
+
+/* Refined Chat Input Pill on Desktop */
+.hud:not(.mobile) .chat {
+  left: 14px;
+  bottom: 14px;
+  width: min(21rem, calc(100vw - 28px));
+}
+.hud:not(.mobile) .chat form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--rlm-glass);
+  backdrop-filter: var(--rlm-blur);
+  -webkit-backdrop-filter: var(--rlm-blur);
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-sm);
+}
+.hud:not(.mobile) .chat form .channel {
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--rlm-gold-soft);
+  color: var(--rlm-ink);
+  flex: none;
+}
+.hud:not(.mobile) .chat input {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 6px 10px !important;
+  font-size: 12.5px;
+}
+
+/* ==========================================================================
+   Unified Windows & Realistic Smartphone Chrome
+   ========================================================================== */
+.hud > .win {
+  background: var(--rlm-glass-solid) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 0 0 1px var(--rlm-border), var(--rlm-shadow-lg) !important;
+}
+.win header {
+  background: var(--rlm-cream-pure);
+  border-bottom-color: var(--rlm-border);
+}
+.win header .shut {
+  border-radius: 50% !important;
+  background: var(--rlm-surface) !important;
+  width: 36px !important;
+  height: 36px !important;
+  margin-right: 4px;
+}
+.win header .shut:hover { background: var(--rlm-surface-2) !important; }
+.tabs button[aria-selected='true'] {
+  box-shadow: inset 0 -2.5px 0 var(--rlm-gold) !important;
+  color: var(--rlm-ink) !important;
+}
+
+/* Realistic Smartphone styling for the Home / Management Phone window */
+.hud > .win.phone.home {
+  padding: 7px;
+  border-radius: 38px !important;
+  background: linear-gradient(155deg, #d7c7ad 0%, #8f7b64 28%, #594b3e 65%, #a59279 100%) !important;
+  border: 0 !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 22px 54px rgba(34, 24, 15, 0.40) !important;
+}
+.win.phone.home .win-body {
+  border-radius: 31px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 82% 8%, rgba(231, 207, 160, 0.48), transparent 52%),
+    radial-gradient(circle at 15% 88%, rgba(169, 203, 174, 0.35), transparent 50%),
+    linear-gradient(180deg, #faf5ea 0%, #f1e9da 100%);
+}
+.win.phone.home header {
+  background: transparent;
+  border-bottom: 1px solid rgba(59, 47, 36, 0.08);
+}
+.sp-status-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--rlm-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sp-sys-ic {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.win.phone .app svg {
+  border-radius: 15px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 10px rgba(42, 31, 20, 0.14);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.win.phone .app:hover svg { transform: translateY(-2px); }
+.win.phone .group h3 {
+  font-size: 11.5px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--rlm-gold-deep) !important;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--rlm-border);
+}
+
+/* Mobile TopBar & Dock Polish */
+.hud.mobile .topbar button,
+.hud.mobile .topbar .hour {
+  background: var(--rlm-glass-strong) !important;
+  backdrop-filter: var(--rlm-blur-sm);
+  -webkit-backdrop-filter: var(--rlm-blur-sm);
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-xs) !important;
+  border-radius: 999px !important;
+}
+.hud.mobile .topbar .who { border-radius: 999px !important; }
+.hud.mobile .dock {
+  background: var(--rlm-glass-strong) !important;
+  backdrop-filter: var(--rlm-blur);
+  -webkit-backdrop-filter: var(--rlm-blur);
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-md) !important;
+  border-radius: 24px !important;
+}
+.hud.mobile .dock button[aria-expanded='true'] {
+  background: var(--rlm-gold-soft) !important;
+  color: var(--rlm-ink) !important;
+}
+.hud.mobile .quest {
+  background: var(--rlm-glass) !important;
+  backdrop-filter: var(--rlm-blur-sm);
+  -webkit-backdrop-filter: var(--rlm-blur-sm);
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-sm) !important;
+  border-radius: 14px !important;
+  padding: 6px 28px 6px 10px !important;
+}
+.hud.mobile .quest .chapter { color: var(--rlm-gold-deep) !important; }
+

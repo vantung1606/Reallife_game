@@ -79,6 +79,8 @@ export class Actors {
   *spots(): Iterable<{ x: number; z: number }> { for (const a of this.all.values()) if (a.ready) yield a; }
   /** The residents around, by name; in a room only those in it are known. */ present() { return [...this.all.values()].filter(a => a.npc).map(a => ({ id: a.id, name: a.name, sitting: a.samples.at(-1)?.motion === 'sit' })); }
   players() { return [...this.all.values()].filter(a => a.key).map(a => ({ key: a.key!, name: a.name })); }
+  /** Nearby players with coordinates for minimap and city map rendering. */
+  playerSpots() { return [...this.all.values()].filter(a => a.key && a.ready).map(a => ({ key: a.key!, name: a.name, x: a.x, z: a.z })); }
   /** The closest resident within talking distance. */
   resident(x: number, z: number, reach: number) { let best: Actor | null = null, near = reach; for (const a of this.all.values()) { const d = Math.hypot(a.x - x, a.z - z); if (a.npc && !a.busy && a.ready && d < near) { near = d; best = a; } } return best && { id: best.id, name: best.name, x: best.x, z: best.z }; }
   /** Everyone on foot in the open, for a car that must not touch them. */
