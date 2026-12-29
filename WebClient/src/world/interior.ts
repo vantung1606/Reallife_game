@@ -108,7 +108,7 @@ function shell(room: Room, b: Builder) {
       const bz0 = room.front > 0 ? z1 - 1.64 : z0, bz1 = room.front > 0 ? z1 : z0 + 1.64;
       b.face([[x0, Y + 0.008, bz1], [x1, Y + 0.008, bz1], [x1, Y + 0.008, bz0], [x0, Y + 0.008, bz0]], SURFACE.tile, rgb(0xe7dfd0));
     }
-    stairs(b, room, Y, top); lift(b, room, Y);
+    stairs(b, room, Y, top, look.wall, look.lower, trim); lift(b, room, Y, trim);
   }
   const wall = (f: Frame, u0: number, u1: number, y0: number, y1: number) => {
     if (u1 - u0 < 0.01 || y1 - y0 < 0.01) return;
@@ -361,25 +361,51 @@ function shell(room: Room, b: Builder) {
   if (room.style === 'factory') for (let x = x0 + 2.5; x < x1; x += 5) { b.box(x - 0.08, x + 0.08, top - 0.45, top, z0, z1, SURFACE.plain, rgb(0x9cc2d4), 'ftblrk'); for (const z of [z0 + 0.1, z1 - 0.1]) b.box(x - 0.1, x + 0.1, Y, top - 0.45, z - 0.1, z + 0.1, SURFACE.plain, rgb(0x9cc2d4), 'flrk'); } }
 }
 
-/** One inner wall, or the lintel over an opening, drawn on its own so it can step aside for the camera. */
+/** One inner wall, or a layered molded doorway casing, drawn on its own so it can step aside for the camera. */
 export function buildPartition([x0, z0, x1, z1]: Area, room: Room, opening: boolean, low = false): Builder {
-  const b = new Builder(), Y = floorOf(room), top = Y + (low ? 1.1 : room.height), look = lookOf(room), color = look.wall, trim = look.trim ?? WHITE, head = Y + 2.12, along = x1 - x0 > z1 - z0;
-  if (low) { if (opening) b.box(x0, x1, Y, Y + 0.012, z0, z1, SURFACE.oak, rgb(0x8a5a38), 'ftlrk'); else { b.box(x0, x1, Y, top, z0, z1, SURFACE.painted, color, 'flrk'); b.box(x0 - 0.012, x1 + 0.012, top, top + 0.03, z0 - 0.012, z1 + 0.012, SURFACE.plain, DARK, 'ftlrk'); } return b; }
+  const b = new Builder(), Y = floorOf(room), top = Y + (low ? 1.1 : room.height), look = lookOf(room), color = look.wall, rawTrim = look.trim ?? WHITE;
+  // Keep doorway casings & baseboards warm and harmonious against light walls (never harsh black outlines).
+  const luma = rawTrim[0] * 0.299 + rawTrim[1] * 0.587 + rawTrim[2] * 0.114;
+  const trim = luma < 0.42 ? mix(rawTrim, rgb(0xf4ead8), 0.52) : rawTrim;
+  const stopCol = mix(trim, rgb(0x9a7b58), 0.18), head = Y + 2.16, along = x1 - x0 > z1 - z0;
+  if (low) { if (opening) b.box(x0, x1, Y, Y + 0.012, z0, z1, SURFACE.oak, rgb(0x8a5a38), 'ftlrk'); else { b.box(x0, x1, Y, top, z0, z1, SURFACE.painted, color, 'flrk'); b.box(x0 - 0.012, x1 + 0.012, top, top + 0.03, z0 - 0.012, z1 + 0.012, SURFACE.plain, trim, 'ftlrk'); } return b; }
   b.box(x0, x1, opening ? head : Y, top, z0, z1, look.surface ?? SURFACE.painted, color, 'ftblrk');
-  if (!opening) { b.box(x0 - 0.015, x1 + 0.015, Y, Y + 0.1, z0 - 0.015, z1 + 0.015, SURFACE.plain, trim); return b; }
-  const t = 0.07, e = 0.02, suiteBalcony = !!room.suite && along && Math.abs(((z0 + z1) / 2) - (room.front > 0 ? room.z1 - 1.7 : room.z0 + 1.7)) < 0.2;
-  const frameCol = suiteBalcony ? SLATE_TRIM : trim;
-  for (const side of [0, 1]) if (along) b.box(side ? x1 - t : x0, side ? x1 : x0 + t, Y, head, z0 - e, z1 + e, SURFACE.plain, frameCol); else b.box(x0 - e, x1 + e, Y, head, side ? z1 - t : z0, side ? z1 : z0 + t, SURFACE.plain, frameCol);
-  if (along) b.box(x0, x1, head - t, head + 0.02, z0 - e, z1 + e, SURFACE.plain, frameCol, 'ftblrk'); else b.box(x0 - e, x1 + e, head - t, head + 0.02, z0, z1, SURFACE.plain, frameCol, 'ftblrk');
+  // Subtle crown shadow-line & baseboard molding unifying partitions with exterior walls.
+  if (!opening) {
+    b.box(x0 - 0.018, x1 + 0.018, Y, Y + 0.12, z0 - 0.018, z1 + 0.018, SURFACE.plain, trim, 'ftblrk');
+    b.box(x0 - 0.012, x1 + 0.012, Y + 0.12, Y + 0.135, z0 - 0.012, z1 + 0.012, SURFACE.plain, stopCol, 't');
+    b.box(x0 - 0.014, x1 + 0.014, top - 0.075, top, z0 - 0.014, z1 + 0.014, SURFACE.plain, trim, 'fblrk');
+    return b;
+  }
+  const t = 0.068, e = 0.026, lip = 0.014, suiteBalcony = !!room.suite && along && Math.abs(((z0 + z1) / 2) - (room.front > 0 ? room.z1 - 1.7 : room.z0 + 1.7)) < 0.2;
+  const frameCol = suiteBalcony ? rgb(0x8e867c) : trim;
+  for (const side of [0, 1]) {
+    if (along) {
+      b.box(side ? x1 - t : x0, side ? x1 : x0 + t, Y, head, z0 - e, z1 + e, SURFACE.plain, frameCol, 'ftblrk');
+      b.box(side ? x1 - t - 0.015 : x0 + t, side ? x1 - t : x0 + t + 0.015, Y + 0.01, head - 0.02, z0 - lip, z1 + lip, SURFACE.plain, stopCol, 'flr');
+    } else {
+      b.box(x0 - e, x1 + e, Y, head, side ? z1 - t : z0, side ? z1 : z0 + t, SURFACE.plain, frameCol, 'ftblrk');
+      b.box(x0 - lip, x1 + lip, Y + 0.01, head - 0.02, side ? z1 - t - 0.015 : z0 + t, side ? z1 - t : z0 + t + 0.015, SURFACE.plain, stopCol, 'fb');
+    }
+  }
+  if (along) {
+    b.box(x0 - 0.015, x1 + 0.015, head - t, head + 0.028, z0 - e, z1 + e, SURFACE.plain, frameCol, 'ftblrk');
+    b.box(x0 - 0.03, x1 + 0.03, head + 0.028, head + 0.062, z0 - e - 0.01, z1 + e + 0.01, SURFACE.plain, stopCol, 'ftblrk');
+    if (!suiteBalcony) b.box(x0 + t, x1 - t, Y, Y + 0.014, z0 - 0.01, z1 + 0.01, SURFACE.oak, rgb(0xc49568), 't');
+  } else {
+    b.box(x0 - e, x1 + e, head - t, head + 0.028, z0 - 0.015, z1 + 0.015, SURFACE.plain, frameCol, 'ftblrk');
+    b.box(x0 - e - 0.01, x1 + e + 0.01, head + 0.028, head + 0.062, z0 - 0.03, z1 + 0.03, SURFACE.plain, stopCol, 'ftblrk');
+    if (!suiteBalcony) b.box(x0 - 0.01, x1 + 0.01, Y, Y + 0.014, z0 + t, z1 - t, SURFACE.oak, rgb(0xc49568), 't');
+  }
   if (suiteBalcony) {
     // Sleek open sliding-door glass sidelight rail indicating the threshold out to the balcony.
-    b.box(x0, x1, Y, Y + 0.025, z0 - 0.015, z1 + 0.015, SURFACE.metal, SLATE_TRIM, 'ftb');
+    b.box(x0, x1, Y, Y + 0.025, z0 - 0.015, z1 + 0.015, SURFACE.metal, rgb(0x8e867c), 'ftb');
     b.box(x0 + 0.02, x0 + 0.18, Y + 0.03, head - 0.04, z0 - 0.01, z1 + 0.01, SURFACE.glass, SKY_GLASS, 'fk');
   }
   return b;
 }
 export function buildRoom(room: Room): { shell: Builder; furniture: Builder } {
-  const walls = new Builder(), furniture = new Builder(), shelf = SHELVES[room.style] ?? 'shelf', Y = floorOf(room); if (room.style === 'roof') { terrace(walls, room); stairs(walls, room, Y, Y + room.height); lift(walls, room, Y); } else shell(room, walls);
+  const walls = new Builder(), furniture = new Builder(), shelf = SHELVES[room.style] ?? 'shelf', Y = floorOf(room), look = lookOf(room); if (room.style === 'roof') { terrace(walls, room); stairs(walls, room, Y, Y + room.height, look.wall, look.lower, look.trim ?? CREAM); lift(walls, room, Y, look.trim ?? CREAM); } else shell(room, walls);
   for (const [kind, x, z, turn, color] of room.items) if (!hung(room, kind, x, z)) {
     addFurniture(furniture, kind === 'shelf' ? shelf : kind, x, z, turn, Y, room.style === 'cottage' || kind === 'unitdoor' || kind === 'pooltable' ? color : undefined);
     // Extend chandelier brass drop rod to true ceiling height for lofty lobbies (`4.4m+`).

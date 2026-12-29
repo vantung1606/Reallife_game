@@ -23,7 +23,7 @@ public static class Tutorial
         ]),
         new(2, "Căn nhà của mình", "Giờ vào nhà xem đồ đạc đi em. Nhà nhỏ thôi nhưng là của em, không ai khác mở cửa được.", "Nhà cửa ổn rồi. Mệt thì cứ về đây ngủ, không tốn đồng nào.", 2000,
         [
-            new("in:home", "Vào nhà của em", "Cứ đi tới, cửa tự mở. Bước thẳng vào trong.", Target: "home"),
+            new("in:home", "Vào nhà của em", "Tới gần cửa nhấn E (chạm Mở cửa), rồi bước vào trong.", "Chạm Mở cửa rồi bước vào trong.", Target: "home"),
             new("sit", "Ngồi thử một chiếc ghế", "Tới chỗ có vòng vàng rồi nhấn E. Muốn đứng dậy thì bước đi.", Station: "sit"),
             new("light", "Bật tắt đèn", "Công tắc ở cạnh cửa ra vào.", Station: "light"),
             new("rest", "Nằm nghỉ một lát", "Giường ở phòng trong. Ngủ khoảng 15 giây thì hồi 50 thể lực.", Station: "rest"),
@@ -60,7 +60,7 @@ public static class Tutorial
         ]),
         new(7, "Nhà đẹp lên từng ngày", "Nhà nhỏ nhưng sửa kiểu gì là tùy em. Kê lại đồ, xây thêm phòng, sơn màu mới, có tiền thì gọi thợ xây to lên.", "Chị hết bài rồi. Chúc em sống vui ở NOVA. Muốn xem lại thì mở mục Nhiệm vụ trong Menu.", 2000,
         [
-            new("ui:build", "Mở bản vẽ nhà mình", "Ở trong nhà thì nhấn B. Ở đâu cũng được thì mở Menu, chọn Nhà đất, bấm Xây và sửa nhà.", "Mở Menu, chọn Nhà đất, chạm Xây và sửa nhà."),
+            new("ui:build", "Mở bản vẽ nhà mình", "Mở Menu, chọn Sửa nhà (hoặc nhấn B khi ở trong nhà).", "Mở Menu, chọn Sửa nhà."),
             new("furnish", "Sắm thêm một món đồ", "Chọn một món, kéo tới chỗ ưng ý rồi bấm Làm luôn. Cây cảnh trong nhóm Trang trí là rẻ nhất."),
             new("ui:levels", "Xem nhà lớn lên sẽ ra sao", "Trong bản vẽ, chọn Nâng tầng rồi bấm vào từng cấp để ngắm trước.")
         ])

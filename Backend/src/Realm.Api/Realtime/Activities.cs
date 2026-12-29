@@ -62,6 +62,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         switch (command)
         {
             case "use": Use(c); break;
+            case "door": ToggleDoor(c); break;
             case "yield": police.Yield(c); break;
             case "lock": garage.ToggleLock(c); break;
             case "jump": c.Hops = true; break;
@@ -80,7 +81,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         var a = c.Actor; if (c.Activity is not null || a.Line is not null || c.Pitch is not null || c.Race is not null || c.Rally is not null || c.Cuffed) return;
         if (c.Car is not null) { garage.Leave(c); return; }
         if (c.Bike is not null) { bicycles.Leave(c); return; }
-        if (c.Room is not { } room) { if (Deliver(c) || garage.TryEnter(c) || bicycles.TryMount(c) || Tidy(c) || gardens.Use(c, Working(c)) || farms.Use(c) || races.Use(c) || park.Use(c, (s, seconds, motion, done) => Begin(c, new(-1, s.Action, c.Actor.X, c.Actor.Z, s.Yaw, s.Label), seconds, motion, done)) || fuel.Use(c, (s, seconds, motion, done) => Begin(c, new(-1, s.Action, c.Actor.X, c.Actor.Z, s.Yaw, s.Label), seconds, motion, done)) || buses.Use(c) || matches.Use(c, (s, seconds, motion, done) => Begin(c, new(-1, s.Action, c.Actor.X, c.Actor.Z, s.Yaw, s.Label), seconds, motion, done))) return; if (map.Lots.Any(l => l.Building is { } b && InteriorPlan.AtFront(b, a.X, a.Z))) Enter(c); else if (map.TaxiStands.Any(s => Taxi.Distance(s.X, s.Z, a.X, a.Z) <= Taxi.AtStand)) c.Send(new { t = "open", panel = "taxi" }); else if (angling.ByWater(a)) c.Send(new { t = "open", panel = "fishing" }); return; }
+        if (c.Room is not { } room) { if (Deliver(c) || garage.TryEnter(c) || bicycles.TryMount(c) || Tidy(c) || gardens.Use(c, Working(c)) || farms.Use(c) || races.Use(c) || park.Use(c, (s, seconds, motion, done) => Begin(c, new(-1, s.Action, c.Actor.X, c.Actor.Z, s.Yaw, s.Label), seconds, motion, done)) || fuel.Use(c, (s, seconds, motion, done) => Begin(c, new(-1, s.Action, c.Actor.X, c.Actor.Z, s.Yaw, s.Label), seconds, motion, done)) || buses.Use(c) || matches.Use(c, (s, seconds, motion, done) => Begin(c, new(-1, s.Action, c.Actor.X, c.Actor.Z, s.Yaw, s.Label), seconds, motion, done))) return; if (c.Threshold is { } frontDoor && Math.Abs(a.X - frontDoor.Way.X) < 2.2 && Math.Abs(frontDoor.Way.Out(a.Z)) < 2.8) { ToggleDoor(c); return; } if (map.Lots.Any(l => l.Building is { } b && InteriorPlan.AtFront(b, a.X, a.Z))) Enter(c); else if (map.TaxiStands.Any(s => Taxi.Distance(s.X, s.Z, a.X, a.Z) <= Taxi.AtStand)) c.Send(new { t = "open", panel = "taxi" }); else if (angling.ByWater(a)) c.Send(new { t = "open", panel = "fishing" }); return; }
         if (room.StationAt(a.X, a.Z) is { } s)
         {
             if (s.Action == "work" && c.Shift is { } shift && shift.Station == s.Id) { shift.Open ??= WorkTasks.For(shift.Job.Code, Random.Shared, streets); c.Send(new { t = "task", shift.Open.Text, shift.Open.Hint, shift.Open.Options, shift.Open.Ordered, picks = shift.Open.Answer.Length, place = s.Label }); return; }
@@ -111,7 +112,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
                 Begin(c, s, RestSeconds, "lie", () => Run(c, async () => { var energy = await jobs.RestAsync(c.CharacterId); return () => { SetEnergy(c, energy); Feel(c, c.Needs.Plus(mood: 6)); tutorial.Note(c, "rest"); }; })); return;
             }
         }
-        if (room.AtDoor(a.X, a.Z)) { Leave(c); return; }
+        if (room.AtDoor(a.X, a.Z)) { if (c.Threshold is not null && room.Style == "cottage" && room.Floor == 0) ToggleDoor(c); else Leave(c); return; }
     }
 
     /// <summary>Sits down on a bench in the street. Benches are drawn by the browser, so only what matters is asked: that it is close, free, and nothing solid.</summary>
@@ -195,8 +196,9 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     }
     private void Show(Client c, Interior room, bool again, bool walk = false)
     {
-        c.Threshold = room is { Style: "cottage", Floor: 0 } ? Threshold.Of(LotOf(c.Actor.Space), room, c.OwnsRoom) : null;
-        c.Send(new { t = "room", walk, x = c.Actor.X, z = c.Actor.Z, yaw = c.Actor.Yaw, mine = c.OwnsRoom && room.Suite == 0, again, lights = !(darkened.TryGetValue(c.Actor.Space, out var dark) && dark), room = room.View() });
+        var keptOpen = again && c.Threshold is { } prev && prev.Room.DoorX == room.DoorX && prev.Open;
+        c.Threshold = room is { Style: "cottage", Floor: 0 } ? Threshold.Of(LotOf(c.Actor.Space), room, c.OwnsRoom, keptOpen) : null;
+        c.Send(new { t = "room", walk, x = c.Actor.X, z = c.Actor.Z, yaw = c.Actor.Yaw, mine = c.OwnsRoom && room.Suite == 0, again, open = keptOpen, lights = !(darkened.TryGetValue(c.Actor.Space, out var dark) && dark), room = room.View() });
     }
     /// <summary>The owner changed the house. Call on the simulation loop.</summary>
     public void Rebuild(int lot, HomeDesign design) { designs[lot] = design; for (var f = 0; f < HomePlan.Levels; f++) rooms.TryRemove(lot + 1 + f * Storey, out _); Rebuilt?.Invoke(lot); }
@@ -213,7 +215,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         var a = c.Actor; (c.DoorX, c.DoorZ) = (a.X, a.Z); (a.X, a.Z) = room.Inside; a.Space = space; a.Yaw = room.Front > 0 ? Math.PI : 0;
         c.Room = room; c.Rise = null; c.OwnsRoom = mine; c.Inputs.Clear(); Show(c, room, false); Clinic.Tell(c); tutorial.Note(c, "enter");
     }
-    /// <summary>Opens the front door for somebody who comes near a house and may go in, before they reach it; closes it behind them when they have gone.</summary>
+    /// <summary>Loads the front door and interior behind a nearby house, keeping the leaf shut until the player explicitly opens it.</summary>
     public void Approach(Client c, double dt)
     {
         if (c.Refused.Left > 0) c.Refused.Left -= dt; if (c.Room is not null || c.Knocking || c.Busy || (c.DoorRest -= dt) > 0) return; c.DoorRest = 0.25; var a = c.Actor;
@@ -221,7 +223,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
         if (c.Threshold is { } open)
         {
             if (walks && Math.Abs(a.X - open.Way.X) < NearDoor + 2 && open.Way.Out(a.Z) < NearDoor + 2 && map.Stands(open.Lot) && Room(open.Lot + 1) == open.Room) return;
-            c.Threshold = null; c.Send(new { t = "door", lot = -1 });
+            c.Threshold = null; c.Send(new { t = "door", lot = -1, open = false });
         }
         if (!walks) return;
         for (var i = 0; i < map.Lots.Count; i++)
@@ -240,19 +242,34 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
             {
                 var (mine, _) = await jobs.HomeAsync(c.CharacterId, lot.ParcelId); if (!mine && !guests.Welcome(c.CharacterId, lot.ParcelId)) return () => { c.Knocking = false; c.Refused = (i, 3); };
                 var design = designs.ContainsKey(i) ? null : await homes.DesignAsync(lot.ParcelId); var lights = await homes.LightsAsync(lot.ParcelId);
-                return () => { c.Knocking = false; if (c.Gone || c.Room is not null || !map.Stands(i)) return; if (design is not null) designs.TryAdd(i, design); darkened[i + 1] = !lights; var room = Room(i + 1); c.Threshold = Threshold.Of(i, room, mine); c.Send(new { t = "door", lot = i, lights, mine, room = room.View() }); };
+                return () => { c.Knocking = false; if (c.Gone || c.Room is not null || !map.Stands(i)) return; if (design is not null) designs.TryAdd(i, design); darkened[i + 1] = !lights; var room = Room(i + 1); c.Threshold = Threshold.Of(i, room, mine, false); c.Send(new { t = "door", lot = i, lights, mine, open = false, room = room.View() }); };
             }
             catch { c.Knocking = false; throw; }
         });
     }
-    /// <summary>Somebody walked through the front door: the same steps go on, only the place they count for changes.</summary>
+    /// <summary>Explicitly opens or shuts a cottage front door when the player stands close to it.</summary>
+    private void ToggleDoor(Client c)
+    {
+        if (c.Threshold is not { } door) return;
+        var a = c.Actor; var dist = door.Way.Out(a.Z);
+        if (Math.Abs(a.X - door.Way.X) > 2.2 || dist is < -2.2 or > 2.8) return;
+        if (!door.Open && !door.Mine && !guests.Welcome(c.CharacterId, map.Lots[door.Lot].ParcelId))
+        {
+            c.Send(new { t = "notice", text = "Đây là nhà riêng của người khác. Chủ nhà phải mời bạn trước." });
+            return;
+        }
+        var next = !door.Open;
+        c.Threshold = door with { Open = next };
+        c.Send(new { t = "doorstate", open = next });
+    }
+    /// <summary>Somebody walked through an open front door: the same steps go on, only the place they count for changes.</summary>
     public void Cross(Client c)
     {
-        var door = c.Threshold!; var a = c.Actor; var way = door.Way.Out(a.Z);
+        var door = c.Threshold!; if (!door.Open) return; var a = c.Actor; var way = door.Way.Out(a.Z);
         if (c.Room is null && way < -Doorway.Wall && Math.Abs(a.X - door.Way.X) < 1)
         {
-            if (!door.Mine && !guests.Welcome(c.CharacterId, map.Lots[door.Lot].ParcelId)) { (a.X, a.Z) = map.Resolve(door.Way.X, door.Way.Line + door.Way.Front); c.Threshold = null; c.Send(new { t = "door", lot = -1 }); return; }
-            (c.DoorX, c.DoorZ) = (door.Way.X, door.Way.Line + door.Way.Front * 0.9); a.Space = door.Lot + 1; c.Room = door.Room; c.Rise = null; c.OwnsRoom = door.Mine; Show(c, door.Room, false, true); Clinic.Tell(c); tutorial.Note(c, "enter");
+            if (!door.Mine && !guests.Welcome(c.CharacterId, map.Lots[door.Lot].ParcelId)) { (a.X, a.Z) = map.Resolve(door.Way.X, door.Way.Line + door.Way.Front); c.Threshold = null; c.Send(new { t = "door", lot = -1, open = false }); return; }
+            (c.DoorX, c.DoorZ) = (door.Way.X, door.Way.Line + door.Way.Front * 0.9); a.Space = door.Lot + 1; c.Room = door.Room; c.Rise = null; c.OwnsRoom = door.Mine; Show(c, door.Room, true, true); Clinic.Tell(c); tutorial.Note(c, "enter");
         }
         else if (c.Room == door.Room && way > 0)
         {
@@ -342,11 +359,11 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
     private void Run(Client c, Func<Task<Action>> work) => c.Run(logger, work);
 }
 
-/// <summary>An open front door: which house, what lies behind it, and whether the player lives there.</summary>
-internal sealed record Threshold(int Lot, Interior Room, Doorway Way, bool Mine)
+/// <summary>A front door: which house, what lies behind it, whether the player lives there, and whether the leaf is open.</summary>
+internal sealed record Threshold(int Lot, Interior Room, Doorway Way, bool Mine, bool Open = false)
 {
-    public static Threshold Of(int lot, Interior room, bool mine) => new(lot, room, new(room.DoorX, room.DoorZ + room.Front * Doorway.Wall, room.Front), mine);
-    /// <summary>In the opening, in the room behind it, or in the street before it: each has its own walls.</summary>
+    public static Threshold Of(int lot, Interior room, bool mine, bool open = false) => new(lot, room, new(room.DoorX, room.DoorZ + room.Front * Doorway.Wall, room.Front), mine, open);
+    /// <summary>Only an open door lets someone cross between the street and the room.</summary>
     public (double X, double Z) Resolve(WorldMap map, double x, double z, double fromX, double fromZ) =>
-        Way.Through(x, z, fromX, fromZ) ?? (x > Room.Bounds.X0 && x < Room.Bounds.X1 && z > Room.Bounds.Z0 && z < Room.Bounds.Z1 ? Room.Resolve(x, z) : map.Resolve(x, z));
+        (Open ? Way.Through(x, z, fromX, fromZ) : null) ?? (x > Room.Bounds.X0 && x < Room.Bounds.X1 && z > Room.Bounds.Z0 && z < Room.Bounds.Z1 ? Room.Resolve(x, z) : map.Resolve(x, z));
 }

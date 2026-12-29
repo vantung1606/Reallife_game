@@ -305,12 +305,72 @@ function drawExteriorBalcony(b: Builder, kit: Kit, room: Room, bal: BalconyView,
   }
 }
 
-/** The way up: solid steps, a handrail and the shaft above them. The way down: an opening with a railing round it. */
+/** The way up: built-in closed stringers, warm oak treads matching the floor, brass-capped newel posts, and shaft molding aligned to the room walls. */
 function flight(b: Builder, turned: (s: Span) => Span, hole: Span, Y: number, top: number, up: boolean, down: boolean, trimColor: Rgb) {
-  const tread = rgb(0xc98f62), white = mix(trimColor, rgb(0xfff6e6), 0.72), run = 2.6 / STEPS, box = (r: Span, y0: number, y1: number, s: Surface, c: Rgb, sides = 'ftblrk') => { const [x0, z0, x1, z1] = turned(r); b.box(x0, x1, y0, y1, z0, z1, s, c, sides); };
-  const steps = (y: number) => { for (let k = 0; k < STEPS; k++) { const x1 = 3.2 - k * run, h = y + (k + 1) * STOREY / STEPS; box([x1 - run, -4.98, x1, -4.02], y, h - 0.03, SURFACE.painted, white); box([x1 - run, -5, x1 + 0.025, -4], h - 0.03, h, SURFACE.oak, tread); } };
-  const rail = (y0: number, y1: number, z: number) => { for (let k = 0; k <= 7; k++) { const x = 3.12 - k * 2.44 / 7, y = y0 + (y1 - y0) * (3.2 - x) / 2.6, [px, pz] = turned([x, z, x, z]); b.tube([[px, y, pz], [px, y + 0.9, pz]], [0.026, 0.026], 6, SURFACE.plain, trimColor); } const at = (x: number) => { const [px, pz] = turned([x, z, x, z]); return [px, y0 + (y1 - y0) * (3.2 - x) / 2.6 + 0.92, pz] as const; }; b.tube([at(3.2), at(0.62)], [0.045, 0.045], 8, SURFACE.oak, tread); };
-  const [x0, z0, x1, z1] = hole, shaft = (y0: number, y1: number, c: Rgb) => { b.panel(new Frame(x0, z0, 1, 0), 0, x1 - x0, y0, y1, 0, SURFACE.painted, c); b.panel(new Frame(x1, z1, -1, 0), 0, x1 - x0, y0, y1, 0, SURFACE.painted, c); b.panel(new Frame(x0, z1, 0, -1), 0, z1 - z0, y0, y1, 0, SURFACE.painted, c); b.panel(new Frame(x1, z0, 0, 1), 0, z1 - z0, y0, y1, 0, SURFACE.painted, c); };
-  if (up) { steps(Y); rail(Y + 0.2, Y + STOREY + 0.1, -4.04); rail(Y + 0.2, Y + STOREY + 0.1, -4.96); shaft(top, top + 2.4, white); b.face([[x0, top + 2.4, z0], [x1, top + 2.4, z0], [x1, top + 2.4, z1], [x0, top + 2.4, z1]], SURFACE.plaster, white); }
-  else if (down) { steps(Y - STOREY); shaft(Y - STOREY, Y, white); rail(Y, Y, -4.04); rail(Y, Y, -4.96); const [a, c, e, g] = turned([3.17, -5, 3.2, -4]); b.box(a, e, Y + 0.88, Y + 0.92, c, g, SURFACE.oak, tread, 'ftblrk'); }
+  const tread = rgb(0xb87e52), brass = rgb(0xd9b366), rawLuma = trimColor[0] * 0.299 + trimColor[1] * 0.587 + trimColor[2] * 0.114;
+  const trim = rawLuma < 0.42 ? mix(trimColor, rgb(0xf6ede0), 0.55) : trimColor;
+  const white = mix(trim, rgb(0xfff8ee), 0.72), skirt = mix(tread, rgb(0x523929), 0.42), run = 2.6 / STEPS;
+  const box = (r: Span, y0: number, y1: number, s: Surface, c: Rgb, sides = 'ftblrk') => { const [x0, z0, x1, z1] = turned(r); b.box(x0, x1, y0, y1, z0, z1, s, c, sides); };
+  const steps = (y: number) => {
+    for (let k = 0; k < STEPS; k++) {
+      const x1 = 3.2 - k * run, h = y + (k + 1) * STOREY / STEPS;
+      box([x1 - run, -4.96, x1, -4.04], y, h - 0.04, SURFACE.painted, white);
+      box([x1 - run, -5.0, x1 + 0.028, -4.0], h - 0.04, h, SURFACE.oak, tread);
+      // Warm brass-bronze anti-slip inlay strip on tread nose for luxury finish.
+      box([x1 - 0.008, -4.96, x1 + 0.026, -4.04], h - 0.002, h + 0.003, SURFACE.metal, brass, 't');
+    }
+    // Flush stepped closed stringers hugging both sides cleanly into the floor & upper landing.
+    for (const [z0, z1] of [[-5.03, -4.97], [-4.03, -3.97]] as const) {
+      for (let k = 0; k < STEPS; k++) {
+        const x1 = 3.2 - k * run, h = y + (k + 1) * STOREY / STEPS;
+        box([x1 - run - 0.015, z0, x1 + 0.02, z1], Math.max(y, h - 0.46), h + 0.08, SURFACE.oak, skirt);
+      }
+    }
+  };
+  const post = (x: number, y: number, z: number, thick: boolean) => {
+    const [px, pz] = turned([x, z, x, z]);
+    if (thick) {
+      b.lathe(px, pz, [[0.052, y], [0.056, y + 0.1], [0.04, y + 0.18], [0.04, y + 0.92], [0.058, y + 0.98]], 10, SURFACE.oak, skirt);
+      b.lathe(px, pz, [[0.02, y + 0.98], [0.052, y + 1.03], [0.032, y + 1.08]], 10, SURFACE.metal, brass);
+    } else {
+      b.tube([[px, y, pz], [px, y + 0.9, pz]], [0.016, 0.016], 6, SURFACE.metal, brass);
+    }
+  };
+  const rail = (y0: number, y1: number, z: number) => {
+    const n = 9;
+    for (let k = 0; k <= n; k++) {
+      const x = 3.16 - k * 2.52 / n, y = y0 + (y1 - y0) * (3.2 - x) / 2.6;
+      post(x, y, z, k === 0 || k === n);
+    }
+    const at = (x: number) => { const [px, pz] = turned([x, z, x, z]); return [px, y0 + (y1 - y0) * (3.2 - x) / 2.6 + 0.92, pz] as const; };
+    b.tube([at(3.18), at(0.62)], [0.04, 0.04], 10, SURFACE.oak, tread);
+  };
+  const [x0, z0, x1, z1] = hole;
+  const shaft = (y0: number, y1: number, c: Rgb) => {
+    for (const [f, l] of [[new Frame(x0, z0, 1, 0), x1 - x0], [new Frame(x1, z1, -1, 0), x1 - x0], [new Frame(x0, z1, 0, -1), z1 - z0], [new Frame(x1, z0, 0, 1), z1 - z0]] as const) {
+      b.panel(f, 0, l, y0, y1, 0, SURFACE.painted, c);
+      // Matching baseboard & cornice trim sealing the stairwell walls seamlessly.
+      b.block(f, 0, l, y0, Math.min(y1, y0 + 0.13), 0, 0.02, SURFACE.plain, trim, 'ft');
+      if (y1 - y0 > 0.6) b.block(f, 0, l, y1 - 0.09, y1, 0, 0.025, SURFACE.plain, trim, 'fb');
+    }
+  };
+  if (up) {
+    steps(Y);
+    rail(Y + 0.08, Y + STOREY + 0.02, -4.0);
+    rail(Y + 0.08, Y + STOREY + 0.02, -5.0);
+    shaft(top, top + 2.4, white);
+    b.face([[x0, top + 2.4, z0], [x1, top + 2.4, z0], [x1, top + 2.4, z1], [x0, top + 2.4, z1]], SURFACE.plaster, white);
+    // Clean timber fascia framing the stairwell ceiling cutout.
+    for (const [r] of [[[0.56, -5.05, 3.24, -4.97]], [[0.56, -4.03, 3.24, -3.95]], [[3.18, -5.05, 3.24, -3.95]]] as const) box(r as Span, top - 0.04, top + 0.06, SURFACE.oak, skirt);
+  } else if (down) {
+    steps(Y - STOREY);
+    shaft(Y - STOREY, Y, white);
+    // Trim fascia & oak nosing framing the landing opening cleanly into the floor.
+    for (const r of [[0.56, -5.06, 3.26, -4.97], [0.56, -4.03, 3.26, -3.94], [3.18, -5.06, 3.26, -3.94]] as Span[]) box(r, Y - 0.03, Y + 0.04, SURFACE.oak, tread);
+    rail(Y + 0.02, Y + 0.02, -4.0);
+    rail(Y + 0.02, Y + 0.02, -5.0);
+    for (const z of [-4.5]) post(3.2, Y + 0.02, z, false);
+    for (const z of [-4.75, -4.25]) post(3.2, Y + 0.02, z, false);
+    box([3.16, -5.02, 3.24, -3.98], Y + 0.9, Y + 0.955, SURFACE.oak, tread, 'ftblrk');
+  }
 }

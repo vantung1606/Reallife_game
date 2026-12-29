@@ -8,6 +8,8 @@ interface Walls { resolve(x: number, z: number): [number, number] }
 
 export class Doorway implements Walls {
   readonly x: number; readonly line: number; readonly front: number;
+  /** Controlled explicitly by the Open/Close door button; closed doors block crossing. */
+  open = false;
   constructor(readonly room: Room, private readonly street: Walls, private readonly inside: Walls) { this.x = room.doorX; this.front = room.front; this.line = (room.front > 0 ? room.z1 : room.z0) + room.front * WALL; }
   /** Metres before the front wall; below zero is inside. */
   out(z: number) { return (z - this.line) * this.front; }
@@ -19,6 +21,6 @@ export class Doorway implements Walls {
   }
   resolve(x: number, z: number) { return this.step(x, z, x, z); }
   step(x: number, z: number, fromX: number, fromZ: number): [number, number] {
-    const r = this.room; return this.through(x, z, fromX, fromZ) ?? (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 ? this.inside : this.street).resolve(x, z);
+    const r = this.room; return (this.open ? this.through(x, z, fromX, fromZ) : null) ?? (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 ? this.inside : this.street).resolve(x, z);
   }
 }

@@ -86,6 +86,7 @@ public static class WorldSocket
                 case "post" when c.Commands.Count < 4 && Number(m, "x") is { } px && Number(m, "z") is { } pz: c.Commands.Enqueue(FormattableString.Invariant($"post:{px}:{pz}")); break;
                 case "pet" when c.Commands.Count < 4 && Text(m, "a") is { } order && Pets.Walks.Orders.Contains(order): c.Commands.Enqueue("pet:" + order); break;
                 case "u" when c.Commands.Count < 4: c.Commands.Enqueue("use"); break;
+                case "door" when c.Commands.Count < 4: c.Commands.Enqueue("door"); break;
                 case "w" when c.Commands.Count < 4 && m.TryGetProperty("a", out var a) && a.ValueKind == JsonValueKind.String && a.GetString() is "start" or "stop" or "courier": c.Commands.Enqueue(a.GetString()!); break;
                 case "answer" when c.Commands.Count < 4 && m.TryGetProperty("picks", out var picks) && picks.ValueKind == JsonValueKind.Array && picks.GetArrayLength() <= 12 && picks.EnumerateArray().All(p => p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out _)): c.Commands.Enqueue("answer:" + string.Join(',', picks.EnumerateArray().Select(p => p.GetInt32()))); break;
                 case "floor" when c.Commands.Count < 4 && Number(m, "n") is >= 0 and < 100 and var floor: c.Commands.Enqueue("floor:" + (int)floor); break;

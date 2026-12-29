@@ -107,7 +107,7 @@ export const REAR_GARDEN_DOOR = { half: 0.5, low: 0.1, top: 2.15 } as const;
 export const BALCONY_DOOR = { half: 0.8, low: 0, top: 2.45 } as const;
 
 const CREAM = rgb(0xfff1d8), WHITE = CREAM, DARK = rgb(0x4b3b34), HONEY = rgb(0xe4b87e), COCOA = rgb(0x5b463d);
-const SLATE = rgb(0x59636b), STONE = rgb(0xd8cbb4), TEAK = rgb(0x9a5f3c), LOG = rgb(0xd49a62), C_STONE = rgb(0xcfc3b2);
+const SLATE = rgb(0x8e867c), STONE = rgb(0xd8cbb4), TEAK = rgb(0x9a5f3c), LOG = rgb(0xd49a62), C_STONE = rgb(0xcfc3b2);
 const WOOD = mix(HONEY, COCOA, 0.2);
 
 /** Same helper as `row()` in `styles.ts` and bay placement in `facade.ts`. */
@@ -489,13 +489,13 @@ export function playerHomeBlueprint(input: HomeLookInput): FloorBlueprint {
       1: { wallSurface: SURFACE.painted, trimColor: WHITE, frameWidth: 0.1, revealDepth: 0.22, squareDoor },
       2: { wallSurface: SURFACE.plaster, wallColor: mix(extWall, WHITE, 0.65), trimColor: dark, lowerColor: mix(dark, WHITE, 0.35), frameWidth: 0.07, revealDepth: 0.2, squareDoor, beams: { color: dark, surface: SURFACE.oak, spacing: 2.2 } },
       3: { wallSurface: SURFACE.plaster, wallColor: mix(extWall, WHITE, 0.35), trimColor: mix(extDoor, WOOD, 0.45), frameWidth: 0.09, revealDepth: 0.24, squareDoor, beams: { color: mix(wood, DARK, 0.35), surface: SURFACE.oak, spacing: 2.0 } },
-      4: { wallSurface: SURFACE.painted, trimColor: SLATE, lowerColor: floor === 0 ? mix(extWall, SLATE, 0.22) : undefined, frameWidth: 0.05, revealDepth: 0.2, squareDoor },
-      5: { wallSurface: SURFACE.painted, wallColor: mix(extWall, WHITE, 0.8), trimColor: mix(SLATE, DARK, 0.25), frameWidth: 0.04, revealDepth: 0.2, squareDoor },
+      4: { wallSurface: SURFACE.painted, trimColor: rgb(0xa39789), lowerColor: floor === 0 ? mix(extWall, SLATE, 0.14) : undefined, frameWidth: 0.06, revealDepth: 0.2, squareDoor },
+      5: { wallSurface: SURFACE.painted, wallColor: mix(extWall, WHITE, 0.8), trimColor: rgb(0xa69b8d), frameWidth: 0.055, revealDepth: 0.2, squareDoor },
       6: { wallSurface: SURFACE.oak, wallColor: mix(extWall, WHITE, 0.25), trimColor: mix(WHITE, extWall, 0.1), frameWidth: 0.09, revealDepth: 0.22, squareDoor, beams: { color: mix(WHITE, extWall, 0.2), surface: SURFACE.oak, spacing: 2.4 } },
       7: { wallSurface: floor === 0 ? SURFACE.sidewalk : SURFACE.painted, wallColor: floor === 0 ? mix(STONE, extWall, 0.4) : mix(extWall, WHITE, 0.35), trimColor: wood, frameWidth: 0.08, revealDepth: 0.22, squareDoor, beams: { color: wood, surface: SURFACE.oak, spacing: 2.1 } },
       8: { wallSurface: SURFACE.painted, trimColor: WHITE, lowerColor: mix(extWall, WHITE, 0.5), frameWidth: 0.1, revealDepth: 0.26, squareDoor },
       9: { wallSurface: SURFACE.oak, wallColor: mix(WOOD, extWall, 0.28), trimColor: mix(extDoor, DARK, 0.35), frameWidth: 0.11, revealDepth: 0.26, squareDoor, beams: { color: mix(extDoor, DARK, 0.35), surface: SURFACE.oak, spacing: 1.9 } },
-      10: { wallSurface: SURFACE.painted, wallColor: mix(extWall, WHITE, 0.6), trimColor: mix(SLATE, DARK, 0.25), frameWidth: 0.05, revealDepth: 0.2, squareDoor },
+      10: { wallSurface: SURFACE.painted, wallColor: mix(extWall, WHITE, 0.6), trimColor: rgb(0xa69b8d), frameWidth: 0.06, revealDepth: 0.2, squareDoor },
       11: { wallSurface: SURFACE.plaster, wallColor: mix(extWall, rgb(0xf0dcb4), 0.4), trimColor: mix(extDoor, WOOD, 0.55), frameWidth: 0.09, revealDepth: 0.22, squareDoor, beams: { color: mix(extDoor, WOOD, 0.5), surface: SURFACE.oak, spacing: 2.1 } },
       12: { wallSurface: SURFACE.painted, trimColor: WHITE, lowerColor: mix(extWall, WHITE, 0.55), frameWidth: 0.1, revealDepth: 0.22, squareDoor },
     };

@@ -8,7 +8,7 @@ import { KERB } from './streets';
 import { squareLeaf } from './styles';
 import { mix, type Rgb } from './types';
 
-const THICK = 0.05, WIDE = Math.PI * 0.49, NEAR = 2.3;
+const THICK = 0.05, WIDE = Math.PI * 0.49;
 /** The leaf of a front door, seen from both sides. Its hinge is at 0,0; it reaches along +x and looks along +z. */
 function leaf(color: Rgb, square: boolean): Builder {
   const b = new Builder(), { half, low, top } = DOORWAY, l = half * 2 - 0.02, front = new Frame(0.01, 0, 1, 0), back = new Frame(0.01 + l, -THICK, -1, 0), spring = square ? top - 0.01 : top - half * 0.92;
@@ -18,19 +18,22 @@ function leaf(color: Rgb, square: boolean): Builder {
   for (const y of [low + 0.35, spring - 0.3]) b.box(-0.02, 0.03, y, y + 0.14, -THICK - 0.01, 0.01, SURFACE.metal, DARK, 'ftblrk'); return b;
 }
 
-/** A front door that swings into the house when somebody who may enter comes near. */
+/** A front door controlled explicitly by Open/Close actions; it never swings open by itself. */
 export class Porch {
-  readonly object = new Group(); /** 0 shut, 1 wide open. */ swing = 0; private wanted = false; private readonly mesh: Mesh;
+  readonly object = new Group(); /** 0 shut, 1 wide open. */ swing = 0; open = false; private wasOpen = false; private readonly mesh: Mesh;
   /** set: how far the door stands before the front wall; square: it has no round top. */
-  constructor(private readonly x: number, private readonly line: number, front: number, color: Rgb, material: Material, set = 0, square = false) {
+  constructor(x: number, line: number, front: number, color: Rgb, material: Material, set = 0, square = false) {
     this.mesh = new Mesh(leaf(color, square).build(), material); this.mesh.castShadow = this.mesh.receiveShadow = true; this.object.add(this.mesh);
     this.object.position.set(x - front * DOORWAY.half, KERB, line + front * (set - 0.13)); this.object.rotation.y = front > 0 ? 0 : Math.PI;
   }
   /** Returns 'open' or 'shut' in the moment the door starts to move that way. */
-  update(dt: number, x: number, z: number): 'open' | 'shut' | null {
-    const near = Math.abs(x - this.x) < (this.wanted ? 2.2 : 1.7) && Math.abs(z - this.line) < (this.wanted ? NEAR + 0.8 : NEAR), began = near !== this.wanted; this.wanted = near;
-    this.swing += ((near ? 1 : 0) - this.swing) * (1 - Math.exp(-dt * (near ? 7 : 4))); if (Math.abs(this.swing - (near ? 1 : 0)) < 0.004) this.swing = near ? 1 : 0; this.mesh.rotation.y = this.swing * WIDE;
-    return began ? (near ? 'open' : 'shut') : null;
+  update(dt: number): 'open' | 'shut' | null {
+    const began = this.open !== this.wasOpen; this.wasOpen = this.open;
+    const goal = this.open ? 1 : 0;
+    this.swing += (goal - this.swing) * (1 - Math.exp(-dt * (this.open ? 7 : 4.5)));
+    if (Math.abs(this.swing - goal) < 0.004) this.swing = goal;
+    this.mesh.rotation.y = this.swing * WIDE;
+    return began ? (this.open ? 'open' : 'shut') : null;
   }
   dispose() { this.object.removeFromParent(); this.mesh.geometry.dispose(); }
 }

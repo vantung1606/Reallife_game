@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Game } from '../../game/game';
-import type { Contact } from '../../net/api';
+import type { Api, Contact } from '../../net/api';
 import { InviteList } from '../invite';
 import type { Target } from '../map';
+import { Primer } from '../primer';
 import './billiards.css';
 
 const FLOOR_NAMES = ['Tầng 1 · Bar', 'Tầng 2 · Phổ thông', 'Tầng 3 · Đấu hạng', 'Tầng 4 · VIP'];
 const BOT_LEVELS = [['Dễ', 0], ['Vừa', 1], ['Khó', 2]] as const;
 
 /** Multi-floor Billiards Club table picker: lets players jump straight into any table across all 4 floors. */
-export function BilliardsPage({ game, id, initialTable, contacts, onGuide, onClose }: {
-  game: Game; id: string; initialTable?: number; contacts: Contact[];
+export function BilliardsPage({ game, api, id, initialTable, contacts, onGuide, onClose }: {
+  game: Game; api?: Api; id: string; initialTable?: number; contacts: Contact[];
   onGuide: (t: Target) => void; onClose: () => void;
 }) {
   const [, redraw] = useState(0);
@@ -40,6 +41,7 @@ export function BilliardsPage({ game, id, initialTable, contacts, onGuide, onClo
 
   return (
     <div class="pool-lobby">
+      {api && <Primer code="billiards" api={api} id={id} />}
       {!insideClub && clubLot && (
         <div class="pool-way">
           <span><b>CLB Bi-a & Bar</b> · 4 tầng, 13 bàn chơi</span>
@@ -165,3 +167,4 @@ export function BilliardsInvite({ game, onOpen }: { game: Game; onOpen: (table: 
     </section>
   );
 }
+

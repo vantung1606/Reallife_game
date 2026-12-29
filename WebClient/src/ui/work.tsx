@@ -10,16 +10,22 @@ import type { Room } from '../world/interior';
 const touch = matchMedia('(pointer: coarse)').matches;
 /** Doors, the work card, the progress of the current task and the payslip. */
 export function Activity({ game, api, id, onShop, onCover }: { game: Game; api: Api; id: string; onShop: () => void; onCover: (bottom: number, right: number) => void }) {
-  const [prompt, setPrompt] = useState(game.prompt), [room, setRoom] = useState<Room | null>(null), [shift, setShift] = useState<Shift | null>(null), [act, setAct] = useState<Events['act'] & { key: number }>({ seconds: 0, label: '', sleep: false, key: 0 }), [paid, setPaid] = useState<Events['paid'] | null>(null), [work, setWork] = useState<Work | null>(null), [exam, setExam] = useState(game.exam), [jobs, setJobs] = useState(false);
+  const [prompt, setPrompt] = useState(game.prompt), [doorOpen, setDoorOpen] = useState<'open' | 'closed' | null>(null), [room, setRoom] = useState<Room | null>(null), [shift, setShift] = useState<Shift | null>(null), [act, setAct] = useState<Events['act'] & { key: number }>({ seconds: 0, label: '', sleep: false, key: 0 }), [paid, setPaid] = useState<Events['paid'] | null>(null), [work, setWork] = useState<Work | null>(null), [exam, setExam] = useState(game.exam), [jobs, setJobs] = useState(false);
   const refresh = () => api.work(id).then(setWork, () => {});
-  useEffect(() => { let n = 0; void refresh(); const off = [game.on('prompt', setPrompt), game.on('room', r => { setRoom(r); setJobs(false); if (r) setPaid(null); }), game.on('shift', setShift), game.on('exam', setExam), game.on('act', a => setAct({ ...a, key: ++n })), game.on('paid', p => { setPaid(p); void refresh(); })]; return () => off.forEach(f => f()); }, []);
+  useEffect(() => { let n = 0; void refresh(); const off = [game.on('prompt', setPrompt), game.on('dooropen', setDoorOpen), game.on('room', r => { setRoom(r); setJobs(false); if (r) setPaid(null); }), game.on('shift', setShift), game.on('exam', setExam), game.on('act', a => setAct({ ...a, key: ++n })), game.on('paid', p => { setPaid(p); void refresh(); })]; return () => off.forEach(f => f()); }, []);
   useEffect(() => { if (!paid) return; const t = setTimeout(() => setPaid(null), 7000); return () => clearTimeout(t); }, [paid]);
   useEffect(() => { if (!act.seconds) return; const t = setTimeout(() => setAct(a => ({ ...a, seconds: 0 })), act.seconds * 1000 + 300); return () => clearTimeout(t); }, [act.key]);
   const [trips, setTrips] = useState(game.trips); useEffect(() => game.on('trips', setTrips), []);
   const job = room?.job ? work?.jobs.find(j => j.code === room.job) : undefined, courier = room && ['cafe', 'mall', 'post'].includes(room.style) ? work?.jobs.find(j => j.code === 'courier') : undefined, sells = room && ['cafe', 'mall', 'bar'].includes(room.style);
+  const isDoor = doorOpen !== null && /^(Mở cửa|Đóng cửa)$/.test(prompt);
   return <>
     {act.sleep && act.seconds > 0 && <div class="sleep" />}
-    {act.seconds > 0 ? <div class="doing" role="status"><span>{act.sleep ? 'Đang ngủ…' : act.label}</span><i key={act.key} style={{ animationDuration: `${act.seconds}s` }} /></div> : prompt && <button class="prompt" onClick={() => game.use()}><kbd>E</kbd><Icon name={/^Vào|Ra ngoài/.test(prompt) ? 'door' : /Ngồi|Ngủ/.test(prompt) ? 'chair' : 'hand'} />{prompt}</button>}
+    {act.seconds > 0 ? <div class="doing" role="status"><span>{act.sleep ? 'Đang ngủ…' : act.label}</span><i key={act.key} style={{ animationDuration: `${act.seconds}s` }} /></div>
+      : isDoor ? <div class="prompt-pair" role="group" aria-label="Cửa nhà">
+          <button type="button" class="prompt" onClick={() => game.toggleDoor()}><kbd>E</kbd><Icon name="door" />{doorOpen === 'open' ? 'Đóng cửa' : 'Mở cửa'}</button>
+          {doorOpen === 'open' && <button type="button" class="prompt prompt-go" onClick={() => game.stepDoor()}><Icon name={room ? 'bye' : 'home'} />{room ? 'Ra ngoài' : 'Vào nhà'}</button>}
+        </div>
+      : prompt && <button class="prompt" onClick={() => game.use()}><kbd>E</kbd><Icon name={/^Vào|Ra ngoài|Mở cửa|Đóng cửa/.test(prompt) ? 'door' : /Ngồi|Ngủ/.test(prompt) ? 'chair' : 'hand'} />{prompt}</button>}
     {trips.trip ? <TripCard game={game} trip={trips.trip} stacked={!!(shift || paid)} /> : null}{shift ? <Shifting key="shift" game={game} shift={shift} />
       : paid ? <aside key="paid" class="job" aria-live="polite"><button class="shut" aria-label="Đóng" title="Đóng" onClick={() => setPaid(null)}><Icon name="close" /></button><h3>{paid.gross ? `+${money(paid.gross - paid.tax)}` : 'Ca làm kết thúc'}</h3><p>{paid.gross ? `Xong ${paid.done} trên ${paid.total} việc. Lương ${money(paid.gross)}, thuế ${money(paid.tax)}.${paid.good ? ` ${paid.good} việc làm tốt.` : ''}${paid.extra ? ` ${paid.extra > 0 ? 'Thưởng' : 'Bị trừ'} ${Math.abs(paid.extra)}%.` : ''} Bậc nghề ${paid.level}.` : 'Bạn chưa làm xong việc nào nên không có lương.'}</p></aside>
       : exam && (exam.result || !jobs) ? <ExamCard game={game} exam={exam} work={job && work ? () => setJobs(true) : undefined} onCover={onCover} />

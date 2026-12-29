@@ -6,7 +6,7 @@ import { Portrait } from './fishing/parts';
 import './fishing/fishing.css';
 import './garden.css';
 import type { Target } from './map';
-import { Primer } from './primer';
+import { Primer, readAgain } from './primer';
 import { Failed, Loading } from './window/states';
 
 type Tab = 'beds' | 'seeds' | 'sell';
@@ -20,7 +20,7 @@ export const wants = (v: BedView | null) => !v ? 'Đang trống' : v.ripe ? 'Ch�
 
 /** The garden behind the own house: its beds, the seeds and what was picked. */
 export function GardenPage(p: Props) {
-  const { game, api, id } = p, [data, setData] = useState<GardenInfo | null>(null), [error, setError] = useState(''), [, turn] = useState(0), load = () => api.garden(id).then(d => { setData(d); setError(''); }, e => setError((e as Error).message)), [tab, setTab] = useState<Tab>(emptyHere(game) ? 'seeds' : 'beds');
+  const { game, api, id } = p, [data, setData] = useState<GardenInfo | null>(null), [error, setError] = useState(''), [, turn] = useState(0), [guideKey, setGuideKey] = useState(0), load = () => api.garden(id).then(d => { setData(d); setError(''); }, e => setError((e as Error).message)), [tab, setTab] = useState<Tab>(emptyHere(game) ? 'seeds' : 'beds');
   useEffect(() => { void load(); const off = [game.on('bag', () => void load()), game.on('garden', () => turn(n => n + 1))], t = setInterval(() => turn(n => n + 1), 1000); return () => { off.forEach(f => f()); clearInterval(t); }; }, []);
   if (!data) return error ? <Failed text={error} /> : <Loading />;
   const toGarden = (bed?: number, label?: string) => {
@@ -33,9 +33,9 @@ export function GardenPage(p: Props) {
   };
   const inner: Inner = { ...p, data, load, toGarden }, carried = data.crops.reduce((n, c) => n + c.quantity, 0);
   return <>
-    <Primer code="garden" api={api} id={id} />
+    <Primer key={guideKey} code="garden" api={api} id={id} />
     <div class="rank angler-level garden-level"><b>Cấp làm vườn {data.level}</b><span>{data.next === null ? `${data.xp} điểm` : `${data.xp}/${data.next} điểm`}</span><div class="meter"><i style={{ transform: `scaleX(${data.next === null ? 1 : (data.xp - data.from) / (data.next - data.from)})` }} /></div></div>
-    <div class="groups" role="tablist" aria-label="Vườn nhà">{TABS.map(([k, n]) => <button role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}{k === 'sell' && carried > 0 ? ` ${carried}` : ''}</button>)}</div>
+    <div class="groups" role="tablist" aria-label="Vườn nhà">{TABS.map(([k, n]) => <button role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}{k === 'sell' && carried > 0 ? ` ${carried}` : ''}</button>)}<button type="button" onClick={() => { readAgain('garden'); setGuideKey(k => k + 1); }}>Hướng dẫn</button></div>
     {error && <p class="error" role="alert">{error}</p>}{tab === 'beds' ? <Beds {...inner} /> : tab === 'seeds' ? <Seeds {...inner} /> : <Produce {...inner} />}
   </>;
 }

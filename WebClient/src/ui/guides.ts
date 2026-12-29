@@ -100,6 +100,12 @@ export const GUIDES: GuideText[] = [
     { title: 'Đứng sát luống và gieo hạt', text: 'Đứng trước một luống trống cho tới khi hiện nút “Gieo hạt”, rồi mở mục Hạt giống và bấm Gieo. Các nhân vật cùng tài khoản dùng chung một mảnh vườn.' },
     { title: 'Tưới nước hoặc đợi trời mưa', text: 'Gieo xong phải tưới nước thì cây mới lớn. Đất khô cây chỉ tạm dừng chứ không héo; trời mưa cả vườn tự ẩm. Bạn bè cũng sang tưới giúp được.' },
     { title: 'Thu hoạch và bán nông sản', text: 'Khi trên luống hiện ngôi sao vàng là cây đã chín, bấm “Thu hoạch”. Nông sản dùng để ăn, nấu ăn trong bếp nhà mình hoặc bán cho xe thu mua ngay tại sân nhà.' }
+  ] },
+  { code: 'billiards', title: 'Bi-a 4 tầng', about: 'CLB Bi-a & Bar với 13 bàn 8-bi chơi online hoặc đấu với máy.', steps: [
+    { title: 'Chọn tầng và bàn', text: 'Tới CLB Bi-a & Bar (4 tầng: Sảnh Bar, Phổ thông, Đấu hạng, VIP). Lại gần bàn bất kỳ nhấn E, hoặc mở Menu → Bi-a 4 tầng để chọn bàn trực tiếp.' },
+    { title: 'Đấu online hoặc với máy', text: 'Chọn mức máy Dễ / Vừa / Khó để tập luyện, hoặc mở bàn online mời bạn bè vào đánh. Bàn đang đấu có thể vào Xem trực tiếp.' },
+    { title: 'Ngắm, chỉnh xoáy và ra cơ', text: 'Kéo trực tiếp trên bàn để xoay hướng ngắm (đường đỏ là bi sai nhóm). Chỉnh lực đánh và điểm xoáy trên bi cái, chạm nút Đánh để ra cơ.' },
+    { title: 'Luật 8-bi cơ bản', text: 'Sau cú phá bi hợp lệ, bi đầu tiên rơi vào lỗ sẽ chia nhóm bi trơn / sọc. Đánh hết nhóm bi của mình rồi mới đưa bi số 8 vào lỗ để thắng.' }
   ] }
 ];
 /** The guide that opens by itself with a page of the drawing board. */
