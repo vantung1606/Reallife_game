@@ -20,29 +20,10 @@
 /* A press can be seen at once, whatever the network does. */
 .court .kick { transition: scale 90ms ease-out, filter 90ms ease-out; } .court .kick:active { scale: .9; filter: brightness(1.25); }
 
-/* 2D side-view badminton arena (mobile-first, zero horizontal overflow). */
-.hud.playing:has(.court-2d) .stick { visibility: hidden !important; pointer-events: none; }
-.court.court-2d { position: fixed; inset: 0; overflow: hidden; z-index: 4; pointer-events: auto; background: #9ad3ec; }
-.court-2d .court2d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-.court-2d .score, .court-2d .match-menu, .court-2d .shout, .court-2d .match-tip, .court-2d .match-help, .court-2d .court2d-move, .court-2d .kicks, .court-2d .match-end { z-index: 2; }
-.court2d-move { position: absolute; left: calc(var(--l) + 4px); bottom: calc(var(--b) + 18px); display: flex; gap: 10px; pointer-events: auto; }
-.court2d-move .move-btn { min-width: 60px; min-height: 60px; padding: 0 12px; border-radius: 50%; border: 0; display: grid; place-content: center; justify-items: center; gap: 2px; background: #fff8e9eb; color: var(--ink); font: 700 12px/1 var(--title); box-shadow: 0 4px 0 #d5c199, 0 8px 20px #173a324d; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.court2d-move .move-btn .ic { width: 26px; height: 26px; stroke-width: 2.5; }
-.court2d-move .move-btn.down, .court2d-move .move-btn:active { scale: .93; background: var(--sun); box-shadow: 0 2px 0 #c9973b; }
-/* Match button shape to actual input mode (.touch vs pointer/keyboard) so tablets stay consistent. */
-.court-2d:not(.touch) .court2d-move .move-btn { min-width: 78px; min-height: 56px; border-radius: 16px; display: flex; align-items: center; gap: 6px; padding: 0 16px; font-size: 14px; }
-.court-2d:not(.touch) .kicks.keys { right: calc(var(--r) + 8px); bottom: calc(var(--b) + 18px); gap: 8px; }
-.court-2d:not(.touch) .kicks.keys .kick { min-height: 56px; padding: 0 18px; border-radius: 16px; font-size: 15px; font-weight: 700; box-shadow: 0 4px 0 #d5c199, 0 8px 20px #173a324d; }
-.court-2d:not(.touch) .kicks.keys .kick.shoot { background: #e2553d; color: #fff; box-shadow: 0 4px 0 #a93622, 0 8px 20px #173a324d; }
-.court-2d:not(.touch) .kicks.keys .kick.pass { background: #3f9154; color: #fff; box-shadow: 0 4px 0 #286336, 0 8px 20px #173a324d; }
-.court-2d:not(.touch) .kicks.keys .kick.skill { background: #6b56a8; color: #fff; box-shadow: 0 4px 0 #473775, 0 8px 20px #173a324d; }
-@media (orientation: landscape) and (max-height: 500px) {
-  .court.court-2d.touch { --g: .84; }
-  .court2d-move { bottom: calc(var(--b) + 10px); }
-  .court.court-2d.touch .kicks { bottom: calc(var(--b) + 10px); }
-  .court2d-move .move-btn { min-width: 54px; min-height: 54px; }
-}
-@media (max-width: 380px) {
-  .court2d-move { gap: 6px; left: var(--l); bottom: calc(var(--b) + 12px); }
-  .court2d-move .move-btn { min-width: 54px; min-height: 54px; }
-}
+/* Seen from the side: the players stand above the buttons. Lying down the buttons are one low row, so that nobody is hidden behind them. */
+.court:not(.touch) .kicks.keys { right: calc(var(--r) + 8px); bottom: calc(var(--b) + 18px); gap: 8px; } .court:not(.touch) .kicks.keys .kick { min-height: 52px; padding: 0 16px; border-radius: 16px; font-weight: 700; } .court:not(.touch) .kicks.keys .kick.shoot { background: #e2553d; color: #fff; }
+.court.touch .kick.run { --s: 60px; right: calc(88px * var(--g)); bottom: calc(82px * var(--g)); } .court.touch .kick.run .ic { width: calc(25px * var(--g)); height: calc(25px * var(--g)); }
+@media (orientation: landscape) { .court.touch .kicks { width: auto; height: auto; display: flex; align-items: flex-end; gap: calc(9px * var(--g)); right: calc(var(--r) + 6px); bottom: calc(var(--b) + 10px); } .court.touch .kicks .kick { position: relative; inset: auto; --s: 60px; } .court.touch .kicks .kick.shoot { --s: 78px; } }
+/* The button that would come off now. */
+.court .now-smash .shoot, .court .now-hit :is(.pass, .skill), .court .serving .kick { box-shadow: inset 0 0 0 3px #fff, 0 0 0 4px #ffe27a, 0 0 18px 6px #ffd66bb3; opacity: 1; } .court .now-smash .shoot { animation: cue 420ms ease-in-out infinite alternate; } @keyframes cue { to { scale: 1.08; } } @media (prefers-reduced-motion: reduce) { .court .now-smash .shoot { animation: none; } }
+.court.touch .serving .kick { font-size: calc(.68rem * var(--g)); }

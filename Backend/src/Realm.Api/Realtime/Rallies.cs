@@ -54,6 +54,7 @@ public sealed class Rallies(BadmintonService badminton, WorldMap map, ILogger<Ra
         switch (m.What)
         {
             case "hit": if (court?.Match is { } match && m.N is >= 0 and <= 2) { c.Actor.Yaw = side == 0 ? 0 : Math.PI; match.Swing(side, (Stroke)m.N, m.X, m.Z); } break;
+            case "jump": if (side >= 0) court?.Match?.Jump(side); break;
             // How long a stroke is under way, waiting for the next step included: the browser shows the shuttle that much ahead.
             case "ping": if (court is not null) c.Send(new { t = "bping", n = m.N }); break;
             case "open": Open(c, m, cast); break;
