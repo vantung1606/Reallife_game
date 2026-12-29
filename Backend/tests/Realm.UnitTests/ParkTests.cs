@@ -77,7 +77,7 @@ public class ParkTests(ITestOutputHelper log)
         (double After, double High, bool Hit) Try(Stroke stroke, double when)
         {
             var m = new Match(new(0), new(1), new(11, 1), new Random(9)); m.Score.Server = 0; while (m.Phase != Phase.Serve) m.Step(0.05); m.Place(0, 0, -4); m.Swing(0, Stroke.Clear, 0, 0); var pressed = -1.0; m.News.Clear();
-            for (var t = 0.0; t < 3 && m.Phase == Phase.Rally; t += 0.05) { m.Place(1, m.Flight!.Lands.X, m.Flight.Lands.Z); if (pressed < 0 && m.Shuttle.Z > 2 && m.Shuttle.Y < when && m.Flown > 0.5) { pressed = t; m.Swing(1, stroke, 0, 0); } var high = m.Shuttle.Y; m.Step(0.05); if (m.News.Any(e => e.What == "hit" && e.Side == 1)) return (t - pressed, m.Flight!.From.Y, true); m.News.Clear(); } return (0, 0, false);
+            for (var t = 0.0; t < 5 && m.Phase == Phase.Rally; t += 0.05) { m.Place(1, m.Flight!.Lands.X, m.Flight.Lands.Z); if (pressed < 0 && m.Shuttle.Z > 2 && m.Shuttle.Y < when && m.Flown > 0.5) { pressed = t; m.Swing(1, stroke, 0, 0); } var high = m.Shuttle.Y; m.Step(0.05); if (m.News.Any(e => e.What == "hit" && e.Side == 1)) return (t - pressed, m.Flight!.From.Y, true); m.News.Clear(); } return (0, 0, false);
         }
         var smash = Try(Stroke.Smash, 4.2); log.WriteLine($"smash {smash.After:0.00} s after the button, at {smash.High:0.00} m"); Assert.True(smash.Hit); Assert.InRange(smash.After, 0.14, 0.5); Assert.True(smash.High > Match.Highest); var late = Try(Stroke.Smash, 1.9); Assert.True(late.Hit); Assert.True(late.After < 0.06); var clear = Try(Stroke.Clear, 4.2); Assert.True(clear.Hit); Assert.True(clear.High <= Match.Highest);
     }

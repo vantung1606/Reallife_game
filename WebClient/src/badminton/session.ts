@@ -21,6 +21,44 @@ export class Badminton {
     const shuttle = shuttleShape(), pale = new MeshBasicMaterial({ color: '#17402f', transparent: true, opacity: 0.34, depthWrite: false }), glow = new MeshBasicMaterial({ color: '#fffbe0', transparent: true, opacity: 0.55, depthWrite: false }); this.ringWait = new MeshBasicMaterial({ color: '#ffe47a', transparent: true, opacity: 0.9, depthWrite: false }); this.ringReady = new MeshBasicMaterial({ color: '#5df59b', transparent: true, opacity: 0.96, depthWrite: false }); this.shape = { racket: racketShape(0xda6b4a), colors: new Map() };
     this.live = links.place.plan.courts.map(() => { const mesh = new Group(), m = new Mesh(shuttle, links.surface); m.castShadow = true; mesh.add(m); mesh.visible = false; const shade = new Mesh(new CircleGeometry(0.11, 14).rotateX(-Math.PI / 2), pale), mark = new Mesh(new RingGeometry(0.4, 0.6, 32).rotateX(-Math.PI / 2), this.ringWait); shade.renderOrder = 2; mark.renderOrder = 2; const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(TAIL * 6), 3)); g.setIndex(Array.from({ length: TAIL - 1 }, (_, k) => [k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2]).flat()); const trail = new Mesh(g, new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false, side: DoubleSide })), halo = new Mesh(new CircleGeometry(0.17, 18), glow); trail.frustumCulled = false; for (const o of [shade, mark, trail, halo]) o.visible = false; this.object.add(mesh, shade, mark, trail, halo); return { state: null, flight: null, at: 0, pace: 1, last: -1, stroke: 0, mesh, shade, mark, trail, halo, slip: new Vector3(), rackets: [], down: null }; });
   }
+  /** Horizontal move intent for 2D side-view play: -1 back (left), 0 hold, +1 forward toward the net (right). */
+  moveDir: -1 | 0 | 1 = 0;
+  private readonly swingMeta = new Map<number, { at: number; stroke: Stroke }>();
+  private lastOppZ = 0;
+  /** Clean 2D side-view state normalised so the local player is always on the left (u < 0) facing the opponent (u > 0). */
+  snapshot2d(now: number) {
+    const s = this.state, me = this.me; if (!s || !me) return null;
+    const q = this.live[me.court], [, cz] = this.links.place.plan.courts[me.court];
+    const sign = me.side === 0 ? 1 : -1, other = 1 - me.side;
+    const own = this.links.body(s.ids[me.side]), opp = this.links.body(s.ids[other]);
+    const meZ = own ? own.z - cz : -sign * 3.5;
+    const oppZ = opp ? opp.z - cz : this.lastOppZ || (-sign * 3.5);
+    if (opp) this.lastOppZ = oppZ;
+    const meU = meZ * sign, oppU = oppZ * sign;
+    const mySwing = this.swingMeta.get(s.ids[me.side]) ?? null;
+    const oppSwing = this.swingMeta.get(s.ids[other]) ?? null;
+    let shuttle: { u: number; y: number; du: number; dy: number; moving: boolean; netted: boolean; stroke: Stroke; landsU: number | null; inReach: boolean; trail: { u: number; y: number }[] } | null = null;
+    if (q.flight) {
+      const t = (now - q.at) * q.pace, f = q.flight.at(t), ahead = q.flight.at(t + 0.03), moving = t < q.flight.lasts && s.phase === 'rally';
+      const u = f[2] * sign, y = Math.max(0.03, f[1]);
+      const landsU = moving && !q.flight.netted && q.last !== me.side ? q.flight.lands[2] * sign : null;
+      const inReach = moving && q.last !== me.side && u <= 0.35 && y >= 0.08 && y <= 3.55 && Math.abs(u - meU) <= HIT_REACH;
+      const step = q.stroke === 2 ? 0.018 : 0.028;
+      const trail: { u: number; y: number }[] = [];
+      if (moving) for (let k = 0; k < 12; k++) { const b = q.flight.at(t - k * step); trail.push({ u: b[2] * sign, y: Math.max(0.03, b[1]) }); }
+      shuttle = { u, y, du: (ahead[2] - f[2]) * sign, dy: ahead[1] - f[1], moving, netted: q.flight.netted, stroke: q.stroke, landsU, inReach, trail };
+    } else if (s.phase === 'serve' || s.phase === 'ready') {
+      const holderU = s.server === me.side ? meU + 0.45 : oppU - 0.45;
+      shuttle = { u: holderU, y: 1.05, du: 0, dy: 0, moving: false, netted: false, stroke: 0, landsU: null, inReach: false, trail: [] };
+    }
+    return {
+      phase: s.phase, server: s.server === me.side ? 0 : 1,
+      meU, oppU, shuttle,
+      myColor: s.colors[me.side], oppColor: s.colors[other],
+      mySwing, oppSwing,
+      myHitBy: q.last === me.side,
+    };
+  }
   get state(): CourtState | null { return this.me ? this.live[this.me.court]?.state ?? null : null; }
   /** In a match, which has its own camera and buttons; not while waiting for somebody. */
   get playing() { const p = this.state?.phase; return !!p && p !== 'wait'; }
@@ -35,10 +73,11 @@ export class Badminton {
     const { links } = this; switch (m.t) {
       case 'bping': { const at = this.asked.get(m.n); this.asked.delete(m.n); if (at !== undefined) { const took = Math.min(LATEST, now - at); this.lag = this.lag ? this.lag + (took - this.lag) * 0.3 : took; } return; }
       case 'bcourts': this.courts = m.courts; for (const c of m.courts) links.place.say(c.id, c.state === 'play' || c.state === 'over' ? { text: `${short(c.names[1])} ${c.points?.[1] ?? 0} : ${c.points?.[0] ?? 0} ${short(c.names[0])}`, busy: true } : c.state === 'wait' ? { text: `${short(c.names[1] ?? c.names[0])} đang tìm bạn chơi`, busy: false } : { text: 'Đang trống, vào chơi được', busy: false }); break;
-      case 'bplay': this.me = m.court < 0 ? null : { court: m.court, side: m.side as 0 | 1 }; if (this.me) { this.invite = null; this.xp = null; } this.shout = null; break;
+      case 'bplay': this.me = m.court < 0 ? null : { court: m.court, side: m.side as 0 | 1 }; this.moveDir = 0; this.lastOppZ = 0; this.swingMeta.clear(); if (this.me) { this.invite = null; this.xp = null; } this.shout = null; break;
       case 'bm': { const q = this.live[m.c]; if (!q) return; if (m.phase === null) { q.state = null; q.flight = null; q.down = null; } else { q.state = m; if (m.phase === 'serve' || m.phase === 'ready') { q.flight = null; q.down = null; } } break; }
-      case 'bs': if (m.id !== links.own()) { links.body(m.id)?.body.swing(m.k, false, false, false); if (m.k === 2) links.leap(m.id); } return;
+      case 'bs': this.swingMeta.set(m.id, { at: now, stroke: m.k }); if (m.id !== links.own()) { links.body(m.id)?.body.swing(m.k, false, false, false); if (m.k === 2) links.leap(m.id); } return;
       case 'bh': {
+        this.swingMeta.set(m.id, { at: now, stroke: m.k });
         const q = this.live[m.c]; if (!q) return; if (q.flight && !m.serve) { const [px, pz] = links.place.plan.courts[m.c], y = links.floor(px, pz) + 0.03; q.slip.set(q.mesh.position.x - px - m.p[0], q.mesh.position.y - y - m.p[1], q.mesh.position.z - pz - m.p[2]); if (q.slip.length() > 9) q.slip.set(0, 0, 0); } else q.slip.set(0, 0, 0); q.flight = new Flight(m.p, m.v); q.pace = m.pace ?? 1; q.at = now - (this.me?.court === m.c && m.s !== this.me.side ? this.lag : 0); q.last = m.s; q.stroke = m.k; q.down = null; links.body(m.id)?.body.swing(m.k, m.back, m.low, true); const [cx, cz] = links.place.plan.courts[m.c], e = links.earshot(cx + m.p[0], cz + m.p[2]); links.sound.shuttle(m.serve ? 0.35 : m.k === 2 ? 1 : m.k === 0 ? 0.65 : 0.3, e.distance, e.pan); if (m.id === links.own()) navigator.vibrate?.(m.k === 2 ? 35 : 15); return;
       }
       case 'be': {
@@ -51,7 +90,7 @@ export class Badminton {
     links.changed();
   }
   private say(text: string, sub: string, good: boolean | null, at: number) { this.shout = { text, sub, good, at }; }
-  clear() { this.me = null; this.invite = null; this.shout = null; for (const q of this.live) { q.state = null; q.flight = null; } this.links.changed(); }
+  clear() { this.me = null; this.moveDir = 0; this.swingMeta.clear(); this.invite = null; this.shout = null; for (const q of this.live) { q.state = null; q.flight = null; } this.links.changed(); }
   open(court: number, level: number, to: number, best: number, open: boolean) { this.links.send({ t: 'bd', a: 'open', n: court, text: `${level}:${to}:${best}:${open ? 1 : 0}` }); }
   join(court: number) { this.links.send({ t: 'bd', a: 'join', n: court }); }
   act(a: 'leave' | 'again' | 'pause' | 'go') { this.links.send({ t: 'bd', a }); }
@@ -60,7 +99,7 @@ export class Badminton {
   /** Swings the racket. Where the stick points, the shuttle goes. */
   hit(stroke: Stroke, now: number, body: Character | null): boolean {
     const s = this.state; if (!s || !this.me || s.phase === 'paused' || s.phase === 'over' || now - this.swung < 0.15) return false; this.swung = now;
-    /* between the rallies it is a swing in the air: the button always answers */ if (!(s.phase === 'rally' || this.serves)) { body?.swing(stroke, false, false, false); return stroke === 2; } const aim = this.links.aim(), way = this.me.side === 0 ? 1 : -1; this.links.send({ t: 'bd', a: 'hit', n: stroke, x: Math.round(aim.x * 100) / 100, z: Math.round(aim.z * way * 100) / 100 }); body?.swing(stroke, false, false, false); return s.phase === 'rally' && stroke === 2;
+    /* between the rallies it is a swing in the air: the button always answers */ if (!(s.phase === 'rally' || this.serves)) { body?.swing(stroke, false, false, false); return stroke === 2; } const aim = this.links.aim(), way = this.me.side === 0 ? 1 : -1; this.swingMeta.set(this.links.own(), { at: now, stroke }); this.links.send({ t: 'bd', a: 'hit', n: stroke, x: Math.round(aim.x * 100) / 100, z: Math.round(aim.z * way * 100) / 100 }); body?.swing(stroke, false, false, false); return s.phase === 'rally' && stroke === 2;
   }
   /** Keeps the player on their own half; null when they do not play. The same rule as RallyCourt.Hold. */
   hold(x: number, z: number, fx: number, fz: number): [number, number] | null {

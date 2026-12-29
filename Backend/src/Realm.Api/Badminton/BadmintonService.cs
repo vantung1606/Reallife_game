@@ -68,7 +68,7 @@ public sealed class BadmintonService(NpgsqlDataSource source, TimeProvider time)
     }
 
     /// <summary>Points for a match: for every rally won, more against better players, most for winning. Nothing for whoever gave up.</summary>
-    public static int Xp(BadmintonResult r, int side) { var m = r.Match; var won = m.Score.Winner == side; if (r.GivenUp && !won) return 0; var rallies = Math.Min(40, m.Players[side].Won); var hard = r.Level is { } l ? 0.6 + l * 0.3 : 1.2; return (int)Math.Round((rallies * 0.7 + (won ? 12 : 4)) * hard * (r.GivenUp ? 0.4 : 1)); }
+    public static int Xp(BadmintonResult r, int side) { var m = r.Match; var won = m.Score.Winner == side; if (r.GivenUp && (!won || m.Score.Points.Sum() + m.Score.Games.Sum() < 3)) return 0; var rallies = Math.Min(40, m.Players[side].Won); var hard = r.Level is { } l ? 0.6 + l * 0.3 : 1.2; return (int)Math.Round((rallies * 0.7 + (won ? 12 : 4)) * hard * (r.GivenUp ? 0.4 : 1)); }
     public async Task<int[]> RecordAsync(BadmintonResult r)
     {
         await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync(); var m = r.Match;

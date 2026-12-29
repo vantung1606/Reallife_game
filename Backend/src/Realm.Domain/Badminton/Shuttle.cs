@@ -43,13 +43,12 @@ public sealed class Flight
     public Spot At(double t) { var k = Math.Clamp(t / Step, 0, path.Count - 1); var i = (int)k; return i + 1 >= path.Count ? path[^1] : path[i] + (path[i + 1] + path[i] * -1) * (k - i); }
 
     /// <summary>How a shuttle has to leave the racket to land at a place. It always tries to pass the net; nothing helps a stroke from too low or too far.</summary>
-    public static Flight To(Spot from, double x, double z, Stroke stroke, double power = 1)
+    public static Flight To(Spot from, double x, double z, Stroke stroke, double power = 1, double smashSpeed = 50, double smashHeight = 1.85)
     {
         double dx = x - from.X, dz = z - from.Z, far = Math.Max(0.4, Math.Sqrt(dx * dx + dz * dz)), ux = dx / far, uz = dz / far, over = Math.Abs(from.Z) / Math.Max(0.05, Math.Abs(uz)), high = Flight.Top(from.X + ux * over); Spot Out(double v, double a) => new(ux * v * Math.Cos(a), v * Math.Sin(a), uz * v * Math.Cos(a));
-        if (stroke == Stroke.Smash && from.Y > 1.55)
+        if (stroke == Stroke.Smash && from.Y > smashHeight)
         {
-            // Comfortable arcade smash: crisp and steep without being unreturnable.
-            var v = 36 * power; for (var a = -0.5; a < 0.2; a += 0.008) { var (lands, at) = Along(from.Y, v, a, over); if (at > high + 0.07 && lands >= far - 0.35) return new(from, Out(v, a)); }
+            var v = smashSpeed * power; for (var a = -0.5; a < 0.2; a += 0.008) { var (lands, at) = Along(from.Y, v, a, over); if (at > high + 0.07 && lands >= far - 0.35) return new(from, Out(v, a)); }
         }
         var angle = stroke switch { Stroke.Clear => from.Y > 1.6 ? 0.72 : 0.98, Stroke.Drop => from.Y > 1.6 ? 0.02 : 0.42, _ => from.Y > 1.3 ? 0.06 : 0.3 }; var spare = stroke == Stroke.Clear ? 0.5 : 0.1;
         for (; angle < 1.36; angle += 0.05)
