@@ -120,7 +120,8 @@ export interface Bank { accountNumber: string; balance: number; status: string; 
 export type VehicleCategory = 'bicycle' | 'motorbike' | 'car';
 export interface VehicleModelInfo { code: string; name: string; description: string; category: VehicleCategory; available: boolean; price: number; topKmh: number; length: number }
 export interface OwnedBikeInfo { number: number; model: string; name: string; color: number; acquiredAt: string; resale: number; position: { x: number; z: number } | null; inUse: boolean }
-export interface Garage { models: VehicleModelInfo[]; deliveryFee: number; bikeDeliveryFee?: number; car: { number: number; model: string; name: string; color: number; acquiredAt: string; resale: number; position: { x: number; z: number } | null; locked: boolean; inUse: boolean } | null; bike?: OwnedBikeInfo | null; moto?: OwnedBikeInfo | null; motoDeliveryFee?: number }
+export interface Hearts { name: string; hearts: number; given: boolean }
+export interface Garage { models: VehicleModelInfo[]; deliveryFee: number; bikeDeliveryFee?: number; car: { number: number; model: string; name: string; color: number; acquiredAt: string; resale: number; position: { x: number; z: number } | null; locked: boolean; inUse: boolean } | null; bike?: OwnedBikeInfo | null; moto?: OwnedBikeInfo | null; motoDeliveryFee?: number; paintFee?: number }
 /** One plot in the order of the map: owner (0 city, 1 private, 2 the player, 3 kept for newcomers), land value, asking price. */
 export type LotRow = [owner: number, value: number, price: number | null];
 export interface WardView { name: string; district: string; population: number; housing: number; jobs: number; quality: number; occupancy: number; value: number; coverage: Record<string, number>; levels: Record<string, number>; capacity: number; users: number }
@@ -227,6 +228,10 @@ export class Api {
   private async order(id: string, what: string, body: object, key: string) { return (await this.call<Garage>('POST', `/characters/${id}/vehicle/${what}`, body, { 'Idempotency-Key': key })).data; }
   buyCar(id: string, model: string, color: number, key: string) { return this.order(id, 'buy', { model, color }, key); }
   sellCar(id: string, key: string, category: VehicleCategory = 'car') { return this.call<Garage>('POST', `/characters/${id}/vehicle/sell?category=${category}`, {}, { 'Idempotency-Key': key }).then(r => r.data); }
+  paintCar(id: string, color: number, key: string, category: VehicleCategory) { return this.order(id, 'paint', { category, color }, key); }
+  /** Whose home one is in and its hearts; null anywhere else. */
+  async hearts(id: string) { return (await this.call<Hearts | null>('GET', `/characters/${id}/hearts`)).data; }
+  async giveHeart(id: string) { return (await this.call<Hearts | null>('POST', `/characters/${id}/hearts`, {})).data; }
   fetchCar(id: string, to: 'here' | 'home', key: string, category: VehicleCategory = 'car') { return this.order(id, 'fetch', { to, category }, key); }
   async travel() { return (await this.call<Travel>('GET', '/travel')).data; }
   async garden(id: string) { return (await this.call<GardenInfo>('GET', `/characters/${id}/garden`)).data; }

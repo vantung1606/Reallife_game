@@ -53,7 +53,7 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
             return new { row.Number, model = row.ModelCode, row.Name, row.Color, row.AcquiredAt, resale = Resale(row.Price), position = now is null ? null : new { now.X, now.Z }, inUse = now?.inUse ?? false };
         }
 
-        return new { models, deliveryFee = CarDeliveryFee, bikeDeliveryFee = BikeDeliveryFee, motoDeliveryFee = MotoDeliveryFee, car, bike, moto };
+        return new { models, deliveryFee = CarDeliveryFee, bikeDeliveryFee = BikeDeliveryFee, motoDeliveryFee = MotoDeliveryFee, paintFee = PaintFee, car, bike, moto };
     }
 
     private static long Resale(long price) => price * ResalePercent / 100;
@@ -167,6 +167,17 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
         await tx.CommitAsync();
     }
 
+    public const long PaintFee = 3_000;
+    /// <summary>A new colour for one of the vehicles. Nobody may be sitting on it.</summary>
+    public async Task PaintAsync(Guid userId, Guid characterId, string? category, int color, string key, string? ip)
+    {
+        CheckKey(key); if (color is < 0 or >= Traffic.Colors) throw AppException.Invalid("Choose one of the eight colours."); var cat = NormalizeCategory(category); await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId); await using var tx = await db.BeginTransactionAsync();
+        var row = await MineAsync(db, characterId, cat, true) ?? throw AppException.NotFound("Vehicle"); if (!await PayAsync(db, userId, characterId, "purchase", key, "Sơn lại " + row.Name, -PaintFee)) return; if (row.Color == color) throw AppException.Conflict("same_color", "Xe đang có đúng màu này rồi.");
+        await garage.Ask(() => { var used = cat == "car" ? garage.Of(characterId) is { } c && (c.Driver is not null || c.Passenger is not null) : bicycles.Of(characterId, cat == "motorbike")?.Rider is not null; if (used) throw AppException.Conflict("in_use", "Xuống xe rồi mới sơn được."); return true; });
+        await db.ExecuteAsync("UPDATE vehicles SET color = @color WHERE id = @Id", new { color, row.Id }); await Audit.WriteAsync(db, userId, "vehicle.paint", cat, row.Id.ToString(), ip, new { color }); await tx.CommitAsync();
+        await garage.Ask(() => { if (cat == "car") { if (garage.Of(characterId) is { } c) c.Color = color; } else if (bicycles.Of(characterId, cat == "motorbike") is { } b) b.State.Color = color; return true; });
+    }
+
     private static string NormalizeCategory(string? c) => c is "bicycle" or "motorbike" ? c : "car";
     private static string Named(string category) => category == "motorbike" ? "xe máy" : "xe đạp";
     private static void CheckKey(string key) { if (key.Length is < 8 or > 90) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-90 characters."); }
@@ -178,6 +189,8 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
     }
 }
 
+public sealed record PaintRequest(string? Category, int Color);
+
 public static class VehicleEndpoints
 {
     public static void MapVehicles(this RouteGroupBuilder api)
@@ -187,6 +200,7 @@ public static class VehicleEndpoints
         car.MapGet("/", async (Guid id, VehicleService s, HttpContext h) => Reply.Ok(await s.ViewAsync(h.User.UserId(), id)));
         car.MapPost("/buy", async (Guid id, BuyVehicleRequest r, VehicleService s, HttpContext h) => { await s.BuyAsync(h.User.UserId(), id, r, Key(h), h.Ip()); return Reply.Ok(await s.ViewAsync(h.User.UserId(), id)); });
         car.MapPost("/sell", async (Guid id, string? category, VehicleService s, HttpContext h) => { await s.SellAsync(h.User.UserId(), id, category, Key(h), h.Ip()); return Reply.Ok(await s.ViewAsync(h.User.UserId(), id)); });
+        car.MapPost("/paint", async (Guid id, PaintRequest r, VehicleService s, HttpContext h) => { await s.PaintAsync(h.User.UserId(), id, r.Category, r.Color, Key(h), h.Ip()); return Reply.Ok(await s.ViewAsync(h.User.UserId(), id)); });
         car.MapPost("/fetch", async (Guid id, FetchVehicleRequest r, VehicleService s, HttpContext h) => { await s.FetchAsync(h.User.UserId(), id, r.To, r.Category, Key(h)); return Reply.Ok(await s.ViewAsync(h.User.UserId(), id)); });
     }
 }

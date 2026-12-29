@@ -66,6 +66,8 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Mục tiêu tuần của hội | có; thưởng vào quỹ hội |
 | Ngày lễ thật: Giáng sinh, Năm mới, Tết, Trung thu | có; đèn lồng, pháo hoa buổi tối, quà mỗi ngày, lời chúc |
 | Khu vui chơi công viên: cầu trượt, bập bênh, đu quay, xích đu | có |
+| Thả tim cho nhà người khác, bảng Nhà đẹp mỗi tuần | có |
+| Sơn lại xe đạp, xe máy, ô tô | có; chưa đổi được mâm, đèn, biển số |
 | Xe buýt: năm tuyến từ Bến xe Nova | có; 40 giây một chuyến, xe chạy mới trừ tiền | có; bảng giờ đếm ngược, biển trạm ở hai đầu, màn hình trên đường |
 | Bảng giao thông | có; đo tốc độ thật của từng đoạn phố | có; tô màu đoạn kẹt và liệt kê năm đoạn chậm nhất |
 | Kinh doanh: mở quán hoặc cửa hàng ở nhà phố của mình hay mặt bằng thuê của thành phố, tối đa 2 nơi mỗi người | có; giấy phép 150 RC, nhập hàng bằng 55% giá thường, tự đặt giá, tối đa 4 nhân viên. Mỗi giờ trong game cư dân ghé mua theo dân số, chất lượng khu, giờ, số đối thủ, số món và giá. Thiếu tiền lương thì nhân viên nghỉ, thiếu tiền thuê thì mất chỗ. Mọi khoản qua sổ cái | có; kho, giá, sổ sách 7 ngày, biển tên trước cửa. Người chơi khác vào mua trực tiếp theo giá của chủ. Cư dân mua hàng được tính bằng số, chưa thấy họ xếp hàng mua; người đứng quầy là cư dân có sẵn. Ca làm trong quán vẫn do thành phố trả lương, chưa tuyển người chơi khác |

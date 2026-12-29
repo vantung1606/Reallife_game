@@ -33,6 +33,7 @@ import { ClaimCard, Leash, WantedCard } from './street';
 import { Conversation, type Page } from './talk';
 import { Dashboard } from './drive';
 import { BikeDashboard } from './bike';
+import { Heart } from './community';
 import { NeedsBar } from './goods';
 import { TaskCard } from './task';
 import { News, PersonCard, useContacts } from './social';
@@ -106,7 +107,7 @@ export function Hud({ game, api, me, items, arrived, onLook, onLeave }: { /** Tr
     {posing && <PhotoMode game={game} onClose={() => setPhoto(false)} />}{hidden && <button class="round unhide" aria-label="Hiện lại giao diện" onClick={() => setBare(false)}><Icon name="eye" /></button>}
     {building && <BuildMode guide={building.guide} quest={quest} game={game} api={api} id={id} balance={wallet?.balance ?? 0} onHome={setHome} onMoney={() => void refresh()} onClose={() => setBuilding(null)} />}
     {planning && <CityMode game={game} api={api} id={id} balance={wallet?.balance ?? 0} start={planning.start} onMoney={() => void refresh()} onGuide={l => { setPlanning(null); guide({ label: l.name ?? `${l.number} ${l.street}`, position: { x: (l.bounds.x0 + l.bounds.x1) / 2, z: (l.bounds.z0 + l.bounds.z1) / 2 }, id: l.parcelId }); }} onClose={() => setPlanning(null)} />}
-    {inside && !building && <div class="fix"><button onClick={() => openBuild()}>Sửa nhà <kbd>B</kbd></button>{guests && <button onClick={() => void api.sendGuestsHome(id).then(() => setGuests(false))}>Tiễn khách</button>}</div>}
+    {!inside && <Heart game={game} api={api} id={id} />}{inside && !building && <div class="fix"><button onClick={() => openBuild()}>Sửa nhà <kbd>B</kbd></button>{guests && <button onClick={() => void api.sendGuestsHome(id).then(() => setGuests(false))}>Tiễn khách</button>}</div>}
     {mobile ? <><TopBar game={game} name={me.character.name} clock={clock} place={place} online={online} state={state} wallet={wallet} bank={bank} fresh={notices.fresh} onApp={openPanel} />{free && <><Stick game={game} off={String(side)} /><Actions game={game} /><Lens game={game} onPhoto={snap} onHide={() => setBare(true)} /><Dock won={won} app={app} waiting={contacts.waiting} onApp={openPanel} /><TalkButton game={game} waiting={contacts.waiting} onApp={openPanel} onCover={cover} /><PickedCard game={game} favourites={favourites} onParcel={setParcel} /></>}</> : <header class="who"><LevelBadge game={game} onOpen={() => phone('feats')} /><b>{me.character.name}</b><span title={place}><time>{clock}</time><Sky game={game} />{place || 'NOVA CITY'}</span><Energy game={game} /><NeedsBar game={game} onOpen={() => phone('bag')} /></header>}
     <Conversation game={game} onOpen={showPage} onCover={cover} />
     <Activity game={game} api={api} id={id} onShop={openShop} onCover={cover} />

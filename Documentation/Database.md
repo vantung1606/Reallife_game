@@ -78,3 +78,5 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 0052: `trips` (chuyến chở khách và món đồ giao giúp đã trả tiền), `club_goals` (mục tiêu tuần đã nhận thưởng).
 
 0053: `holiday_gifts`, mỗi nhân vật mỗi ngày một dòng. Ngày lễ tính ở `Realm.Domain/Holiday.cs`; ngày Tết và Trung thu là bảng ghi tay tới năm 2029, phải bổ sung trước năm 2030.
+
+0054: `home_hearts` (chủ nhà, người thả, tuần); `realm_app` được sửa cột `vehicles.color`.

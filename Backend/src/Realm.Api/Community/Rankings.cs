@@ -17,6 +17,7 @@ public sealed class Rankings(NpgsqlDataSource source, WorldServer world, ILogger
         ("football", "Bóng đá", "bàn và kiến tạo", "SELECT p.character_id, sum(p.goals + p.assists) AS score FROM football_match_players p JOIN football_matches m ON m.id = p.match_id WHERE p.character_id IS NOT NULL AND m.ended_at >= @from AND m.ended_at < @to GROUP BY 1"),
         ("badminton", "Cầu lông", "trận thắng", "SELECT CASE winner WHEN 0 THEN character_a ELSE character_b END, count(*) AS score FROM badminton_matches WHERE NOT given_up AND ended_at >= @from AND ended_at < @to AND CASE winner WHEN 0 THEN character_a ELSE character_b END IS NOT NULL GROUP BY 1"),
         ("fish", "Con cá nặng nhất", "g", "SELECT caught_by, max(weight_g) AS score FROM fish_catches WHERE caught_at >= @from AND caught_at < @to GROUP BY 1"),
+        ("home", "Nhà đẹp", "tim", "SELECT owner_id, count(*) AS score FROM home_hearts WHERE given_at >= @from AND given_at < @to GROUP BY 1"),
         ("work", "Chăm chỉ", "ca làm", "SELECT e.character_id, count(*) AS score FROM salaries s JOIN employment e ON e.id = s.employment_id WHERE s.period_end >= @from AND s.period_end < @to GROUP BY 1")
     ];
     private const string Week = "date_trunc('week', now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date";

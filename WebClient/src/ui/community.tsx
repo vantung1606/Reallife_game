@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Game } from '../game/game';
-import { money, type Api, type Clubs as ClubsView, type ClubMove, type Contact, type Credit as CreditView, type Market as MarketView, type MarketThing, type Rankings as RankingsView, type RoomLine } from '../net/api';
+import { money, type Api, type Clubs as ClubsView, type ClubMove, type Contact, type Credit as CreditView, type Hearts, type Market as MarketView, type MarketThing, type Rankings as RankingsView, type RoomLine } from '../net/api';
 import { Primer } from './primer';
 import { Empty, Failed, Loading } from './window/states';
 import './community.css';
@@ -21,6 +21,12 @@ export function Room({ game, api, id, room, onPerson }: Omit<Props, 'onChange'> 
   const send = async (e: Event) => { e.preventDefault(); const t = text.trim(); if (!t || busy) return; setBusy(true); setError(''); try { const l = await api.say(id, room, t); setLines(a => [...(a ?? []), l]); setText(''); down(); } catch (x) { setError((x as Error).message); } setBusy(false); };
   if (!lines) return error ? <Empty>{error}</Empty> : <Loading />;
   return <div class="letters"><div class="sheet" role="log" aria-label={room === 'city' ? 'Trò chuyện cả thành phố' : 'Trò chuyện trong hội'}>{more && <button onClick={() => api.room(id, room, lines[0].id).then(l => { setLines(a => [...l, ...(a ?? [])]); setMore(l.length === 40); }, () => {})}>Xem tin cũ hơn</button>}{lines.map(l => <p key={l.id} class={l.mine ? 'mine' : ''}>{!l.mine && <button class="who" onClick={() => onPerson({ key: l.who, name: l.name })}>{l.name}</button>}{l.text}<small>{when(l.at)}</small></p>)}{!lines.length && <p class="none">Chưa ai nói gì. Bạn mở lời nhé.</p>}<div ref={end} /></div>{error && <p class="error" role="alert">{error}</p>}<form onSubmit={send}><input value={text} maxLength={200} autocomplete="off" aria-label="Tin nhắn" placeholder={room === 'city' ? 'Nói với cả thành phố' : 'Nói với cả hội'} onInput={e => setText(e.currentTarget.value)} /><button class="primary" disabled={busy || !text.trim()}>Gửi</button></form></div>;
+}
+
+/** In somebody else's home: a heart for it, once a week. */
+export function Heart({ game, api, id }: { game: Game; api: Api; id: string }) {
+  const [h, setH] = useState<Hearts | null>(null), [error, setError] = useState(''); useEffect(() => { let turn = 0, gone = false; const off = game.on('room', r => { const mine = ++turn; setH(null); setError(''); if (r) setTimeout(() => { if (!gone && mine === turn) api.hearts(id).then(v => { if (!gone && mine === turn) setH(v); }, () => {}); }, 600); }); return () => { gone = true; off(); }; }, [id]);
+  return h && <div class="fix heart"><button aria-pressed={h.given} disabled={h.given} onClick={() => api.giveHeart(id).then(setH, e => setError((e as Error).message))}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20" /></svg>{h.given ? `Đã thả tim, ${h.hearts}` : `Thả tim nhà ${h.name.split(' ').at(-1)}`}</button>{error && <p class="error" role="alert">{error}</p>}</div>;
 }
 
 const EMBLEMS = ['#c4524d', '#d9822b', '#c9a227', '#5c9a3a', '#2f8f7a', '#2f7d9e', '#4a68b8', '#7a55b0', '#b04a86', '#8a5a3c', '#5b6670', '#2d2a30'], ROLE: Record<string, string> = { leader: 'Trưởng hội', officer: 'Phó hội', member: 'Hội viên' };

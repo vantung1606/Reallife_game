@@ -15,7 +15,7 @@ public sealed class OwnedCar(int id, Guid key, Guid owner, Lot? home, CarModel m
     public Guid Owner { get; } = owner;
     /// <summary>The owner's plot, where the car is towed to.</summary>
     public Lot? Home { get; } = home;
-    public int Color { get; } = color;
+    public int Color { get; internal set; } = color;
     public DrivenCar Body { get; } = new(model);
     public bool Locked = true;
     /// <summary>What is broken, what the car cost new, and until when it stands in the garage being repaired.</summary>

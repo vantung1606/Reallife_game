@@ -109,6 +109,14 @@ export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
                 Về nhà
               </button>
             </li>
+            <li class="repaint">
+              <span>Sơn lại<small>{money(g.paintFee ?? 3000)}, xe phải đang trống</small></span>
+              <div class="paints" role="group" aria-label="Màu sơn mới">
+                {BIKE_PAINT_NAMES.map((n, i) => n && i !== own!.color && (
+                  <button key={i} aria-label={`Sơn ${n.toLowerCase()}`} title={n} disabled={busy || own!.inUse || cash < (g.paintFee ?? 3000)} style={{ '--paint': hex(BIKE_PAINTS[i]) }} onClick={() => act(k => api.paintCar(id, i, k, tab), `Đã sơn ${n.toLowerCase()}.`)} />
+                ))}
+              </div>
+            </li>
             <li>
               <span>Bán lại cho cửa hàng<small>Nhận {money(own.resale)}</small></span>
               {selling ? (
@@ -194,6 +202,14 @@ export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
               <button disabled={busy || g.car.inUse} onClick={() => act(k => api.fetchCar(id, 'home', k, 'car'), 'Xe đã về chỗ đỗ cạnh nhà.')}>
                 Về nhà
               </button>
+            </li>
+            <li class="repaint">
+              <span>Sơn lại<small>{money(g.paintFee ?? 3000)}, xe phải đang trống</small></span>
+              <div class="paints" role="group" aria-label="Màu sơn mới">
+                {CAR_PAINT_NAMES.map((n, i) => n && i !== g.car!.color && (
+                  <button key={i} aria-label={`Sơn ${n.toLowerCase()}`} title={n} disabled={busy || g.car!.inUse || cash < (g.paintFee ?? 3000)} style={{ '--paint': hex(PAINTS[i]) }} onClick={() => act(k => api.paintCar(id, i, k, tab), `Đã sơn ${n.toLowerCase()}.`)} />
+                ))}
+              </div>
             </li>
             <li>
               <span>Bán lại cho đại lý<small>Nhận {money(g.car.resale)}</small></span>

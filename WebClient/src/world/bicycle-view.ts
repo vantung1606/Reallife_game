@@ -42,6 +42,7 @@ export class BicycleView {
       const mine = !!(flags & 2), model = flags >> 2;
       seen.add(id);
       let b = this.bikes.get(id);
+      if (b && b.color !== color) { b.rig.root.removeFromParent(); b.rig.dispose(); this.bikes.delete(id); b = undefined; }
       if (!b) {
         const paint = BIKE_PAINTS[color % BIKE_PAINTS.length], rig = model > 1 ? buildMoto(MOTOS[model - 2] ?? 'moto_scooter', paint) : buildBicycle(paint);
         this.object.add(rig.root);

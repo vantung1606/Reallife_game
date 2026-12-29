@@ -13,3 +13,6 @@
 .tonight.feast { background: #a3262a; color: #fff8e6; margin-bottom: 12px; } .tonight.feast svg { stroke: #ffc24d; } .tonight.feast .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; } .tonight.feast .row button:not(.primary) { background: #ffffff26; color: #fff8e6; } .tonight.feast .row button { min-height: 44px; }
 .tonight.feast .row button.primary { background: #ffc24d; color: #4a2a10; }
 @media (min-width: 1051px) { .emotes { left: auto; right: 1rem; transform: none; } .emotes button { white-space: nowrap; padding: .4rem .5rem; } }
+.cars-own .repaint, .repaint { display: grid !important; gap: 8px; } .repaint .paints { justify-content: flex-start; gap: 6px; } .repaint .paints button { min-height: 0; width: 2.2rem; height: 2.2rem; } .repaint .paints button:disabled { opacity: .45; }
+.fix.heart button[aria-pressed=true] svg { fill: #d6402f; stroke: #d6402f; }
+.rows:has(.repaint) > li:not(.repaint) { display: flex; align-items: center; gap: 12px; } .rows:has(.repaint) > li:not(.repaint) > span:first-child { flex: 1; } .rows:has(.repaint) > li > button { flex: none; width: auto; min-width: 96px; min-height: 44px; padding: 0 14px; text-align: center; border-radius: 12px; background: var(--paper-2); }

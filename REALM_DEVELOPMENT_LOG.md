@@ -2,6 +2,17 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Thả tim nhà đẹp, sơn lại xe
+
+**Đã làm**
+
+- Vào nhà hoặc căn hộ của người khác thì có nút thả tim; mỗi nhà một tim một tuần. Thêm bảng "Nhà đẹp" vào bảng xếp hạng tuần, có thưởng như các bảng khác.
+- Sơn lại xe đạp, xe máy, ô tô với giá 30 RC.
+
+**Tệp chính.** `Community/HeartService.cs`, `Vehicles/VehicleService.cs` (`PaintAsync`); `Database/Migrations/0054_hearts_paint.sql`; `WebClient/src/ui/community.tsx` (`Heart`), `cars.tsx`.
+
+**Kiểm thử.** Với cơ sở dữ liệu: thả tim ba lần cùng lúc chỉ tính một, trả tiền sơn đúng một lần. `motorbike.mjs` 9/9 cỡ điện thoại. Nút thả tim chưa được xem bằng mắt với hai người chơi thật. Toàn bộ bài thử với cơ sở dữ liệu: 217/217.
+
 ## 29/12/2026: Khu vui chơi và ngày lễ
 
 **Đã làm**

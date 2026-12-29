@@ -98,6 +98,17 @@ public sealed partial class WorkTests
     }
 
     [Fact]
+    public async Task A_visitor_leaves_one_heart_and_a_bicycle_gets_a_new_colour()
+    {
+        var (host, h) = await CitizenAsync(); var bank = Map.Lots.First(l => l.Kind == "bank"); var (x, a, c) = await ArriveAsync(bank); using var _x = x; Assert.Equal(JsonValueKind.Null, (await SeeAsync(a, c, "hearts")).ValueKind); await SendAsync(a, c, "hearts", new { }).FailsAsync(409, "no_host");
+        var lot = Map.IndexOf(await RealmFixture.ScalarAsync<Guid>($"SELECT parcel_id FROM starter_grants WHERE character_id = '{h}'")); var me = Get<Realm.Api.Realtime.WorldServer>().Playing(c)!; var done = new TaskCompletionSource(); me.Results.Enqueue(() => { me.Actor.Space = lot + 1; done.SetResult(); }); await done.Task;
+        Assert.Equal(0, (await SeeAsync(a, c, "hearts")).GetProperty("hearts").GetInt32()); await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => SendAsync(a, c, "hearts", new { }))); var seen = await SeeAsync(a, c, "hearts"); Assert.Equal((1, true), (seen.GetProperty("hearts").GetInt32(), seen.GetProperty("given").GetBoolean())); me.Results.Enqueue(() => me.Actor.Space = 0);
+        var board = (await SeeAsync(host, h, "rankings")).GetProperty("boards").EnumerateArray().First(b => b.GetProperty("code").GetString() == "home"); Assert.Equal(1, board.GetProperty("mine").GetProperty("score").GetInt64());
+        (await SendAsync(a, c, "vehicle/buy", new { model = "bike_urban", color = 1 })).EnsureSuccessStatusCode(); var cash = await CashAsync(c); var key = Guid.NewGuid().ToString(); await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => SendAsync(a, c, "vehicle/paint", new { category = "bicycle", color = 5 }, key)));
+        Assert.Equal(cash - 3_000, await CashAsync(c)); Assert.Equal(5, (await SeeAsync(a, c, "vehicle")).GetProperty("bike").GetProperty("color").GetInt32()); Assert.Equal(5, Get<Realm.Api.Vehicles.BicycleFleet>().Of(c, false)!.State.Color); await SendAsync(a, c, "vehicle/paint", new { category = "bicycle", color = 5 }).FailsAsync(409, "same_color"); Assert.Equal(cash - 3_000, await CashAsync(c));
+    }
+
+    [Fact]
     public async Task The_whole_city_hears_and_a_banned_player_leaves()
     {
         var bank = Map.Lots.First(l => l.Kind == "bank"); var (x, p, c) = await ArriveAsync(bank); using var _x = x; var (y, q, d) = await ArriveAsync(bank); using var _y = y; await SendAsync(p, c, "rooms/city", new { text = "Có ai đi câu không?" }).DataAsync(); Assert.Equal("Có ai đi câu không?", (await y.UntilAsync("said")).GetProperty("text").GetString());

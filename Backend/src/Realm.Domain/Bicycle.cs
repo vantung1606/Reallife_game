@@ -27,7 +27,7 @@ public sealed class Bicycle
     public const double Gravity = 9.81;
 
     public int Id { get; }
-    public int Color { get; }
+    public int Color { get; set; }
     public BikeModel Model { get; }
     public double X, Z, Yaw, Speed, Steer;
     public double Lean, Pitch, WheelAngle, CrankAngle;

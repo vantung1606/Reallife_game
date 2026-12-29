@@ -268,6 +268,8 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     }
     /// <summary>The kind of room a character is in, or null in the open city.</summary>
     public string? RoomOf(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId)?.Room?.Style;
+    /// <summary>The space a character is in, 0 in the open city, or null when they do not play.</summary>
+    public int? SpaceOf(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId)?.Actor.Space;
     /// <summary>The building a character is in, or null in the open city.</summary>
     public int? LotOf(Guid characterId) => clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is { Actor.Space: > 0 } c ? Activities.LotOf(c.Actor.Space) : null;
     private void Look(Weather now)

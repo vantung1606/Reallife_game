@@ -126,6 +126,8 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `GET`, `POST .../market` `{do, ...}` | Đăng bán, bán riêng cho bạn, tặng, mua, gỡ xuống. Thuế 5% |
 | `GET .../rankings` | Năm bảng xếp hạng của tuần và giải tuần trước |
 | `GET`, `POST .../holiday` | Ngày lễ đang diễn ra (hoặc `null`) và nhận quà của hôm nay, mỗi ngày một lần |
+| `GET`, `POST .../hearts` | Nhà mình đang ghé và số tim (hoặc `null`); thả một tim mỗi tuần cho mỗi nhà, 10 tim một ngày |
+| `POST .../vehicle/paint` `{category, color}` | Sơn lại xe, 30 RC |
 | `GET`, `POST .../credit` `{do, amount}` | save, withdraw, borrow, repay |
 | `POST .../vehicle/buy`, `/fetch`, `/sell` | Xe đạp, xe máy, ô tô; `category` là `bicycle`, `motorbike` hoặc `car` |
 | WebSocket `v` `fares`, `drop`; tin `trip` | Nhận hoặc thôi chở khách, bỏ chuyến. Máy chủ gửi khách, nơi đón, nơi tới, tiền, số giây còn lại |
