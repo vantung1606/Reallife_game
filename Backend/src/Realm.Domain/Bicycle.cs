@@ -1,8 +1,9 @@
 namespace Realm.Domain;
 
-public sealed record BikeModel(string Code, double Top, double Pull)
+/// <param name="Moto">A motorbike: an engine instead of pedals. Owned beside a bicycle, not in its place.</param>
+public sealed record BikeModel(string Code, double Top, double Pull, bool Moto = false)
 {
-    public static readonly BikeModel[] All = [new("bike_urban", 7.6, 2.9), new("bike_sport", 8.2, 3.2)];
+    public static readonly BikeModel[] All = [new("bike_urban", 7.6, 2.9), new("bike_sport", 8.2, 3.2), new("moto_cub", 12.5, 4, true), new("moto_scooter", 13.5, 4.4, true), new("moto_sport", 17, 5.6, true)];
     public static BikeModel Of(string code) => All.FirstOrDefault(m => m.Code == code) ?? All[0];
 }
 
@@ -53,7 +54,7 @@ public sealed class Bicycle
         else if (pedal > 0)
         {
             if (v < -0.05) slow = Brake * grip * pedal;
-            else { push = Model.Pull * pedal * (1 - Math.Pow(v / Model.Top, 2)); pedaling = true; }
+            else { push = Model.Pull * pedal * (1 - Math.Pow(v / Model.Top, 2)); pedaling = !Model.Moto; }
         }
         else if (pedal < 0)
         {

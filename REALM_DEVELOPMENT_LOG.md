@@ -2,6 +2,24 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Hội, chợ người chơi, giải tuần, xe máy, bảo mật
+
+**Đã làm**
+
+- Trò chuyện cả thành phố và trong hội. Hội có trưởng, phó, duyệt người vào, quỹ chung.
+- Tặng quà và chợ người chơi: đăng bán, bán riêng cho bạn, mua, gỡ. Giá trong khoảng 1/5 tới 5 lần giá thường, thuế 5%.
+- Năm bảng xếp hạng tuần, thưởng 300, 200, 100 RC.
+- Tiết kiệm 0,5% một ngày (tối đa 5.000 RC, 14 ngày) và vay sau 5 ca làm (tối đa 3.000 RC, phí 5%, 7 ngày).
+- Người dạo phố và người trong nhà nay là cư dân thật: nói chuyện được, nhớ mặt, tặng quà khi thân.
+- Xe máy: ba mẫu (145, 220, 310 RC), nhanh hơn xe đạp, có còi và tiếng máy, giao ở lề đường gần nhất.
+- Bảo mật: xem mục "Đã xử lý" trong `Documentation/Security.md`.
+
+**Tệp chính.** `Realm.Api/Community/`, `Realtime/Doorman.cs`, `Vehicles/BicycleFleet.cs`, `Realm.Domain/Bicycle.cs`; `Database/Migrations/0050_community.sql`, `0051_motorbikes.sql`; `WebClient/src/ui/community.tsx`, `world/moto.ts`; `Tools/tests/community.mjs`, `motorbike.mjs`.
+
+**Kiểm thử.** Với cơ sở dữ liệu: 212/213 khi chạy toàn bộ; bài còn lại đặt giới hạn số người xem nhạc quá chặt, đã sửa và chạy lại riêng. Cỡ điện thoại trong Chrome: `community.mjs` 14/14, `motorbike.mjs` 8/8.
+
+**Còn thiếu.** Xe máy chưa có xăng, hư hỏng, chưa chở được bạn. Hội chưa có trụ sở và nhiệm vụ. Chưa xác minh email, chưa có TLS. Chưa thử trên điện thoại thật.
+
 ## 29/12/2026: Phố đông người, tự kê đồ căn hộ, tiệc, chỗ đỗ xe
 
 **Đã làm**

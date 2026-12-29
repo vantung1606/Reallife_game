@@ -1,0 +1,19 @@
+// A motorbike: bought in the phone, mounted at the gate, ridden faster than any bicycle, sounded and left standing.
+// Usage: node Tools/tests/motorbike.mjs <screenshot-prefix> [chrome|msedge] [desktop|phone] [moto_cub|moto_scooter|moto_sport]
+import { fund, place, play } from './player.mjs';
+const [prefix, channel, screen, model = 'moto_scooter'] = process.argv.slice(2), { p, check, shot, walk, leave, enter, run } = await play(prefix, channel, screen), wait = ms => p.waitForTimeout(ms), until = (f, arg = null, ms = 14000) => p.waitForFunction(f, arg, { timeout: ms }).then(() => true, () => false);
+await p.addInitScript(() => { localStorage.setItem('realm.quality', 'low'); localStorage.setItem('realm.relief', '0'); });
+await run(async name => {
+  fund(name, 2_000_00); await leave(); await enter(); await wait(1500);
+  const names = { moto_cub: 'Nova Wave 110', moto_scooter: 'Hòa Bình Vision', moto_sport: 'Bạch Đằng 150' };
+  await p.evaluate(() => window.realm.emit('app', 'cars')); await wait(800); await p.getByRole('tab', { name: 'Xe máy' }).click(); await wait(400); await shot('shop'); await p.locator('.cars > li > button', { hasText: names[model] }).click(); await p.locator('.order .paints button').nth(1).click(); await p.locator('.order .primary').click();
+  check('a motorbike can be bought', await p.locator('.note').waitFor({ timeout: 6000 }).then(() => true, () => false), await p.locator('.error').textContent({ timeout: 300 }).catch(() => ''));
+  await p.getByRole('button', { name: 'Gọi xe' }).click(); await wait(1500); for (let k = 0; k < 3 && await p.locator('.win .shut').count(); k++) { await p.locator('.win .shut').first().click(); await wait(400); }
+  const at = await p.evaluate(() => { const g = window.realm, b = g.bicycles.near(g.player.x, g.player.z, 90); return b && { x: b.x, z: b.z, moto: b.moto }; }); check('it stands near its owner', !!at?.moto); if (Math.hypot(...await p.evaluate(a => [window.realm.player.x - a.x, window.realm.player.z - a.z], at)) > 1.4) { place(name, at.x + 1, at.z); await leave(); place(name, at.x + 1, at.z); await enter(); await wait(1500); } await shot('stand');
+  await p.evaluate(() => window.realm.use()); check('one gets on', await until(() => window.realm.bikeId > 0 && window.realm.onMoto)); await wait(1200); await shot('sit'); const look = async (n, yaw, away) => { await p.evaluate(([yaw, away]) => { const v = window.realm.view; v.yaw = window.realm.bikeYaw + yaw; v.distance = away; }, [yaw, away]); await wait(500); await shot(n); }; await look('side', 1.4, 3.4); await look('front', 3.6, 3.6);
+  // Every way is tried until there is room to open the throttle.
+  let best = 0; for (let k = 0; k < 6 && best < 9; k++) { if (k) { await p.keyboard.down('KeyS'); await wait(900); await p.keyboard.up('KeyS'); await p.keyboard.down('KeyD'); await p.keyboard.down('KeyW'); await wait(1100); await p.keyboard.up('KeyD'); await p.keyboard.up('KeyW'); } await p.keyboard.down('KeyW'); for (let t = 0; t < 14; t++) { await wait(250); const v = await p.evaluate(() => window.realm.bikeSpeed); if (v > best) { best = v; if (v > 6) await shot('ride'); } } await p.keyboard.up('KeyW'); await p.keyboard.down('Space'); await wait(2600); await p.keyboard.up('Space'); }
+  check('it runs faster than a bicycle', best > 8.3, best.toFixed(1) + ' m/s'); const drift = await p.evaluate(() => window.realm.bikeRide.corrections); check('the browser and the server agree about the ride', drift < 12, String(drift));
+  await p.evaluate(() => { window.horn = 0; const s = window.realm.sound, f = s.horn.bind(s); s.horn = (...a) => { window.horn++; f(...a); }; window.realm.ringBell(); }); check('it has a horn', await until(() => window.horn > 0, null, 4000)); await wait(400);
+  await p.evaluate(() => window.realm.use()); check('one gets off', await until(() => !window.realm.bikeId)); await shot('after');
+});

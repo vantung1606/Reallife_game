@@ -35,11 +35,11 @@ export function BikeDashboard({ game }: { game: Game }) {
   }, [bikeId]);
 
   if (!bikeId) return null;
-  const kmh = Math.round(Math.abs(speed) * 3.6);
-  const gear = speed < -0.1 ? 'Lùi' : kmh === 0 ? 'Đỗ' : kmh < 10 ? 'Chậm' : kmh < 20 ? 'Vừa' : 'Nhanh';
+  const moto = game.onMoto, kmh = Math.round(Math.abs(speed) * 3.6);
+  const gear = speed < -0.1 ? 'Lùi' : kmh === 0 ? 'Đỗ' : kmh < (moto ? 20 : 10) ? 'Chậm' : kmh < (moto ? 40 : 20) ? 'Vừa' : 'Nhanh';
 
   return (
-    <section class="drive bike-hud" aria-label="Đang đi xe đạp">
+    <section class="drive bike-hud" aria-label={moto ? 'Đang đi xe máy' : 'Đang đi xe đạp'}>
       <div class="speed bike-speed">
         <b>{kmh}</b>
         <span>km/h</span>
@@ -49,10 +49,10 @@ export function BikeDashboard({ game }: { game: Game }) {
         <button aria-label="Đổi góc máy" title="Đổi góc máy (V)" onClick={() => game.nextBikeView()}>
           <Icon d={ICONS.camera} />
         </button>
-        <button aria-label="Rung chuông" title="Chuông xe đạp (H)" onClick={() => game.ringBell()}>
+        <button aria-label={moto ? 'Bấm còi' : 'Rung chuông'} title={moto ? 'Còi xe (H)' : 'Chuông xe đạp (H)'} onClick={() => game.ringBell()}>
           <Icon d={ICONS.bell} />
         </button>
-        <button class="exit" aria-label="Xuống xe đạp" title="Xuống xe (E)" onClick={() => game.use()}>
+        <button class="exit" aria-label="Xuống xe" title="Xuống xe (E)" onClick={() => game.use()}>
           <Icon d={ICONS.exit} />
           <span>Xuống</span>
         </button>
@@ -69,13 +69,13 @@ export function BikeDashboard({ game }: { game: Game }) {
           </div>
           <div class="pedals">
             <PadBtn class="pedal brake" label="Phanh" onChange={v => game.press('brake', v)}>Phanh</PadBtn>
-            <PadBtn class="pedal gas" label="Đạp" onChange={v => game.press('gas', v)}>Đạp</PadBtn>
+            <PadBtn class="pedal gas" label={moto ? 'Ga' : 'Đạp'} onChange={v => game.press('gas', v)}>{moto ? 'Ga' : 'Đạp'}</PadBtn>
           </div>
         </>
       )}
       {!touch && (
         <p class="keys">
-          <kbd>W</kbd><kbd>S</kbd> đạp, phanh <kbd>A</kbd><kbd>D</kbd> lái <kbd>Space</kbd> phanh gấp <kbd>H</kbd> chuông <kbd>E</kbd> xuống
+          <kbd>W</kbd><kbd>S</kbd> {moto ? 'ga' : 'đạp'}, phanh <kbd>A</kbd><kbd>D</kbd> lái <kbd>Space</kbd> phanh gấp <kbd>H</kbd> {moto ? 'còi' : 'chuông'} <kbd>E</kbd> xuống
         </p>
       )}
     </section>

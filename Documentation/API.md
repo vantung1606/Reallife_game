@@ -121,6 +121,12 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `GET /characters/{id}/casino`, `POST .../gift` | Chip, giới hạn, tỷ lệ, lịch sử; nhận chip mỗi ngày |
 | `POST .../casino/play` `{game, bets}` | Máy kéo, roulette, xúc xắc. Cùng `Idempotency-Key` thì trả lại đúng ván cũ |
 | `POST .../casino/blackjack`, `/poker` `{do, bet}` | deal, hit, stand, double; sit, call, raise, fold, leave. Bàn poker báo qua tin `poker` |
+| `GET`, `POST /characters/{id}/rooms/{city\|club}` `{text}` | Phòng chat cả thành phố và của hội; tin mới tới qua WebSocket `said` |
+| `GET`, `POST .../clubs`, `POST .../clubs/{club}` `{do, who, amount, role}` | Lập hội (500 RC), xin vào, duyệt, rời, mời ra, đổi chức vụ, góp quỹ, thưởng từ quỹ |
+| `GET`, `POST .../market` `{do, ...}` | Đăng bán, bán riêng cho bạn, tặng, mua, gỡ xuống. Thuế 5% |
+| `GET .../rankings` | Năm bảng xếp hạng của tuần và giải tuần trước |
+| `GET`, `POST .../credit` `{do, amount}` | save, withdraw, borrow, repay |
+| `POST .../vehicle/buy`, `/fetch`, `/sell` | Xe đạp, xe máy, ô tô; `category` là `bicycle`, `motorbike` hoặc `car` |
 | `GET /travel/bus`; `POST /characters/{id}/travel/bus` `{line}` | Giờ xe buýt; chờ chuyến tới của một tuyến, `line: null` là thôi chờ. Tiền vé trừ khi xe chạy |
 | `GET /characters/{id}/pets`, `POST .../pets` `{breed, name}` | Thú cưng của mình và mười giống; nhận nuôi khi đang ở Trung tâm Thú cưng, cần `Idempotency-Key` |
 | `POST .../pets/{pet}/name`, `/companion`, `/care`, `/walk`, `DELETE .../pets/walk` | Đặt tên, chọn bạn đồng hành, chăm sóc (`feed`, `water`, `wash`, `play`, `stroke`, `rest`), dắt đi dạo, gọi về |

@@ -34,8 +34,12 @@ export interface BikeState {
 type Resolve = (x: number, z: number, radius: number) => [number, number];
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
+/** The two-wheelers in the order of BikeModel.All on the server. */
+export interface BikeModel { top: number; pull: number; moto: boolean }
+export const BIKE_MODELS: readonly BikeModel[] = [{ top: 7.6, pull: 2.9, moto: false }, { top: 8.2, pull: 3.2, moto: false }, { top: 12.5, pull: 4, moto: true }, { top: 13.5, pull: 4.4, moto: true }, { top: 17, pull: 5.6, moto: true }];
+
 /** One fixed step (0.05s) of an Urban Sport Bicycle. Matches Realm.Domain.Bicycle.Step identically. */
-export function stepBike(s: BikeState, p: Pedals, resolve: Resolve, grip = 1): BikeState {
+export function stepBike(s: BikeState, p: Pedals, resolve: Resolve, grip = 1, model: BikeModel = BIKE_MODELS[0]): BikeState {
   const B = BIKE_PHYSICS;
   let { x, z, yaw, speed: v, steer, lean, pitch, wheel, crank } = s;
   const was = v;
@@ -46,7 +50,7 @@ export function stepBike(s: BikeState, p: Pedals, resolve: Resolve, grip = 1): B
   if (p.hand) slow = B.handbrake * grip;
   else if (p.pedal > 0) {
     if (v < -0.05) slow = B.brake * grip * p.pedal;
-    else { push = B.pull * p.pedal * (1 - (v / B.top) ** 2); pedaling = true; }
+    else { push = model.pull * p.pedal * (1 - (v / model.top) ** 2); pedaling = !model.moto; }
   } else if (p.pedal < 0) {
     if (v > 0.05) slow = B.brake * grip * -p.pedal;
     else push = B.reversePull * p.pedal * (1 - (v / B.reverseTop) ** 2);
@@ -98,7 +102,7 @@ export class BikeRide {
   grip = 1;
   corrections = 0;
 
-  constructor(public state: BikeState, private readonly resolve: Resolve) {
+  constructor(public state: BikeState, private readonly resolve: Resolve, readonly model: BikeModel = BIKE_MODELS[0]) {
     this.before = { ...state };
   }
 
@@ -113,7 +117,7 @@ export class BikeRide {
       if (this.pending.length > 100) this.pending.shift();
       send({ q: i.q, x: i.steer, z: i.pedal, p: i.hand ? 2 : 1 });
       this.before = this.state;
-      this.state = stepBike(this.state, i, this.resolve, this.grip);
+      this.state = stepBike(this.state, i, this.resolve, this.grip, this.model);
     }
     const fade = Math.exp(-dt * 8);
     this.off = { x: this.off.x * fade, z: this.off.z * fade, yaw: this.off.yaw * fade };
@@ -123,7 +127,7 @@ export class BikeRide {
     const was = this.state;
     this.pending = this.pending.filter(i => i.q > q);
     let now: BikeState = { ...this.state, ...s };
-    for (const i of this.pending) now = stepBike(now, i, this.resolve, this.grip);
+    for (const i of this.pending) now = stepBike(now, i, this.resolve, this.grip, this.model);
     this.state = now;
     const dx = was.x - now.x, dz = was.z - now.z;
     const turn = Math.atan2(Math.sin(was.yaw - now.yaw), Math.cos(was.yaw - now.yaw));

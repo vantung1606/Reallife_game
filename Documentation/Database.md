@@ -70,3 +70,7 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 `suites`, `suite_ownership`, `suite_leases`, `suite_keys`: căn hộ và phòng khách sạn. Tòa nào có những căn nào tính từ `Realm.Domain/Suites.cs`; bảng chỉ giữ những gì người chơi đã làm. Hai chỉ mục duy nhất bảo đảm mỗi căn một chủ và một người thuê. `suites.items` là đồ chủ nhà đã tự kê (trống là còn như lúc nhận nhà), `suites.layout` tăng mỗi lần lưu. Tiền cọc nằm ở `CITY_TREASURY` tới khi hết hợp đồng.
 
 `casino_chips`, `casino_rounds`: chip và từng ván. Không bảng nào nối với `ledger_*` hay kim cương, và phải giữ như vậy. Ván còn dở khi máy chủ tắt được trả lại chip lúc khởi động.
+
+## Hội, chợ, bảng xếp hạng, tiết kiệm (0050, 0051)
+
+`organizations` thêm huy hiệu và cách vào hội; mỗi hội có một tài khoản sổ cái loại `club`. `club_waiting`: người xin vào. `room_reads`: đã đọc tới đâu. `market_offers`: món đang bán, đã bán, đã tặng; đồ rời túi người bán ngay khi đăng. `weekly_prizes`, `weekly_closed`: giải tuần, mỗi tuần chốt đúng một lần. `bank_accounts.interest_since`: ngày bắt đầu tính lãi. 0051 mở bán ba mẫu xe máy.

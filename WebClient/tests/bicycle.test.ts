@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BIKE_PHYSICS, BikeRide, stepBike, type BikeState } from '../src/game/bicycle';
+import { readFileSync } from 'node:fs';
+import { Vector3 } from 'three';
+import { buildMoto, MOTOS } from '../src/world/moto';
+import { BIKE_MODELS, BIKE_PHYSICS, BikeRide, stepBike, type BikeState } from '../src/game/bicycle';
 
 const free = (x: number, z: number): [number, number] => [x, z];
 const zero = (): BikeState => ({ x: 0, z: 0, yaw: 0, speed: 0, steer: 0, lean: 0, pitch: 0, wheel: 0, crank: 0, braking: false });
@@ -74,3 +77,17 @@ describe('bicycle physics', () => {
   });
 });
 
+
+describe('motorbikes', () => {
+  const free = (x: number, z: number): [number, number] => [x, z], still: BikeState = { x: 0, z: 0, yaw: 0, speed: 0, steer: 0, lean: 0, pitch: 0, wheel: 0, crank: 0, braking: false };
+  it('are faster than bicycles, need no pedalling and stop within a street', () => {
+    let last = 8.2; for (const model of BIKE_MODELS.filter(m => m.moto)) { let s = still; for (let i = 0; i < 500; i++) s = stepBike(s, { steer: 0, pedal: 1, hand: false }, free, 1, model); expect(s.speed).toBeGreaterThan(last); expect(s.speed).toBeLessThanOrEqual(model.top); expect(s.crank).toBe(0); last = s.speed; const from = s.z; while (s.speed > 0) s = stepBike(s, { steer: 0, pedal: -1, hand: false }, free, 1, model); expect(s.z - from).toBeLessThan(21); }
+  });
+  it('are the same models in the same order as on the server', () => {
+    const cs = readFileSync(new URL('../../Backend/src/Realm.Domain/Bicycle.cs', import.meta.url), 'utf8'), there = [...cs.matchAll(/new\("(\w+)", ([\d.]+), ([\d.]+)(, true)?\)/g)].map(m => ({ top: +m[2], pull: +m[3], moto: !!m[4] }));
+    expect(there).toEqual(BIKE_MODELS); expect([...cs.matchAll(/new\("(moto_\w+)"/g)].map(m => m[1])).toEqual([...MOTOS]);
+  });
+  it('carry the rider as the bicycles do: hands at the bar, feet on the machine', () => {
+    for (const kind of MOTOS) { const rig = buildMoto(kind), at = new Vector3(); rig.update({ steer: 0, lean: 0, pitch: 0, wheel: 0, crank: 0, braking: false, parked: false }); rig.gripWorld(1, at); expect(at.x).toBeCloseTo(0.205, 2); expect(at.y).toBeCloseTo(0.725, 2); rig.pedalLocal(-1, at); expect(at.x).toBeLessThan(0); expect(at.y).toBeGreaterThan(0.1); rig.dispose(); }
+  });
+});

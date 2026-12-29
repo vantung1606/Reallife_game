@@ -15,7 +15,7 @@ const TABS: { id: VehicleCategory; label: string }[] = [
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
-/** Vehicle dealership & garage grouped into Xe đạp, Xe máy (coming soon), and Ô tô. */
+/** Vehicle dealership & garage grouped into Xe đạp, Xe máy, and Ô tô. */
 export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
   game: Game;
   api: Api;
@@ -62,7 +62,7 @@ export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
   const cash = wallet?.balance ?? 0;
   const note = <>{done && <p class="note" role="status">{done}</p>}{error && <p class="error" role="alert">{error}</p>}</>;
   const models = g.models.filter(m => (m.category ?? 'car') === tab);
-  const bikeFee = g.bikeDeliveryFee ?? 100;
+  const moto = tab === 'motorbike', kind = moto ? 'xe máy' : 'xe đạp', own = moto ? g.moto : g.bike, bikeFee = (moto ? g.motoDeliveryFee : g.bikeDeliveryFee) ?? 100;
 
   return (
     <>
@@ -82,52 +82,52 @@ export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
 
       {note}
 
-      {tab === 'bicycle' && g.bike && (
+      {tab !== 'car' && own && (
         <>
-          <h3 class="name">{g.bike.name}</h3>
+          <h3 class="name">{own.name}</h3>
           <p>
-            <i class="paint" style={{ background: hex(BIKE_PAINTS[g.bike.color] ?? BIKE_PAINTS[0]) }} />{' '}
-            {BIKE_PAINT_NAMES[g.bike.color] ?? 'Xanh ngọc'}, {g.bike.inUse ? 'đang đạp' : 'đang dựng'}
+            <i class="paint" style={{ background: hex(BIKE_PAINTS[own.color] ?? BIKE_PAINTS[0]) }} />{' '}
+            {BIKE_PAINT_NAMES[own.color] ?? 'Xanh ngọc'}, {own.inUse ? 'đang chạy' : 'đang dựng'}
           </p>
           <div class="row">
-            {g.bike.position && (
-              <button class="primary" onClick={() => { onGuide({ label: g.bike!.name, position: g.bike!.position!, exact: true }); onClose(); }}>
+            {own.position && (
+              <button class="primary" onClick={() => { onGuide({ label: own!.name, position: own!.position!, exact: true }); onClose(); }}>
                 Chỉ đường tới xe
               </button>
             )}
           </div>
           <ul class="rows">
             <li>
-              <span>Giao xe đạp tới chỗ bạn<small>Đặt gần vị trí của bạn, phí {money(bikeFee)}</small></span>
-              <button disabled={busy || g.bike.inUse || cash < bikeFee} onClick={() => act(k => api.fetchCar(id, 'here', k, 'bicycle'), 'Xe đạp đã được giao gần chỗ bạn.')}>
+              <span>Giao {kind} tới chỗ bạn<small>Đặt gần vị trí của bạn, phí {money(bikeFee)}</small></span>
+              <button disabled={busy || own.inUse || cash < bikeFee} onClick={() => act(k => api.fetchCar(id, 'here', k, tab), 'Xe đã được giao gần chỗ bạn.')}>
                 Gọi xe
               </button>
             </li>
             <li>
-              <span>Đưa xe đạp về nhà<small>Miễn phí</small></span>
-              <button disabled={busy || g.bike.inUse} onClick={() => act(k => api.fetchCar(id, 'home', k, 'bicycle'), 'Xe đạp đã về trước nhà bạn.')}>
+              <span>Đưa {kind} về nhà<small>Miễn phí</small></span>
+              <button disabled={busy || own.inUse} onClick={() => act(k => api.fetchCar(id, 'home', k, tab), 'Xe đã về trước nhà bạn.')}>
                 Về nhà
               </button>
             </li>
             <li>
-              <span>Bán lại cho cửa hàng<small>Nhận {money(g.bike.resale)}</small></span>
+              <span>Bán lại cho cửa hàng<small>Nhận {money(own.resale)}</small></span>
               {selling ? (
                 <span class="row">
                   <button onClick={() => setSelling(false)}>Thôi</button>
-                  <button class="primary" disabled={busy} onClick={() => act(k => api.sellCar(id, k, 'bicycle'), 'Đã bán xe đạp.')}>Bán</button>
+                  <button class="primary" disabled={busy} onClick={() => act(k => api.sellCar(id, k, tab), `Đã bán ${kind}.`)}>Bán</button>
                 </span>
               ) : (
-                <button disabled={g.bike.inUse} onClick={() => setSelling(true)}>Bán xe</button>
+                <button disabled={own.inUse} onClick={() => setSelling(true)}>Bán xe</button>
               )}
             </li>
           </ul>
-          <small>Đứng cạnh xe đạp rồi nhấn <b>E</b> hoặc nút “Lên xe đạp” để chạy. Phím <b>H</b> rung chuông, <b>Space</b> phanh gấp, <b>V</b> đổi góc nhìn.</small>
+          <small>Đứng cạnh xe rồi nhấn <b>E</b> hoặc nút “Lên {kind}” để chạy. Phím <b>H</b> {moto ? 'bấm còi' : 'rung chuông'}, <b>Space</b> phanh gấp, <b>V</b> đổi góc nhìn.</small>
         </>
       )}
 
-      {tab === 'bicycle' && !g.bike && (
+      {tab !== 'car' && !own && (
         <>
-          <p>Xe đạp thể thao giao ngay cạnh nhà bạn. Có thể sở hữu cùng lúc với ô tô.</p>
+          <p>{moto ? 'Xe máy' : 'Xe đạp'} giao ngay cạnh nhà bạn. Có thể sở hữu cùng lúc với các loại xe khác.</p>
           <ul class="rows cars">
             {models.map(m => (
               <li key={m.code} class={pick === m.code ? 'open' : ''}>
@@ -137,7 +137,7 @@ export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
                 </button>
                 {pick === m.code && (
                   <div class="order">
-                    <div class="paints" role="radiogroup" aria-label="Màu sơn xe đạp">
+                    <div class="paints" role="radiogroup" aria-label="Màu sơn">
                       {BIKE_PAINT_NAMES.map((n, i) => (
                         <button
                           key={i}
@@ -153,7 +153,7 @@ export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
                     <button
                       class="primary"
                       disabled={busy || cash < m.price}
-                      onClick={() => act(k => api.buyCar(id, m.code, bikeColor, k), 'Đã mua xe đạp! Xe đã giao trước cửa nhà bạn.')}
+                      onClick={() => act(k => api.buyCar(id, m.code, bikeColor, k), 'Đã mua xe! Xe đã giao trước cửa nhà bạn.')}
                     >
                       {cash < m.price
                         ? `Còn thiếu ${money(m.price - cash)}`
@@ -161,25 +161,6 @@ export function Cars({ game, api, id, wallet, onGuide, onChange, onClose }: {
                     </button>
                   </div>
                 )}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      {tab === 'motorbike' && (
-        <>
-          <p>Danh mục xe máy đang được hoàn thiện mô hình 3D. Tạm thời chưa mở bán.</p>
-          <ul class="rows cars">
-            {models.map(m => (
-              <li key={m.code} class="soon">
-                <button disabled>
-                  <span>
-                    {m.name} <em class="soon-pill">Sắp ra mắt</em>
-                    <small>{m.description} Dự kiến {m.topKmh} km/h.</small>
-                  </span>
-                  <b>{money(m.price)}</b>
-                </button>
               </li>
             ))}
           </ul>

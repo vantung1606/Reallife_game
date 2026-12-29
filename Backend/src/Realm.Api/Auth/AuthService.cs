@@ -14,7 +14,10 @@ public sealed record ClientInfo(string? Ip, string? UserAgent);
 
 public sealed class AuthService(NpgsqlDataSource source, Settings settings, IEmailSender email, ILogger<AuthService> logger)
 {
-    private const int MaxFailures = 5;
+    /// <summary>Wrong passwords for the whole account, from anywhere; and from one address. Only the address is shut out early, so that nobody can lock another person's account.</summary>
+    private const int MaxFailures = 40, MaxFromOnePlace = 5;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid User, string Ip), (int Count, DateTime Since)> wrong = new();
+    private static bool ReserveFrom(Guid user, string ip) { if (wrong.Count > 20_000) wrong.Clear(); var now = DateTime.UtcNow; return wrong.AddOrUpdate((user, ip), (1, now), (_, w) => now - w.Since > TimeSpan.FromMinutes(15) ? (1, now) : (w.Count + 1, w.Since)).Count <= MaxFromOnePlace; }
     private const string LockDuration = "15 minutes";
     private static AppException BadCredentials => new(401, "invalid_credentials", "Username/email or password is incorrect.");
     private static AppException BadSession => new(401, "invalid_session", "The session is no longer valid. Sign in again.");
@@ -55,7 +58,7 @@ public sealed class AuthService(NpgsqlDataSource source, Settings settings, IEma
             WHERE u.username = @identifier::citext OR u.email = @identifier::citext
             """, new { identifier });
         // The attempt is counted before the password is checked, so a parallel burst gets no extra guesses.
-        var allowed = user is not null && await ReserveAttemptAsync(db, user.Id);
+        var allowed = user is not null && ReserveFrom(user.Id, client.Ip ?? "") && await ReserveAttemptAsync(db, user.Id);
         var correct = PasswordHashing.Verify(user?.PasswordHash, password);
         // A locked account gets the same answer as a wrong password, so the lock reveals nothing.
         if (user is null || !allowed || !correct)
@@ -67,6 +70,7 @@ public sealed class AuthService(NpgsqlDataSource source, Settings settings, IEma
         await using var tx = await db.BeginTransactionAsync();
         // Fails if the password was changed or reset while this login was being verified.
         if (await db.ExecuteScalarAsync<int?>("SELECT 1 FROM users WHERE id = @Id AND password_hash = @PasswordHash AND status = 'active' FOR SHARE", user) is null) throw BadCredentials;
+        wrong.TryRemove((user.Id, client.Ip ?? ""), out _);
         await db.ExecuteAsync("UPDATE account_security SET failed_login_count = 0, locked_until = NULL, last_login_at = now() WHERE user_id = @Id", user);
         var tokens = await StartSessionAsync(db, user.Id, client);
         await Audit.WriteAsync(db, user.Id, "auth.login", "user", user.Id.ToString(), client.Ip);

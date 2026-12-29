@@ -13,7 +13,7 @@ public sealed partial class Conversations
     private const int NewsDays = 3;
     private sealed record GoodRow { public string Name { get; init; } = ""; public long Price { get; init; } public int Satiety { get; init; } public int Hydration { get; init; } public string About { get; init; } = ""; }
 
-    private TalkRole RoleOf(Resident r) => TalkRoles.Of(r.Post is { } post ? TalkRoles.AtCounter(post.Kind, post.Building?.Style) : r.Actor.Space > 0 && r.Errand.What == "work" && r.Lot >= 0
+    private TalkRole RoleOf(Resident r) => TalkRoles.Of(r.Role is { } known ? known : r.Post is { } post ? TalkRoles.AtCounter(post.Kind, post.Building?.Style) : r.Actor.Space > 0 && r.Errand.What == "work" && r.Lot >= 0
         ? TalkRoles.AtCounter(map.Lots[r.Lot].Kind, map.Lots[r.Lot].Building?.Style) : TalkRoles.InTheStreet(r.Life.Work >= 0 || r.Patrols, map.Wards[map.Lots[r.Life.Home].Ward].Look is "village" or "fields", r.Errand.What));
 
     private async Task<Answer> AnswerAsync(Ask q, string topic) => topic switch

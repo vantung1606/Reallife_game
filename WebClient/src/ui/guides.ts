@@ -82,6 +82,18 @@ export const GUIDES: GuideText[] = [
     { title: 'Năm trò', text: 'Poker, xì dách, roulette, xúc xắc và máy kéo. Tới bàn nào thì bấm nút ở bàn đó.' },
     { title: 'Xem trước cơ hội thắng', text: 'Trò nào cũng ghi rõ tỷ lệ thắng và số chip nhận về. Kết quả do máy chủ rút, mọi ván đều nằm trong lịch sử.' },
     { title: 'Dừng đúng lúc', text: 'Mỗi ngày có số ván tối đa. Tính lâu dài thì nhà cái luôn lợi hơn, nên hãy coi đây là trò giải trí.' }
+  ] },
+  { code: 'club', title: 'Hội nhóm', about: 'Lập hội, nhận người, quỹ chung, phòng trò chuyện.', steps: [
+    { title: 'Vào hoặc lập hội', text: 'Tìm một hội đang mở rồi bấm Vào hội. Muốn làm trưởng hội thì lập hội mới, tốn 500 RC.' },
+    { title: 'Trò chuyện', text: 'Mỗi hội có phòng riêng trong Tin nhắn. Tin nhắn còn đó để người vắng mặt đọc sau.' },
+    { title: 'Quỹ hội', text: 'Ai cũng góp được. Chỉ trưởng hội lấy quỹ ra thưởng cho mọi người, và ai góp bao nhiêu đều hiện tên.' },
+    { title: 'Giúp việc', text: 'Trưởng hội chọn phó hội để cùng duyệt người xin vào. Trao chức trưởng hội trước khi muốn rời đi.' }
+  ] },
+  { code: 'market', title: 'Chợ người chơi', about: 'Bán cá, nông sản, đồ dùng; tặng quà cho bạn.', steps: [
+    { title: 'Mua', text: 'Chạm vào giá, rồi chạm lần nữa để trả. Món vào túi, giỏ cá hoặc kho nông trại của bạn ngay.' },
+    { title: 'Bán', text: 'Chọn món trong túi và đặt giá. Món rời túi lúc đem rao, nên không ai mua hụt. Lấy lại lúc nào cũng được.' },
+    { title: 'Để riêng cho bạn bè', text: 'Chọn tên bạn thì chỉ người đó thấy và mua được. Đây là cách trao đổi an toàn: trả tiền xong mới nhận đồ.' },
+    { title: 'Tặng quà', text: 'Chọn bạn rồi đánh dấu Tặng. Quà tới ngay, không mất phí, mỗi ngày tối đa 30 lần.' }
   ] }
 ];
 /** The guide that opens by itself with a page of the drawing board. */

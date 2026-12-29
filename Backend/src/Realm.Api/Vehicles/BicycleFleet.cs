@@ -6,7 +6,7 @@ using Realm.Domain;
 
 namespace Realm.Api.Vehicles;
 
-/// <summary>Player-owned urban sport bicycles backed by PostgreSQL (separate from owned cars).</summary>
+/// <summary>Player-owned bicycles and motorbikes, one of each per character, backed by PostgreSQL (separate from owned cars).</summary>
 public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource source, ILogger<BicycleFleet> logger)
 {
     public const double MountReach = 1.65;
@@ -23,13 +23,13 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
         public bool Unsaved;
     }
 
-    private readonly Dictionary<Guid, OwnedBike> bikes = [];
+    private readonly Dictionary<(Guid Owner, bool Moto), OwnedBike> bikes = [];
     private double sinceSave;
 
-    public event Action<double, double>? Bell;
+    public event Action<double, double, bool>? Bell;
     public IEnumerable<Bicycle> All => bikes.Values.Select(b => b.State);
     public IEnumerable<OwnedBike> Snapshot() => bikes.Values;
-    public OwnedBike? Of(Guid owner) => bikes.GetValueOrDefault(owner);
+    public OwnedBike? Of(Guid owner, bool moto) => bikes.GetValueOrDefault((owner, moto));
 
     private sealed record Row
     {
@@ -51,26 +51,26 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
             "SELECT v.id, v.number, v.character_id, v.model_code, v.color::int, v.x, v.z, v.yaw, g.parcel_id AS home_parcel " +
             "FROM vehicles v JOIN characters c ON c.id = v.character_id " +
             "LEFT JOIN starter_grants g ON g.user_id = c.user_id " +
-            "WHERE v.category = 'bicycle' AND v.sold_at IS NULL AND c.deleted_at IS NULL");
+            "WHERE v.category IN ('bicycle', 'motorbike') AND v.sold_at IS NULL AND c.deleted_at IS NULL");
         foreach (var r in rows)
         {
             var home = r.HomeParcel is { } p && map.Find(p) is { } i ? map.Lots[i] : null;
             var b = new Bicycle(r.Number, r.Color, r.X, r.Z, r.Yaw, BikeModel.Of(r.ModelCode));
-            bikes[r.CharacterId] = new(r.Id, r.CharacterId, home, b);
+            bikes[(r.CharacterId, b.Model.Moto)] = new(r.Id, r.CharacterId, home, b);
         }
     }
 
     public void Add(int number, Guid id, Guid owner, Lot? home, string model, int color, Spot at)
     {
         var b = new Bicycle(number, color, at.X, at.Z, at.Yaw, BikeModel.Of(model));
-        bikes[owner] = new(id, owner, home, b);
+        bikes[(owner, b.Model.Moto)] = new(id, owner, home, b);
     }
 
-    public void Remove(Guid owner)
+    public void Remove(Guid owner, bool moto)
     {
-        if (Of(owner) is not { } e) return;
+        if (Of(owner, moto) is not { } e) return;
         if (e.Rider is { } r) StepOff(r, e.State);
-        bikes.Remove(owner);
+        bikes.Remove((owner, moto));
     }
 
     public void PutDown(OwnedBike e, Spot at)
@@ -104,13 +104,14 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
     /// <summary>Finds the nearest free spot beside the player for on-demand delivery.</summary>
     public Spot? Kerb(double x, double z)
     {
-        var (px, pz) = FindFree(x + 2.0, z + 0.5);
+        var (px, pz) = FindFree(x + 2.0, z + 0.5, 1.5);
         return new(px, pz, 0);
     }
 
-    private (double X, double Z) FindFree(double x, double z)
+    /// <param name="room">Metres that have to be free around it: enough to ride away.</param>
+    private (double X, double Z) FindFree(double x, double z, double room = 0.65)
     {
-        for (var ring = 0; ring <= 8; ring++)
+        for (var ring = 0; ring <= 14; ring++)
         {
             var r = ring * 1.1;
             var steps = ring == 0 ? 1 : 8;
@@ -119,13 +120,13 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
                 var a = (k / (double)steps) * Math.PI * 2;
                 double tx = x + Math.Cos(a) * r, tz = z + Math.Sin(a) * r;
                 if (!map.Inside(tx, tz)) continue;
-                var (rx, rz) = map.Resolve(tx, tz, 0.65);
-                var (px, pz) = garage.Traffic.PushOut(rx, rz, 0.65);
+                var (rx, rz) = map.Resolve(tx, tz, room);
+                var (px, pz) = garage.Traffic.PushOut(rx, rz, room);
                 if (Math.Abs(px - tx) < 0.15 && Math.Abs(pz - tz) < 0.15 && bikes.Values.All(b => Math.Sqrt(Math.Pow(b.State.X - tx, 2) + Math.Pow(b.State.Z - tz, 2)) > 1.2))
                     return (tx, tz);
             }
         }
-        return map.Resolve(x, z, 0.6);
+        return room > 0.65 ? FindFree(x, z) : map.Resolve(x, z, 0.6);
     }
 
     public void Tick(double dt)
@@ -181,6 +182,7 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
             x = entry.State.X,
             z = entry.State.Z,
             yaw = entry.State.Yaw,
+            model = Array.IndexOf(BikeModel.All, entry.State.Model),
             speed = entry.State.Speed,
             steer = entry.State.Steer,
         });
@@ -192,7 +194,7 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
         if (c.Bike is not { } b) return;
         if (Math.Abs(b.Speed) > StopToLeave)
         {
-            c.Send(new { t = "notice", text = "Phanh chậm lại rồi mới xuống xe đạp được." });
+            c.Send(new { t = "notice", text = "Phanh chậm lại rồi mới xuống xe được." });
             return;
         }
         StepOff(c, b);
@@ -243,7 +245,7 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
         var entry = bikes.Values.FirstOrDefault(e => e.State == b);
         if (entry is null || Environment.TickCount64 - entry.LastBell < 500) return;
         entry.LastBell = Environment.TickCount64;
-        Bell?.Invoke(b.X, b.Z);
+        Bell?.Invoke(b.X, b.Z, b.Model.Moto);
     }
 
     private async Task SaveAsync((Guid Key, double X, double Z, double Yaw)[] list)

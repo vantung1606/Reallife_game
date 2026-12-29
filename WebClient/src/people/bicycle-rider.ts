@@ -1,10 +1,11 @@
 import { Vector3 } from 'three';
-import { BIKE_FIT, type BicycleRig } from '../world/bicycle';
+import { BIKE_FIT } from '../world/bicycle';
+import type { RideRig } from '../world/moto';
 import type { Character } from './character';
 import type { Puppet } from './pose';
 
 export interface RiderInput {
-  rig: BicycleRig;
+  rig: RideRig;
   speed: number;
   steer: number;
   crank: number;
@@ -103,7 +104,7 @@ export function poseBicycleRider(body: Character, p: Puppet, input: RiderInput) 
 }
 
 /** Places a Character object squarely aligned with the bicycle frame group (so it leans & pitches together). */
-export function attachRiderToBike(body: Character, rig: BicycleRig) {
+export function attachRiderToBike(body: Character, rig: RideRig) {
   rig.frame.updateMatrixWorld(true);
   const o = body.object;
   o.position.set(0, 0, 0);

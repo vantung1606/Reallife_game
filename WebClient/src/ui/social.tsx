@@ -3,6 +3,7 @@ import type { Game, Person } from '../game/game';
 import type { Api, Contact, Letter } from '../net/api';
 import type { SocialNews } from '../net/socket';
 import type { Target } from './map';
+import { Room } from './community';
 import { PATHS } from './mobile/icons';
 import { Window } from './window/window';
 import { Empty } from './window/states';
@@ -36,7 +37,11 @@ export function Friends({ game, api, id, contacts, onOpen }: Props) {
     {of('blocked').length > 0 && <><h3>Đang chặn</h3><ul class="rows">{of('blocked').map(c => <li key={c.id}><span>{c.name}</span><button class="use" disabled={busy} onClick={() => run(() => api.unblock(id, c.id))}>Bỏ chặn</button></li>)}</ul></>}</>;
 }
 
-export function Messages({ contacts, onOpen }: Pick<Props, 'contacts' | 'onOpen'>) {
+type RoomName = 'friends' | 'city' | 'club';
+export function Messages({ room, onRoom, ...p }: Props & { room: RoomName; onRoom: (r: RoomName) => void }) {
+  return <><div class="tabs" role="tablist">{([['city', 'Thành phố'], ['club', 'Hội'], ['friends', 'Bạn bè']] as const).map(([k, n]) => <button key={k} role="tab" aria-selected={room === k} onClick={() => onRoom(k)}>{n}</button>)}</div>{room === 'friends' ? <Dialogues contacts={p.contacts} onOpen={p.onOpen} /> : <Room game={p.game} api={p.api} id={p.id} room={room} onPerson={p.onOpen} />}</>;
+}
+function Dialogues({ contacts, onOpen }: Pick<Props, 'contacts' | 'onOpen'>) {
   const friends = contacts.list.filter(c => c.state === 'friend'); if (!friends.length) return <Empty>Bạn nhắn tin được với bạn bè. Hãy kết bạn với ai đó trước.</Empty>;
   return <ul class="rows">{friends.map(c => <li key={c.id}><button class="contact" onClick={() => onOpen({ key: c.id, name: c.name, chat: true })}><i class={c.online ? 'dot on' : 'dot'} /><span>{c.name}<small>{c.lastText ? `${c.lastMine ? 'Bạn: ' : ''}${c.lastText}` : 'Chưa có tin nhắn'}</small></span>{c.unread > 0 ? <b class="badge">{c.unread}</b> : c.lastAt && <small>{when(c.lastAt)}</small>}</button></li>)}</ul>;
 }
@@ -50,13 +55,13 @@ export function Letters({ game, api, id, person }: { game: Game; api: Api; id: s
 }
 
 /** What one can do with another player. */
-export function PersonCard({ game, api, id, contacts, person, onChat, onClose, onCover }: Omit<Props, 'onOpen'> & { person: Person; onCover: (bottom: number, right: number) => void; onChat: () => void; onClose: () => void }) {
+export function PersonCard({ game, api, id, contacts, person, onChat, onGift, onClose, onCover }: Omit<Props, 'onOpen'> & { person: Person; onCover: (bottom: number, right: number) => void; onChat: () => void; onGift: () => void; onClose: () => void }) {
   const state = contacts.list.find(c => c.id === person.key)?.state, friend = state === 'friend', { note, busy, run } = useDeed(game), [report, setReport] = useState(false), [reason, setReason] = useState<string>('insult'), [detail, setDetail] = useState(''), [sure, setSure] = useState(false), at = { id, key: person.key };
   return <Window id="person" layer="card" kind="person" title={person.name} mark={{ d: PATHS.person, color: '#b04a6b' }} onClose={onClose} onCover={onCover}>
     {report ? <form onSubmit={e => { e.preventDefault(); void run(() => api.report(id, person.key, reason, detail), 'Đã gửi báo cáo. Cảm ơn bạn.').then(() => setReport(false)); }}><label>Lý do<select value={reason} onChange={e => setReason(e.currentTarget.value)}>{REASONS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label><label>Nói thêm (không bắt buộc)<input value={detail} maxLength={500} onInput={e => setDetail(e.currentTarget.value)} /></label><div class="row"><button class="primary" disabled={busy}>Gửi báo cáo</button><button type="button" onClick={() => setReport(false)}>Thôi</button></div></form>
       : state === 'blocked' ? <><p>Bạn đang chặn người này. Hai bên không nghe thấy và không nhắn tin cho nhau.</p><button disabled={busy} onClick={() => run(() => api.unblock(at.id, at.key))}>Bỏ chặn</button></>
       : <><p>{friend ? 'Bạn bè' : state === 'outgoing' ? 'Đã gửi lời mời kết bạn, đang chờ trả lời.' : state === 'incoming' ? 'Muốn kết bạn với bạn.' : 'Người chơi trong thành phố.'}</p>
-        <div class="deeds">{friend ? <><button class="primary" onClick={onChat}>Nhắn tin</button><button disabled={busy} onClick={() => run(() => api.invite(at.id, at.key), 'Đã mời. Người ấy vào được nhà bạn trong 30 phút.')}>Mời tới nhà</button></> : state !== 'outgoing' && <button class="primary" disabled={busy} onClick={() => run(() => api.befriend(at.id, at.key))}>{state === 'incoming' ? 'Đồng ý kết bạn' : 'Kết bạn'}</button>}
+        <div class="deeds">{friend ? <><button class="primary" onClick={onChat}>Nhắn tin</button><button onClick={onGift}>Tặng quà</button><button disabled={busy} onClick={() => run(() => api.invite(at.id, at.key), 'Đã mời. Người ấy vào được nhà bạn trong 30 phút.')}>Mời tới nhà</button></> : state !== 'outgoing' && <button class="primary" disabled={busy} onClick={() => run(() => api.befriend(at.id, at.key))}>{state === 'incoming' ? 'Đồng ý kết bạn' : 'Kết bạn'}</button>}
           {state && <button disabled={busy} onClick={() => run(() => api.part(at.id, at.key))}>{friend ? 'Hủy kết bạn' : state === 'outgoing' ? 'Rút lời mời' : 'Từ chối'}</button>}<button onClick={() => setReport(true)}>Báo cáo</button><button class={sure ? 'warn' : ''} disabled={busy} onClick={() => { if (sure) void run(() => api.block(at.id, at.key)); setSure(!sure); }}>{sure ? 'Chặn thật chứ?' : 'Chặn'}</button></div></>}
     {note && <p class="note" role="status">{note}</p>}</Window>;
 }

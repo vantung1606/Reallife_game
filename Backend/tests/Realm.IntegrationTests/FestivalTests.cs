@@ -48,7 +48,7 @@ public sealed partial class WorkTests
         var at = await me.UntilAsync("s", s => s.GetProperty("q").GetInt32() == 40); Assert.Equal(FestivalGround.Radius, Math.Abs(at.GetProperty("z").GetDouble() - z), 1);
         await HoldsAsync(async () => await VisitsAsync(c, Festival.Music) == 1);
         // They set off one after the other, as each finishes what they were doing.
-        int Coming() => Get<Realm.Api.Realtime.WorldServer>().Residents.All.Count(r => r.Errand.What == "show"); await HoldsAsync(() => Task.FromResult(Coming() >= 5)); Assert.InRange(Coming(), 5, 15);
+        int Coming() => Get<Realm.Api.Realtime.WorldServer>().Residents.All.Count(r => r.Errand.What == "show"); await HoldsAsync(() => Task.FromResult(Coming() >= 5)); Assert.InRange(Coming(), 5, 24); // As many as the bigger parks have places before the stage.
     });
 
     [Fact]

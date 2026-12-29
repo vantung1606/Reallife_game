@@ -89,7 +89,7 @@ public sealed class SocialService(NpgsqlDataSource source, WorldServer world, Ho
     }
     public async Task<Letter> WriteAsync(Guid userId, Guid me, Guid other, string? text)
     {
-        text = text?.Trim() ?? ""; if (text.Length is 0 or > 300 || text.Any(c => char.IsControl(c) && c != '\n')) throw AppException.Invalid("A message has 1-300 characters."); await limiter.EnsureAsync("message", userId.ToString(), 30);
+        text = text?.Trim() ?? ""; if (text.Length is 0 or > 300 || text.Any(c => char.IsControl(c) && c != '\n')) throw AppException.Invalid("A message has 1-300 characters."); text = Community.Words.Clean(text); await limiter.EnsureAsync("message", userId.ToString(), 30);
         await using var db = await source.OpenConnectionAsync(); var (mine, _) = await NamesAsync(db, userId, me, other); await FriendAsync(db, me, other);
         var letter = await db.QuerySingleAsync<Letter>("INSERT INTO chat_messages(channel, sender_character_id, body) VALUES (@channel, @me, @text) RETURNING id, true AS mine, body AS text, created_at AS at", new { channel = Channel(me, other), me, text });
         Tell(other, "message", me, mine, new { letter.Id, letter.Text, letter.At }); return letter;

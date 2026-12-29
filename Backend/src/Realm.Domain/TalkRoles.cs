@@ -45,6 +45,7 @@ public static class TalkRoles
         new("station", "Nhân viên điều hành bến", ["Bạn đi đâu để tôi chỉ xe?", "Đường hôm nay thông thoáng.", "Bạn nhớ đứng trong vạch chờ nhé."], ["ride", "driving", "lost"]),
         new("office", "Nhân viên văn phòng", ["Tôi vừa họp xong, bạn hỏi nhanh nhé.", "Bạn có hẹn với ai không?", "Bạn thông cảm, bàn tôi hơi bừa."], ["trade", "work", "news"]),
         new("factory", "Công nhân", ["Bạn nói to lên nhé, máy chạy ồn lắm!", "Đang giờ giải lao, bạn hỏi đi.", "Vào xưởng nhớ đội mũ đấy."], ["product", "work", "tired"]),
+        new("desk", "Lễ tân", ["Tôi giúp gì được bạn nào?", "Bạn mới tới à? Cứ ngồi nghỉ đã.", "Bạn cần chỉ đường hay tìm chỗ ăn?"], ["ride", "food", "news", "area"]),
         new("commuter", "Người đi làm", ["Tôi đang trên đường đi làm, vừa đi vừa nói nhé.", "Sáng nào tôi cũng đi lối này.", "Còn mấy phút nữa vào ca, bạn hỏi nhanh thôi."], ["colleague", "area", "tips"]),
         new("diner", "Người ra quán", ["Tôi ra quán ngồi một lát cho thoải mái.", "Đói quá, đang tính ăn gì đây.", "Bạn ăn gì chưa?"], ["food", "news", "area"]),
         new("shopper", "Người đi chợ", ["Tôi đi mua ít đồ cho nhà.", "Nhà hết nước mắm, đi mua đây.", "Bạn cũng đi mua đồ à?"], ["filling", "sale", "area"]),

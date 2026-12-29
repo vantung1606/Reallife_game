@@ -8,13 +8,13 @@ namespace Realm.Api.Realtime;
 public sealed class Indoors(WorldMap map, Homes.SuiteBook suites)
 {
     private const double Leaves = 20, Greets = 3.2; private const int Most = 22;
-    private sealed class Extra(Actor who, string role) { public Actor Who { get; } = who; public string Role { get; } = role; public List<Footstep>? Way; public int At; public double Rest, Quiet; public bool Goes; public (double X, double Z, double Yaw)? Post; public int Turn; }
+    private sealed class Extra(Resident self, string role) { public Resident Self { get; } = self; public Actor Who { get; } = self.Actor; public string Role { get; } = role; public List<Footstep>? Way; public int At; public double Rest, Quiet; public bool Goes; public (double X, double Z, double Yaw)? Post; public int Turn; }
     private sealed class Stage(Interior room) { public Interior Room { get; } = room; public List<Extra> People { get; } = []; public Func<double, double, List<Footstep>?> Guide { get; } = RoomWays.Guide(room); public double Empty, Next = 3, Busy; public (double X, double Z)[]? Spots; }
-    private readonly Dictionary<int, Stage> stages = []; private Func<int, Interior> room = null!; private Func<string, string, string[]?, Actor> cast = null!;
+    private readonly Dictionary<int, Stage> stages = []; private Func<int, Interior> room = null!; private Func<string, string, string[]?, string?, Resident> cast = null!;
     /// <summary>Asks the simulation to show words over somebody's head.</summary>
     public event Action<Actor, string>? Said;
     public IEnumerable<Actor> People => stages.Values.SelectMany(s => s.People).Select(e => e.Who);
-    public void Open(Func<int, Interior> rooms, Func<string, string, string[]?, Actor> people) => (room, cast) = (rooms, people);
+    public void Open(Func<int, Interior> rooms, Func<string, string, string[]?, string?, Resident> people) => (room, cast) = (rooms, people);
 
     /// <summary>Who strolls about in each kind of room and how many, and who sits there.</summary>
     private static (string Role, int Count) Strollers(Interior r, string kind) => r.Style switch { "mall" => ("shopper", 11), "furniture" => ("shopper", 5), "office" or "open" => ("worker", 5), "school" => ("student", 5), "class" => ("teacher", 1), "library" => ("reader", 2), "hospital" => ("visitor", 4), "ward" => ("visitor", 2), "post" or "hall" => ("client", 6), "civic" => ("client", 5), "factory" => ("hand", 5), "lounge" or "meeting" => ("worker", 2), "seats" => ("diner", 1), "hotel" => ("guest", 2), "lobby" => ("neighbour", 1), "casino" => ("player", 3), "roof" => ("visitor", 2), _ => ("", 0) };
@@ -26,10 +26,12 @@ public sealed class Indoors(WorldMap map, Homes.SuiteBook suites)
         ["shopper"] = ["Hàng ở đây tươi ghê.", "Bạn thấy kệ nước ở đâu không?", "Hôm nay mua gì nấu tối nhỉ.", "Đang có giá tốt kìa."], ["worker"] = ["Chiều nay lại họp nữa.", "Bạn tìm phòng nào?", "Tôi gửi bảng tính rồi nhé."], ["student"] = ["Suỵt, cô đang giảng bài.", "Ra chơi đá bóng không?", "Bài này khó quá."], ["teacher"] = ["Các em mở sách trang mười hai.", "Bạn vào nghe giảng thì ngồi cuối lớp nhé."], ["reader"] = ["Cuốn này hay lắm.", "Nói nhỏ thôi nhé."], ["visitor"] = ["Tôi đang đợi người nhà.", "Ngồi nghỉ chân chút.", "Ở đây mát ghê."], ["client"] = ["Tôi lấy số rồi, đang đợi gọi.", "Bạn nhớ mang giấy tờ nhé.", "Hôm nay làm nhanh ghê."], ["hand"] = ["Coi chừng xe nâng nhé.", "Còn hai thùng nữa là xong.", "Đội mũ bảo hộ vào bạn ơi."], ["partygoer"] = ["Nhà đẹp quá!", "Cảm ơn đã mời tôi nhé.", "Nhạc hay ghê!", "Có gì ăn không nhỉ?"],
         ["held"] = ["Tôi chỉ chạy xe hơi nhanh thôi mà.", "Lần sau tôi không dám nữa.", "Bao giờ thì được về vậy?", "Đánh nhau một lần, giờ hối hận quá."], ["dealer"] = ["Mời bạn vào bàn. Chip ở đây chỉ để chơi vui thôi.", "Bạn xem luật trước rồi hãy đặt nhé."], ["cashier"] = ["Mỗi ngày bạn được nhận chip miễn phí ở đây."], ["bartender"] = ["Bạn uống gì nào?"], ["player"] = ["Ván này căng thật.", "Chơi vui thôi, thắng thua gì đâu."]
     };
+    /// <summary>What they know about when a player talks to them; null for those who are busy, ill or locked up.</summary>
+    private static string? TalksAs(string role) => role switch { "reception" or "guard" => "desk", "cleaner" or "repair" or "hand" => "factory", "worker" => "office", "teacher" => "school", "nurse" => "hospital", "diner" => "diner", "shopper" => "shopper", "neighbour" or "partygoer" => "neighbour", "guest" or "student" or "reader" or "visitor" or "client" => "stroller", _ => null };
     private Extra Cast(int space, string role, string? name = null, bool? woman = null)
     {
         var w = woman ?? (role is "nurse" or "dealer" or "bartender" || Random.Shared.Next(2) == 0); var clothes = role switch { "reception" or "cashier" => Uniforms.For("bank", w, 1), "guard" => Uniforms.For("police", w, 1), "cleaner" or "repair" => Uniforms.For("factory", w, 2), "hand" => Uniforms.For("factory", w, Random.Shared.Next(2)), "nurse" => Uniforms.For("hospital", true, 2), "dealer" or "bartender" => Uniforms.For("cafe", true, 2), _ => null };
-        var a = cast(name ?? (role switch { "reception" => "Lễ tân ", "guard" => "Bảo vệ ", "cleaner" => "Lao công ", "repair" => "Bảo trì ", "nurse" => "Y tá ", "dealer" => "Chia bài ", "cashier" => "Thu ngân ", "bartender" => "Pha chế ", "teacher" => "Giáo viên ", _ => "" } + Folk.Name(w)), w ? "female" : "male", clothes); a.Space = space; return new(a, role) { Quiet = Random.Shared.NextDouble() * 2 };
+        var self = cast(name is not null ? "=" + name : (role switch { "reception" => "Lễ tân ", "guard" => "Bảo vệ ", "cleaner" => "Lao công ", "repair" => "Bảo trì ", "nurse" => "Y tá ", "dealer" => "Chia bài ", "cashier" => "Thu ngân ", "bartender" => "Pha chế ", "teacher" => "Giáo viên ", _ => "" }), w ? "female" : "male", clothes, TalksAs(role)); self.Actor.Space = space; return new(self, role) { Quiet = Random.Shared.NextDouble() * 2 };
     }
     private static void Stand(Extra e, double x, double z, double yaw, string motion) { (e.Who.X, e.Who.Z, e.Who.Yaw, e.Who.Motion) = (x, z, yaw, motion); e.Post = (x, z, yaw); }
 
@@ -83,6 +85,7 @@ public sealed class Indoors(WorldMap map, Homes.SuiteBook suites)
     }
     private void Live(Stage s, Extra e, double dt)
     {
+        if (e.Self.Minds(dt)) { if (e.Who.Motion != "sit") e.Who.Motion = e.Self.Speaking > 0 ? "talk" : "idle"; return; }
         var a = e.Who; if (e.Way is { } way)
         {
             var to = way[Math.Min(e.At, way.Count - 1)]; double dx = to.X - a.X, dz = to.Z - a.Z, d = Math.Sqrt(dx * dx + dz * dz), step = 1.25 * dt; if (d <= step) { (a.X, a.Z) = (to.X, to.Z); if (++e.At >= way.Count) { e.Way = null; e.Rest = 4 + Random.Shared.NextDouble() * 6; a.Motion = e.Role switch { "cleaner" or "repair" or "nurse" or "hand" => "fix", "partygoer" => new[] { "dance", "clap", "talk", "idle2" }[Random.Shared.Next(4)], "teacher" or "client" => "talk", _ => Random.Shared.Next(2) == 0 ? "idle" : "idle2" }; } } else { a.X += dx / d * step; a.Z += dz / d * step; a.Yaw = Math.Atan2(dx, dz); a.Motion = "walk"; } return;

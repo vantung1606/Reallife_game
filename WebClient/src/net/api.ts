@@ -57,6 +57,15 @@ export interface Emergency { thanks: number; fine: number; helped: number; wrong
 export interface Fine { id: string; law: string; reason: string; amount: number; status: 'unpaid' | 'paid' | 'cancelled' | 'refunded'; custody: boolean; served: boolean; issuedAt: string; dueAt: string }
 /** missing: cents that are not in the purse; serve: seconds of waiting that would do instead; serving: seconds that are left. */
 export interface PoliceView { held: boolean; serving: number | null; whole: number; cash: number; due: number; custody: number; missing: number; serve: number; fines: Fine[] }
+export interface RoomLine { id: number; who: string; name: string; text: string; at: string; mine: boolean }
+export interface ClubMove { do: string; name?: string; motto?: string; emblem?: number; open?: boolean; who?: string; role?: string; amount?: number }
+export interface Clubs { mine: { id: string; name: string; role: string; motto: string; emblem: number; open: boolean; fund: number; people: { id: string; name: string; role: string; gave: number; online: boolean; me: boolean }[]; waiting: { id: string; name: string }[] } | null; clubs: { id: string; name: string; motto: string; emblem: number; open: boolean; people: number; asked: boolean }[]; price: number; most: number }
+interface Ware { kind: string; code: string; name: string; quality: number; quantity: number; grams: number | null }
+export interface MarketThing extends Ware { worth: number; fish: string | null }
+export interface MarketOffer extends Ware { id: string; seller: string; mine: boolean; forMe: boolean; reserved: boolean; price: number; status: string; at: string }
+export interface Market { offers: MarketOffer[]; past: MarketOffer[]; bag: MarketThing[]; tax: number; most: number }
+export interface Rankings { ends: string; prizes: number[]; boards: { code: string; name: string; unit: string; best: { place: number; name: string; score: number; me: boolean }[]; mine: { place: number; score: number } | null }[]; last: { board: string; place: number; name: string; score: number; amount: number }[] }
+export interface Credit { savings: number; interest: number; rateBps: number; mostEarning: number; mostDays: number; loan: { principal: number; outstanding: number; dueAt: string; overdue: boolean } | null; limit: number; shifts: number; shiftsNeeded: number; feeBps: number; loanDays: number }
 export interface CasinoBet { code: string; name: string; pays: number; chance: number; return: number }
 export interface BlackjackHand { mine: number[]; dealer: number[]; sum: number; dealerSum: number; bet: number; over: boolean; pays: number; result: string; canDouble: boolean }
 export interface PokerView { guests: { name: string; me: boolean; ready: boolean }[]; /** Seconds until something happens by itself. */ wait: number; playing: boolean; ready: boolean; hand: { board: number[]; pot: number; stage: string; over: boolean; myTurn: boolean; toCall: number; canRaise: boolean; step: number; rank: string | null; seats: { name: string; me: boolean; human: boolean; /** -1: face down. */ cards: number[]; put: number; folded: boolean; turn: boolean; last: string; won: number }[] } | null }
@@ -110,7 +119,7 @@ export interface Bank { accountNumber: string; balance: number; status: string; 
 export type VehicleCategory = 'bicycle' | 'motorbike' | 'car';
 export interface VehicleModelInfo { code: string; name: string; description: string; category: VehicleCategory; available: boolean; price: number; topKmh: number; length: number }
 export interface OwnedBikeInfo { number: number; model: string; name: string; color: number; acquiredAt: string; resale: number; position: { x: number; z: number } | null; inUse: boolean }
-export interface Garage { models: VehicleModelInfo[]; deliveryFee: number; bikeDeliveryFee?: number; car: { number: number; model: string; name: string; color: number; acquiredAt: string; resale: number; position: { x: number; z: number } | null; locked: boolean; inUse: boolean } | null; bike?: OwnedBikeInfo | null }
+export interface Garage { models: VehicleModelInfo[]; deliveryFee: number; bikeDeliveryFee?: number; car: { number: number; model: string; name: string; color: number; acquiredAt: string; resale: number; position: { x: number; z: number } | null; locked: boolean; inUse: boolean } | null; bike?: OwnedBikeInfo | null; moto?: OwnedBikeInfo | null; motoDeliveryFee?: number }
 /** One plot in the order of the map: owner (0 city, 1 private, 2 the player, 3 kept for newcomers), land value, asking price. */
 export type LotRow = [owner: number, value: number, price: number | null];
 export interface WardView { name: string; district: string; population: number; housing: number; jobs: number; quality: number; occupancy: number; value: number; coverage: Record<string, number>; levels: Record<string, number>; capacity: number; users: number }
@@ -268,6 +277,18 @@ export class Api {
   async police(id: string) { return (await this.call<PoliceView>('GET', `/characters/${id}/police`)).data; }
   async payFine(id: string, fine: string | null) { return (await this.call<PoliceView>('POST', `/characters/${id}/police/pay`, { fine })).data; }
   async serveTime(id: string) { return (await this.call<PoliceView>('POST', `/characters/${id}/police/serve`, {})).data; }
+  async room(id: string, room: string, before?: number) { return (await this.call<RoomLine[]>('GET', `/characters/${id}/rooms/${room}${before ? `?before=${before}` : ''}`)).data; }
+  async say(id: string, room: string, text: string) { return (await this.call<RoomLine>('POST', `/characters/${id}/rooms/${room}`, { text })).data; }
+  async clubs(id: string, find = '') { return (await this.call<Clubs>('GET', `/characters/${id}/clubs${find ? `?find=${encodeURIComponent(find)}` : ''}`)).data; }
+  async foundClub(id: string, m: ClubMove, key: string) { return (await this.call<Clubs>('POST', `/characters/${id}/clubs`, m, { 'Idempotency-Key': key })).data; }
+  async clubAct(id: string, club: string, m: ClubMove, key: string) { return (await this.call<Clubs>('POST', `/characters/${id}/clubs/${club}`, m, { 'Idempotency-Key': key })).data; }
+  async market(id: string) { return (await this.call<Market>('GET', `/characters/${id}/market`)).data; }
+  async offer(id: string, o: { kind: string; code: string | null; quality: number; fish: string | null; quantity: number; price: number; for: string | null }, key: string) { return (await this.call<Market>('POST', `/characters/${id}/market`, o, { 'Idempotency-Key': key })).data; }
+  async buyOffer(id: string, offer: string, expected: number, key: string) { return (await this.call<Market>('POST', `/characters/${id}/market/${offer}/buy`, { expected }, { 'Idempotency-Key': key })).data; }
+  async takeBack(id: string, offer: string) { return (await this.call<Market>('DELETE', `/characters/${id}/market/${offer}`)).data; }
+  async rankings(id: string) { return (await this.call<Rankings>('GET', `/characters/${id}/rankings`)).data; }
+  async credit(id: string) { return (await this.call<Credit>('GET', `/characters/${id}/credit`)).data; }
+  async creditAct(id: string, what: string, amount: number, key: string) { return (await this.call<Credit>('POST', `/characters/${id}/credit`, { do: what, amount }, { 'Idempotency-Key': key })).data; }
   async casino(id: string) { return (await this.call<CasinoView>('GET', `/characters/${id}/casino`)).data; }
   async casinoGift(id: string) { return (await this.call<CasinoView>('POST', `/characters/${id}/casino/gift`, {})).data; }
   async casinoPlay(id: string, game: string, bets: { on: string; chips: number }[], key: string) { return (await this.call<CasinoRound>('POST', `/characters/${id}/casino/play`, { game, bets }, { 'Idempotency-Key': key })).data; }

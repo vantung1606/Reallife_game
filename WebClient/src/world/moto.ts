@@ -1,0 +1,45 @@
+import { CapsuleGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, type BufferGeometry, type Material } from 'three';
+import { BIKE_PAINTS, type BicycleRig } from './bicycle';
+
+/** What a rider and the street need of anything on two wheels. */
+export type RideRig = Pick<BicycleRig, 'root' | 'frame' | 'update' | 'gripWorld' | 'pedalLocal' | 'dispose'>;
+/** The motorbikes in the order of BikeModel.All on the server, after the two bicycles. */
+export const MOTOS = ['moto_cub', 'moto_scooter', 'moto_sport'] as const;
+type Kind = (typeof MOTOS)[number];
+const RADIUS = 0.24, REAR = -0.47, FRONT = 0.56, GRIP: [number, number, number] = [0.205, 0.725, 0.135];
+let shared: Record<'rubber' | 'metal' | 'dark' | 'seat' | 'cream' | 'orange' | 'mirror', MeshStandardMaterial> | null = null;
+const stock = () => (shared ??= { rubber: new MeshStandardMaterial({ color: 0x2b2a2f, roughness: 0.9 }), metal: new MeshStandardMaterial({ color: 0xcfd4d8, roughness: 0.3, metalness: 0.8 }), dark: new MeshStandardMaterial({ color: 0x47434a, roughness: 0.6 }), seat: new MeshStandardMaterial({ color: 0x6d4532, roughness: 0.75 }), cream: new MeshStandardMaterial({ color: 0xfff4dc, roughness: 0.5 }), orange: new MeshStandardMaterial({ color: 0xff9a2e, emissive: 0xff8a10, emissiveIntensity: 0.4 }), mirror: new MeshStandardMaterial({ color: 0xdff1f7, roughness: 0.08, metalness: 0.9 }) });
+
+/** A round, friendly motorbike sized for the same small rider as the bicycles: hands and seat are in the same places. */
+export function buildMoto(kind: Kind, color: number = BIKE_PAINTS[0]): RideRig {
+  const m = stock(), paint = new MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.15, side: DoubleSide }), lamp = new MeshStandardMaterial({ color: 0xfffbea, emissive: 0xfff0c0, emissiveIntensity: 0.3, roughness: 0.1 }), tail = new MeshStandardMaterial({ color: 0xe03232, emissive: 0xff1c1c, emissiveIntensity: 0.4 }), made: BufferGeometry[] = [];
+  const root = new Group(), frame = new Group(), fork = new Group(), front = new Group(), rear = new Group(); root.add(frame);
+  const put = (to: Group, g: BufferGeometry, material: Material, x = 0, y = 0, z = 0, s: [number, number, number] = [1, 1, 1], r: [number, number, number] = [0, 0, 0]) => { made.push(g); const o = new Mesh(g, material); o.position.set(x, y, z); o.scale.set(...s); o.rotation.set(...r); o.castShadow = true; to.add(o); return o; };
+  const egg = (to: Group, material: Material, x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0) => put(to, new SphereGeometry(1, 28, 20), material, x, y, z, [sx, sy, sz], [rx, 0, 0]), pipe = (to: Group, material: Material, r: number, ...at: [number, number, number][]) => put(to, new TubeGeometry(new CatmullRomCurve3(at.map(a => new Vector3(...a))), 20, r, 10), material), ball = (to: Group, material: Material, x: number, y: number, z: number, r: number) => egg(to, material, x, y, z, r, r, r);
+  const pill = (to: Group, material: Material, r: number, long: number, x: number, y: number, z: number, along: 'x' | 'z') => put(to, new CapsuleGeometry(r, long, 8, 18), material, x, y, z, [1, 1, 1], along === 'z' ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2]);
+  for (const w of [front, rear]) { put(w, new TorusGeometry(RADIUS - 0.052, 0.052, 14, 36), m.rubber, 0, 0, 0, [1, 1, 1], [0, Math.PI / 2, 0]); const rim = put(w, new LatheGeometry([[0, 0.03], [0.05, 0.034], [0.07, 0.016], [0.12, 0.014], [0.15, 0.026], [0.152, -0.026], [0.12, -0.014], [0.07, -0.016], [0.05, -0.034], [0, -0.03]].map(([x, y]) => new Vector2(x, y)), 30), kind === 'moto_sport' ? m.orange : m.cream); rim.rotation.z = Math.PI / 2; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; ball(w, m.metal, 0.028, Math.sin(a) * 0.09, Math.cos(a) * 0.09, 0.012); } }
+  rear.position.set(0, RADIUS, REAR); frame.add(rear); fork.position.set(0, 0.62, 0.36); frame.add(fork); front.position.set(0, RADIUS - 0.62, FRONT - 0.36); fork.add(front);
+  // What turns with the handlebar: fork, fender, lamp, bar, mirrors.
+  for (const s of [1, -1]) { pipe(fork, m.metal, 0.017, [s * 0.075, 0.02, 0.02], [s * 0.078, -0.2, 0.12], [s * 0.075, RADIUS - 0.62, FRONT - 0.36]); const g = GRIP; pipe(fork, m.metal, 0.012, [0, 0.07, -0.05], [s * 0.1, 0.1, -0.09], [s * g[0], g[1] - 0.62, g[2] - 0.36 + 0.03]); pill(fork, m.rubber, 0.02, 0.09, s * (g[0] + 0.01), g[1] - 0.62, g[2] - 0.36, 'x'); pipe(fork, m.dark, 0.007, [s * 0.13, 0.1, -0.1], [s * 0.17, 0.22, -0.08], [s * 0.2, 0.27, -0.09]); egg(fork, m.dark, s * 0.215, 0.3, -0.085, 0.052, 0.04, 0.016); egg(fork, m.mirror, s * 0.215, 0.3, -0.096, 0.044, 0.032, 0.01); }
+  put(fork, new TorusGeometry(RADIUS + 0.022, 0.05, 12, 26, 2.1), paint, 0, RADIUS - 0.62, FRONT - 0.36, [1, 1, 1], [0, -Math.PI / 2, 0]).rotation.set(0.35, -Math.PI / 2, 0, 'YXZ');
+  const sport = kind === 'moto_sport', peg: [number, number, number] = sport ? [0.135, 0.2, -0.06] : [0.1, 0.205, 0.1];
+  if (sport) { egg(fork, paint, 0, 0.0, 0.06, 0.13, 0.13, 0.17, 0.35); egg(fork, m.mirror, 0, 0.12, 0.04, 0.095, 0.1, 0.05, -0.6); for (const s of [1, -1]) egg(fork, lamp, s * 0.055, 0.01, 0.2, 0.04, 0.026, 0.035); }
+  else { egg(fork, paint, 0, 0.065, -0.02, 0.135, 0.07, 0.1); egg(fork, m.cream, 0, 0.085, -0.075, 0.07, 0.04, 0.03, -0.5); put(fork, new SphereGeometry(1, 24, 16), m.metal, 0, 0.055, 0.075, [0.066, 0.066, 0.045]); put(fork, new SphereGeometry(1, 24, 16), lamp, 0, 0.055, 0.09, [0.055, 0.055, 0.045]); }
+  for (const s of [1, -1]) ball(fork, m.orange, s * 0.12, 0.03, 0.05, 0.022);
+  // Body.
+  if (sport) {
+    egg(frame, paint, 0, 0.5, 0.12, 0.13, 0.115, 0.22, -0.12); egg(frame, m.dark, 0, 0.3, 0.06, 0.125, 0.13, 0.2); for (let k = 0; k < 4; k++) egg(frame, m.metal, 0, 0.24 + k * 0.035, 0.08, 0.13, 0.008, 0.13); pipe(frame, m.metal, 0.024, [0.08, 0.28, 0.2], [0.1, 0.17, 0.1], [0.12, 0.17, -0.18], [0.15, 0.27, -0.44]); pill(frame, m.dark, 0.04, 0.16, 0.155, 0.29, -0.48, 'z'); egg(frame, m.seat, 0, 0.485, -0.16, 0.115, 0.045, 0.19); egg(frame, paint, 0, 0.55, -0.43, 0.105, 0.075, 0.18, 0.25); egg(frame, m.seat, 0, 0.59, -0.36, 0.08, 0.03, 0.09); pipe(frame, m.metal, 0.02, [0.07, 0.27, -0.1], [0.075, RADIUS, REAR]); pipe(frame, m.metal, 0.02, [-0.07, 0.27, -0.1], [-0.075, RADIUS, REAR]); for (const s of [1, -1]) pill(frame, m.rubber, 0.014, 0.06, s * peg[0], peg[1] - 0.05, peg[2], 'x'); egg(frame, tail, 0, 0.55, -0.6, 0.06, 0.024, 0.025);
+  } else {
+    egg(frame, paint, 0, 0.375, -0.33, 0.165, 0.145, 0.33, 0.06); egg(frame, m.cream, 0, 0.3, -0.34, 0.172, 0.045, 0.27); egg(frame, m.seat, 0, 0.485, -0.2, 0.125, 0.05, kind === 'moto_cub' ? 0.25 : 0.29); egg(frame, m.dark, 0, 0.22, -0.32, 0.1, 0.075, 0.17); pipe(frame, m.metal, 0.02, [0.1, 0.2, -0.2], [0.13, 0.17, -0.4]); pill(frame, m.metal, 0.036, 0.16, 0.135, 0.2, -0.5, 'z'); egg(frame, tail, 0, 0.42, -0.65, 0.07, 0.035, 0.025);
+    // The floor for the feet and the shield before the knees.
+    pill(frame, paint, 0.05, 0.3, 0.07, 0.15, 0.07, 'z'); pill(frame, paint, 0.05, 0.3, -0.07, 0.15, 0.07, 'z'); egg(frame, m.rubber, 0, 0.19, 0.08, 0.115, 0.016, 0.16); const wide = kind === 'moto_scooter' ? 1 : 0.86; put(frame, new CylinderGeometry(0.17 * wide, 0.2 * wide, 0.46, 28, 1, true, -1.2, 2.4), paint, 0, 0.4, 0.18, [1, 1, 0.9], [-0.2, 0, 0]); pipe(frame, m.cream, 0.014, [-0.15 * wide, 0.62, 0.19], [0, 0.64, 0.31], [0.15 * wide, 0.62, 0.19]);
+    if (kind === 'moto_cub') { for (const s of [1, -1]) pipe(frame, m.metal, 0.01, [s * 0.08, 0.5, -0.42], [s * 0.09, 0.53, -0.6], [0, 0.53, -0.68]); for (let k = 0; k < 3; k++) pill(frame, m.metal, 0.008, 0.15, 0, 0.53, -0.47 - k * 0.07, 'x'); } else { egg(frame, m.cream, 0, 0.6, -0.56, 0.13, 0.1, 0.12); egg(frame, paint, 0, 0.64, -0.56, 0.132, 0.065, 0.122); pipe(frame, m.metal, 0.01, [0, 0.42, -0.6], [0, 0.52, -0.58]); }
+  }
+  egg(frame, m.cream, 0, 0.3, -0.68, 0.065, 0.045, 0.008, 0.2); const stand = pipe(frame, m.metal, 0.01, [0.08, 0.2, -0.08], [0.17, 0.02, -0.1]);
+  // Where the hands hold: an empty point at the end of each side of the bar.
+  const hold = { 1: new Group(), [-1]: new Group() } as Record<1 | -1, Group>; for (const s of [1, -1] as const) { hold[s].position.set(s * GRIP[0], GRIP[1] - 0.62, GRIP[2] - 0.36); fork.add(hold[s]); } const tmp = new Vector3();
+  return { root, frame,
+    update({ steer, lean, pitch, wheel, braking, parked, night = 0 }) { fork.rotation.y = -steer; front.rotation.x = rear.rotation.x = wheel; stand.visible = parked; frame.rotation.z = parked ? 0.12 : lean; frame.rotation.x = pitch; lamp.emissiveIntensity = 0.3 + night * 3.2; tail.emissiveIntensity = (braking ? 2.6 : 0.3) + night * 1.5; },
+    gripWorld(side, out) { root.updateMatrixWorld(true); hold[side].getWorldPosition(tmp); return out.copy(tmp).applyMatrix4(frame.matrixWorld.clone().invert()); }, pedalLocal(side, out) { return out.set(side * peg[0], peg[1] - 0.02, peg[2]); },
+    dispose() { made.forEach(g => g.dispose()); paint.dispose(); lamp.dispose(); tail.dispose(); } };
+}

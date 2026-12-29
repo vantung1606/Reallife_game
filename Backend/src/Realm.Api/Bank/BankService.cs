@@ -12,6 +12,7 @@ public sealed record TransferRequest(string? AccountNumber, long Amount, string?
 /// <summary>Money in the bank: deposits, withdrawals and transfers between players. Every movement is one balanced ledger transaction.</summary>
 public sealed class BankService(NpgsqlDataSource source)
 {
+    public const long NewLimit = 100_000;
     private const long MaxAmount = 100_000_000_000;
     private sealed record AccountRow { public Guid Id { get; init; } public Guid Ledger { get; init; } public Guid Wallet { get; init; } public string Number { get; init; } = ""; public long Balance { get; init; } public string Status { get; init; } = ""; public string Name { get; init; } = ""; }
     private sealed record EntryRow { public long Id { get; init; } public string Kind { get; init; } = ""; public string Description { get; init; } = ""; public long Amount { get; init; } public long BalanceAfter { get; init; } public DateTime CreatedAt { get; init; } }
@@ -58,6 +59,8 @@ public sealed class BankService(NpgsqlDataSource source)
         var from = await AccountAsync(db, characterId);
         var to = await db.QuerySingleOrDefaultAsync<AccountRow>($"{Select} WHERE b.account_number = @number AND b.status = 'active' AND c.deleted_at IS NULL", new { number = request.AccountNumber?.Replace(" ", "") ?? "" }) ?? throw AppException.NotFound("Bank account");
         if (to.Id == from.Id) throw AppException.Conflict("self_transfer", "Choose another person's account.");
+        // New characters come with money. Moving it all to one account at once is what people with many accounts do.
+        if (request.Amount > NewLimit / 2 && await db.ExecuteScalarAsync<bool>("SELECT created_at > now() - interval '1 day' FROM characters WHERE id = @characterId", new { characterId }) && await db.ExecuteScalarAsync<long>("SELECT coalesce(-sum(e.amount), 0)::bigint FROM ledger_entries e JOIN ledger_transactions t ON t.id = e.transaction_id WHERE e.account_id = @Ledger AND e.amount < 0 AND t.kind = 'transfer' AND t.idempotency_key <> @key", new { from.Ledger, key }) + request.Amount > NewLimit) throw AppException.Conflict("new_account", $"Trong ngày đầu tiên bạn chuyển được nhiều nhất {NewLimit / 100} RC.");
         if (await PostAsync(db, userId, "transfer", key, $"{from.Name} chuyển cho {to.Name}{(note.Length > 0 ? ": " + note : "")}", [(from.Ledger, -request.Amount), (to.Ledger, request.Amount)]) is not { } id) { await SameAsync(db, userId, key, to.Ledger, request.Amount); return to.Name; }
         await RecordAsync(db, from.Id, id, "transfer"); await RecordAsync(db, to.Id, id, "transfer");
         await Audit.WriteAsync(db, userId, "bank.transfer", "bank_account", to.Id.ToString(), ip, new { request.Amount });

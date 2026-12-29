@@ -13,12 +13,13 @@ public sealed record BuyVehicleRequest(string? Model, int Color);
 public sealed record FetchVehicleRequest(string? To, string? Category = "car");
 public sealed record SellVehicleRequest(string? Category = "car");
 
-/// <summary>Buying, selling and fetching cars & bicycles (motorbikes listed as coming soon). Money moves in the ledger; positions live on the simulation loop.</summary>
+/// <summary>Buying, selling and fetching cars, bicycles and motorbikes. Money moves in the ledger; positions live on the simulation loop.</summary>
 public sealed class VehicleService(NpgsqlDataSource source, Garage garage, BicycleFleet bicycles, HomeService homes, WorldServer world)
 {
     private const int ResalePercent = 60;
     private const long CarDeliveryFee = 500;
     private const long BikeDeliveryFee = 100;
+    private const long MotoDeliveryFee = 250;
     private sealed record ModelRow { public string Code { get; init; } = ""; public string Name { get; init; } = ""; public string Description { get; init; } = ""; public string Category { get; init; } = "car"; public bool Available { get; init; } = true; public long Price { get; init; } }
     private sealed record VehicleRow { public Guid Id { get; init; } public int Number { get; init; } public string ModelCode { get; init; } = ""; public string Name { get; init; } = ""; public string Category { get; init; } = "car"; public int Color { get; init; } public long Price { get; init; } public DateTime AcquiredAt { get; init; } public short[] Damage { get; init; } = []; }
 
@@ -27,15 +28,10 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
         await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId);
         var models = (await db.QueryAsync<ModelRow>("SELECT code, name, description, category, available, price FROM vehicle_models ORDER BY sort_order")).Select(m =>
         {
-            if (m.Category == "bicycle")
+            if (m.Category != "car")
             {
                 var d = BikeModel.Of(m.Code);
-                return new { m.Code, m.Name, m.Description, m.Category, m.Available, m.Price, topKmh = Math.Round(d.Top * 3.6), length = Bicycle.Length };
-            }
-            if (m.Category == "motorbike")
-            {
-                var kmh = m.Code == "moto_sport" ? 115d : m.Code == "moto_scooter" ? 88d : 82d;
-                return new { m.Code, m.Name, m.Description, m.Category, m.Available, m.Price, topKmh = kmh, length = 1.92d };
+                return new { m.Code, m.Name, m.Description, m.Category, m.Available, m.Price, topKmh = Math.Round(d.Top * 3.6), length = d.Moto ? 1.5 : Bicycle.Length };
             }
             var c = CarModel.Of(m.Code);
             return new { m.Code, m.Name, m.Description, m.Category, m.Available, m.Price, topKmh = Math.Round(c.Top * 3.6), length = c.Body.Length };
@@ -49,15 +45,15 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
             car = new { carRow.Number, model = carRow.ModelCode, carRow.Name, carRow.Color, carRow.AcquiredAt, resale = Resale(carRow), position = now is null ? null : new { now.X, now.Z }, locked = now?.Locked ?? true, inUse = now?.inUse ?? false };
         }
 
-        var bikeRow = await MineAsync(db, characterId, "bicycle");
-        object? bike = null;
-        if (bikeRow is not null)
+        object? bike = await WheelsAsync("bicycle"), moto = await WheelsAsync("motorbike");
+        async Task<object?> WheelsAsync(string category)
         {
-            var now = await garage.Ask(() => bicycles.Of(characterId) is { } b ? new { b.State.X, b.State.Z, inUse = b.Rider is not null } : null);
-            bike = new { bikeRow.Number, model = bikeRow.ModelCode, bikeRow.Name, bikeRow.Color, bikeRow.AcquiredAt, resale = Resale(bikeRow.Price), position = now is null ? null : new { now.X, now.Z }, inUse = now?.inUse ?? false };
+            if (await MineAsync(db, characterId, category) is not { } row) return null;
+            var now = await garage.Ask(() => bicycles.Of(characterId, category == "motorbike") is { } b ? new { b.State.X, b.State.Z, inUse = b.Rider is not null } : null);
+            return new { row.Number, model = row.ModelCode, row.Name, row.Color, row.AcquiredAt, resale = Resale(row.Price), position = now is null ? null : new { now.X, now.Z }, inUse = now?.inUse ?? false };
         }
 
-        return new { models, deliveryFee = CarDeliveryFee, bikeDeliveryFee = BikeDeliveryFee, car, bike };
+        return new { models, deliveryFee = CarDeliveryFee, bikeDeliveryFee = BikeDeliveryFee, motoDeliveryFee = MotoDeliveryFee, car, bike, moto };
     }
 
     private static long Resale(long price) => price * ResalePercent / 100;
@@ -79,15 +75,15 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
         if (!model.Available) throw AppException.Conflict("coming_soon", "Mẫu xe này sắp ra mắt.");
         await Safety.PoliceDesk.EnsureCleanAsync(db, characterId); var home = await homes.LotAsync(userId);
 
-        if (model.Category == "bicycle")
+        if (model.Category != "car")
         {
             var at = await garage.Ask(() => bicycles.HomeSpot(home));
             await using var tx = await db.BeginTransactionAsync();
-            if (!await PayAsync(db, userId, characterId, "purchase", key, "Mua xe đạp " + model.Name, -model.Price)) return;
+            if (!await PayAsync(db, userId, characterId, "purchase", key, $"Mua {Named(model.Category)} {model.Name}", -model.Price)) return;
             VehicleRow row;
-            try { row = await db.QuerySingleAsync<VehicleRow>("INSERT INTO vehicles(character_id, model_code, category, color, x, z, yaw) VALUES (@characterId, @Code, 'bicycle', @Color, @X, @Z, @Yaw) RETURNING id, number", new { characterId, model.Code, request.Color, at.X, at.Z, at.Yaw }); }
-            catch (PostgresException e) when (e.ConstraintName is "ux_vehicles_owner_category" or "ux_vehicles_owner") { throw AppException.Conflict("already_owned", "Bạn đã có xe đạp. Bán xe cũ trước khi mua xe mới."); }
-            await Audit.WriteAsync(db, userId, "vehicle.buy", "bicycle", row.Id.ToString(), ip, new { model.Code, model.Price });
+            try { row = await db.QuerySingleAsync<VehicleRow>("INSERT INTO vehicles(character_id, model_code, category, color, x, z, yaw) VALUES (@characterId, @Code, @Category, @Color, @X, @Z, @Yaw) RETURNING id, number", new { characterId, model.Code, model.Category, request.Color, at.X, at.Z, at.Yaw }); }
+            catch (PostgresException e) when (e.ConstraintName is "ux_vehicles_owner_category" or "ux_vehicles_owner") { throw AppException.Conflict("already_owned", $"Bạn đã có {Named(model.Category)}. Bán xe cũ trước khi mua xe mới."); }
+            await Audit.WriteAsync(db, userId, "vehicle.buy", model.Category, row.Id.ToString(), ip, new { model.Code, model.Price });
             await tx.CommitAsync();
             await garage.Ask(() => { bicycles.Add(row.Number, row.Id, characterId, home, model.Code, request.Color, at); return true; });
             return;
@@ -113,14 +109,14 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
         await using var tx = await db.BeginTransactionAsync();
         var row = await MineAsync(db, characterId, cat, true);
         if (row is null) { if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM ledger_transactions WHERE idempotency_scope = @scope AND idempotency_key = @key AND kind = 'vehicle_sale')", new { scope = $"user:{userId}", key })) return; throw AppException.NotFound("Vehicle"); }
-        if (cat == "bicycle")
+        if (cat != "car")
         {
-            if (await garage.Ask(() => bicycles.Of(characterId)?.Rider is not null)) throw AppException.Conflict("in_use", "Bạn đang đi xe đạp, hãy xuống xe trước khi bán.");
-            if (!await PayAsync(db, userId, characterId, "vehicle_sale", key, "Bán xe đạp " + row.Name, Resale(row.Price))) return;
+            if (await garage.Ask(() => bicycles.Of(characterId, cat == "motorbike")?.Rider is not null)) throw AppException.Conflict("in_use", "Bạn đang đi xe, hãy xuống xe trước khi bán.");
+            if (!await PayAsync(db, userId, characterId, "vehicle_sale", key, $"Bán {Named(cat)} {row.Name}", Resale(row.Price))) return;
             await db.ExecuteAsync("UPDATE vehicles SET sold_at = now() WHERE id = @Id", new { row.Id });
-            await Audit.WriteAsync(db, userId, "vehicle.sell", "bicycle", row.Id.ToString(), ip, new { amount = Resale(row.Price) });
+            await Audit.WriteAsync(db, userId, "vehicle.sell", cat, row.Id.ToString(), ip, new { amount = Resale(row.Price) });
             await tx.CommitAsync();
-            await garage.Ask(() => { bicycles.Remove(characterId); return true; });
+            await garage.Ask(() => { bicycles.Remove(characterId, cat == "motorbike"); return true; });
             return;
         }
         if (await garage.Ask(() => garage.Of(characterId) is { } c && (c.Driver is not null || c.Passenger is not null))) throw AppException.Conflict("in_use", "Trong xe đang có người, chưa bán được.");
@@ -141,17 +137,17 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
         if (await MineAsync(db, characterId, cat) is null) throw AppException.NotFound("Vehicle");
         var home = await homes.LotAsync(userId);
         var here = to == "here" ? world.WhereIs(characterId) ?? throw AppException.Conflict("not_in_city", "Bạn phải đang ở trong thành phố.") : default;
-        var fee = cat == "bicycle" ? BikeDeliveryFee : CarDeliveryFee;
+        var fee = cat == "bicycle" ? BikeDeliveryFee : cat == "motorbike" ? MotoDeliveryFee : CarDeliveryFee;
         await using var tx = await db.BeginTransactionAsync();
-        if (to == "here" && !await PayAsync(db, userId, characterId, "purchase", key, cat == "bicycle" ? "Giao xe đạp tận nơi" : "Giao xe tận nơi", -fee)) return;
+        if (to == "here" && !await PayAsync(db, userId, characterId, "purchase", key, cat != "car" ? $"Giao {Named(cat)} tận nơi" : "Giao xe tận nơi", -fee)) return;
 
-        if (cat == "bicycle")
+        if (cat != "car")
         {
             await garage.Ask(() =>
             {
-                var bike = bicycles.Of(characterId) ?? throw AppException.NotFound("Vehicle");
-                if (bike.Rider is not null) throw AppException.Conflict("in_use", "Bạn đang đi xe đạp.");
-                var spot = to == "home" ? bicycles.HomeSpot(home) : bicycles.Kerb(here.X, here.Z) ?? throw AppException.Conflict("no_place", "Quanh đây không còn chỗ đỗ.");
+                var bike = bicycles.Of(characterId, cat == "motorbike") ?? throw AppException.NotFound("Vehicle");
+                if (bike.Rider is not null) throw AppException.Conflict("in_use", "Bạn đang đi xe này.");
+                var spot = to == "home" ? bicycles.HomeSpot(home) : cat == "motorbike" && garage.Kerb(here.X, here.Z, CarModel.All[0], -1) is { } street ? street : bicycles.Kerb(here.X, here.Z) ?? throw AppException.Conflict("no_place", "Quanh đây không còn chỗ đỗ.");
                 bicycles.PutDown(bike, spot);
                 return true;
             });
@@ -171,7 +167,8 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
         await tx.CommitAsync();
     }
 
-    private static string NormalizeCategory(string? c) => c is "bicycle" ? "bicycle" : "car";
+    private static string NormalizeCategory(string? c) => c is "bicycle" or "motorbike" ? c : "car";
+    private static string Named(string category) => category == "motorbike" ? "xe máy" : "xe đạp";
     private static void CheckKey(string key) { if (key.Length is < 8 or > 90) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-90 characters."); }
     private static async Task<bool> PayAsync(NpgsqlConnection db, Guid userId, Guid characterId, string kind, string key, string description, long amount)
     {

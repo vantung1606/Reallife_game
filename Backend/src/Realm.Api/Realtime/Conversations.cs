@@ -45,18 +45,25 @@ public sealed partial class Conversations(Realm.Api.Tutorials.TutorialService tu
         var (c, r) = (q.C, q.R);
         await using var db = await source.OpenConnectionAsync();
         // One meeting per ten minutes, however often the player presses the key.
-        var meetings = await db.ExecuteScalarAsync<int>("""
+        var (meetings, fresh) = await db.QuerySingleAsync<(int, bool)>("""
             INSERT INTO npc_acquaintances AS k (character_id, npc_id) VALUES (@CharacterId, @Id)
             ON CONFLICT (character_id, npc_id) DO UPDATE SET meetings = k.meetings + (k.last_met_at < now() - interval '10 minutes')::int, last_met_at = CASE WHEN k.last_met_at < now() - interval '10 minutes' THEN now() ELSE k.last_met_at END
-            RETURNING k.meetings
+            RETURNING k.meetings, k.last_met_at = now()
             """, new { c.CharacterId, r.Id });
+        // Friends of long standing give something now and then.
+        if (fresh && meetings is (5 or 15 or 30 or 60))
+        {
+            var (code, called) = meetings switch { 5 => ("trai_cay", "hộp trái cây"), 15 => ("banh_ngot", "cái bánh ngọt"), 30 => ("com_hop", "hộp cơm nhà nấu"), _ => ("dua_hau", "quả dưa hấu") };
+            if (fresh && await db.ExecuteAsync("INSERT INTO character_goods(character_id, good_code, quantity) VALUES (@CharacterId, @code, 1) ON CONFLICT (character_id, good_code) DO UPDATE SET quantity = character_goods.quantity + 1 WHERE character_goods.quantity < 50", new { c.CharacterId, code }) > 0) return new($"{c.Actor.Name.Split(' ')[0]} đấy à! Gặp nhau {meetings} lần rồi, coi như người nhà. Tôi có {called}, bạn cầm lấy nhé.", Open: "bag");
+        }
         var hour = CityClock.Minute(DateTimeOffset.UtcNow) / 60; var time = hour switch { < 5 => "Khuya rồi mà bạn còn thức à", < 11 => "Chào buổi sáng", < 14 => "Chào buổi trưa", < 18 => "Chào buổi chiều", _ => "Chào buổi tối" }; var name = c.Actor.Name.Split(' ')[0];
         var sky = Weather.At(DateTimeOffset.UtcNow) is { Rains: true } ? " Mưa thế này, bạn nhớ cầm ô nhé." : Weather.At(DateTimeOffset.UtcNow) == Weather.Fog ? " Sương dày quá, qua đường nhớ nhìn kỹ." : ""; var says = q.Role.Hello[(r.Number + meetings) % q.Role.Hello.Length];
-        return new((meetings switch { 1 => $"{time}! Tôi là {r.Actor.Name}, hình như mình chưa gặp nhau bao giờ.", < 5 => $"{time}, {name}! Lại gặp bạn rồi.", _ => $"{time}, {name}! Người quen cả, đây là lần thứ {meetings} mình nói chuyện rồi đấy." }) + " " + says + sky);
+        return new((meetings switch { 1 => $"{time}! Tôi là {r.Actor.Name}, hình như mình chưa gặp nhau bao giờ.", < 5 => $"{time}, {name}! Lại gặp bạn rồi.", < 15 => $"{time}, {name}! Gặp hoài thành quen rồi nhỉ, lần thứ {meetings} rồi đó.", >= 30 => $"{name} ơi, bạn thân của tôi đây rồi! {time} nhé.", _ => $"{time}, {name}! Người quen cả, đây là lần thứ {meetings} mình nói chuyện rồi đấy." }) + " " + says + sky);
     }
 
     private Answer Introduce(Resident r)
     {
+        if (r.Role is not null) { var at = map.Lots[r.Life.Home]; return new($"Tôi sống ở số {at.Number} {Street(at)}, {map.Wards[at.Ward].Name}. {(r.Life.Work < 0 ? "Tôi nghỉ làm rồi, ngày nào cũng ra đây." : $"Tôi làm ở {Place(map.Lots[r.Life.Work])}, tranh thủ ra đây có chút việc.")}"); }
         if (r.Patrols && r.Errand.What == "patrol") return new($"Tôi là công an khu vực, phụ trách {map.Wards[map.Lots[r.Life.Home].Ward].Name}. Ca này tôi đi tuần tới {r.Life.Hours.End / 60 % 24} giờ. Thấy gì lạ bạn cứ gọi 113, tôi hoặc đồng đội tới ngay.");
         if (r.Post is { } post) return new($"Tôi trực quầy ở {Place(post)}, {Street(post)}, ca từ {r.Life.Hours.Start / 60} giờ. Bạn cần gì cứ hỏi.");
         var home = map.Lots[r.Life.Home]; var lives = $"Tôi sống ở số {home.Number} {Street(home)}, {map.Wards[home.Ward].Name}."; var now = r.Errand.What switch { "work" => "Tôi đang đi làm đây.", "eat" => "Tôi ra quán ngồi một lát.", "shop" => "Tôi đi mua ít đồ.", "park" => "Tôi ra công viên hóng gió.", "yard" => "Xong việc rồi nên tôi ra sân đứng cho mát.", _ => "Tôi đang trên đường về nhà." };

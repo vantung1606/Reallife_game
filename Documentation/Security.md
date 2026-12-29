@@ -20,15 +20,19 @@ Nguyên tắc: client chỉ gửi ý định; server quyết định số dư, s
 
 `Nakama server key` phải nằm trong client theo thiết kế của Nakama. Nó không cấp quyền gì nếu không có vé hợp lệ.
 
+## Đã xử lý ngày 29/12/2026
+
+- Nhập sai mật khẩu bị đếm theo cặp tài khoản và IP (5 lần trong 15 phút), nên người khác không khóa được tài khoản của mình. Cả tài khoản chỉ bị khóa sau 40 lần sai.
+- `Doorman` xem lại phiên mỗi 30 giây: tài khoản bị khóa hoặc phiên đã đăng xuất thì kết nối đang mở bị đóng.
+- Phòng chat chung: lọc từ tục (`Words`), 8 tin mỗi phút, không nghe và không thấy tin của người mình chặn, báo cáo từ trang của người đó.
+- Chợ và quà: máy chủ giữ món đồ ngay khi đăng, mỗi món bán đúng một lần; tối đa 20 món đang bán, 30 món quà một ngày.
+
 ## Rủi ro đã biết, chưa xử lý
 
 | Rủi ro | Mức | Hướng xử lý |
 |---|---|---|
-| Tạo nhiều tài khoản để gom tiền khởi đầu (chưa xác minh email) | Trung bình | Bắt buộc xác minh email trước khi cấp tiền; giới hạn giá so với giá tham khảo |
+| Tạo nhiều tài khoản để gom tiền khởi đầu (chưa xác minh email) | Thấp hơn trước | Đã giới hạn: nhân vật mới chỉ chuyển được 1.000 RC trong ngày đầu, giá chợ chỉ từ 1/5 tới 5 lần giá thường. Còn thiếu xác minh email |
 | Đăng ký cho biết email đã tồn tại | Trung bình | Giải quyết cùng xác minh email |
-| Kẻ xấu cố tình nhập sai để khóa tài khoản người khác | Trung bình | Giới hạn theo cặp tài khoản + IP |
-| Người bị khóa hoặc đã đăng xuất ở nơi khác vẫn giữ kết nối WebSocket đang mở | Trung bình | WorldServer kiểm tra lại phiên định kỳ |
-| Chat chưa có lọc nội dung, chặn người và báo cáo | Trung bình | Cần trước khi mở cho người lạ |
 | Refresh token trong localStorage đọc được nếu có lỗi XSS | Trung bình | Chuyển sang cookie HttpOnly khi có TLS |
 | Nakama (không còn dùng) chưa chặn client tự tạo match | Thấp | Chỉ xử lý nếu bật lại Nakama |
 | Chưa có TLS | Cao nếu mở ra Internet | Reverse proxy có TLS trước khi triển khai |

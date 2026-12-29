@@ -29,7 +29,11 @@ public sealed class Resident(int number, Guid id, Actor actor, Life life)
     /// <summary>The perch or park spot taken at this place, or -1.</summary>
     internal int Spot = -1;
     internal bool Leaving, Yard, Working;
+    /// <summary>What they are to somebody who talks to them, for people who fill the streets and halls; see WorldServer.Double.</summary>
+    internal string? Role;
     internal double Stay, Attention, Speaking;
+    /// <summary>Still turned to somebody who talks to them; for people who follow no day.</summary>
+    internal bool Minds(double dt) { if (Attention <= 0) return false; Attention -= dt; Speaking -= dt; return Attention > 0; }
     /// <summary>Somebody has struck them, or they saw it: until that is over they do not follow their day.</summary>
     internal Safety.Upset? Upset;
     /// <summary>The place whose counter this resident stands behind.</summary>

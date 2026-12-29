@@ -203,7 +203,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     public async Task ChatAsync(Client from, string text)
     {
         text = text.Trim();
-        if (text.Length is 0 or > 200 || text.Any(char.IsControl)) return;
+        if (text.Length is 0 or > 200 || text.Any(char.IsControl)) return; text = Community.Words.Clean(text);
         if (!from.MayChat()) { from.Send(new { t = "notice", text = "Bạn gửi tin quá nhanh." }); return; }
         await using (var db = await source.OpenConnectionAsync())
             await db.ExecuteAsync("INSERT INTO chat_messages(channel, sender_character_id, body) VALUES ('nearby', @CharacterId, @text)", new { from.CharacterId, text });
@@ -215,10 +215,10 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        await LoadResidentsAsync(); residents.Tick(0, CityClock.Minute(DateTimeOffset.UtcNow), []); clinic.Open(activities.Room, Cast); clinic.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await suites.LoadAsync(); indoors.Open(activities.Room, Cast); passers.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; indoors.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await garage.LoadAsync(); await bicycles.LoadAsync(); police.Open(activities.Room, Cast); party.Open(activities.Room, Cast); police.Lodge += Lodge; police.Forgiven += brawls.Forgive; brawls.Join(residents, traffic); crashes.Open();   // everybody is in place before the first player comes, who would wait for it otherwise
+        await LoadResidentsAsync(); residents.Tick(0, CityClock.Minute(DateTimeOffset.UtcNow), []); clinic.Open(activities.Room, Cast); clinic.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await suites.LoadAsync(); indoors.Open(activities.Room, Double); passers.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; indoors.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await garage.LoadAsync(); await bicycles.LoadAsync(); police.Open(activities.Room, Cast); party.Open(activities.Room, Cast); police.Lodge += Lodge; police.Forgiven += brawls.Forgive; brawls.Join(residents, traffic); crashes.Open();   // everybody is in place before the first player comes, who would wait for it otherwise
         await gardens.LoadAsync(); await matches.LoadAsync(); await rallies.LoadAsync(); gardens.Changed += Tell; gardens.Told += Tell; await farms.LoadAsync(); farms.Changed += Tell; farms.Told += Tell; await angling.LoadAsync(); angling.Seen += (actor, message) => { foreach (var c in clients.Values) if (c.Actor == actor || c.Known.Contains(actor.Id)) c.Send(message); };
         garage.Horn += car => { Honk(car.Body.X, car.Body.Z); walks.Noise(car.Body.X, car.Body.Z); }; garage.Struck += (car, blow, _) => { if (blow.Speed > 2) walks.Noise(car.Body.X, car.Body.Z); };
-        bicycles.Bell += (bx, bz) => RingBell(bx, bz);
+        bicycles.Bell += (bx, bz, moto) => { if (moto) { Honk(bx, bz); walks.Noise(bx, bz); } else RingBell(bx, bz); };
         activities.RoomMessage += (space, message) => { foreach (var c in clients.Values) if (c.Actor.Space == space) c.Send(message); };
         activities.Everybody += Tell; festivals.Cleaned += who => { foreach (var c in clients.Values.Where(c => who.Contains(c.CharacterId))) { Activities.Feel(c, c.Needs.Plus(mood: Festivals.Thanks)); c.Send(new { t = "notice", text = "Công viên sạch rồi. Cả khu phố cảm ơn bạn!" }); } };
         homes.Built += h => { foreach (var c in clients.Values) c.Send(new { t = "home", home = h.Message() }); };
@@ -238,7 +238,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
                 if (!clients.IsEmpty)
                 {
                     var minute = CityClock.Minute(DateTimeOffset.UtcNow); var onFoot = clients.Values.Where(c => c.Car is null).Select(c => c.Actor).ToArray();
-                    residents.Tick(dt, minute, onFoot.Concat(passers.People)); passers.Tick(dt, minute, garage.Weather.Rains, clients.Values.ToArray(), residents, traffic, Cast); Mark("residents"); incidents.Tick(dt, minute, clients.Values.ToArray(), residents.Population, traffic, Cast);
+                    residents.Tick(dt, minute, onFoot.Concat(passers.People)); passers.Tick(dt, minute, garage.Weather.Rains, clients.Values.ToArray(), residents, traffic, Double); Mark("residents"); incidents.Tick(dt, minute, clients.Values.ToArray(), residents.Population, traffic, Cast);
                     garage.People = onFoot.Where(a => a.Space == 0).Concat(residents.Outdoors).Concat(passers.People).Concat(incidents.People).Concat(police.People.Where(a => a.Space == 0)).Select(OnFoot).ToArray();
                     traffic.Step(dt, minute, garage.People); crashes.Tick(dt, clients.Values.ToArray()); garage.Flow.Watch(dt); Mark("traffic");
                     foreach (var v in traffic.Horns) Honk(v.X, v.Z);
@@ -278,6 +278,10 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         party.Tick(CityClock.Minute(now)); var changed = festivals.Watch(now, garage.Weather.Rains, 1, clients.Values, Cast); var (park, since) = festivals.Gathering(now); residents.Gather(park, since); if (changed) Tell(festivals.Message(now));
     }
     /// <summary>Somebody who appears at festivals only, dressed like one of the residents.</summary>
+    /// <summary>Tells everybody who plays, apart from one person and those who blocked them.</summary>
+    public void TellAll(Guid from, object message) { foreach (var c in clients.Values) if (c.CharacterId != from && !c.Muted.Contains(from)) c.Send(message); }
+    internal Guid[] Users => [.. clients.Values.Select(c => c.UserId).Distinct()];
+    internal void Expel(Guid user) { foreach (var c in clients.Values) if (c.UserId == user) c.Socket.Abort(); }
     public int Passing => passers.Count;
     private Actor Cast(string name, int n) { var look = residents.All.Where(r => r.Actor.Look.Gender == (n == 2 ? "male" : "female")).Skip(n * 7).FirstOrDefault()?.Actor.Look ?? new("female", JsonDocument.Parse("{}").RootElement, []); return new(Interlocked.Increment(ref nextId), name, look, true) { Performs = true }; }
     /// <summary>Somebody who appears where something has happened. clothes: null for what people wear every day.</summary>
@@ -286,6 +290,14 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         var alike = residents.All.Where(r => r.Actor.Look.Gender == gender).ToArray(); var look = new Look(gender, JsonDocument.Parse("{}").RootElement, clothes ?? []);
         if (alike.Length > 0) { var r = alike[Random.Shared.Next(alike.Length)]; look = r.Actor.Look with { Items = clothes ?? r.Own ?? r.Actor.Look.Items }; }
         return new(Interlocked.Increment(ref nextId), name, look, true) { Performs = true };
+    }
+    private readonly ConcurrentDictionary<int, Resident> doubles = new();
+    /// <summary>A resident who is at home or away just now, seen in a street or a hall near a player: the same face, name and memory of the player. role: a code of TalkRoles, or null for somebody who is busy.</summary>
+    private Resident Double(string title, string gender, string[]? clothes, string? role)
+    {
+        if (doubles.Count > 400) { var here = passers.People.Concat(indoors.People).Select(a => a.Id).ToHashSet(); foreach (var id in doubles.Keys) if (!here.Contains(id)) doubles.TryRemove(id, out _); }
+        var lent = doubles.Values.Select(d => d.Number).ToHashSet(); var free = residents.All.Where(r => r.Actor.Look.Gender == gender && r.Post is null && !r.Patrols && !lent.Contains(r.Number) && (r.Actor.Space != 0 || !r.AtPlace && !clients.Values.Any(c => Distance(c.Actor, r.Actor) < 150))).ToArray(); if (free.Length == 0) free = [.. residents.All];
+        var of = free[Random.Shared.Next(free.Length)]; var look = of.Actor.Look with { Items = clothes ?? of.Own ?? of.Actor.Look.Items }; var made = new Resident(of.Number, of.Id, new(Interlocked.Increment(ref nextId), title.StartsWith('=') ? title[1..] : title + of.Actor.Name, look, true) { Performs = role is null }, of.Life) { Role = role }; if (role is not null) doubles[made.Actor.Id] = made; return made;
     }
     /// <summary>A player calls 113, 114 or 115. Null when the player is not in the city; both parts are null when nothing has happened there.</summary>
     public Task<(Trouble? What, string? Refusal)?> CallHelpAsync(Guid characterId, string service) => garage.Ask<(Trouble?, string?)?>(() => clients.Values.FirstOrDefault(c => c.CharacterId == characterId) is { } c ? incidents.Call(c, service, clients.Values, residents.Population, Cast) : null);
@@ -333,7 +345,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
 
     private void Talk(Client c)
     {
-        while (c.Talks.TryDequeue(out var t)) if (residents.Find(t.Id) is { } resident) conversations.Say(c, resident, t.Topic, Online, c.Actor.Space == 0 ? 0 : residents.All.Count(r => r.Actor.Space == c.Actor.Space));
+        while (c.Talks.TryDequeue(out var t)) if ((residents.Find(t.Id) ?? doubles.GetValueOrDefault(t.Id)) is { } resident) conversations.Say(c, resident, t.Topic, Online, c.Actor.Space == 0 ? 0 : residents.All.Count(r => r.Actor.Space == c.Actor.Space));
     }
 
     public void Move(Client c, double elapsed)
@@ -379,7 +391,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         }
         c.Send(new { t = "s", q = c.LastSeq, x = Math.Round(c.Actor.X, 3), z = Math.Round(c.Actor.Z, 3), n = clients.Count, a = seen,
             o = garage.Cars.Where(o => Math.Abs(o.Body.X - c.Actor.X) < VehicleView && Math.Abs(o.Body.Z - c.Actor.Z) < VehicleView).Select(o => new[] { o.Id, Array.IndexOf(CarModel.All, o.Body.Model), o.Color, Math.Round(o.Body.X, 2), Math.Round(o.Body.Z, 2), Math.Round(o.Body.Yaw, 3), o.Braking ? 4 : 0, o.Driver?.Actor.Id ?? 0, o.Passenger?.Actor.Id ?? 0, (o.Locked ? 1 : 0) + (o.Owner == c.CharacterId ? 2 : 0) + (o.RepairUntil is null ? 0 : 4), o.Damage.Any ? o.Damage.Parts.Aggregate(0d, (n, p) => n * 101 + p) : 0 }),
-            bk = bicycles.Snapshot().Where(p => Math.Abs(p.State.X - c.Actor.X) < VehicleView && Math.Abs(p.State.Z - c.Actor.Z) < VehicleView).Select(p => new[] { p.State.Id, p.State.Color, Math.Round(p.State.X, 2), Math.Round(p.State.Z, 2), Math.Round(p.State.Yaw, 3), Math.Round(p.State.Speed, 2), Math.Round(p.State.Steer, 3), p.State.Braking ? 1 : 0, p.Rider?.Actor.Id ?? 0, p.Owner == c.CharacterId ? 2 : 0 }),
+            bk = bicycles.Snapshot().Where(p => Math.Abs(p.State.X - c.Actor.X) < VehicleView && Math.Abs(p.State.Z - c.Actor.Z) < VehicleView).Select(p => new[] { p.State.Id, p.State.Color, Math.Round(p.State.X, 2), Math.Round(p.State.Z, 2), Math.Round(p.State.Yaw, 3), Math.Round(p.State.Speed, 2), Math.Round(p.State.Steer, 3), p.State.Braking ? 1 : 0, p.Rider?.Actor.Id ?? 0, (p.Owner == c.CharacterId ? 2 : 0) + 4 * Array.IndexOf(BikeModel.All, p.State.Model) }),
             myb = c.Bike is { } mb ? new[] { mb.X, mb.Z, mb.Yaw, mb.Speed, mb.Steer }.Select(n => Math.Round(n, 4)) : null,
             c = c.Car is { } mine ? new[] { mine.Body.X, mine.Body.Z, mine.Body.Yaw, mine.Body.Speed, mine.Body.Steer }.Select(n => Math.Round(n, 4)) : null,
             pt = walks.Around(c, ViewDistance), v = traffic.Vehicles.Where(v => !v.Off && Math.Abs(v.X - c.Actor.X) < VehicleView && Math.Abs(v.Z - c.Actor.Z) < VehicleView).Select(v => new[] { v.Id, Math.Round(v.X, 2), Math.Round(v.Z, 2), Math.Round(v.Yaw, 3), v.Lamps + (v.Siren ? 8 : 0) }) });

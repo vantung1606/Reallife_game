@@ -175,3 +175,8 @@ HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): tha
 - `ui/suites.tsx`: tòa nhà, từng căn, căn của tôi, thẻ chuông cửa. Máy chủ mở trang bằng tin `open` với `panel` là `suites` hoặc `suite` (`tab` là lô đất, `pitch` là số căn) và `casino` (`tab` là trò).
 - `ui/casino.tsx`: hình ảnh chỉ chạy sau khi máy chủ đã trả kết quả. `ui/primer.tsx`: bài hướng dẫn ngắn đầu trang, dùng được cho mọi trang có bài trong `guides.ts`.
 - `world/interior.ts`: cửa căn hộ, tranh, hộp thư và biển số treo trên vách nào thì ẩn cùng vách đó. Căn hộ chỉ có cửa sổ và ban công ở mặt trước.
+
+## Hội, chợ, xe máy
+
+- `ui/community.tsx`: phòng chat, hội, chợ, bảng xếp hạng, tiết kiệm và vay. Sự kiện `app` của `Game` mở một ứng dụng trong điện thoại từ nơi khác.
+- `world/moto.ts`: ba mẫu xe máy dựng bằng khối tròn, cùng chỗ nắm tay và yên với xe đạp nên dùng chung `poseBicycleRider`. `BIKE_MODELS` trong `game/bicycle.ts` phải cùng thứ tự với `BikeModel.All` ở máy chủ; `tests/bicycle.test.ts` kiểm tra điều đó.
