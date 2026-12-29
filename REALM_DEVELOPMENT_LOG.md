@@ -4,11 +4,11 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 
 ## 29/12/2026: Bảng "Có gì mới"
 
-**Đã làm.** Vào thành phố thì hiện một bảng giữa màn hình giới thiệu từng chức năng mới: hình chụp trong game, một câu, nút thử ngay, dấu X để đóng. Mỗi đợt tin hiện một lần trên mỗi máy; xem lại trong Điện thoại, mục "Có gì mới". Không hiện khi đang lái xe, thi đấu, xây nhà hay làm bài hướng dẫn.
+**Đã làm.** Mỗi lần đăng nhập hoặc mở game, ngay ở màn hình chọn nhân vật, có một bảng giới thiệu từng chức năng mới: hình chụp trong game, một câu, nút thử ngay, dấu X để đóng. Bấm thử thì vào thành phố rồi mở đúng chỗ; có nhiều nhân vật thì chọn nhân vật trước. Xem lại trong Điện thoại, mục "Có gì mới". Bản đầu chỉ hiện một lần và bị ẩn khi đang có nhiệm vụ hướng dẫn, chủ game không thấy nên đã đổi.
 
-**Thêm tin mới.** Viết thêm một mục vào đầu `NEWS` trong `WebClient/src/ui/whatsnew.tsx` với `since` lớn hơn 1 đơn vị. Hình: `Tools/news-pictures.mjs`, lưu WebP vào `WebClient/public/assets/news`.
+**Thêm tin mới.** Viết thêm một mục vào đầu `NEWS` trong `WebClient/src/ui/whatsnew.tsx`. Hình: `Tools/news-pictures.mjs`, lưu WebP vào `WebClient/public/assets/news`.
 
-**Kiểm thử.** `Tools/tests/whatsnew.mjs` 11/11 ở cỡ điện thoại đứng, điện thoại nằm ngang và máy tính.
+**Kiểm thử.** `Tools/tests/whatsnew.mjs` 13/13 ở cỡ điện thoại đứng, điện thoại nằm ngang và máy tính. Chưa thử tài khoản có nhiều nhân vật.
 
 ## 29/12/2026: Thả tim nhà đẹp, sơn lại xe
 

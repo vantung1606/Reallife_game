@@ -34,7 +34,7 @@ import { Conversation, type Page } from './talk';
 import { Dashboard } from './drive';
 import { BikeDashboard } from './bike';
 import { Heart } from './community';
-import { WhatsNew } from './whatsnew';
+import { tryOut, WhatsNew, type Item } from './whatsnew';
 import { NeedsBar } from './goods';
 import { TaskCard } from './task';
 import { News, PersonCard, useContacts } from './social';
@@ -56,13 +56,12 @@ import { type FarmTab, farmTabOf } from './farm/page';
 import { type RacingTab, tabOf } from './racing/page';
 import { useRacing } from './racing/parts';
 
-export function Hud({ game, api, me, items, arrived, onLook, onLeave }: { /** True right after the character was created. */ arrived: boolean; game: Game; api: Api; me: CharacterDetail; items: string[]; onLook: (c: CharacterDetail, items: string[]) => void; onLeave: () => void }) {
+export function Hud({ game, api, me, items, arrived, wish, onWished, onLook, onLeave }: { /** What the player wanted to try before coming in. */ wish: Item | null; onWished: () => void; /** True right after the character was created. */ arrived: boolean; game: Game; api: Api; me: CharacterDetail; items: string[]; onLook: (c: CharacterDetail, items: string[]) => void; onLeave: () => void }) {
   const [planning, setPlanning] = useState<{ start: string | null } | null>(null), [building, setBuilding] = useState<{ guide?: string } | null>(null), [inside, setInside] = useState(false), [guests, setGuests] = useState(false), [app, setApp] = useState<AppName | null>(null), [wardrobe, setWardrobe] = useState<boolean | 'vip'>(false), [home, setHome] = useState<Home | null>(null), [homes, setHomes] = useState(0), [welcome, setWelcome] = useState(arrived), [parcel, setParcel] = useState<string | null>(null), [fromMap, setFromMap] = useState(false), [place, setPlace] = useState(''), [clock, setClock] = useState(clockText(game.minute)), [online, setOnline] = useState(1), [state, setState] = useState('connecting'), [wallet, setWallet] = useState<Wallet | null>(null), [target, setTarget] = useState<Target | null>(null), [quest, setQuest] = useState(game.currentQuest), [reward, setReward] = useState<{ amount: number; title: string; from?: string } | null>(null), [help, setHelp] = useState(!localStorage.getItem('realm.help'));
   const id = me.character.id, refresh = () => api.wallet(id).then(setWallet, () => {}), phone = (a: AppName, only = false) => { if (windows.isFolded('app')) { windows.unfold('app'); setApp(q => q ?? a); } else setApp(q => (only ? q === a : q) ? null : a); };
   useWindowRules(game); const up = useWindows().active;
   const openBuild = (guide?: string) => { if (game.car || game.bikeId) return; setApp(null); setWardrobe(false); setParcel(null); game.ask('bye'); setBuilding({ guide }); };
   const openCity = (start: string | null = null) => { if (game.car || game.bikeId) return; setApp(null); setWardrobe(false); setParcel(null); game.ask('bye'); setPlanning({ start }); };
-  const [telling, setTelling] = useState(false);
   const parcelOut = useRef(false), contacts = useContacts(game, api, id), [person, setPerson] = useState<Person | null>(null), meet = (p: Person) => { setPerson(p); if (p.chat) setApp('messages'); };
   const guide = (t: Target | null) => { const to = t && resolveTarget(game, t); setTarget(to); game.guide(to && { ...to.position, label: to.label, place: to.place }); };
   useEffect(() => { void refresh(); let gone = false;
@@ -98,7 +97,9 @@ export function Hud({ game, api, me, items, arrived, onLook, onLeave }: { /** Tr
   useEffect(() => { const turn = () => dressControls(game.controls); addEventListener('resize', turn); return () => removeEventListener('resize', turn); }, []);
   const openPanel = (a: AppName) => { windows.unfold('app'); setWardrobe(false); setParcel(null); setPerson(null); if (!app) setShell(a === 'home' ? 'phone' : 'panel'); setApp(a); };
   const [seated, setSeated] = useState(false); const [ridingBike, setRidingBike] = useState(false); useEffect(() => { api.garage(id).then(g => { game.parked = g.car?.position ?? null; }, () => {}); const offCar = game.on('car', c => setSeated(!!c)), offBike = game.on('bike', b => setRidingBike(!!b)); return () => { offCar(); offBike(); }; }, []);
-  const onVehicle = seated || ridingBike;
+  const onVehicle = seated || ridingBike, openPage = (a: AppName) => { if (mobile) openPanel(a); else { windows.unfold('app'); setApp(a); } };
+  // A moment after the arrival, when the city stands around the player.
+  useEffect(() => { if (!wish || welcome) return; const t = setTimeout(() => { onWished(); tryOut(wish, game, guide, openPage); }, 1200); return () => clearTimeout(t); }, [wish, welcome]);
   const card = parcel && <ParcelCard onBack={fromMap ? () => { setParcel(null); setApp('map'); } : undefined} onCover={cover} favourites={favourites} onPlan={() => openCity(parcel)} key={parcel} home={parcel === home?.parcelId} api={api} id={parcel} me={me} balance={wallet?.balance ?? 0} onGuide={p => guide({ label: p.placeName ?? p.address.split(',')[0], position: p.position, id: p.parcelId })} onChange={refresh} onClose={() => setParcel(null)} />;
   const deeds = person && !(person.chat && app === 'messages') && <PersonCard key={person.key} game={game} api={api} id={id} contacts={contacts} person={person} onChat={() => meet({ ...person, chat: true })} onGift={() => { setGift(person.key); setPerson(null); setApp('market'); }} onClose={() => setPerson(null)} onCover={cover} />, free = !onVehicle && !building && !planning, drawn = !!up;
   const known = () => { localStorage.setItem('realm.help', '1'); setHelp(false); };
@@ -126,7 +127,7 @@ export function Hud({ game, api, me, items, arrived, onLook, onLeave }: { /** Tr
     <WantedCard game={game} onDesk={() => { windows.unfold('app'); setShell('panel'); setApp('police'); }} />{!drawn && !building && !planning && <ClaimCard game={game} onRepair={() => (mobile ? openPanel('repair') : setApp('repair'))} onFines={() => (mobile ? openPanel('police') : setApp('police'))} />}{free && (!drawn || up?.id === 'leash') && <Leash game={game} onPets={() => (mobile ? openPanel('pets') : setApp('pets'))} />}
     {/* Before the other news: while somebody needs help, those wait (.alarm ~ .news). */}
     {!drawn && !building && !planning && <Alarm game={game} api={api} id={id} onGuide={guide} />}
-    <WhatsNew game={game} mobile={mobile} quiet={!!app || welcome || quest?.status === 'active' || !free || kicking || racing || rallying || photo || !!person || !!parcel} asked={app === 'whatsnew'} onAsked={() => setApp(null)} onOpen={a => (mobile ? openPanel(a) : setApp(a))} onGuide={guide} onShown={setTelling} /><FeastNews game={game} api={api} id={id} quiet={telling || !!app || quest?.status === 'active'} onChange={refresh} /><FestivalNews game={game} guided={target?.label} onGuide={guide} />{!app && quest?.status !== 'active' && <BuildingNews game={game} onGuide={guide} />}
+    {app === 'whatsnew' && <WhatsNew onClose={() => setApp(null)} onTry={n => { setApp(null); tryOut(n, game, guide, openPage); }} />}<FeastNews game={game} api={api} id={id} quiet={!!wish || !!app || quest?.status === 'active'} onChange={refresh} /><FestivalNews game={game} guided={target?.label} onGuide={guide} />{!app && quest?.status !== 'active' && <BuildingNews game={game} onGuide={guide} />}
     <News reading={app === 'messages' && person?.chat ? person.key : undefined} game={game} onOpen={meet} onGuide={guide} />
     {deeds}
     {app && app !== 'whatsnew' && <Phone gift={gift} casino={casino} suite={suite} busLine={busLine} farm={farm} racing={paddock} courts={courts} football={football} journey={journey} chapter={chapter} favourites={favourites} onArrange={mobile ? () => { setApp(null); setArranging(true); } : undefined} notices={notices} touch={mobile ? shell : undefined} onCover={cover} contacts={contacts} person={person} onPerson={setPerson} game={game} api={api} me={me} app={app} clock={clock} wallet={wallet} quest={quest} home={home} target={target} onApp={setApp} onClose={() => setApp(null)} onGuide={guide} onParcel={l => { setFromMap(app === 'map'); setParcel(l); }} onChange={refresh} onBuild={openBuild} onLessons={() => { setChapter('guide'); setApp('quests'); }} onCity={() => openCity()} onWardrobe={() => { setApp(null); setWardrobe(true); }} onVip={() => { setApp(null); setWardrobe('vip'); }} onLeave={onLeave} />}

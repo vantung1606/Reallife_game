@@ -180,4 +180,4 @@ HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): tha
 
 - `ui/community.tsx`: phòng chat, hội, chợ, bảng xếp hạng, tiết kiệm và vay. Sự kiện `app` của `Game` mở một ứng dụng trong điện thoại từ nơi khác.
 - `world/moto.ts`: ba mẫu xe máy dựng bằng khối tròn, cùng chỗ nắm tay và yên với xe đạp nên dùng chung `poseBicycleRider`. `BIKE_MODELS` trong `game/bicycle.ts` phải cùng thứ tự với `BikeModel.All` ở máy chủ; `tests/bicycle.test.ts` kiểm tra điều đó.
-- `ui/whatsnew.tsx`: bảng giới thiệu chức năng mới. Đợt đã xem lưu ở `localStorage` khóa `realm.whatsnew`; các bài thử khác đặt sẵn khóa này nên không bị bảng che.
+- `ui/whatsnew.tsx`: bảng giới thiệu chức năng mới, hiện mỗi lần đăng nhập ở màn hình chọn nhân vật (`main.tsx`). Các bài thử khác đặt `localStorage` khóa `realm.whatsnew` là `off` để không bị bảng che.
