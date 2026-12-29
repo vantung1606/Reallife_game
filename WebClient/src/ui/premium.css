@@ -704,7 +704,7 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 .hud.mobile .lens .round { width: 40px !important; height: 40px !important; }
 .hud.mobile .emote-fab-btn { width: 40px; height: 40px; }
 .hud.mobile .emote-fab-btn svg { width: 22px; height: 22px; }
-.hud.mobile.covered :is(.emote-fab, .quest-pin, .av-pop) { visibility: hidden; }
+.hud.mobile.covered :is(.emote-fab, .quest-pin) { visibility: hidden; } /* not .av-pop: opening that card is itself what covers the game */
 .hud.building :is(.av-btn, .av-pop, .quest-pin, .tr-bar, .emote-fab),
 .hud.driving :is(.quest-pin, .emote-fab),
 .hud.playing :is(.emote-fab),
@@ -1490,3 +1490,9 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 }
 .zalo-confirm button { min-height: 40px; }
 
+
+/* A short notice stands beside the avatar and the notepad, never on them, and gives way to the open card. */
+.hud.mobile:not(.playing, .driving) .news.brief { left: calc(var(--l) + 56px) !important; top: calc(var(--t) + 62px) !important; max-width: calc(100vw - 216px); z-index: 4; }
+@media (orientation: landscape) { .hud.mobile:not(.playing, .driving) .news.brief { left: calc(var(--l) + 62px) !important; top: calc(var(--t) + 16px) !important; max-width: 44vw; } }
+.hud:has(.av-pop) .news:not(.alarm) { visibility: hidden; }
+@media (orientation: landscape) and (max-height: 520px) { .hud.mobile .av-pop { width: min(25rem, 60vw); max-height: calc(100dvh - 72px); gap: 7px; padding: 10px 12px; } .hud.mobile .av-pop .av-pop-acts { grid-template-columns: repeat(4, 1fr); } .hud.mobile .av-pop .av-stats { grid-template-columns: auto 1fr auto 1fr; column-gap: 12px; } }

@@ -2,6 +2,12 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Bấm avatar trên điện thoại không hiện gì
+
+- Thẻ nhân vật có mở nhưng bị chính luật ẩn HUD khi có cửa sổ (`.covered`) làm tàng hình; đã sửa trong `premium.css`. Màn hình ngang có thẻ rộng, thấp, đủ bốn nút không phải cuộn.
+- Thông báo ngắn nằm cạnh avatar, không đè lên avatar và nút nhiệm vụ nữa.
+- Kiểm thử mới: `Tools/tests/avatar.mjs` (ngang, đứng, máy tính).
+
 ## 29/12/2026: Cầu lông: hết tường vô hình, nhảy đập, góc nhìn, hiệu năng
 
 - **Bị chặn đường:** luật cũ nhốt người chơi trong ô giao cầu, nhân vật chạy tại chỗ. Nay được đi khắp nửa sân mọi lúc (`Match.Ground`, `groundOf`); chạm mép sân thì đứng lại.
