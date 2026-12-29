@@ -16,7 +16,8 @@ public sealed record RaceSeat(Guid Who, Guid User, string Name, Entry Car, bool 
 public sealed class RaceRoom(int id, RaceTrack track, Guid host, string mode)
 {
     public int Id { get; } = id; public RaceTrack Track = track; public Guid Host = host; public string Mode = mode; public int Laps = track.Laps, Level = 1, Rivals = mode == "race" ? 3 : 0; public bool Open = true, Cup, Starting;
-    public Dictionary<Guid, RaceSeat> Seats { get; } = []; public HashSet<Guid> Invited { get; } = [];
+    public Dictionary<Guid, RaceSeat> Seats { get; } = []; public HashSet<Guid> Invited { get; } = []; /// <summary>When somebody was asked last: they may be asked again, but not all the time.</summary>
+    public Dictionary<Guid, DateTimeOffset> Asked { get; } = [];
     public Race? Race; public Guid Number; public DateTimeOffset Started; public int Tick; public double OverFor, Lonely; public bool Recorded; public Entry[] Looks = [];
     /// <summary>Only for those who watch from the terraces.</summary>
     public bool Show; internal HashSet<Guid> Known { get; } = [];
@@ -76,7 +77,7 @@ public sealed class Races(RacingService racing, IConfiguration settings, ILogger
             case "ready": room.Seats[c.CharacterId] = seat with { Ready = m.A == 1 }; break;
             case "set" when host && !room.Playing && !room.Starting: Set(c, room, m); return;
             case "out" when host && !room.Playing && Guid.TryParse(m.Text, out var other) && other != room.Host && room.Seats.ContainsKey(other): if (Find(other) is { } gone) { Notice(gone, "Chủ phòng đã mời bạn rời phòng."); Leave(gone); } else room.Seats.Remove(other); break;
-            case "invite" when Guid.TryParse(m.Text, out var who): if (Find(who) is not { } guest) { Notice(c, "Người này không có trong thành phố."); return; } if (guest.Muted.Contains(c.CharacterId) || !room.Invited.Add(who)) return; guest.Send(new { t = "rinvite", room = room.Id, from = c.Actor.Name, track = room.Track.Code }); Notice(c, $"Đã mời {guest.Actor.Name}."); return;
+            case "invite" when Guid.TryParse(m.Text, out var who): if (Find(who) is not { } guest) { Notice(c, "Người này không có trong thành phố."); return; } if (guest.Muted.Contains(c.CharacterId)) return; var time = DateTimeOffset.UtcNow; if (room.Asked.TryGetValue(who, out var last) && time - last < TimeSpan.FromSeconds(5)) return; room.Asked[who] = time; room.Invited.Add(who); guest.Send(new { t = "rinvite", room = room.Id, from = c.Actor.Name, track = room.Track.Code }); Notice(c, $"Đã mời {guest.Actor.Name}."); return;
             case "start" when host: Start(c, room); return;
             default: return;
         }
@@ -92,7 +93,7 @@ public sealed class Races(RacingService racing, IConfiguration settings, ILogger
     private void Join(Client c, int number, string model)
     {
         if (!Here(c)) return; if (RoomOf(c.CharacterId) is not null) { Notice(c, "Bạn đang ở trong một phòng đua rồi."); return; } if (!rooms.TryGetValue(number, out var room) || room.Show) { Notice(c, "Phòng này không còn nữa."); return; } if (!room.Open && !room.Invited.Contains(c.CharacterId)) { Notice(c, "Phòng này chỉ dành cho người được mời."); return; }
-        c.Run(logger, async () => { var car = await racing.EntryAsync(c.CharacterId, model.Length > 0 ? model : RaceCar.Loan); return () => { if (c.Gone || rooms.GetValueOrDefault(number) != room || RoomOf(c.CharacterId) is not null) return; if (room.Playing || room.Starting) { Notice(c, "Cuộc đua đã bắt đầu, hãy chờ lượt sau."); return; } if (room.Seats.Count >= room.Track.Most) { Notice(c, "Phòng đã đủ người."); return; } room.Seats[c.CharacterId] = new(c.CharacterId, c.UserId, c.Actor.Name, car, false); Tell(room); }; });
+        c.Run(logger, async () => { var car = await racing.EntryAsync(c.CharacterId, model.Length > 0 ? model : RaceCar.Loan); return () => { if (c.Gone || rooms.GetValueOrDefault(number) != room || RoomOf(c.CharacterId) is not null) return; if (room.Playing || room.Starting) { Notice(c, "Cuộc đua đã bắt đầu, hãy chờ lượt sau."); return; } if (room.Seats.Count >= room.Track.Most) { Notice(c, "Phòng đã đủ người."); return; } room.Seats[c.CharacterId] = new(c.CharacterId, c.UserId, c.Actor.Name, car, true); /* whoever comes in wants to race; they can still say that they need a moment */ foreach (var o in around) if (o != c && room.Seats.ContainsKey(o.CharacterId)) Notice(o, $"{c.Actor.Name} đã vào phòng đua."); Tell(room); }; });
     }
     private void Set(Client c, RaceRoom r, RaceMove m)
     {

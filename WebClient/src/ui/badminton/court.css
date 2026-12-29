@@ -17,3 +17,7 @@
 @media (orientation: landscape) and (max-height: 520px) { .court.touch .match-help:not(.paused) { grid-template-columns: 1fr auto; align-items: center; width: min(60vw, 520px); top: calc(var(--t) + 92px); gap: .8rem; padding: .5rem .6rem .5rem .9rem; font-size: .8rem; line-height: 1.3; } }
 /* The opponent stands where a big shout would be: here it stays small, right under the score. */
 .court .shout { top: calc(var(--t) + 60px); } .court .shout.big b, .court .shout b { font-size: clamp(1.15rem, 3.4vmin, 1.7rem); white-space: nowrap; } .court .shout span { font-size: .75rem; }
+/* Whom to play against stands right under the courts, so that nobody has to look for it at the end of the page. */
+.badminton .versus { grid-template-columns: 1fr 1fr; } .badminton .versus button { min-height: 48px; } .badminton .versus button[aria-pressed='true'] { background: #573a26; color: #fff8e9; }
+/* A press can be seen at once, whatever the network does. */
+.court .kick { transition: scale 90ms ease-out, filter 90ms ease-out; } .court .kick:active { scale: .9; filter: brightness(1.25); }

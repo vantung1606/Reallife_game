@@ -26,14 +26,19 @@ export class Badminton {
   /** Everybody who is in a match now: they hold a racket, not an umbrella. */ readonly players = new Set<number>();
   /** The way the player looks in a match, as the camera counts it. */ get yaw() { return this.me?.side === 0 ? Math.PI : 0; }
   get serves() { const s = this.state; return !!s && s.phase === 'serve' && s.server === this.me!.side; }
+  /** Seconds from pressing a button until the server acts on it, and until its answer is here. A shuttle that comes towards the player is shown this much ahead: it is where it will be when the stroke arrives,
+   *  or on a slow line everybody would strike too late and the buttons would seem dead. */
+  lag = 0; private readonly asked = new Map<number, number>(); private count = 0; private next = 0;
+  private listen(now: number) { if (!this.playing) { this.lag = 0; this.next = 0; this.asked.clear(); return; } if (now < this.next) return; this.next = now + 0.7; this.count = (this.count + 1) % 90; this.asked.set(this.count, now); this.links.send({ t: 'bd', a: 'ping', n: this.count }); }
   receive(m: BadmintonMessage, now: number) {
     const { links } = this; switch (m.t) {
+      case 'bping': { const at = this.asked.get(m.n); this.asked.delete(m.n); if (at !== undefined) { const took = Math.min(LATEST, now - at); this.lag = this.lag ? this.lag + (took - this.lag) * 0.3 : took; } return; }
       case 'bcourts': this.courts = m.courts; for (const c of m.courts) links.place.say(c.id, c.state === 'play' || c.state === 'over' ? { text: `${short(c.names[1])} ${c.points?.[1] ?? 0} : ${c.points?.[0] ?? 0} ${short(c.names[0])}`, busy: true } : c.state === 'wait' ? { text: `${short(c.names[1] ?? c.names[0])} đang tìm bạn chơi`, busy: false } : c.rented ? { text: `${c.rented.name} đang thuê`, busy: true } : { text: 'Đang trống, vào chơi được', busy: false }); break;
       case 'bplay': this.me = m.court < 0 ? null : { court: m.court, side: m.side as 0 | 1 }; if (this.me) { this.invite = null; this.xp = null; } this.shout = null; break;
       case 'bm': { const q = this.live[m.c]; if (!q) return; if (m.phase === null) { q.state = null; q.flight = null; q.down = null; } else { q.state = m; if (m.phase === 'serve' || m.phase === 'ready') { q.flight = null; q.down = null; } } break; }
       case 'bs': if (m.id !== links.own()) { links.body(m.id)?.body.swing(m.k, false, false, false); if (m.k === 2) links.leap(m.id); } return;
       case 'bh': {
-        const q = this.live[m.c]; if (!q) return; if (q.flight && !m.serve) { const [px, pz] = links.place.plan.courts[m.c], y = links.floor(px, pz) + 0.03; q.slip.set(q.mesh.position.x - px - m.p[0], q.mesh.position.y - y - m.p[1], q.mesh.position.z - pz - m.p[2]); if (q.slip.length() > 3) q.slip.set(0, 0, 0); } else q.slip.set(0, 0, 0); q.flight = new Flight(m.p, m.v); q.at = now; q.last = m.s; q.stroke = m.k; q.down = null; links.body(m.id)?.body.swing(m.k, m.back, m.low, true); const [cx, cz] = links.place.plan.courts[m.c], e = links.earshot(cx + m.p[0], cz + m.p[2]); links.sound.shuttle(m.serve ? 0.35 : m.k === 2 ? 1 : m.k === 0 ? 0.65 : 0.3, e.distance, e.pan); if (m.id === links.own()) navigator.vibrate?.(m.k === 2 ? 35 : 15); return;
+        const q = this.live[m.c]; if (!q) return; if (q.flight && !m.serve) { const [px, pz] = links.place.plan.courts[m.c], y = links.floor(px, pz) + 0.03; q.slip.set(q.mesh.position.x - px - m.p[0], q.mesh.position.y - y - m.p[1], q.mesh.position.z - pz - m.p[2]); if (q.slip.length() > 9) q.slip.set(0, 0, 0); } else q.slip.set(0, 0, 0); q.flight = new Flight(m.p, m.v); q.at = now - (this.me?.court === m.c && m.s !== this.me.side ? this.lag : 0); q.last = m.s; q.stroke = m.k; q.down = null; links.body(m.id)?.body.swing(m.k, m.back, m.low, true); const [cx, cz] = links.place.plan.courts[m.c], e = links.earshot(cx + m.p[0], cz + m.p[2]); links.sound.shuttle(m.serve ? 0.35 : m.k === 2 ? 1 : m.k === 0 ? 0.65 : 0.3, e.distance, e.pan); if (m.id === links.own()) navigator.vibrate?.(m.k === 2 ? 35 : 15); return;
       }
       case 'be': {
         const q = this.live[m.c], mine = this.me?.court === m.c, won = mine && this.me!.side === m.s, name = q?.state?.names[m.s] ?? ''; if (q?.flight && (m.e === 'point' || m.e === 'over')) { q.down = q.flight.lands; q.at = Math.min(q.at, now - q.flight.lasts); } const [cx, cz] = links.place.plan.courts[m.c], near = links.earshot(cx, cz);
@@ -53,7 +58,8 @@ export class Badminton {
   dismiss() { this.invite = null; this.links.changed(); }
   /** Swings the racket. Where the stick points, the shuttle goes. */
   hit(stroke: Stroke, now: number, body: Character | null): boolean {
-    const s = this.state; if (!s || !this.me || !(s.phase === 'rally' || this.serves) || now - this.swung < 0.3) return false; this.swung = now; const aim = this.links.aim(), way = this.me.side === 0 ? 1 : -1; this.links.send({ t: 'bd', a: 'hit', n: stroke, x: Math.round(aim.x * 100) / 100, z: Math.round(aim.z * way * 100) / 100 }); body?.swing(stroke, false, false, false); return s.phase === 'rally' && stroke === 2;
+    const s = this.state; if (!s || !this.me || s.phase === 'paused' || s.phase === 'over' || now - this.swung < 0.3) return false; this.swung = now;
+    /* between the rallies it is a swing in the air: the button always answers */ if (!(s.phase === 'rally' || this.serves)) { body?.swing(stroke, false, false, false); return stroke === 2; } const aim = this.links.aim(), way = this.me.side === 0 ? 1 : -1; this.links.send({ t: 'bd', a: 'hit', n: stroke, x: Math.round(aim.x * 100) / 100, z: Math.round(aim.z * way * 100) / 100 }); body?.swing(stroke, false, false, false); return s.phase === 'rally' && stroke === 2;
   }
   /** Keeps the player on their own half; null when they do not play. The same rule as RallyCourt.Hold. */
   hold(x: number, z: number, fx: number, fz: number): [number, number] | null {
@@ -68,13 +74,13 @@ export class Badminton {
     const near = SIDE.set(at.x, floor + 2.9, at.z).sub(camera.position).dot(LOOK) - 0.7, half = fov * Math.PI / 360, down = Math.asin(-LOOK.y) + half; /* but never the ground in the lower edge */ camera.near = Math.max(0.2, Math.min(near, high / Math.sin(down) * Math.cos(half) - 0.8)); camera.fov = fov; camera.updateProjectionMatrix();
   }
   update(now: number, dt: number, wide: boolean, eye: Vector3) {
-    this.players.clear(); for (const q of this.live) if (q.state && q.state.phase !== 'wait' && q.state.phase !== 'over') for (const id of q.state.ids) this.players.add(id);
+    this.listen(now); this.players.clear(); for (const q of this.live) if (q.state && q.state.phase !== 'wait' && q.state.phase !== 'over') for (const id of q.state.ids) this.players.add(id);
     if (this.shout && now - this.shout.at > (this.shout.good === null ? 1.5 : 2.6)) { this.shout = null; this.links.changed(); } if (this.invite && now - this.invite.at > 30) this.dismiss();
     this.live.forEach((q, i) => {
       const s = q.state, [cx, cz] = this.links.place.plan.courts[i], y = this.links.floor(cx, cz) + 0.03, show = !!s && s.phase !== 'wait' && !wide; for (const o of [q.mesh, q.shade]) o.visible = show && s!.phase !== 'over'; q.mark.visible = q.trail.visible = q.halo.visible = false; if (!show) { for (const r of q.rackets) r.visible = false; return; }
       s!.ids.forEach((id, side) => this.carry(q, side, id, s!.colors[side])); if (s!.phase === 'over') return; let p: P3; const t = now - q.at;
       if (q.flight) {
-        q.slip.multiplyScalar(Math.exp(-dt * 16)); const f = q.flight.at(t); p = [f[0] + q.slip.x, Math.max(0.03, f[1] + q.slip.y), f[2] + q.slip.z]; const ahead = q.flight.at(t + 0.03), moving = t < q.flight.lasts; if (moving) { LENS.set(cx + ahead[0], y + ahead[1], cz + ahead[2]); q.mesh.position.set(cx + p[0], y + p[1], cz + p[2]); q.mesh.lookAt(LENS); } else q.mesh.position.set(cx + p[0], y + 0.05, cz + p[2]);
+        q.slip.multiplyScalar(Math.exp(-dt * 11)); const f = q.flight.at(t); p = [f[0] + q.slip.x, Math.max(0.03, f[1] + q.slip.y), f[2] + q.slip.z]; const ahead = q.flight.at(t + 0.03), moving = t < q.flight.lasts; if (moving) { LENS.set(cx + ahead[0], y + ahead[1], cz + ahead[2]); q.mesh.position.set(cx + p[0], y + p[1], cz + p[2]); q.mesh.lookAt(LENS); } else q.mesh.position.set(cx + p[0], y + 0.05, cz + p[2]);
         if (moving) { const a = q.trail.geometry.attributes.position as BufferAttribute; const hard = q.stroke === 2, step = hard ? 0.011 : 0.018, right = SIDE.set(ahead[0] - f[0], ahead[1] - f[1], ahead[2] - f[2]).cross(LENS.sub(eye)).normalize(); for (let k = 0; k < TAIL; k++) { const b = q.flight.at(t - k * step), left = 1 - k / (TAIL - 1), w = (hard ? 0.1 : 0.065) * left, fade = left * left; const bx = cx + b[0] + q.slip.x * fade, by = y + b[1] + q.slip.y * fade, bz = cz + b[2] + q.slip.z * fade; a.setXYZ(k * 2, bx + right.x * w, by + right.y * w, bz + right.z * w); a.setXYZ(k * 2 + 1, bx - right.x * w, by - right.y * w, bz - right.z * w); } a.needsUpdate = true; q.trail.visible = true; q.trail.material.opacity = hard ? 0.85 : 0.5; }
         q.halo.visible = true; q.halo.position.copy(q.mesh.position); q.halo.lookAt(eye);
         // Where it will come down, for the one who has to be there.
@@ -89,6 +95,7 @@ export class Badminton {
     h.body.palm(-1, this.palm); h.body.forearm(-1, this.elbow); const along = this.palm.clone().sub(this.elbow).normalize(), yaw = h.body.object.rotation.y, front = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)); along.addScaledVector(UP, h.body.swinging ? 0.1 : 0.75).addScaledVector(front, h.body.swinging ? 0.05 : 0.35).normalize(); const across = new Vector3().crossVectors(along, front); if (across.lengthSq() < 0.01) across.set(front.z, 0, -front.x); across.normalize(); const face = new Vector3().crossVectors(across, along).normalize(); m.matrix.makeBasis(across, along, face).setPosition(this.palm);
   }
 }
+/** Beyond this many seconds nothing is made up for. */ const LATEST = 0.4;
 /** Points of the white tail behind the shuttle. */ const TAIL = 12;
 const LENS = new Vector3(), SIDE = new Vector3(), LOOK = new Vector3(), UP = new Vector3(0, 1, 0), short = (n: string | null | undefined) => { const w = (n ?? '').replace(/\s*\(.*\)$/, '').trim(); return w.length > 12 ? w.split(' ').slice(-1)[0] : w; };
 /** Drawn larger than life, or nobody would see it from behind the back line. */ const SEEN = 3.1;

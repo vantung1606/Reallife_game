@@ -2,6 +2,14 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Chơi online: cầu lông bấm không ăn, phòng đua báo sai
+
+- **Cầu lông:** quả cầu trên màn hình trễ hơn máy chủ đúng bằng độ trễ mạng, nên bấm theo mắt là đánh hụt. Nay máy khách đo thời gian một cú bấm tới nơi (`bd ping`, `bping`) và vẽ cầu đang bay tới sớm hơn chừng đó (`Badminton.lag`, tối đa 0,4 giây). Đo với đường truyền chậm 110 ms mỗi chiều (`court-lag.mjs`): trước 4 trúng trên 11 lần bấm, nay gần như lần nào cũng trúng.
+- Nút đánh luôn có phản ứng, kể cả giữa hai lượt cầu. Trang sân có sẵn hai nút Đấu với máy, Đấu với người; thiếu vợt hay chưa tới sân thì nút nói rõ và dẫn tới đó thay vì mờ đi.
+- **Phòng đua:** bạn bè đã vào phòng bị lọc khỏi danh sách mời rồi trang lại báo "chưa có ai online"; trạng thái bạn bè cũng cũ tới 60 giây. Danh sách mời mới `ui/invite.tsx` dùng chung cho đua xe, cầu lông, bóng đá: làm mới mỗi 5 giây, nói rõ ai đã ở trong phòng, ai chưa vào game, mời lại được sau 10 giây.
+- Vào phòng đua là sẵn sàng luôn; chủ phòng được báo có người vào.
+- Kiểm thử mới bằng chạm trên hai điện thoại: `court-online.mjs`, `race-online.mjs`.
+
 ## 29/12/2026: Bấm avatar trên điện thoại không hiện gì
 
 - Thẻ nhân vật có mở nhưng bị chính luật ẩn HUD khi có cửa sổ (`.covered`) làm tàng hình; đã sửa trong `premium.css`. Màn hình ngang có thẻ rộng, thấp, đủ bốn nút không phải cuộn.
