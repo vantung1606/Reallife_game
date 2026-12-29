@@ -60,8 +60,8 @@ export function rally(p: Puppet, u: number, overhead: boolean, back: boolean, ha
   p.hand(-1, ...h, { elbow: [1, -0.5, back ? 0.1 : -0.6], fingers: [back ? -0.8 * wind + 0.6 * on : 0.4 * wind - 0.4 * on, 0.35 + 0.5 * on - 0.4 * wind, 0.8], palm: [back ? 0.6 : -0.8, 0.2, 0.3], curl: 0.95 }); p.hand(1, 0.2, 0.76 + 0.05 * wind, 0.1 - 0.05 * on, { elbow: [1, -0.6, -0.3], fingers: [0.3, 0.1, 0.9], palm: [-0.4, -0.8, 0], curl: 0.2 });
 }
 /** How far a swing with somebody on it is from hanging straight, t seconds after they sat down. */
-/** The playground goes by one clock, so that everybody on a board or a roundabout moves together and with it. */
-export const playClock = () => performance.now() / 1000, seesawAt = (now: number) => 0.2 * Math.sin(now * 2), roundAt = (now: number) => now * 1.3 % TURN;
+/** The playground goes by the real clock, the same on every device, so that everybody on a board or a roundabout moves together and with it. */
+export const playClock = () => Date.now() % 1e8 / 1000, seesawAt = (now: number) => 0.2 * Math.sin(now * 2), roundAt = (now: number) => now * 1.3 % TURN;
 export const SWING = Math.PI * 2 / 2.9, swingAt = (t: number) => 0.52 * Math.min(1, t / 5) * Math.sin(t * SWING);
 const guard = (p: Puppet, t: number, tight = 1) => both(k => p.hand(k, 0.095, 0.88 + 0.012 * Math.sin(t * 6 + k), 0.15 * tight, { elbow: [0.75, -1, -0.2], fingers: [-0.25, 0.85, 0.45], palm: [-0.9, 0, -0.2], curl: 1 }));
 
@@ -151,6 +151,13 @@ export const MOTIONS: Record<string, Motion> = {
     p.hips(0.045 * go, -0.035 + 0.026 * bounce, 0, 0, 0.12 * go, -0.09 * go); p.spine(0.03, -0.16 * go, 0.14 * go); p.head(0.05 * bounce - 0.03, 0, 0.13 * go); both(k => { const free = k === side ? Math.sin(Math.PI * f) : 0; p.foot(k, 0.035, 0.045 * free, 0.01, { pitch: 0.35 * free, yaw: 0.18, knee: 0.35 }); });
     both(k => { const a = TURN * (beat * 0.5 + (k > 0 ? 0 : 0.5)), roll: Triple = [0.05, 0.82 + 0.035 * Math.sin(a), 0.19 + 0.035 * Math.cos(a)], high: Triple = [0.285 + 0.03 * go * k, 1.0 + 0.02 * bounce, 0.06]; p.hand(k, mix(roll[0], high[0], up), mix(roll[1], high[1], up), mix(roll[2], high[2], up) + 0.06 * Math.sin(Math.PI * up), { elbow: [1, -0.6, -0.4], fingers: [mix(-0.9, 0.3 + 0.35 * go * k, up), mix(0.15, 1, up), mix(0.2, 0.05, up)], palm: [0, mix(-0.3, 0.05, up), mix(-1, 1, up)], curl: mix(0.75, 0.05, up) }); });
   } },
+  /** Steps to the side and claps, by the common clock: whoever dances this nearby dances in time with the others. */
+  together: { loop: true, long: 4, mood: 'laugh', play: p => {
+    const beat = playClock() * 2 % 8, i = Math.floor(beat), f = beat - i, way = i % 4 < 2 ? 1 : -1, across = way > 0 ? (i % 4 + ease(0, 0.7, f)) / 2 : 1 - (i % 4 - 2 + ease(0, 0.7, f)) / 2, hop = Math.sin(Math.PI * f), clapping = during(f, 0.35, 0.85, 0.2) * (i % 2), x = (across - 0.5) * 0.3, high = i >= 4 ? 1 : 0;
+    p.hips(x, -0.03 + 0.035 * hop, 0, 0.02, 0.1 * way * hop, -0.05 * way); p.spine(0.02, 0, 0.1 * way * hop); p.head(-0.02, 0.1 * way, 0.08 * way * hop); both(k => { const lifts = k === way ? hop : 0; p.foot(k, 0.03 + x * k, 0.05 * lifts, 0, { pitch: 0.25 * lifts, yaw: 0.15, knee: 0.3 }); const open = 1 - clapping; p.hand(k, 0.02 + 0.26 * open, mix(0.86, 1.12, high) - 0.12 * open * (1 - high), 0.2 - 0.08 * open, { elbow: [1, -0.5, -0.3], fingers: [0.1 * open, 1, 0.25], palm: [-1, 0, 0.1], curl: 0.08 }); });
+  } },
+  /** A bow, as one greets older people at a feast. */
+  bow: { loop: false, long: 2.4, mood: 'happy', play: (p, u) => { const b = ease(0.08, 0.36, u) * (1 - ease(0.62, 0.94, u)); p.hips(0, -0.015 * b, -0.05 * b, 0.32 * b); p.spine(0.55 * b, 0, 0); p.head(0.22 * b, 0, 0); both(k => p.hand(k, mix(0.2, 0.05, b), mix(0.56, 0.6, b), mix(0.05, 0.19, b), { elbow: [1, -0.6, -0.3], fingers: [-0.45 * b, -1, 0.2], palm: [-0.6, 0, -0.8 * b], curl: 0.1 })); } },
   phone: { loop: true, long: 9, talks: true, play: (p, u, t) => { stand(p, t); p.head(0.04, 0.14 * wave(u), -0.12); p.hand(-1, 0.232, 1.02, 0.105, { elbow: [0.6, -1, 0.1], fingers: [-0.05, 1, -0.25], palm: [-1, 0, -0.35], curl: 0.45 }); if (during(u, 0.3, 0.7) > 0) explain(p, 1, during(u, 0.36, 0.64), t); else hang(p, 1, t); } },
   texting: { loop: true, long: 5, mood: 'focused', play: (p, _, t) => { stand(p, t, { sway: 0.7 }); p.head(0.3, 0, 0.04); both(k => p.hand(k, 0.038, 0.815 + 0.002 * Math.sin(t * 9 + k), 0.2, { elbow: [0.7, -1, -0.4], fingers: [-0.5, 0.45, 0.75], palm: [-0.3, 0.7, -0.6], curl: 0.55 })); } },
   carry: { loop: true, long: 8, play: (p, _, t) => { stand(p, t, { sway: 0.5 }); p.spine(-0.08, 0, 0); both(k => p.hand(k, 0.1, 0.72, 0.205, { elbow: [0.6, -0.9, -0.7], fingers: [-0.3, 0.05, 1], palm: [-0.35, 1, 0], curl: 0.35 })); } },

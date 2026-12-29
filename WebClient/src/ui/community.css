@@ -12,3 +12,4 @@
 .feast-news { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 76px); translate: -50% 0; z-index: 6; width: min(22rem, calc(100vw - 24px)); pointer-events: auto; } .feast-news .tonight { box-shadow: var(--shade); }
 .tonight.feast { background: #a3262a; color: #fff8e6; margin-bottom: 12px; } .tonight.feast svg { stroke: #ffc24d; } .tonight.feast .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; } .tonight.feast .row button:not(.primary) { background: #ffffff26; color: #fff8e6; } .tonight.feast .row button { min-height: 44px; }
 .tonight.feast .row button.primary { background: #ffc24d; color: #4a2a10; }
+@media (min-width: 1051px) { .emotes { left: auto; right: 1rem; transform: none; } .emotes button { white-space: nowrap; padding: .4rem .5rem; } }

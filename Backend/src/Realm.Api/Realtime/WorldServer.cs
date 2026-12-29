@@ -139,7 +139,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
 {
     public const double Step = 0.05;
     public const double TopSpeed = 5.8; public static readonly double[] Speeds = [0, 1.5, 3.4, TopSpeed], CourtSpeeds = [0, 3.2, 6, 7.4];   // m/s: stand, walk, jog, sprint
-    public static readonly HashSet<string> Emotes = ["wave", "talk", "phone", "clap", "dance", "nod", "sit"];
+    public static readonly HashSet<string> Emotes = ["wave", "talk", "phone", "clap", "dance", "together", "bow", "celebrate", "nod", "sit"];
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public static byte[] Pack(object message) => JsonSerializer.SerializeToUtf8Bytes(message, Json);
     private const double ViewDistance = 110, ForgetDistance = 130, ChatDistance = 30;

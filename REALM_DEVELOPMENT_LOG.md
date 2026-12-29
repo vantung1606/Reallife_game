@@ -9,9 +9,11 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 - Cầu trượt, bập bênh (hai người hai đầu), đu quay trong công viên lớn chơi được.
 - Ngày lễ theo lịch thật: Giáng sinh, Năm mới (đang diễn ra tới 2/1), Tết, Trung thu. Đèn lồng dưới đèn đường, pháo hoa trên công viên từ 19 giờ trong thành phố, quà mỗi ngày một lần, người ngoài phố chúc mừng.
 
+- Ba cử chỉ mới: Nhảy chung (ai nhảy gần nhau thì đúng nhịp với nhau), Cúi chào, Ăn mừng.
+
 **Tệp chính.** `Realm.Domain/Holiday.cs`, `ParkGround.cs`; `Community/HolidayService.cs`; `Database/Migrations/0053_holidays.sql`; `WebClient/src/world/holiday.ts`, `park/place.ts`, `people/motions.ts`; `Tools/tests/playground.mjs`, `feast.mjs`.
 
-**Kiểm thử.** `playground.mjs` 8/8, `feast.mjs` 4/4 trong Chrome; quà chỉ nhận được một lần dù gửi bốn yêu cầu cùng lúc.
+**Kiểm thử.** `playground.mjs` 8/8, `feast.mjs` 4/4 trong Chrome; quà chỉ nhận được một lần dù gửi bốn yêu cầu cùng lúc. Toàn bộ bài thử với cơ sở dữ liệu: 216/216.
 
 **Còn thiếu.** Ngày Tết, Trung thu mới có tới năm 2029.
 
