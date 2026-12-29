@@ -126,11 +126,12 @@ public sealed class Races(RacingService racing, IConfiguration settings, ILogger
         });
     }
     private static readonly string[] Names = ["Lan Anh", "Hoàng", "Minh Tú", "Bảo", "Khánh", "Vân", "Trung", "Yến", "Phúc", "Diệp", "Nam", "Thư", "Quang", "Hạnh", "Tâm", "Việt"];
+    private static int RivalTier(string code) => code switch { "bubble" or "kite" => 0, "bao68" or "dune" => 1, "vela" or "saobang" => 2, "gt9" or "apex0" => 3, _ => 1 };
     private void Line(RaceRoom room, Guid number, IReadOnlyDictionary<Guid, Entry> cars)
     {
         var race = new Race(room.Track, brief ? 1 : room.Laps, room.Mode, room.Track.Kind == "earth" ? 1 - (1 - Wet) * 0.4 : Wet); var looks = new List<Entry>(); var rivals = room.Mode is "race" or "drift" ? Math.Min(room.Rivals, room.Track.Most - cars.Count) : 0;
-        // The computer's drivers take cars like those of the players, and stand in front.
-        var level = cars.Count > 0 ? (int)Math.Round(cars.Values.Average(e => RaceCar.IndexOf(e.Car.Code))) : 1 + shows % 4; for (var k = 0; k < rivals; k++)
+        // The computer's drivers take cars matching the tier of the players' cars (clamped to Rivals.Length).
+        var level = cars.Count > 0 ? Math.Clamp((int)Math.Round(cars.Values.Average(e => RivalTier(e.Car.Code))), 0, Rivals.Length - 1) : 1 + shows % Rivals.Length; for (var k = 0; k < rivals; k++)
         {
             var model = RaceCar.Of(Rivals[level][(k + number.GetHashCode() & 0xff) % Rivals[level].Length])!; if (room.Track.Kind == "earth" && k % 2 == 0) model = RaceCar.Of("dune")!; var look = new Entry(model.With(new(Wing: k % 3)), Math.Abs(number.GetHashCode() / 7 + k * 5) % RaceCar.Colors, k % RaceCar.Rims, k % 3, [0, 0, 0, 0], false, (k * 2 + number.GetHashCode() & 0xff) % RaceCar.Decals, (k + 1) % 3 == 0 ? k % RaceCar.Charms : 0); looks.Add(look); var r = race.Add(Names[Math.Abs(number.GetHashCode() + k * 3) % Names.Length], look.Car, null, Math.Clamp(room.Level + (k % 3 == 2 ? -1 : 0), 0, 3), number.GetHashCode() / 3 + k * 11 & 0xffff); r.Color = look.Color;
         }

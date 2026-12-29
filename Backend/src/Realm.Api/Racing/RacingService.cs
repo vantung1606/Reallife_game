@@ -51,8 +51,8 @@ public sealed class RacingService(NpgsqlDataSource source, ILogger<RacingService
             {
                 var own = mine.GetValueOrDefault(c.Code); var tuned = own is null ? c : c.With(own.Tune); return new
                 {
-                    c.Code, c.Name, c.Class, c.About, c.Price, c.Rent, c.Level, c.Drive, loan = c.Code == RaceCar.Loan, owned = own is not null, until = rented.TryGetValue(c.Code, out var u) ? u : (DateTime?)null, color = own?.Color ?? DefaultColor(c.Code), rim = own?.Rim ?? 0, wing = own?.Wing ?? 0, decal = own?.Decal ?? 0, charm = own?.Charm ?? 0, damage = own?.Damage ?? [0, 0, 0, 0],
-                    parts = Tune.Parts.Select(p => new { part = p, step = own?.Tune.Of(p) ?? 0, price = own is not null && own.Tune.Of(p) < 3 ? Tune.Price(c, p, own.Tune.Of(p) + 1) : (long?)null }), repair = own is null ? 0 : c.Repair(own.Broken),
+                    c.Code, c.Name, c.Class, c.About, c.Price, c.Rent, c.Level, c.Drive, loan = true, owned = own is not null, until = rented.TryGetValue(c.Code, out var u) ? u : (DateTime?)null, color = own?.Color ?? DefaultColor(c.Code), rim = own?.Rim ?? 0, wing = own?.Wing ?? 0, decal = own?.Decal ?? 0, charm = own?.Charm ?? 0, damage = own?.Damage ?? [0, 0, 0, 0],
+                    parts = Tune.Parts.Select(p => new { part = p, step = own?.Tune.Of(p) ?? 0, price = own is not null && own.Tune.Of(p) < 3 ? Tune.Price(c, p, own.Tune.Of(p) + 1) : (long?)null }), repair = 0L,
                     facts = new { power = Math.Round(tuned.Power), mass = c.Mass, top = Math.Round(tuned.Top * 3.6), grip = Math.Round(tuned.Grip * 100), brake = Math.Round(tuned.Brake * 100), loose = Math.Round(tuned.Loose * 100), shift = Math.Round(tuned.Shift * 1000), nitro = Math.Round(tuned.Nitro, 1) }
                 };
             }),
@@ -61,11 +61,11 @@ public sealed class RacingService(NpgsqlDataSource source, ILogger<RacingService
     }
     public static int DefaultColor(string model) => RaceCar.IndexOf(model) switch { 0 => 0, 1 => 2, 2 => 1, 3 => 11, 4 => 5, 5 => 3, 6 => 7, _ => 4 };
 
-    /// <summary>The car somebody may start with, or a reason why not.</summary>
+    /// <summary>The car somebody starts with. Every racing car is free to drive; owned cars keep their tuning, styling and damage.</summary>
     public async Task<Entry> EntryAsync(Guid id, string model)
     {
         var car = Model(model); await using var db = await source.OpenConnectionAsync(); if (await CarAsync(db, id, model) is { } own) return new(car.With(own.Tune), own.Color, own.Rim, own.Wing, own.Broken, true, own.Decal, own.Charm);
-        if (model != RaceCar.Loan && !await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM racing_rentals WHERE character_id = @id AND model = @model AND until > now())", new { id, model })) throw AppException.Conflict("not_yours", $"Bạn chưa có {car.Name}. Hãy mua hoặc thuê trước."); return new(car, DefaultColor(model), 0, 0, [0, 0, 0, 0], false);
+        return new(car, DefaultColor(model), 0, 0, [0, 0, 0, 0], false);
     }
 
     private async Task PayAsync(Guid userId, Guid id, string key, string? ip, string what, Func<NpgsqlConnection, Task<(long Price, string Kind, string Text, Func<Guid, Task> Then)>> work)
@@ -79,11 +79,11 @@ public sealed class RacingService(NpgsqlDataSource source, ILogger<RacingService
         var car = Model(model); if (await LevelAsync(db, id) < car.Level) throw AppException.Conflict("level", $"{car.Name} cần cấp tay đua {car.Level}."); if (await CarAsync(db, id, model) is not null) throw AppException.Conflict("owned", $"Bạn đã có {car.Name} rồi.");
         return (car.Price, "purchase", $"Mua xe đua {car.Name}", ledger => db.ExecuteAsync("INSERT INTO racing_cars(character_id, model, price, ledger_transaction_id, color) VALUES (@id, @model, @Price, @ledger, @color)", new { id, model, car.Price, ledger, color = DefaultColor(model) }));
     });
-    public Task RentAsync(Guid userId, Guid id, string model, string key, string? ip) => PayAsync(userId, id, key, ip, "racing.rent", async db =>
+    public async Task RentAsync(Guid userId, Guid id, string model, string key, string? ip)
     {
-        var car = Model(model); if (model == RaceCar.Loan) throw AppException.Conflict("free", $"{car.Name} được lái miễn phí, không cần thuê."); if (await CarAsync(db, id, model) is not null) throw AppException.Conflict("owned", $"Bạn đã có {car.Name} rồi.");
-        return (car.Rent, "rent", $"Thuê xe đua {car.Name} {RentMinutes} phút", _ => db.ExecuteAsync("INSERT INTO racing_rentals AS r VALUES (@id, @model, now() + make_interval(mins => @RentMinutes)) ON CONFLICT (character_id, model) DO UPDATE SET until = greatest(now(), r.until) + make_interval(mins => @RentMinutes)", new { id, model, RentMinutes }));
-    });
+        Check(key); await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, id);
+        var car = Model(model); throw AppException.Conflict("free", $"{car.Name} được lái miễn phí, không cần thuê.");
+    }
     public Task UpgradeAsync(Guid userId, Guid id, string model, string part, string key, string? ip) => PayAsync(userId, id, key, ip, "racing.upgrade", async db =>
     {
         var car = Model(model); if (!Tune.Parts.Contains(part)) throw AppException.NotFound("Part"); var own = await CarAsync(db, id, model) ?? throw AppException.Conflict("not_yours", "Chỉ nâng cấp được xe của mình."); var step = own.Tune.Of(part); if (step >= 3) throw AppException.Conflict("full", "Bộ phận này đã ở mức cao nhất.");
@@ -94,11 +94,16 @@ public sealed class RacingService(NpgsqlDataSource source, ILogger<RacingService
         var car = Model(model); if (r.Color is < 0 or >= RaceCar.Colors || r.Rim is < 0 or >= RaceCar.Rims || r.Wing is < 0 or >= RaceCar.Wings || r.Decal is < 0 or >= RaceCar.Decals || r.Charm is < 0 or >= RaceCar.Charms) throw AppException.Invalid("Không có kiểu này."); var own = await CarAsync(db, id, model) ?? throw AppException.Conflict("not_yours", "Chỉ đổi được xe của mình."); int decal = r.Decal ?? own.Decal, charm = r.Charm ?? own.Charm; if ((own.Color, own.Rim, own.Wing, own.Decal, own.Charm) == (r.Color, r.Rim, r.Wing, decal, charm)) throw AppException.Conflict("same", "Xe đang như vậy rồi.");
         return (RaceCar.Style, "purchase", $"Đổi màu, tem, phụ kiện {car.Name}", _ => db.ExecuteAsync("UPDATE racing_cars SET color = @Color, rim = @Rim, wing = @Wing, decal = @decal, charm = @charm WHERE character_id = @id AND model = @model", new { id, model, r.Color, r.Rim, r.Wing, decal, charm }));
     });
-    public Task RepairAsync(Guid userId, Guid id, string model, string key, string? ip) => PayAsync(userId, id, key, ip, "racing.repair", async db =>
+    public async Task RepairAsync(Guid userId, Guid id, string model, string key, string? ip)
     {
-        var car = Model(model); var own = await CarAsync(db, id, model) ?? throw AppException.Conflict("not_yours", "Chỉ sửa được xe của mình."); var price = car.Repair(own.Broken); if (price == 0) throw AppException.Conflict("whole", "Xe còn nguyên, không cần sửa.");
-        return (price, "purchase", $"Sửa xe đua {car.Name}", _ => db.ExecuteAsync("UPDATE racing_cars SET damage = '{0,0,0,0}' WHERE character_id = @id AND model = @model", new { id, model }));
-    });
+        Check(key); await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, id); await using var tx = await db.BeginTransactionAsync(); await LockAsync(db, id);
+        if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM ledger_transactions WHERE idempotency_scope = @scope AND idempotency_key = @key) OR EXISTS (SELECT 1 FROM audit_logs WHERE actor_user_id = @userId AND action = 'racing.repair' AND data->>'idempotencyKey' = @key)", new { scope = $"user:{userId}", userId, key })) return;
+        var car = Model(model); var own = await CarAsync(db, id, model) ?? throw AppException.Conflict("not_yours", "Chỉ sửa được xe của mình.");
+        if (own.Damage.All(d => d == 0)) throw AppException.Conflict("whole", "Xe còn nguyên, không cần sửa.");
+        await db.ExecuteAsync("UPDATE racing_cars SET damage = '{0,0,0,0}' WHERE character_id = @id AND model = @model", new { id, model });
+        await Audit.WriteAsync(db, userId, "racing.repair", "character", id.ToString(), ip, new { text = $"Sửa xe đua {car.Name}", price = 0L, model, idempotencyKey = key });
+        await tx.CommitAsync();
+    }
     /// <summary>The fee of a cup, taken when the race begins. The number of the race keeps anybody from paying twice.</summary>
     public async Task FeeAsync(Guid userId, Guid id, Guid race) { await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync(); await JobService.TransferAsync(db, userId, id, -Race.Fee, "purchase", $"race-fee:{race}", "Phí tham gia giải đua"); await tx.CommitAsync(); }
 

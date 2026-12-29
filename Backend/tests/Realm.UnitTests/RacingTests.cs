@@ -48,6 +48,17 @@ public sealed class RacingTests
         double Halt(RaceCar c) { var b = new RaceBody(c); b.Place(RaceTrack.Of("strip")!, 100, 0, true); b.Vx = -40; var x = b.X; while (b.Speed > 0.3) b.Step(Stop, RaceTrack.Of("strip")!, 1); return Math.Abs(b.X - x); }
         Assert.True(To(car.With(new(Engine: 3)), 50) < To(car, 50) - 0.2, $"{To(car.With(new(Engine: 3)), 50)} {To(car, 50)}"); Assert.True(To(car.With(new(Gearbox: 3)), 50) < To(car, 50)); Assert.True(Halt(car.With(new(Tyres: 3, Brakes: 3))) < Halt(car) - 1); Assert.True(RaceCar.Of("kite")!.With(new(Wing: 3)).Top < RaceCar.Of("kite")!.Top); Assert.True(car.With(new(Nitro: 2)).Nitro > 3);
     }
+    [Fact]
+    public void Every_racing_car_is_free_to_repair_and_open_at_level_one()
+    {
+        Assert.All(RaceCar.All, c =>
+        {
+            Assert.Equal(1, c.Level);
+            Assert.Equal(0, c.Repair([0, 0, 0, 0]));
+            Assert.Equal(0, c.Repair([0.5, 0.4, 0.3, 0.2]));
+            Assert.Equal(0, c.Repair([1, 1, 1, 1]));
+        });
+    }
     [Theory] [InlineData(18, 0.0)] [InlineData(45, 0.4)] [InlineData(70, 0.9)] [InlineData(70, 1.57)]
     public void Nobody_gets_through_a_barrier(double speed, double angle)
     {

@@ -23,22 +23,22 @@ public sealed class Repairs(WorldMap map, Garage garage, NpgsqlDataSource source
     {
         await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, id); var at = map.Lots.FirstOrDefault(l => l.Kind == "garage");
         var crashes = await db.QueryAsync("SELECT against, speed::float8 AS speed, blame::float8 AS blame, own_cost AS own, other_cost AS other, settled, fine_id IS NOT NULL AS owed, happened_at AS at FROM vehicle_crashes WHERE character_id = @id ORDER BY happened_at DESC LIMIT 8", new { id });
-        var car = await garage.Ask(() => garage.Of(id) is { } c ? new { parts = CarDamage.Names.Select((name, i) => new { name, value = c.Damage.Parts[i] }), level = c.Damage.Level, state = CarDamage.Levels[c.Damage.Level], cost = c.Damage.Cost(c.Price), fast = c.Damage.Cost(c.Price) * FastPercent / 100, seconds = Seconds(c.Damage), fastSeconds = FastSeconds, here = Place(c.Body.X, c.Body.Z) is not null, until = c.RepairUntil, driving = c.Driver is not null } : null);
+        var car = await garage.Ask(() => garage.Of(id) is { } c ? new { parts = CarDamage.Names.Select((name, i) => new { name, value = c.Damage.Parts[i] }), level = c.Damage.Level, state = CarDamage.Levels[c.Damage.Level], cost = 0L, fast = 0L, seconds = Seconds(c.Damage), fastSeconds = FastSeconds, here = Place(c.Body.X, c.Body.Z) is not null, until = c.RepairUntil, driving = c.Driver is not null } : null);
         return new { car, tow = TowFee, garage = at is null ? null : new { name = at.Name, x = (at.Bounds.X0 + at.Bounds.X1) / 2, z = at.Building is { Facing: < 0 } ? at.Bounds.Z0 + 6 : at.Bounds.Z1 - 6 }, crashes };
     }
     public async Task StartAsync(Guid userId, Guid id, RepairRequest r, string key, string? ip)
     {
         if (key.Length is < 8 or > 90) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-90 characters."); await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, id); await using var tx = await db.BeginTransactionAsync();
         await db.ExecuteAsync("SELECT 1 FROM vehicles WHERE character_id = @id AND category = 'car' AND sold_at IS NULL FOR UPDATE", new { id });
-        if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM ledger_transactions WHERE idempotency_scope = @scope AND idempotency_key = @key)", new { scope = $"user:{userId}", key })) return;
+        if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM ledger_transactions WHERE idempotency_scope = @scope AND idempotency_key = @key) OR EXISTS (SELECT 1 FROM audit_logs WHERE actor_user_id = @userId AND action = 'vehicle.repair' AND data->>'idempotencyKey' = @key)", new { scope = $"user:{userId}", userId, key })) return;
         var (car, cost, seconds) = await garage.Ask(() =>
         {
             var c = garage.Of(id) ?? throw AppException.NotFound("Vehicle"); if (c.RepairUntil is not null) throw AppException.Conflict("repairing", "Xe đang được sửa rồi."); if (!c.Damage.Any) throw AppException.Conflict("whole", "Xe không hỏng gì cả."); if (Place(c.Body.X, c.Body.Z) is null) throw AppException.Conflict("not_here", "Hãy đưa xe vào sân gara trước đã."); if (Math.Abs(c.Body.Speed) > 0.3) throw AppException.Conflict("moving", "Dừng hẳn xe rồi mới sửa được.");
-            return (c, c.Damage.Cost(c.Price) * (r.Fast ? FastPercent : 100) / 100, r.Fast ? FastSeconds : Seconds(c.Damage));
+            return (c, 0L, r.Fast ? FastSeconds : Seconds(c.Damage));
         });
         if (cost > r.ExpectedCost) throw AppException.Conflict("price_changed", $"Giá sửa giờ là {cost / 100m:0.##} RC. Hãy xem lại.");
-        if (await JobService.TransferAsync(db, userId, id, -cost, "purchase", key, r.Fast ? "Sửa xe nhanh ở gara" : "Sửa xe ở gara") is null) return; var until = DateTimeOffset.UtcNow.AddSeconds(seconds);
-        await db.ExecuteAsync("UPDATE vehicles SET repair_until = @until WHERE id = @Key", new { until, car.Key }); await Audit.WriteAsync(db, userId, "vehicle.repair", "vehicle", car.Key.ToString(), ip, new { cost, r.Fast, car.Damage.Parts }); await tx.CommitAsync();
+        if (cost > 0 && await JobService.TransferAsync(db, userId, id, -cost, "purchase", key, r.Fast ? "Sửa xe nhanh ở gara" : "Sửa xe ở gara") is null) return; var until = DateTimeOffset.UtcNow.AddSeconds(seconds);
+        await db.ExecuteAsync("UPDATE vehicles SET repair_until = @until WHERE id = @Key", new { until, car.Key }); await Audit.WriteAsync(db, userId, "vehicle.repair", "vehicle", car.Key.ToString(), ip, new { cost, r.Fast, idempotencyKey = key, car.Damage.Parts }); await tx.CommitAsync();
         await garage.Ask(() => { garage.Rest(car, until); return true; });
     }
     /// <summary>A lorry brings the car to the garage, wherever it broke down.</summary>

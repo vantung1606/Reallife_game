@@ -21,7 +21,7 @@ export type RacingTab = 'race' | 'garage' | 'shop' | 'board' | 'help';
 export const tabOf = (station: string): RacingTab => (({ rent: 'shop', shop: 'shop', garage: 'garage', tune: 'garage', fix: 'garage', board: 'board', help: 'help', snack: 'help' }) as Record<string, RacingTab>)[station] ?? 'race';
 export interface RacingProps { game: Game; api: Api; id: string; start?: RacingTab; contacts: Contact[]; onGuide: (t: Target) => void; onTaxi: () => void; onChange: () => void; onClose: () => void }
 export interface Inner extends RacingProps { info: RacingInfo; setInfo: (i: RacingInfo) => void; here: boolean; onTab: (t: RacingTab) => void; r: Racing }
-const TABS: [RacingTab, string][] = [['race', 'Đua'], ['garage', 'Garage'], ['shop', 'Mua, thuê'], ['board', 'Xếp hạng'], ['help', 'Cách lái']], LAST = 'realm.racing.car';
+const TABS: [RacingTab, string][] = [['race', 'Đua'], ['garage', 'Garage'], ['shop', 'Showroom'], ['board', 'Xếp hạng'], ['help', 'Cách lái']], LAST = 'realm.racing.car';
 
 export function RacingPage(p: RacingProps) {
   const { game, api, id } = p, [info, set] = useState<RacingInfo | null>(null), [error, setError] = useState(''), [tab, setTab] = useState<RacingTab>(p.start ?? 'race'), [far, setFar] = useState(game.toRacing), r = useRacing(game);

@@ -15,9 +15,9 @@ public sealed record RaceCar(string Code, string Name, string Class, string Abou
     /// <summary>Seconds the extra boost lasts when the tank is full.</summary>
     public double Nitro { get; init; }
     public double Inertia => Mass * (Length * Length + Width * Width) / 12 * 1.05;
-    /// <summary>Everybody may drive this one for nothing.</summary>
+    /// <summary>Default loan car code when no car is specified. Every racing car is now free to drive.</summary>
     public const string Loan = "kite";
-    /// <summary>In the order in which the browser counts them. The last number is the driver's level a car asks for: all are open to everybody, only the price differs.</summary>
+    /// <summary>In the order in which the browser counts them. All racing cars are open to drive for free; buying unlocks tuning and styling.</summary>
     public static readonly RaceCar[] All =
     [
         new("kite", "Mini Bi", "Xe mini", "Nhỏ, tròn, mui trắng. Cân đối và dễ lái, xe cho người mới.", 980, 245, 7200, [3.6, 2.15, 1.5, 1.15, 0.93, 0.76], 4.25, 1, 0.2, 0.31, 0.41, 1.12, 1.04, 0.62, 1.25, 0.47, 0.52, 2.25, 1.40, 3.46, 1.76, 0.36, 0.6, true, true, 0.8, 60_000, 600, 1),
@@ -39,8 +39,8 @@ public sealed record RaceCar(string Code, string Name, string Class, string Abou
         Down = Down + WingDown[t.Wing], Drag = Drag + WingDrag[t.Wing], Nitro = t.Nitro * 1.6
     };
     private static readonly double[] WingDown = [0, 0.35, 0.8, 1.2], WingDrag = [0, 0.012, 0.035, 0.05];
-    /// <summary>What it costs to make the car whole again. damage: front, back, left, right, 0 to 1.</summary>
-    public long Repair(double[] damage) => (long)Math.Ceiling(Price * 0.02 * damage.Sum() / 100) * 100;
+    /// <summary>What it costs to make the car whole again. Repairing racing cars is free.</summary>
+    public long Repair(double[] damage) => 0;
     /// <summary>Another colour, other rims or another wing.</summary>
     public const long Style = 1_500;
     public const int Colors = 12, Rims = 4, Wings = 4, Decals = 6, Charms = 6;

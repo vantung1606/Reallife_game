@@ -61,7 +61,7 @@ export class RacingPlace {
   tell(title: string, rows: readonly string[][]) { const key = title + JSON.stringify(rows); if (key === this.said) return; this.said = key; this.lines = { title, rows }; if (this.house) this.paint(); }
   private lines: { title: string; rows: readonly string[][] } = { title: 'RACING WORLD', rows: [] };
   private paint() {
-    const { canvas: c, map } = this.screen, g = c.getContext('2d')!; g.fillStyle = '#0c0f14'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#d2342c'; g.fillRect(0, 0, c.width, 82); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.font = `800 52px ${LETTERS}`; g.fillText(this.lines.title, 28, 45); const rows = this.lines.rows.length ? this.lines.rows : [['Năm đường đua', 'mở cả ngày'], ['Nova Kite', 'lái miễn phí'], ['Đăng ký', 'ở quầy đối diện']];
+    const { canvas: c, map } = this.screen, g = c.getContext('2d')!; g.fillStyle = '#0c0f14'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#d2342c'; g.fillRect(0, 0, c.width, 82); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.font = `800 52px ${LETTERS}`; g.fillText(this.lines.title, 28, 45); const rows = this.lines.rows.length ? this.lines.rows : [['Năm đường đua', 'mở cả ngày'], ['Tất cả xe đua', 'lái miễn phí'], ['Đăng ký', 'ở quầy đối diện']];
     rows.slice(0, 6).forEach((r, i) => { const y = 124 + i * 60; if (i % 2) { g.fillStyle = '#161b22'; g.fillRect(0, y - 30, c.width, 60); } g.fillStyle = i ? '#e8ecef' : '#ffd66b'; g.font = `700 38px ${LETTERS}`; g.textAlign = 'left'; g.fillText(r[0], 28, y + 2, 560); g.textAlign = 'right'; g.fillText(r.slice(1).join('  '), c.width - 28, y + 2, 400); g.textAlign = 'left'; }); map.needsUpdate = true;
   }
 
