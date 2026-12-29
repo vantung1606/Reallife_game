@@ -23,6 +23,12 @@ public static class GameClient
                 http.Request.Path = "/iphone.html";
             else if (http.Request.Path == "/android" || http.Request.Path == "/android/")
                 http.Request.Path = "/android.html";
+            else if (http.Request.Path == "/privacy" || http.Request.Path == "/privacy/")
+                http.Request.Path = "/privacy.html";
+            else if (http.Request.Path == "/terms" || http.Request.Path == "/terms/")
+                http.Request.Path = "/terms.html";
+            else if (http.Request.Path == "/delete-account" || http.Request.Path == "/delete-account/")
+                http.Request.Path = "/delete-account.html";
             await next();
         });
         app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });

@@ -163,7 +163,7 @@ export class Api {
     return { status: r.status, json };
   }
   /** Signing in needs no session; the other calls about the account do. */
-  private static free(path: string) { return path.startsWith('/auth/') && path !== '/auth/change-password' && path !== '/auth/logout'; }
+  private static free(path: string) { return path.startsWith('/auth/') && path !== '/auth/change-password' && path !== '/auth/logout' && path !== '/auth/delete-account'; }
   private async call<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<{ data: T; total: number }> {
     let r = await this.send(method, path, body, headers);
     if (r.status === 401 && !Api.free(path) && await this.renew()) r = await this.send(method, path, body, headers);
@@ -190,6 +190,8 @@ export class Api {
   async resetPassword(token: string, newPassword: string) { await this.call('POST', '/auth/reset-password', { token, newPassword }); }
   /** Signs every other device out. */
   async changePassword(currentPassword: string, newPassword: string) { try { await this.call('POST', '/auth/change-password', { currentPassword, newPassword }); } catch (e) { throw e instanceof ApiError && e.code === 'invalid_credentials' ? new ApiError(e.status, e.code, 'Mật khẩu hiện tại chưa đúng.') : e; } }
+  /** Permanently deletes and anonymizes the account after password verification. */
+  async deleteAccount(password: string) { try { await this.call('POST', '/auth/delete-account', { password }); this.forget(); } catch (e) { throw e instanceof ApiError && e.code === 'invalid_credentials' ? new ApiError(e.status, e.code, 'Mật khẩu hiện tại chưa đúng.') : e; } }
   /** Whether this account may look at reports. The server asks again; this only decides what is shown. */
   get officer(): boolean { try { const role = (JSON.parse(atob(this.access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { role?: string | string[] }).role; return [role].flat().some(r => r === 'moderator' || r === 'admin'); } catch { return false; } }
   async reports() { return (await this.call<Complaint[]>('GET', '/moderation/reports')).data; }

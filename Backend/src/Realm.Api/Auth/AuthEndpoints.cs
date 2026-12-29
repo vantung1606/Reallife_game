@@ -10,6 +10,7 @@ public static class AuthEndpoints
     public sealed record LoginRequest(string? Identifier, string? Password);
     public sealed record RefreshRequest(string? RefreshToken);
     public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
+    public sealed record DeleteAccountRequest(string? Password);
     public sealed record ForgotRequest(string? Email);
     public sealed record ResetRequest(string? Token, string? NewPassword);
     public sealed record ProfileRequest(string? DisplayName, string? Bio);
@@ -37,6 +38,12 @@ public static class AuthEndpoints
         {
             await limiter.EnsureAsync("change-password", h.User.UserId().ToString(), 5);
             await s.ChangePasswordAsync(h.User.UserId(), h.User.SessionId(), Need(r.CurrentPassword, "currentPassword"), Need(r.NewPassword, "newPassword"), Client(h));
+            return Reply.Ok(null);
+        });
+        api.MapPost("/auth/delete-account", async (DeleteAccountRequest r, AuthService s, RateLimiter limiter, HttpContext h) =>
+        {
+            await limiter.EnsureAsync("delete-account", h.User.UserId().ToString(), 5);
+            await s.DeleteAccountAsync(h.User.UserId(), Need(r.Password, "password"), Client(h));
             return Reply.Ok(null);
         });
         api.MapGet("/account", async (NpgsqlDataSource source, HttpContext h) => { await using var db = await source.OpenConnectionAsync(); return Reply.Ok(await LoadAsync(db, h.User.UserId())); });

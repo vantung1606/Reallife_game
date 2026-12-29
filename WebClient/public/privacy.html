@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4eee3">
+  <title>Chính sách quyền riêng tư — REALM</title>
+  <style>
+    :root { --bg: #f4eee3; --card: #fcf9f2; --ink: #3b2f24; --muted: #6e5d4e; --gold: #c9a15a; --gold-soft: #f5e9cf; --sage: #588c62; --line: rgba(59,47,36,.12); --link: #9c5b20; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15.5px/1.65 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); background: radial-gradient(circle at 80% 0%, #f9f0dc, transparent 45%), var(--bg); padding: max(1.25rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(2.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+    main { max-width: 46rem; margin: 0 auto; background: var(--card); border: 1px solid #fff; box-shadow: 0 12px 34px rgba(42,31,20,.10), 0 0 0 1px var(--line); border-radius: 22px; padding: clamp(1.25rem, 4vw, 2.5rem); }
+    header { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); margin-bottom: 1.25rem; }
+    header img { width: 48px; height: 48px; border-radius: 12px; }
+    header .meta { margin-left: auto; font-size: .85rem; color: var(--muted); }
+    h1 { margin: 0; font-size: clamp(1.35rem, 4vw, 1.85rem); line-height: 1.2; }
+    h2 { margin: 1.6rem 0 .45rem; font-size: 1.1rem; color: var(--ink); border-left: 3px solid var(--gold); padding-left: .65rem; }
+    p, li { margin: .4rem 0; }
+    ul { padding-left: 1.25rem; }
+    .callout { background: var(--gold-soft); border: 1px solid rgba(201,161,90,.35); border-radius: 14px; padding: .85rem 1rem; margin: 1rem 0; font-size: .95rem; }
+    .nav { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .92rem; }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border-radius: 999px; background: var(--ink); color: #fffdf8; text-decoration: none; font-weight: 600; font-size: .92rem; }
+    table { width: 100%; border-collapse: collapse; margin: .6rem 0; font-size: .92rem; }
+    .tbl { overflow-x: auto; }
+    th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { background: rgba(59,47,36,.04); font-weight: 600; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/icon-180.png" alt="REALM">
+    <div>
+      <h1>Chính sách quyền riêng tư</h1>
+      <div style="font-size:.9rem;color:var(--muted)">REALM: Thành phố NOVA (realm.uno)</div>
+    </div>
+    <span class="meta">Cập nhật: 29/12/2026</span>
+  </header>
+
+  <p>Chính sách này giải thích rõ cách <strong>REALM: Thành phố NOVA</strong> (“REALM”, “chúng tôi”) thu thập, sử dụng, lưu trữ và bảo vệ dữ liệu cá nhân của bạn khi sử dụng ứng dụng web, PWA hoặc ứng dụng Android/iOS, phù hợp với <strong>Nghị định 13/2023/NĐ-CP</strong> về bảo vệ dữ liệu cá nhân tại Việt Nam và chính sách <strong>An toàn dữ liệu (Data Safety)</strong> của Google Play.</p>
+
+  <h2>1. Dữ liệu chúng tôi thu thập</h2>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Nhóm dữ liệu</th><th>Chi tiết cụ thể</th><th>Mục đích</th></tr></thead>
+      <tbody>
+        <tr><td>Thông tin tài khoản</td><td>Tên đăng nhập, địa chỉ email, mật khẩu đã mã hóa một chiều (<code>v1$</code> hash — chúng tôi không lưu mật khẩu thô), thời gian tạo tài khoản và lần đăng nhập gần nhất.</td><td>Đăng ký, đăng nhập, khôi phục mật khẩu và bảo vệ tài khoản.</td></tr>
+        <tr><td>Bảo mật phiên đăng nhập</td><td>Địa chỉ IP, thông tin trình duyệt/thiết bị (<code>User-Agent</code>), token làm mới phiên (<code>refresh_token</code> lưu dạng hash) và nhật ký bảo mật (đăng nhập thất bại, đổi mật khẩu, xóa tài khoản).</td><td>Chống dò mật khẩu, giới hạn tần suất (rate limit), giữ phiên đăng nhập an toàn và phát hiện truy cập bất thường.</td></tr>
+        <tr><td>Dữ liệu nhân vật &amp; lối chơi</td><td>Tên nhân vật, tuổi nhân vật trong game (18–100), giới tính hiển thị, ngoại hình, trang phục, vị trí trong thế giới ảo (không phải GPS thực tế), nhà cửa, đất đai, tiền ảo (RC/kim cương), lịch sử giao dịch ảo, thành tựu.</td><td>Vận hành trò chơi và đồng bộ tiến trình giữa các thiết bị.</td></tr>
+        <tr><td>Nội dung người dùng tạo (UGC)</td><td>Tin nhắn trò chuyện chung, tin nhắn hội nhóm, tin nhắn riêng với bạn bè, lời giới thiệu hội, báo cáo vi phạm và danh sách chặn.</td><td>Cung cấp tính năng cộng đồng, lọc từ ngữ không phù hợp và xử lý báo cáo quấy rối/gian lận.</td></tr>
+        <tr><td>Lưu trữ cục bộ trên thiết bị</td><td><code>localStorage</code> lưu token làm mới phiên, cài đặt âm thanh/máy quay/điều khiển và trạng thái đã đọc thông báo.</td><td>Duy trì đăng nhập và ghi nhớ tùy chọn cá nhân trên thiết bị.</td></tr>
+        <tr><td>Giao dịch nạp kim cương (khi mở)</td><td>Mã đơn hàng, số kim cương, số tiền VND và mã tham chiếu chuyển khoản ngân hàng. Chúng tôi không thu thập số thẻ ngân hàng hay mật khẩu ngân hàng của bạn.</td><td>Xác nhận đơn nạp kim cương và đối soát lịch sử giao dịch.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="callout"><strong>Chúng tôi KHÔNG thu thập:</strong> vị trí GPS thực tế, danh bạ điện thoại thực tế, hình ảnh/camera/micro của thiết bị (<code>Permissions-Policy: camera=(), microphone=(), geolocation=()</code>), hay dữ liệu quảng cáo bên thứ ba.</p>
+
+  <h2>2. Cách chúng tôi sử dụng dữ liệu</h2>
+  <ul>
+    <li>Cung cấp, duy trì và đồng bộ trải nghiệm trò chơi REALM giữa các phiên chơi.</li>
+    <li>Ngăn chặn gian lận, lừa đảo, phát tán tin rác và bảo vệ an toàn cộng đồng.</li>
+    <li>Gửi mã khôi phục mật khẩu qua email khi bạn yêu cầu.</li>
+    <li>Xử lý báo cáo vi phạm giữa người chơi và tuân thủ yêu cầu pháp lý hợp lệ.</li>
+    <li>Chúng tôi <strong>không bán, cho thuê hay chia sẻ</strong> dữ liệu cá nhân của bạn cho mạng quảng cáo hoặc bên thứ ba vì mục đích tiếp thị.</li>
+  </ul>
+
+  <h2>3. Dịch vụ bên thứ ba &amp; liên kết ngoài</h2>
+  <ul>
+    <li><strong>Hạ tầng máy chủ &amp; cơ sở dữ liệu:</strong> Lưu trữ bảo mật qua kết nối mã hóa HTTPS/WSS.</li>
+    <li><strong>Email khôi phục mật khẩu:</strong> Chỉ sử dụng địa chỉ email bạn đăng ký để gửi mã đặt lại khi có yêu cầu.</li>
+    <li><strong>Liên kết cộng đồng bên ngoài (ví dụ: nhóm Zalo):</strong> Trong mục Tin nhắn có liên kết tùy chọn tới nhóm cộng đồng bên ngoài ứng dụng. Khi rời REALM để truy cập Zalo, dữ liệu của bạn chịu sự điều chỉnh của chính sách quyền riêng tư của Zalo. Vui lòng không chia sẻ mật khẩu hoặc thông tin cá nhân nhạy cảm trên bất kỳ nhóm chat ngoài game nào.</li>
+  </ul>
+
+  <h2>4. Bảo vệ dữ liệu &amp; thời gian lưu trữ</h2>
+  <ul>
+    <li>Mật khẩu được băm bằng thuật toán bảo mật; access token ngắn hạn chỉ lưu trong bộ nhớ phiên.</li>
+    <li>Tin nhắn, dữ liệu nhân vật và tài khoản được lưu trữ trong thời gian tài khoản còn hoạt động.</li>
+    <li>Khi bạn <strong>xóa tài khoản</strong>, chúng tôi vô hiệu hóa tài khoản ngay lập tức, thu hồi toàn bộ phiên đăng nhập, ẩn danh hóa tên đăng nhập/email/hồ sơ và đánh dấu xóa nhân vật. Một số bản ghi nhật ký giao dịch ảo hoặc nhật ký bảo mật đã ẩn danh có thể được lưu tối đa theo yêu cầu pháp luật/kế toán và chống gian lận.</li>
+  </ul>
+
+  <h2>5. Quyền của người dùng &amp; trẻ vị thành niên</h2>
+  <ul>
+    <li>Bạn có quyền xem thông tin tài khoản, đổi mật khẩu, chặn/báo cáo người chơi khác và <strong>xóa vĩnh viễn tài khoản</strong> trực tiếp trong game (<em>Cài đặt → Tài khoản → Xóa tài khoản</em>) hoặc qua trang <a href="/delete-account.html">Yêu cầu xóa tài khoản</a>.</li>
+    <li>Trò chơi dành cho người chơi từ <strong>13 tuổi trở lên</strong>. Nếu bạn dưới 18 tuổi, vui lòng có sự đồng ý và giám sát của cha mẹ/người giám hộ khi tạo tài khoản và giao tiếp trực tuyến. Chúng tôi không cố ý thu thập dữ liệu của trẻ em dưới 13 tuổi; nếu phát hiện, vui lòng liên hệ để chúng tôi xóa ngay.</li>
+  </ul>
+
+  <h2>6. Liên hệ về quyền riêng tư</h2>
+  <p>Nếu có câu hỏi, yêu cầu truy xuất hoặc xóa dữ liệu cá nhân, vui lòng liên hệ đội ngũ vận hành REALM qua email: <strong>support@realm.uno</strong>.</p>
+
+  <nav class="nav" aria-label="Liên kết pháp lý">
+    <a class="back" href="/">Quay lại REALM</a>
+    <a href="/terms.html">Điều khoản sử dụng &amp; Quy tắc cộng đồng</a>
+    <a href="/delete-account.html">Xóa tài khoản &amp; dữ liệu</a>
+    <a href="/credits.html">Nguồn mô hình &amp; giấy phép</a>
+  </nav>
+</main>
+</body>
+</html>
+

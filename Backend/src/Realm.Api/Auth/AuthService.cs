@@ -130,6 +130,32 @@ public sealed class AuthService(NpgsqlDataSource source, Settings settings, IEma
         await tx.CommitAsync();
     }
 
+    public async Task DeleteAccountAsync(Guid userId, string password, ClientInfo client)
+    {
+        await using var db = await source.OpenConnectionAsync();
+        var user = await db.QuerySingleOrDefaultAsync<UserRow>("SELECT id, username::text, password_hash, status FROM users WHERE id = @userId AND status = 'active'", new { userId })
+            ?? throw BadSession;
+        if (!PasswordHashing.Verify(user.PasswordHash, password)) throw new AppException(403, "invalid_credentials", "Current password is incorrect.");
+        await using var tx = await db.BeginTransactionAsync();
+        var changed = await db.ExecuteAsync("""
+            UPDATE users
+            SET status = 'deleted',
+                deleted_at = now(),
+                username = ('del_' || substr(replace(id::text, '-', ''), 1, 20))::citext,
+                email = ('del_' || id::text || '@deleted.invalid')::citext,
+                password_hash = '!deleted!'
+            WHERE id = @userId AND status = 'active' AND password_hash = @PasswordHash
+            """, new { userId, user.PasswordHash });
+        if (changed == 0) throw BadSession;
+        await db.ExecuteAsync("UPDATE player_profiles SET display_name = 'Người dùng đã xóa', bio = '' WHERE user_id = @userId", new { userId });
+        await db.ExecuteAsync("UPDATE characters SET deleted_at = now() WHERE user_id = @userId AND deleted_at IS NULL", new { userId });
+        await db.ExecuteAsync("UPDATE password_reset_tokens SET used_at = now() WHERE user_id = @userId AND used_at IS NULL", new { userId });
+        await db.ExecuteAsync("UPDATE account_security SET failed_login_count = 0, locked_until = NULL WHERE user_id = @userId", new { userId });
+        await RevokeAsync(db, "user_id = @userId", new { userId }, "account_deleted");
+        await Audit.WriteAsync(db, userId, "auth.account_deleted", "user", userId.ToString(), client.Ip);
+        await tx.CommitAsync();
+    }
+
     /// <summary>Runs in the background: neither the answer nor its timing reveals whether the email is registered.</summary>
     public void RequestReset(string mail) => _ = Task.Run(async () =>
     {

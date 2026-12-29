@@ -551,3 +551,461 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 }
 .hud.mobile .quest .chapter { color: var(--rlm-gold-deep) !important; }
 
+/* ==========================================================================
+   Auth, Character Select, Welcome & Legal Compliance Polish (Mobile-First)
+   ========================================================================== */
+.sign-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(14px, calc(env(safe-area-inset-top, 0px) + 10px))
+    max(14px, calc(env(safe-area-inset-right, 0px) + 10px))
+    max(14px, calc(env(safe-area-inset-bottom, 0px) + 10px + var(--kb, 0px)))
+    max(14px, calc(env(safe-area-inset-left, 0px) + 10px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    radial-gradient(circle at 78% 18%, rgba(231, 207, 160, 0.34), transparent 46%),
+    radial-gradient(circle at 18% 82%, rgba(154, 194, 158, 0.28), transparent 48%),
+    linear-gradient(180deg, rgba(244, 238, 227, 0.22) 0%, rgba(59, 47, 36, 0.16) 100%);
+}
+.sign.sign-card {
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-width: 26.5rem !important;
+  max-height: 100%;
+  margin: auto;
+  padding: 20px 18px 16px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 12px;
+  border-radius: 26px !important;
+  background: var(--rlm-glass-solid) !important;
+  backdrop-filter: var(--rlm-blur);
+  -webkit-backdrop-filter: var(--rlm-blur);
+  border: 1px solid rgba(255, 255, 255, 0.88) !important;
+  box-shadow:
+    0 0 0 1px rgba(59, 47, 36, 0.08),
+    0 20px 54px rgba(36, 26, 17, 0.24) !important;
+  overflow-y: auto;
+  animation: rlm-pop-in var(--dur-med) var(--ease-out) both;
+}
+.sign-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sign-mark {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #4b3b2c, #2f2419);
+  box-shadow: 0 0 0 2px var(--rlm-gold-light), 0 6px 14px rgba(42, 31, 20, 0.18);
+}
+.sign-mark svg {
+  width: 28px;
+  height: 28px;
+  fill: var(--rlm-gold-light);
+}
+.sign.sign-card h1 {
+  font: 800 clamp(2rem, 6vw, 2.55rem)/0.95 var(--title) !important;
+  color: var(--rlm-ink) !important;
+  letter-spacing: -0.02em;
+}
+.sign.sign-card .city {
+  margin: 2px 0 0 !important;
+  font: 600 0.96rem/1.25 'Be Vietnam Pro', sans-serif !important;
+  color: var(--rlm-gold-deep) !important;
+}
+.sign-desc {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--rlm-ink-2);
+}
+.sign-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--rlm-surface);
+}
+.sign-tabs button {
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--rlm-ink-muted);
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.sign-tabs button[aria-selected='true'] {
+  background: var(--rlm-cream-pure) !important;
+  color: var(--rlm-ink) !important;
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-xs) !important;
+}
+.sign.sign-card form {
+  display: grid;
+  gap: 10px;
+}
+.sign.sign-card label:not(.consent-row) {
+  gap: 4px;
+  font-size: 0.84rem;
+  color: var(--rlm-ink-2);
+}
+.sign.sign-card input:not([type='checkbox']) {
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: max(15px, 0.95rem);
+  padding: 8px 12px;
+}
+.sign-consent {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--rlm-surface);
+  border: 1px solid var(--rlm-border);
+}
+.consent-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 0.8rem !important;
+  font-weight: 400 !important;
+  line-height: 1.42;
+  color: var(--rlm-ink-2);
+  cursor: pointer;
+}
+.consent-row input[type='checkbox'] {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  margin: 1px 0 0;
+  accent-color: var(--rlm-ink);
+}
+.consent-row a {
+  color: var(--rlm-gold-deep);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.sign-alert {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 11px;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+.sign-alert.error {
+  background: var(--rlm-coral-soft);
+  color: #8b3124;
+  border: 1px solid rgba(196, 92, 77, 0.28);
+}
+.sign-alert.note {
+  background: var(--rlm-sage-soft);
+  color: #2f5c37;
+  border: 1px solid rgba(88, 140, 98, 0.28);
+}
+.sign.sign-card .sign-submit {
+  width: 100%;
+  min-height: 46px !important;
+  padding: 10px 16px !important;
+  border-radius: 14px !important;
+  font-size: 0.98rem !important;
+}
+.sign-aux, .choose-aux {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.sign-aux { justify-content: center; }
+.sign.sign-card nav button {
+  background: none;
+  min-height: 40px;
+  padding: 0 6px;
+  color: var(--rlm-ink-muted);
+  font-size: 0.86rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sign.sign-card nav button:hover { color: var(--rlm-ink); translate: none; }
+.sign.sign-card .news-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 13px !important;
+  border-radius: 999px;
+  background: var(--rlm-gold-soft) !important;
+  color: var(--rlm-ink) !important;
+  text-decoration: none !important;
+  font-size: 0.84rem !important;
+}
+.dot-new {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rlm-coral);
+  flex: none;
+}
+.sign.sign-card .install {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sign.sign-card .install button {
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--rlm-surface);
+  color: var(--rlm-ink-2);
+  font-size: 0.82rem;
+}
+.sign.sign-card .install button:hover { background: var(--rlm-gold-soft); }
+
+/* Character Selection Cards */
+.choose-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--rlm-ink-muted);
+}
+.choose-loading { color: var(--rlm-gold-deep); }
+.sign.sign-card .people {
+  display: grid;
+  gap: 8px;
+}
+.sign.sign-card .people button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--rlm-cream-pure);
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-xs);
+  text-align: left;
+}
+.sign.sign-card .people button:hover:not(:disabled) {
+  background: var(--rlm-gold-soft);
+  transform: translateY(-1px);
+}
+.sign.sign-card .people button:disabled {
+  opacity: 0.65;
+}
+.person-av {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font: 700 1.05rem/1 var(--title);
+  font-style: normal;
+  color: var(--rlm-ink);
+  box-shadow: inset 0 0 0 1px rgba(59, 47, 36, 0.10);
+}
+.person-av.tone-f { background: #f3e0dc; }
+.person-av.tone-m { background: #dce8ee; }
+.person-av.tone-u { background: #e8e1d2; }
+.person-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.person-info b {
+  font-size: 1rem;
+  color: var(--rlm-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person-info small {
+  font-size: 0.8rem;
+  color: var(--rlm-ink-muted);
+}
+.person-go {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--rlm-ink-faint);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Legal Footer on Sign / Choose / Welcome */
+.sign-legal {
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rlm-border);
+  text-align: center;
+  display: grid;
+  gap: 4px;
+}
+.sign-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px 7px;
+  font-size: 0.78rem;
+  color: var(--rlm-ink-muted);
+}
+.sign-legal-links a {
+  color: var(--rlm-ink-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 2px 0;
+}
+.sign-legal-links a:hover { color: var(--rlm-gold-deep); }
+.sign-legal p {
+  font-size: 0.73rem;
+  color: var(--rlm-ink-faint);
+}
+
+@media (min-width: 1024px) {
+  .sign-shell {
+    justify-content: flex-start;
+    padding-left: clamp(32px, 5vw, 72px);
+  }
+  .sign.sign-card {
+    margin: auto 0;
+    padding: 24px 24px 18px !important;
+  }
+}
+@media (max-width: 360px) {
+  .sign.sign-card { padding: 16px 14px 14px !important; border-radius: 22px !important; }
+  .sign.sign-card .install { grid-template-columns: 1fr; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .sign-shell { justify-content: center; padding-block: 8px; }
+  .sign.sign-card {
+    max-width: 38rem !important;
+    padding: 12px 16px !important;
+    gap: 7px;
+  }
+  .sign-mark { width: 38px; height: 38px; border-radius: 12px; }
+  .sign-mark svg { width: 22px; height: 22px; }
+  .sign-tabs { padding: 3px; }
+  .sign-tabs button { min-height: 36px; font-size: 0.86rem; }
+  .sign.sign-card form { grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .sign.sign-card input:not([type='checkbox']) { min-height: 40px; }
+  .sign.sign-card .sign-submit { min-height: 40px !important; }
+  .sign.sign-card nav button { min-height: 34px; }
+  .sign.sign-card form > .sign-consent,
+  .sign.sign-card form > .sign-alert,
+  .sign.sign-card form > .sign-submit { grid-column: 1 / -1; }
+}
+
+/* Settings Legal / Account Deletion & Zalo External Warning */
+.camera.legal-box legend, .camera.danger-box legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 0;
+  font-weight: 700;
+}
+.camera.legal-box > :nth-child(2), .camera.danger-box > :nth-child(2) {
+  clear: both;
+}
+.legal-box .legal-note, .danger-box .legal-note {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--rlm-ink-2);
+  margin: 0;
+}
+.legal-links {
+  display: grid;
+  gap: 6px;
+}
+.legal-links a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--rlm-surface);
+  color: var(--rlm-ink);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.legal-links a:hover { background: var(--rlm-gold-soft); }
+.danger-box {
+  background: var(--rlm-coral-soft);
+  border-radius: 14px;
+  padding: 10px 12px !important;
+  border-top: 0 !important;
+  border: 1px solid rgba(196, 92, 77, 0.25) !important;
+}
+.danger-box legend { color: #8c2e22; }
+.danger-outline {
+  background: var(--rlm-cream-pure) !important;
+  color: #a32b2b !important;
+  border: 1px solid rgba(163, 43, 43, 0.35) !important;
+  min-height: 42px;
+}
+.danger-outline:hover { background: #fbeae7 !important; }
+
+.zalo-box {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+  flex: none;
+}
+.zalo-box .zalo {
+  width: 100%;
+  margin-bottom: 0;
+  text-align: left;
+  background: linear-gradient(135deg, #2d6299, #1f4f82);
+}
+.zalo-confirm {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--rlm-gold-soft);
+  border: 1px solid var(--rlm-border-gold);
+  display: grid;
+  gap: 8px;
+}
+.zalo-confirm p {
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--rlm-ink);
+}
+.zalo-confirm a.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.zalo-confirm button { min-height: 40px; }
+

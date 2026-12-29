@@ -21,6 +21,30 @@ export function Password({ api }: { api: Api }) {
   </form></fieldset>;
 }
 
+/** Permanent in-app account deletion required by Google Play and personal data protection rules. */
+export function DeleteAccount({ api, onDeleted }: { api: Api; onDeleted: () => void }) {
+  const [open, setOpen] = useState(false), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const remove = async (e: SubmitEvent) => {
+    e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement, pw = (form.elements.namedItem('password') as HTMLInputElement).value;
+    if (!sure) { setError('Vui lòng đánh dấu xác nhận hiểu rõ hậu quả.'); return; }
+    setError(''); setBusy(true);
+    try { await api.deleteAccount(pw); onDeleted(); }
+    catch (x) { setError((x as Error).message); }
+    finally { setBusy(false); }
+  };
+  if (!open) return <fieldset class="camera danger-box"><legend>Xóa tài khoản</legend><p class="legal-note">Xóa vĩnh viễn tài khoản, ẩn danh hóa email/tên đăng nhập và gỡ bỏ toàn bộ nhân vật khỏi trò chơi.</p><button type="button" class="danger-outline" onClick={() => { setOpen(true); setError(''); setSure(false); }}>Xóa tài khoản vĩnh viễn</button></fieldset>;
+  return <fieldset class="camera danger-box"><legend>Xác nhận xóa tài khoản</legend>
+    <p class="legal-note"><strong>Không thể hoàn tác.</strong> Mọi nhân vật, tiền RC, kim cương, nhà cửa và trang phục sẽ mất vĩnh viễn. Tất cả thiết bị sẽ bị đăng xuất ngay lập tức.</p>
+    <form class="secret" onSubmit={remove}>
+      <label>Nhập mật khẩu hiện tại<input name="password" type="password" autocomplete="current-password" required /></label>
+      <label class="check"><input type="checkbox" checked={sure} onChange={e => setSure(e.currentTarget.checked)} />Tôi hiểu hành động này không thể hoàn tác.</label>
+      {error && <p class="error" role="alert">{error}</p>}
+      <div class="row"><button class="danger" disabled={busy || !sure}>{busy ? 'Đang xóa…' : 'Xóa vĩnh viễn'}</button><button type="button" disabled={busy} onClick={() => { setOpen(false); setError(''); }}>Hủy</button></div>
+    </form>
+  </fieldset>;
+}
+
 /** Reports about players, for those who look after the city. */
 export function Complaints({ api }: { api: Api }) {
   const [list, setList] = useState<Complaint[] | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState('');

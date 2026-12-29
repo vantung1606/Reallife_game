@@ -10,6 +10,9 @@ const adminRoute: Plugin = {
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
       if (req.url === '/admin' || req.url === '/admin/') req.url = '/admin.html';
+      else if (req.url === '/privacy' || req.url === '/privacy/') req.url = '/privacy.html';
+      else if (req.url === '/terms' || req.url === '/terms/') req.url = '/terms.html';
+      else if (req.url === '/delete-account' || req.url === '/delete-account/') req.url = '/delete-account.html';
       next();
     });
   }
