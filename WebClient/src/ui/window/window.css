@@ -36,9 +36,13 @@
 /* Waiting, trouble, nothing there. */
 .win-state { display: grid; justify-items: center; gap: 10px; padding: 26px 12px; text-align: center; color: var(--ink-soft); } .win-state .ic { width: 34px; height: 34px; } .win-state.failed .ic { color: var(--brick); } .win-state.loading i { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--win-line); border-top-color: #5f9636; animation: win-turn 800ms linear infinite; } @keyframes win-turn { to { transform: rotate(1turn); } } @media (prefers-reduced-motion: reduce) { .win-state.loading i { animation-duration: 3s; } }
 
-/* What was put aside */
-.win-chips { left: 1rem; top: 9rem; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; max-width: min(24rem, calc(100vw - 2rem)); } .win-chips button { display: flex; align-items: center; gap: 8px; min-height: 44px; max-width: 14rem; padding: 0 14px 0 5px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--win-line), 0 4px 12px #2e1c1030; font-size: .9rem; } .win-chips span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hud:has(.win-chips) .quest { top: 12.4rem; }
+/* What was put aside — compact rounded pill docked cleanly beside the avatar (never covering the level badge or chat button). */
+.win-chips { left: calc(12px + 66px); top: 18px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; max-width: min(18rem, calc(100vw - 380px)); }
+.win-chips button { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 34px; min-height: 34px; max-width: min(13.5rem, 100%); padding: 0 11px 0 5px; border-radius: 999px; background: rgba(252, 249, 242, 0.94); box-shadow: 0 0 0 1px var(--win-line), 0 4px 12px #2e1c102b; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.win-chips button::after { content: ''; position: absolute; inset: -5px 0; }
+.win-chips .win-mark { width: 24px; height: 24px; border-radius: 50%; }
+.win-chips .win-mark .ic { width: 14px; height: 14px; }
+.win-chips span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The menu */
 .win .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 12px 4px; } .win .app { align-content: start; min-height: 74px; font-size: .8rem; line-height: 1.2; text-align: center; } .win .app svg { width: 46px; height: 46px; padding: 11px; border-radius: 14px; } .win .group h3 { font-size: .9rem; color: var(--ink-soft); }
@@ -66,7 +70,13 @@
 .topbar .cash { display: flex; align-items: center; gap: 5px; padding: 0 10px 0 8px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .topbar .cash .ic { width: 19px; height: 19px; color: #c98410; } .topbar .hour { display: flex; align-items: center; gap: 3px; padding: 0 10px 0 4px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .topbar .hour .sky { margin: 0 2px; } .topbar .part { color: var(--ink-soft); } .topbar :is(.bell, .gear) { position: relative; flex: none; display: grid; place-items: center; width: 44px; padding: 0; } .topbar .badge { position: absolute; right: -4px; top: -5px; }
 @media (max-width: 479px) { .topbar .part { display: none; } } @media (max-width: 440px) { .topbar .me > b { display: none !important; } .topbar .who { padding-right: 8px !important; } }
 .mobile .state { padding-right: 16px; } .state > .shut { position: absolute; right: 2px; top: 2px; } .state > p:first-of-type { padding-right: 36px; }
-.mobile .win-chips { left: var(--l); top: var(--head); max-width: calc(100vw - 116px); } .hud.mobile:has(.win-chips) :is(.quest, .job:not(.win)) { top: calc(var(--head) + 50px); } .mobile .job:not(.win) { left: var(--l); right: auto; top: var(--head); bottom: auto; width: calc(100vw - 116px); max-width: 19rem; font-size: 14px; padding: 10px 12px; gap: 6px; } .mobile .job.small { width: auto; max-width: min(17rem, calc(100vw - 116px)); } .job.small h3 { display: none; } .job.small p { padding-right: 38px; } .mobile .job:not(.win) button:not(.shut) { min-height: 44px; }
+.mobile .win-chips { left: var(--l); top: calc(var(--t) + 162px); max-width: calc(100vw - 104px); flex-wrap: nowrap; }
+.mobile .win-chips button { max-width: min(13.5rem, calc(100vw - 104px)); font-size: .78rem; }
+@media (orientation: landscape) {
+  .mobile .win-chips { left: calc(var(--l) + 58px); top: calc(var(--t) + 11px); max-width: min(16rem, calc(100vw - 268px)); }
+  .mobile .win-chips button { max-width: min(12.5rem, calc(100vw - 268px)); }
+}
+.mobile .job:not(.win) { left: var(--l); right: auto; top: var(--head); bottom: auto; width: calc(100vw - 116px); max-width: 19rem; font-size: 14px; padding: 10px 12px; gap: 6px; } .mobile .job.small { width: auto; max-width: min(17rem, calc(100vw - 116px)); } .job.small h3 { display: none; } .job.small p { padding-right: 38px; } .mobile .job:not(.win) button:not(.shut) { min-height: 44px; }
 /* Thumbs rest while a window is open: the stick and its neighbours are gone, and come back with the picture. */
 .hud.mobile.covered :is(.stick, .acts-right, .lens:not(:has(.lenses)), .dock, .say-near, .whisper, .prompt, .greet, .fix, .quest, .job:not(.win), .win-chips) { visibility: hidden; } .hud.mobile.covered:has(.win.side:not([hidden])) :is(.map, .hour, .bell, .topbar .cash) { visibility: hidden; } .hud.mobile.driving .win-chips { display: none; }
 @media (orientation: landscape) { .mobile .job:not(.win) { width: min(16rem, 34vw); } .hud.mobile .job:not(.win), .hud.mobile .quest:not(.small) { max-height: calc(100dvh - var(--head) - 64px); overflow: auto; } }
@@ -75,7 +85,7 @@
 /* News stays under the bar and behind a window that is pulled up. */
 .hud.mobile.covered .news, .hud.mobile:has(.quest:not(.small)) .news { top: var(--head); z-index: 5; } .hud.mobile.covered .news.alarm { z-index: 7; } .news .shut { width: 40px; height: 40px; min-height: 40px; padding: 0; font-size: 20px; line-height: 1; }
 .win:is(.rise, .side) .win-tabs { padding: 0 4px; } .win:is(.rise, .side) .win-tabs button { padding: 0 8px; font-size: .86rem; } .workplace .inner { min-height: 13.5rem; } .win.side.workplace .inner { min-height: 0; }
-.hud:not(.mobile) .win-chips { top: 9.7rem; } .hud:not(.mobile):has(.win-chips) .quest { top: 13rem; } .hud .map .modes button { min-height: 0; display: block; }
+.hud:not(.mobile) .win-chips { left: calc(12px + 66px); top: 18px; } .hud .map .modes button { min-height: 0; display: block; }
 
 /* The way finder: the next turn beside the map, the place on it, and the taxi that takes one there. */
 .nav-strip { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; } .nav-strip svg { flex: none; width: 30px; height: 30px; padding: 5px; border-radius: 9px; background: #d9531e; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .nav-strip.lost svg { background: var(--brick); } .nav-strip span { min-width: 0; line-height: 1.25; } .nav-strip b { display: block; font-size: .92rem; } .nav-strip small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

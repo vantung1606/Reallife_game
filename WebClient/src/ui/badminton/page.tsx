@@ -29,8 +29,9 @@ function Play({ game, id, info, here, court: at, contacts, onTab, onWay, onClose
   const b = game.badminton!, [level, setLevel] = useState(info.level > 6 ? 2 : info.level > 2 ? 1 : 0), [to, setTo] = useState(11), [best, setBest] = useState(1), [open, setOpen] = useState(true), racket = info.rackets.find(r => r.code === info.racket);
   if (b.me && b.state?.phase === 'wait') return <><h3>Mời bạn vào chơi</h3><InviteList game={game} contacts={contacts} inside={[id]} onAsk={who => b.ask(who)} find='Ai trong công viên cũng thấy bạn đang tìm người chơi.' /><button onClick={() => b.act('leave')}>Thôi không chờ</button></>;
   const waits = b.courts.filter(c => c.state === 'wait'), full = b.courts.every(c => c.state !== 'free');
+  const freeCourt = b.courts.find(c => c.id === (at ?? 0) && c.state === 'free')?.id ?? b.courts.find(c => c.state === 'free')?.id ?? 0;
   /** What is still missing comes first, so that a button is never dead. */
-  const go = (then: () => void) => () => (!here ? onWay() : !racket ? onTab('gear') : then()), start = (l: number) => go(() => { b.open(at ?? 0, l, to, best, open); if (l >= 0) onClose(); });
+  const go = (then: () => void) => () => (!here ? onWay() : !racket ? onTab('gear') : then()), start = (l: number) => go(() => { b.open(freeCourt, l, to, best, open); if (l >= 0) onClose(); });
   return <>{here && !racket && <button class="primary" onClick={() => onTab('gear')}>Lấy vợt đã: thuê 15 RC</button>}
     {waits.length > 0 && <ul class="rows live-rooms">{waits.map(c => <li key={c.id}><span><b>{c.names[1] ?? c.names[0]}</b><small>đang tìm bạn chơi, {c.to} điểm</small></span>{c.open || b.invite?.court === c.id ? <button class="primary" onClick={go(() => { b.join(c.id); onClose(); })}>Vào đánh cùng</button> : <small>Chỉ người được mời</small>}</li>)}</ul>}
     <Pick label="Sức của máy" value={level} of={LEVELS.map((n, k) => [k, n] as const)} onPick={setLevel} />

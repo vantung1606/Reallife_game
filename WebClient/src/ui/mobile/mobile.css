@@ -58,7 +58,7 @@
 /* Left-handed */
 .mirror .mobile .stick:not(.on) { left: auto; right: calc(var(--r) + 14px); } .mirror .mobile .acts-right, .mirror .mobile :is(.prompt, .greet, .fix) { right: auto; left: calc(var(--l) + 6px); } .mirror .mobile .acts-right { flex-direction: row-reverse; } .mirror .mobile .fix { align-items: start; }
 @media (orientation: portrait) { .mirror .say-near { left: auto; right: calc(var(--r) + 6px); } .mirror .whisper { left: auto; right: calc(var(--r) + 58px); } }
- .hud.mobile.driving { --head: calc(var(--t) + 60px); } .mobile .drive .tools { left: var(--l); right: auto; bottom: auto; top: calc(-100dvh + var(--head)); } .mobile .drive .tools button { min-width: 46px; height: 46px; } .mobile.driving .map { top: var(--head); }
+ .hud.mobile.driving { --head: calc(var(--t) + 60px); } .mobile.driving .map { top: var(--head); }
 @media (min-width: 700px) and (orientation: portrait) { .dock button { width: 84px; height: 60px; } .dock span { font-size: 13px; }   }
 
 @media (orientation: landscape) and (max-width: 700px) { .hud.mobile { --g: calc(var(--grow, 1) * .86); } .mobile .stick:not(.on) { left: calc(var(--l) + 6px); } .say-near { left: auto; right: calc(var(--r) + 138px); bottom: auto; top: calc(var(--head) + 14px); }   }
@@ -121,7 +121,17 @@
 .mobile .drive .wheel { width: 116px; height: 116px; left: calc(var(--l) + 8px); bottom: calc(var(--b) + 10px); } .mobile .drive .pedal.hand { width: 40px; height: 40px; left: calc(var(--l) + 132px); bottom: calc(var(--b) + 12px); font-size: 14px; }
 .mobile .drive .pedals { right: calc(var(--r) + 8px); bottom: calc(var(--b) + 10px); gap: 8px; } .mobile .drive .pedals .pedal { width: 58px; font-size: 13px; padding: 0; border-radius: 14px; } .mobile .drive .pedal.brake { height: 62px; } .mobile .drive .pedal.gas { height: 92px; }
 .mobile .drive .speed { padding: 5px 11px 6px; border-radius: 14px; column-gap: 6px; } .mobile .drive .speed b { font-size: 28px; } .mobile .drive .speed i { font-size: 13px; } .mobile .drive .speed span { font-size: 10.5px; } .mobile .drive .speed .gauge { margin-top: 2px; min-width: 78px; } .mobile .drive .speed .gauge svg { width: 12px; height: 12px; } .mobile .drive .speed .gauge i { height: 4px; }
-.mobile .drive .tools { gap: 5px; } .mobile .drive .tools button { min-width: 40px; width: 40px; height: 40px; min-height: 40px; padding: 10px; } .mobile .drive .tools .exit { width: auto; padding: 8px 12px 8px 9px; font-size: 13px; gap: 5px; } .mobile .drive .tools .exit svg { width: 18px; }
-@media (orientation: landscape) { .mobile .drive .speed { bottom: calc(var(--b) + 6px); } .mobile .drive .tools { left: auto; right: calc(var(--r) + 82px); } .hud.mobile.driving .quest { max-width: min(15rem, calc(100vw - 340px)); } }
+.hud.mobile .drive .tools { position: fixed; left: var(--l); right: auto; top: calc(var(--t) + 92px); bottom: auto; gap: 4px; align-items: center; flex-wrap: nowrap; z-index: 5; }
+.hud.mobile .drive .tools button { position: relative; min-width: 34px; width: 34px; height: 34px; min-height: 34px; padding: 8px; }
+.hud.mobile .drive .tools button::after { content: ''; position: absolute; inset: -5px -2px; }
+.hud.mobile .drive .tools .exit { width: auto; height: 34px; min-height: 34px; padding: 0 10px 0 7px; font-size: 12px; gap: 4px; white-space: nowrap; }
+.hud.mobile .drive .tools .exit svg { width: 15px; height: 15px; }
+@media (orientation: landscape) {
+  .mobile .drive .speed { bottom: calc(var(--b) + 6px); }
+  .hud.mobile .drive .tools { left: calc(var(--l) + 58px); right: auto; top: calc(var(--t) + 8px); gap: 5px; }
+  .hud.mobile .drive .tools button { min-width: 36px; width: 36px; height: 36px; min-height: 36px; padding: 8px; }
+  .hud.mobile .drive .tools .exit { height: 36px; min-height: 36px; padding: 0 11px 0 8px; font-size: 12.5px; }
+  .hud.mobile.driving .quest { max-width: min(15rem, calc(100vw - 340px)); }
+}
 @media (orientation: portrait) { .mobile .drive .speed { bottom: calc(var(--b) + 138px); } }
 .hud.mobile.driving :is(.feat, .reward) { top: calc(var(--head) + 52px); }

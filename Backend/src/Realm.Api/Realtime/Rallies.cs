@@ -61,8 +61,8 @@ public sealed class Rallies(BadmintonService badminton, WorldMap map, ILogger<Ra
             case "leave": Leave(c); break;
             case "pause": if (court?.Match is { } p && court.Sides.All(s => s is not null)) { if (court.Pauses[side] >= 3) Notice(c, "Bạn đã dùng hết 3 lần tạm nghỉ."); else if (p.Pause(true)) { court.Pauses[side]++; court.PausedBy = c.CharacterId; Tell(court); } else Notice(c, "Chỉ tạm nghỉ được giữa hai lượt cầu."); } break;
             case "go": if (court?.Match is { Phase: Phase.Paused } w && court.PausedBy == c.CharacterId) { w.Pause(false); court.PausedBy = null; Tell(court); } break;
-            case "again": if (court is { Playing: false, Match: not null }) { court.Sides[side]!.Again = true; if (court.Level >= 0 || court.Sides.All(s => s is { Again: true })) Start(court); else { foreach (var o in Players(court)) if (o != c) Notice(o, $"{c.Actor.Name} muốn chơi thêm trận nữa."); Tell(court); } } break;
-            case "invite" when court is not null && Guid.TryParse(m.Text, out var who): if (around.FirstOrDefault(o => o.CharacterId == who) is not { } guest) { Notice(c, "Người này không có trong thành phố."); return; } if (guest.Muted.Contains(c.CharacterId)) return; court.Invited.Add(who); guest.Send(new { t = "binvite", court = court.Id, from = c.Actor.Name }); Notice(c, $"Đã mời {guest.Actor.Name}."); break;
+            case "again": if (court is { Playing: false, Match: not null } && side >= 0 && court.Sides[side] is { } me) { me.Again = true; if (court.Level >= 0 || court.Sides.All(s => s is { Again: true })) Start(court); else { foreach (var o in Players(court)) if (o != c) Notice(o, $"{c.Actor.Name} muốn chơi thêm trận nữa."); Tell(court); } } break;
+            case "invite" when court is not null && Guid.TryParse(m.Text, out var who): if (who == c.CharacterId || court.Invited.Count >= 16) return; if (around.FirstOrDefault(o => o.CharacterId == who) is not { } guest) { Notice(c, "Người này không có trong thành phố."); return; } if (guest.Muted.Contains(c.CharacterId) || !court.Invited.Add(who)) return; guest.Send(new { t = "binvite", court = court.Id, from = c.Actor.Name }); Notice(c, $"Đã mời {guest.Actor.Name}."); break;
         }
     }
     private bool Ready(Client c)
@@ -116,7 +116,15 @@ public sealed class Rallies(BadmintonService badminton, WorldMap map, ILogger<Ra
     {
         var m = q.Match!; if (dt > 0) for (var side = 0; side < 2; side++) if (q.Sides[side] is { Actor: { } a } s && s.Who is not null)
         {
-            if (m.Phase != Phase.Over) (a.X, a.Z) = q.Hold(side, a.X, a.Z, a.X, a.Z); m.Place(side, a.X - q.X, a.Z - q.Z); m.Players[side].Speed = a.Motion switch { "walk" => 1.5, "jog" => 3.4, "sprint" => WorldServer.TopSpeed, _ => 0 };
+            // In 2D side-view play the lateral X lane gently auto-aligns with the incoming shuttle inside the court, clamped to legal speed & bounds.
+            if (m.Phase != Phase.Over)
+            {
+                var targetX = m.Phase == Phase.Rally && m.Last != side && m.Flight is { } fl ? Math.Clamp(fl.At(m.Flown).X, -Realm.Domain.Badminton.Court.Single, Realm.Domain.Badminton.Court.Single) : m.Phase == Phase.Serve ? m.Stand(side).X : a.X - q.X;
+                var curX = a.X - q.X; var dx = targetX - curX; var maxStep = WorldServer.CourtSpeeds[3] * dt;
+                if (Math.Abs(dx) > 0.02) a.X = q.X + curX + Math.Clamp(dx, -maxStep, maxStep);
+                (a.X, a.Z) = q.Hold(side, a.X, a.Z, a.X, a.Z);
+            }
+            m.Place(side, a.X - q.X, a.Z - q.Z); m.Players[side].Speed = a.Motion switch { "walk" => 1.5, "jog" => 3.4, "sprint" => WorldServer.TopSpeed, _ => 0 };
         }
         var before = m.Phase; if (dt > 0) m.Step(WorldServer.Step);
         if (q.Level >= 0 && q.Sides[0]?.Actor is { } bot) { var p = m.Players[0]; double x = q.X + p.X, z = q.Z + p.Z, dx = x - bot.X, dz = z - bot.Z; var fast = p.Speed; bot.Yaw = fast > 1.6 && dx * dx + dz * dz > 1e-5 ? Math.Atan2(dx, dz) : 0; (bot.X, bot.Z) = (x, z); bot.Motion = m.Phase == Phase.Over ? m.Score.Winner == 0 ? "celebrate" : "clap" : fast < 0.3 ? "idle" : fast < 2 ? "walk" : "jog"; }
