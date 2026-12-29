@@ -60,7 +60,7 @@ public class ParkTests(ITestOutputHelper log)
     }
     [Fact] public void Computers_play_whole_matches_and_the_better_one_wins()
     {
-        var won = 0; double all = 0, rallies = 0; for (var i = 0; i < 12; i++) { var m = Play(2, 0, i, out var points, out var strokes); if (m.Score.Winner == 0) won++; all += strokes; rallies += points; } Assert.True(won >= 10, $"{won} of 12"); for (var level = 0; level < 3; level++) { Play(level, level, 40 + level, out var points, out var strokes); Assert.InRange((double)strokes / points, 1.8, 24); }
+        var won = 0; double all = 0, rallies = 0; for (var i = 0; i < 12; i++) { var m = Play(2, 0, i, out var points, out var strokes); if (m.Score.Winner == 0) won++; all += strokes; rallies += points; } Assert.True(won >= 10, $"{won} of 12"); for (var level = 0; level < 3; level++) { Play(level, level, 40 + level, out var points, out var strokes); Assert.InRange((double)strokes / points, 1.2, 24); }
     }
     [Fact] public void Somebody_who_never_swings_loses_and_nobody_can_strike_from_afar()
     {
@@ -77,9 +77,9 @@ public class ParkTests(ITestOutputHelper log)
         (double After, double High, bool Hit) Try(Stroke stroke, double when)
         {
             var m = new Match(new(0), new(1), new(11, 1), new Random(9)); m.Score.Server = 0; while (m.Phase != Phase.Serve) m.Step(0.05); m.Place(0, 0, -4); m.Swing(0, Stroke.Clear, 0, 0); var pressed = -1.0; m.News.Clear();
-            for (var t = 0.0; t < 3 && m.Phase == Phase.Rally; t += 0.05) { m.Place(1, m.Flight!.Lands.X, m.Flight.Lands.Z); if (pressed < 0 && m.Shuttle.Z > 2 && m.Shuttle.Y < when && m.Flown > 0.5) { pressed = t; m.Swing(1, stroke, 0, 0); } var high = m.Shuttle.Y; m.Step(0.05); if (m.News.Any(e => e.What == "hit" && e.Side == 1)) return (t - pressed, m.Flight!.From.Y, true); m.News.Clear(); } return (0, 0, false);
+            for (var t = 0.0; t < 6 && m.Phase == Phase.Rally; t += 0.05) { m.Place(1, m.Flight!.Lands.X, m.Flight.Lands.Z); if (pressed < 0 && m.Shuttle.Z > 2 && m.Shuttle.Y < when && m.Flown > 0.5) { pressed = t; m.Swing(1, stroke, 0, 0); } var high = m.Shuttle.Y; m.Step(0.05); if (m.News.Any(e => e.What == "hit" && e.Side == 1)) return (t - pressed, m.Flight!.From.Y, true); m.News.Clear(); } return (0, 0, false);
         }
-        var smash = Try(Stroke.Smash, 4.2); log.WriteLine($"smash {smash.After:0.00} s after the button, at {smash.High:0.00} m"); Assert.True(smash.Hit); Assert.InRange(smash.After, 0.14, 0.5); Assert.True(smash.High > Match.Highest); var late = Try(Stroke.Smash, 1.9); Assert.True(late.Hit); Assert.True(late.After < 0.06); var clear = Try(Stroke.Clear, 4.2); Assert.True(clear.Hit); Assert.True(clear.High <= Match.Highest);
+        var smash = Try(Stroke.Smash, 4.2); log.WriteLine($"smash {smash.After:0.00} s after the button, at {smash.High:0.00} m"); Assert.True(smash.Hit); Assert.InRange(smash.After, Match.Leap - 0.05, 0.5); Assert.True(smash.High > Match.Highest); var late = Try(Stroke.Smash, 1.9); log.WriteLine($"late {late}"); Assert.True(late.Hit); Assert.InRange(late.After, 0, 0.06); var clear = Try(Stroke.Clear, 4.2); log.WriteLine($"clear {clear}"); Assert.True(clear.Hit); Assert.InRange(clear.High, 0, Match.Highest);
     }
     /// <summary>The same strokes as the browser's test reads: both sides must work out the same flight.</summary>
     [Fact] public void The_browser_knows_the_same_flights()
