@@ -2,6 +2,11 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Mã phòng, tìm phòng, vào nhanh
+
+- Đánh bài và đua xe: mỗi phòng có mã 5 số, chép được. Nhập mã là vào, không cần kết bạn hay được mời, kể cả phòng khóa. Nhập sai 8 lần trong một phút thì phải đợi (`RoomCodes`).
+- Trang Đánh bài có danh sách phòng (phòng khóa không lộ mã), nút "Vào nhanh một bàn bất kỳ": không có bàn trống thì tự mở phòng mới. Tối đa 300 bàn cùng lúc.
+
 ## 30/12/2026: Đánh bài Tiến lên miền Nam
 
 - Mục "Đánh bài" trong điện thoại: đánh với máy (chia bài ngay) hoặc mở bàn mời bạn bè, 2 đến 4 người, đang ở đâu trong thành phố cũng vào được. Máy ngồi chỗ trống, đánh thay khi có người mất mạng, bỏ đi hay để quá giờ hai lượt.

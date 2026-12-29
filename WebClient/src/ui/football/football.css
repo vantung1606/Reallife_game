@@ -39,3 +39,4 @@
 .football .more-starts { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; } .live-rooms li { display: flex; align-items: center; gap: .7rem; } .live-rooms li > span { flex: 1; min-width: 0; display: grid; } .live-rooms li > button { flex: none; width: auto; }
 .waiting details.setup > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; } .waiting details.setup > summary::before { content: '▸'; margin-right: .5rem; } .waiting details.setup[open] > summary::before { content: '▾'; }
 .football .starts .start small, .football .starts .start b { color: #fff; } .football:not(.badminton) > .groups[role=tablist] { display: grid; grid-template-columns: 1fr 1.25fr 1.35fr 1fr; }
+.cards-page .quick-room { width: 100%; min-height: 52px; border-radius: 16px; background: #ffc43d; color: #4a2f12; font-weight: 700; font-size: 1.02rem; }

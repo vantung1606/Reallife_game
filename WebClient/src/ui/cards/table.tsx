@@ -4,6 +4,7 @@ import { WORDS, type SeatView, type TableView } from '../../cards/session';
 import type { Game } from '../../game/game';
 import type { Contact } from '../../net/api';
 import { InviteList } from '../invite';
+import { RoomCode } from '../room-code';
 import { Pick } from '../football/parts';
 import { useLayer } from '../window/window';
 import './cards.css';
@@ -35,9 +36,9 @@ function Table({ game, id, contacts, r }: { game: Game; id: string; contacts: Co
     <div class="tl-bar"><button aria-label="Thu nhỏ bàn bài" onClick={() => c.show(false)}>Thu nhỏ</button><button aria-label="Rời bàn" onClick={() => (r.phase === 'play' ? setQuit(true) : c.leave())}>Rời bàn</button></div>
     <div class="tl-talk"><button aria-expanded={talk} onClick={() => setTalk(!talk)}>Nói</button>{talk && <div>{WORDS.map((w, k) => <button key={k} onClick={() => { c.say(k); setTalk(false); }}>{w}</button>)}</div>}</div>
     {others.map(({ s, k, at }) => seat(s, k, spots[at - 1]))}
-    {r.phase === 'wait' || panel ? <div class="tl-panel"><h2>{host ? 'Bàn của bạn' : `Bàn của ${r.seats.find(s => s.who === r.host)?.name ?? ''}`}</h2><InviteList game={game} contacts={contacts} inside={r.seats.map(s => s.who ?? '')} onAsk={who => c.ask(who)} find={r.open ? 'Ai mở mục Đánh bài cũng thấy và vào được bàn này.' : 'Bàn đang khóa: chỉ người được mời mới vào được.'} />
+    {r.phase === 'wait' || panel ? <div class="tl-panel"><h2>{host ? 'Bàn của bạn' : `Bàn của ${r.seats.find(s => s.who === r.host)?.name ?? ''}`}</h2><RoomCode code={r.code} /><InviteList game={game} contacts={contacts} inside={r.seats.map(s => s.who ?? '')} onAsk={who => c.ask(who)} find={r.open ? 'Ai mở mục Đánh bài cũng thấy và vào được phòng này.' : 'Phòng đang khóa: ai có mã hoặc được mời mới vào được.'} />
       {host ? <><h3>Cược mỗi điểm</h3><Pick label="Cược mỗi điểm" value={r.stake} of={r.stakes.map(q => [q, q ? `${q} chip` : 'Chơi vui'] as const)} onPick={q => c.stake(q)} /></> : <p>{r.stake ? `Cược ${r.stake} chip mỗi điểm.` : 'Chơi vui, không cược.'}</p>}{r.stake > 0 && <small>Bạn có {r.chips === null ? '…' : r.chips.toLocaleString('vi-VN')} chip. Một ván thua nhiều nhất {r.held} chip. Chip tặng miễn phí mỗi ngày, không đổi ra RC.</small>}
-      {host && <><label class="check"><input type="checkbox" checked={r.bots} onChange={e => c.bots(e.currentTarget.checked)} />Máy ngồi vào chỗ trống</label><label class="check"><input type="checkbox" checked={!r.open} onChange={e => c.lock(e.currentTarget.checked)} />Chỉ người được mời</label></>}
+      {host && <><label class="check"><input type="checkbox" checked={r.bots} onChange={e => c.bots(e.currentTarget.checked)} />Máy ngồi vào chỗ trống</label><label class="check"><input type="checkbox" checked={!r.open} onChange={e => c.lock(e.currentTarget.checked)} />Khóa phòng, vào bằng mã</label></>}
       <div class="row">{r.phase === 'wait' ? host ? <button class="primary" disabled={r.dealing || !r.bots && n < 2} onClick={() => c.start()}>{!r.bots && n < 2 ? 'Đợi thêm một người' : r.dealing ? 'Đang chia…' : 'Chia bài'}</button> : <p>Chờ chủ bàn chia bài…</p> : <button class="primary" onClick={() => setPanel(false)}>Xong</button>}</div></div>
       : <div class="tl-middle" aria-live="polite">{r.phase === 'over' ? <Result r={r} left={left} host={host} onNext={() => c.start()} onAsk={() => setPanel(true)} /> : r.pile.length ? <><div class="tl-pile" key={r.pile.join()}>{r.pile.map(q => <CardFace key={q} c={q} />)}</div><small>{r.owner === r.me ? 'Bạn' : short(r.seats[r.owner]?.name ?? '')}: {on && wordsOf(on)}</small></> : <p>{mine ? r.must >= 0 ? `Bạn đi trước. Phải có lá ${nameOf(r.must)}.` : 'Vòng mới, bạn đi trước.' : `${short(r.seats[r.turn]?.name ?? '')} đi trước.`}</p>}</div>}
     {shout && <p class={`tl-shout${shout.good ? '' : ' is-bad'}`} key={shout.at} role="status">{shout.text}</p>}

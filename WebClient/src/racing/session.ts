@@ -102,6 +102,7 @@ export class Racing {
   private send(a: string, n = 0, text = '') { this.links.send({ t: 'rc', a, n, text }); }
   open(track: string, mode: RaceMode, car: string) { this.send('open', 0, `${track}:${mode}:${car}`); }
   join(room: number, car: string) { this.send('join', room, car); this.invite = null; this.links.changed(); }
+  code(text: string, car: string) { this.send('code', 0, `${text}:${car}`); }
   decline() { this.invite = null; this.links.changed(); } pick(car: string) { this.send('car', 0, car); } ready(on: boolean) { this.send('ready', on ? 1 : 0); } set(what: string, n = 0) { this.send('set', n, what); } out(who: string) { this.send('out', 0, who); } ask(who: string) { this.send('invite', 0, who); } start() { this.paper = null; this.send('start'); this.links.changed(); } leave() { this.send('leave'); this.paper = null; } reset() { this.send('reset'); }
   close() { this.paper = null; this.links.changed(); }
   nextView() { this.lens.next(); this.cockpit.save({ view: this.lens.mode }); this.links.changed(); }

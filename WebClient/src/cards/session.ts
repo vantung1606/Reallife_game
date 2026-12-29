@@ -1,8 +1,8 @@
 import type { Sound } from '../game/audio';
 
 export interface SeatView { who: string | null; name: string; score: number; /** Chips won or lost in the game that is over. */ net: number; bot: boolean; away: boolean; count: number; plays: boolean; passed: boolean; /** Who is done: 1 for the first. */ place: number; stuck: boolean; won: number | null; rest: number[] | null }
-export interface TableView { id: number; host: string; open: boolean; bots: boolean; games: number; /** Chips for a point, 0 for fun. */ stake: number; stakes: number[]; /** What is set aside for a game: nobody can lose more. */ held: number; chips: number | null; dealing: boolean; phase: 'wait' | 'play' | 'over'; me: number; left: number; limit: number; turn: number; must: number; white: string | null; hand: number[]; pile: number[]; owner: number; seats: SeatView[] }
-export interface Listed { id: number; host: string | null; open: boolean; playing: boolean; players: number; full: boolean }
+export interface TableView { id: number; /** Whoever knows it may come in. */ code: string; host: string; open: boolean; bots: boolean; games: number; /** Chips for a point, 0 for fun. */ stake: number; stakes: number[]; /** What is set aside for a game: nobody can lose more. */ held: number; chips: number | null; dealing: boolean; phase: 'wait' | 'play' | 'over'; me: number; left: number; limit: number; turn: number; must: number; white: string | null; hand: number[]; pile: number[]; owner: number; seats: SeatView[] }
+export interface Listed { id: number; code: string | null; stake: number; host: string | null; open: boolean; playing: boolean; players: number; full: boolean }
 export interface CardNews { what: 'play' | 'cut' | 'pass' | 'trick' | 'out' | 'stuck' | 'white' | 'over'; seat: number; amount: number; other: number; text: string }
 export type CardMessage = { t: 'tl'; room: TableView | null; news?: CardNews[] } | { t: 'tls'; rooms: Listed[] } | { t: 'tlinvite'; room: number; from: string } | { t: 'tlsay'; seat: number; n: number };
 const KINDS = new Set(['tl', 'tls', 'tlinvite', 'tlsay']);
@@ -35,7 +35,7 @@ export class Cards {
   }
   clear() { this.room = null; this.invite = null; this.rooms = []; this.links.changed(); }
   private send(a: string, n = 0, text = '') { this.links.send({ t: 'tl', a, n, text }); }
-  open(now: boolean) { this.send('open', now ? 1 : 0); } join(room: number) { this.send('join', room); this.invite = null; this.links.changed(); } leave() { this.send('leave'); } start() { this.send('start'); } stake(n: number) { this.send('stake', n); } bots(on: boolean) { this.send('bots', on ? 1 : 0); } lock(on: boolean) { this.send('lock', on ? 1 : 0); }
+  open(now: boolean) { this.send('open', now ? 1 : 0); } code(text: string) { this.send('code', 0, text); } quick() { this.send('quick'); } join(room: number) { this.send('join', room); this.invite = null; this.links.changed(); } leave() { this.send('leave'); } start() { this.send('start'); } stake(n: number) { this.send('stake', n); } bots(on: boolean) { this.send('bots', on ? 1 : 0); } lock(on: boolean) { this.send('lock', on ? 1 : 0); }
   out(who: string) { this.send('out', 0, who); } ask(who: string) { this.send('invite', 0, who); } play(cards: readonly number[]) { this.send('play', 0, [...cards].sort((a, b) => a - b).join()); } pass() { this.send('pass'); } /** Awake again: the computer stops playing for the player. */ here() { this.send('here'); } say(n: number) { this.send('say', n); }
   show(on: boolean) { this.small = !on; this.links.changed(); } dismiss() { this.invite = null; this.links.changed(); }
 }
