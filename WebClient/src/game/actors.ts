@@ -85,7 +85,7 @@ export class Actors {
   /** The closest resident within talking distance. */
   resident(x: number, z: number, reach: number) { let best: Actor | null = null, near = reach; for (const a of this.all.values()) { const d = Math.hypot(a.x - x, a.z - z); if (a.npc && !a.busy && a.ready && d < near) { near = d; best = a; } } return best && { id: best.id, name: best.name, x: best.x, z: best.z }; }
   /** Everyone on foot in the open, for a car that must not touch them. */
-  walkers() { const out: { x: number; z: number }[] = []; for (const a of this.all.values()) { const s = a.samples.at(-1); if (s && s.motion !== 'drive' && s.motion !== 'ride' && s.motion !== 'bike') out.push(s); } return out; }
+  walkers(skip?: ReadonlySet<number>) { const out: { x: number; z: number }[] = []; for (const a of this.all.values()) { if (skip?.has(a.id)) continue; const s = a.samples.at(-1); if (s && s.motion !== 'drive' && s.motion !== 'ride' && s.motion !== 'bike') out.push(s); } return out; }
   say(id: number, text: string, now: number) { const a = this.all.get(id); if (a) { a.bubble.textContent = text; a.bubble.hidden = false; a.until = now + 6; } }
   /** Shapes at most one new person at a time, nearest first, to keep frames even. */
   private async prepare(from: Vector3) {

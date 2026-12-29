@@ -73,8 +73,9 @@ export class Standing {
     for (let d = 0; d <= far; d += LOOK) {
       const sin = Math.sin(yaw), cos = Math.cos(yaw), gaps = new Map<Post, number>();
       for (const at of [arm, 0, -arm]) { const px = x + sin * at, pz = z + cos * at; for (const p of this.near(px, pz)) gaps.set(p, Math.min(gaps.get(p) ?? 99, from(p, px, pz).d - p.r - wide / 2)); }
+      if (d === 0) for (const [p, gap] of gaps) if (gap < 0) before.set(p, gap);
       for (const [p, gap] of gaps) if (gap < (before.get(p) ?? 0) - 0.001) return Math.max(0, d - LOOK);
-      if (d === 0) for (const [p, gap] of gaps) if (gap < 0) before.set(p, gap); yaw -= bend * LOOK * way; x += Math.sin(yaw) * LOOK * way; z += Math.cos(yaw) * LOOK * way;
+      yaw -= bend * LOOK * way; x += Math.sin(yaw) * LOOK * way; z += Math.cos(yaw) * LOOK * way;
     }
     return 1000;
   }

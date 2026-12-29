@@ -35,7 +35,7 @@ export interface LevelInfo { level: number; xp: number; from: number; next: numb
 export interface Achieved { name: string; about: string; xp: number; title: string | null; gifts: string[] }
 export type ActorState = [id: number, x: number, z: number, yaw: number, motion: string];
 /** Taking passengers, and the passenger or parcel that is under way. x, z: where to go now. */
-export interface Trips { duty: boolean; trip: { kind: 'ride' | 'parcel'; aboard: boolean; who: string | null; label: string; fare: number; seconds: number; x: number; z: number } | null }
+export interface Trips { duty: boolean; trip: { kind: 'ride' | 'parcel'; aboard: boolean; who: string | null; guestId?: number | null; label: string; fare: number; seconds: number; x: number; z: number } | null }
 export type ServerMessage = BadmintonMessage | CardMessage | { t: 'lap'; s: number | null; done?: number; time?: number; best?: number; record?: boolean } | FootballMessage | StreetMessage
   | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; needs: number[]; health: number; tired: number; vehicles: [number, number][]; homes: HomeState[]; shops: ShopState[]; weather: WeatherKind; festival: FestivalState; now: number; lots: LotState[]; crops: CropInfo[]; beds: BedState[]; dents?: { id: number; d: number[] }[]; farms: FarmState[]; farmcrops: FarmCropInfo[]; farmland: LandPrice[] }
   | { t: 'farms'; farms: FarmState[] } | { t: 'farmcrops'; crops: FarmCropInfo[]; land: LandPrice[] } | { t: 'plot'; id: number; all: boolean; cells: CellState[] } | { t: 'farmed'; what: string; plot: number; cells: number[]; crop: string | null; picked: number; quality: number; xp: number; total: number }

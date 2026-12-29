@@ -111,7 +111,7 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
         if (row is null) { if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM ledger_transactions WHERE idempotency_scope = @scope AND idempotency_key = @key AND kind = 'vehicle_sale')", new { scope = $"user:{userId}", key })) return; throw AppException.NotFound("Vehicle"); }
         if (cat != "car")
         {
-            if (await garage.Ask(() => bicycles.Of(characterId, cat == "motorbike")?.Rider is not null)) throw AppException.Conflict("in_use", "Bạn đang đi xe, hãy xuống xe trước khi bán.");
+            if (await garage.Ask(() => bicycles.Of(characterId, cat == "motorbike") is { } e && (e.Rider is not null || e.Pillion is not null || e.Guest is not null))) throw AppException.Conflict("in_use", "Bạn đang đi hoặc chở người trên xe, hãy xuống xe trước khi bán.");
             if (!await PayAsync(db, userId, characterId, "vehicle_sale", key, $"Bán {Named(cat)} {row.Name}", Resale(row.Price))) return;
             await db.ExecuteAsync("UPDATE vehicles SET sold_at = now() WHERE id = @Id", new { row.Id });
             await Audit.WriteAsync(db, userId, "vehicle.sell", cat, row.Id.ToString(), ip, new { amount = Resale(row.Price) });
@@ -119,7 +119,7 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
             await garage.Ask(() => { bicycles.Remove(characterId, cat == "motorbike"); return true; });
             return;
         }
-        if (await garage.Ask(() => garage.Of(characterId) is { } c && (c.Driver is not null || c.Passenger is not null))) throw AppException.Conflict("in_use", "Trong xe đang có người, chưa bán được.");
+        if (await garage.Ask(() => garage.Of(characterId) is { } c && (c.Driver is not null || c.Passenger is not null || c.Guest is not null))) throw AppException.Conflict("in_use", "Trong xe đang có người hoặc khách, chưa bán được.");
         if (!await PayAsync(db, userId, characterId, "vehicle_sale", key, "Bán xe " + row.Name, Resale(row))) return;
         await db.ExecuteAsync("UPDATE vehicles SET sold_at = now() WHERE id = @Id", new { row.Id });
         await Audit.WriteAsync(db, userId, "vehicle.sell", "vehicle", row.Id.ToString(), ip, new { amount = Resale(row) });
@@ -146,7 +146,7 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
             await garage.Ask(() =>
             {
                 var bike = bicycles.Of(characterId, cat == "motorbike") ?? throw AppException.NotFound("Vehicle");
-                if (bike.Rider is not null) throw AppException.Conflict("in_use", "Bạn đang đi xe này.");
+                if (bike.Rider is not null || bike.Pillion is not null || bike.Guest is not null) throw AppException.Conflict("in_use", "Xe đang có người hoặc khách.");
                 var spot = to == "home" ? bicycles.HomeSpot(home) : cat == "motorbike" && garage.Kerb(here.X, here.Z, CarModel.All[0], -1) is { } street ? street : bicycles.Kerb(here.X, here.Z) ?? throw AppException.Conflict("no_place", "Quanh đây không còn chỗ đỗ.");
                 bicycles.PutDown(bike, spot);
                 return true;
@@ -158,7 +158,7 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
         await garage.Ask(() =>
         {
             var car = garage.Of(characterId) ?? throw AppException.NotFound("Vehicle");
-            if (car.Driver is not null || car.Passenger is not null) throw AppException.Conflict("in_use", "Trong xe đang có người.");
+            if (car.Driver is not null || car.Passenger is not null || car.Guest is not null) throw AppException.Conflict("in_use", "Trong xe đang có người hoặc khách.");
             if (car.RepairUntil is not null) throw AppException.Conflict("repairing", "Xe đang được sửa ở gara.");
             var spot = to == "home" ? garage.HomeSpot(home, car.Body.Model, car.Id) : garage.Kerb(here.X, here.Z, car.Body.Model, car.Id) ?? throw AppException.Conflict("no_place", "Quanh đây không còn chỗ đỗ. Hãy ra gần đường lớn hơn.");
             garage.PutDown(car, spot);

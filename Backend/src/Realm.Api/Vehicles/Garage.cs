@@ -105,7 +105,7 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
             if (car.Driver is null && car.Body.Speed != 0) Advance(car, 0, 0, true);   // nobody at the wheel: it stops
             if (car.Filling is { } to) { car.Fuel = Math.Min(to, car.Fuel + PetrolGround.Flow * dt); if (car.Fuel >= to) { car.Filling = null; car.Unsaved = true; Refit(car); } } Gauge(car);
             car.Idle = Math.Abs(car.Body.Speed) > 0.3 ? 0 : car.Idle + dt;
-            if (car.Idle > (car.Driver is null ? TowEmpty : TowDriven) && InRoad(car)) Tow(car);
+            if (car.Idle > (car.Driver is null && car.Guest is null ? TowEmpty : TowDriven) && InRoad(car)) Tow(car);
             foreach (var c in new[] { car.Driver, car.Passenger }) if (c is not null) (c.Actor.X, c.Actor.Z, c.Actor.Yaw, c.Actor.Motion) = (car.Body.X, car.Body.Z, car.Body.Yaw, c == car.Driver ? "drive" : "ride");
         }
         Refresh();

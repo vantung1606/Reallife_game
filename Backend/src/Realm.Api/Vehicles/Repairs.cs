@@ -45,7 +45,7 @@ public sealed class Repairs(WorldMap map, Garage garage, NpgsqlDataSource source
     public async Task TowAsync(Guid userId, Guid id, string key)
     {
         if (key.Length is < 8 or > 90) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-90 characters."); await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, id); var lot = map.Lots.FirstOrDefault(l => l.Kind == "garage") ?? throw AppException.NotFound("Garage"); await using var tx = await db.BeginTransactionAsync(); if (await JobService.TransferAsync(db, userId, id, -TowFee, "purchase", key, "Kéo xe tới gara") is null) return;
-        await garage.Ask(() => { var c = garage.Of(id) ?? throw AppException.NotFound("Vehicle"); if (c.Driver is not null || c.Passenger is not null) throw AppException.Conflict("in_use", "Trong xe đang có người."); if (c.RepairUntil is not null) throw AppException.Conflict("repairing", "Xe đang được sửa rồi."); garage.PutDown(c, garage.Bay(lot, c.Body.Model, c.Id) ?? throw AppException.Conflict("no_place", "Sân gara đang kín chỗ.")); return true; }); await tx.CommitAsync();
+        await garage.Ask(() => { var c = garage.Of(id) ?? throw AppException.NotFound("Vehicle"); if (c.Driver is not null || c.Passenger is not null || c.Guest is not null) throw AppException.Conflict("in_use", "Trong xe đang có người hoặc khách."); if (c.RepairUntil is not null) throw AppException.Conflict("repairing", "Xe đang được sửa rồi."); garage.PutDown(c, garage.Bay(lot, c.Body.Model, c.Id) ?? throw AppException.Conflict("no_place", "Sân gara đang kín chỗ.")); return true; }); await tx.CommitAsync();
     }
 }
 
