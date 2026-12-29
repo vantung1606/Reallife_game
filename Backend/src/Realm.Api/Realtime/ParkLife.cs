@@ -19,7 +19,7 @@ public sealed class ParkLife(WorldMap map)
         {
             case "move":
                 var e = ParkGround.Exercises[s.Item]; if (c.Needs.Hydration < 12) { c.Send(new { t = "notice", text = "Bạn khát quá rồi, uống nước rồi hãy tập tiếp." }); return true; }
-                (c.Actor.X, c.Actor.Z) = (s.X, s.Z); begin(s, e.Seconds, e.Motion, () => { Activities.Feel(c, c.Needs.Plus(mood: e.Mood, hydration: -e.Thirst, hygiene: -1)); if (c.Health >= Health.Fair) c.Health = Math.Min(100, c.Health + e.Health); c.Send(new { t = "notice", text = e.Health > 0 ? $"{s.Label} xong, thấy khỏe người hơn." : "Đu một lúc, thấy vui hẳn lên." }); }); return true;
+                (c.Actor.X, c.Actor.Z) = (s.X, s.Z); begin(s, e.Seconds, e.Motion, () => { Activities.Feel(c, c.Needs.Plus(mood: e.Mood, hydration: -e.Thirst, hygiene: -1)); if (c.Health >= Health.Fair) c.Health = Math.Min(100, c.Health + e.Health); c.Send(new { t = "notice", text = e.Health > 0 ? $"{s.Label} xong, thấy khỏe người hơn." : "Chơi một lúc, thấy vui hẳn lên." }); }); return true;
             case "wash": begin(s, 5, "idle", () => Activities.Feel(c, c.Needs.Plus(hygiene: 45, mood: 1))); return true;
             case "drink": begin(s, 2.5, "eat", () => Activities.Feel(c, c.Needs.Plus(hydration: 18))); return true;
             case "map": c.Send(new { t = "open", panel = "park", tab = "map" }); return true;

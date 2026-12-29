@@ -65,6 +65,7 @@ export class Actors {
   /** Who stands under a point of the screen, and how far from the camera. */
   at(camera: PerspectiveCamera, x: number, y: number) { let best: Actor | null = null, far = 70; for (const a of this.all.values()) { if (!a.ready || !a.body.object.visible) continue; const o = a.body.object.position, d = touches(camera, x, y, { x: o.x, y: o.y, z: o.z }, a.body.height, 0.28); if (d !== null && d < far) { far = d; best = a; } } return best && { id: best.id, name: best.name, key: best.key, talks: best.npc && !best.busy, x: best.x, z: best.z, far }; }
   /** Everybody in view who is doing this. */
+  /** Every motion that is seen now. */ get doings() { const out = new Set<string>(); for (const a of this.all.values()) { const m = a.samples.at(-1)?.motion; if (m) out.add(m); } return out; }
   doing(motion: string) { const out: { body: Character; yaw: number }[] = []; for (const a of this.all.values()) if (a.ready && a.body.object.visible && a.samples.at(-1)?.motion === motion) out.push({ body: a.body, yaw: a.yaw }); return out; }
   /** The body of somebody in view, for what they carry. */
   holder(id: number) { const a = this.all.get(id); return a?.ready ? { body: a.body, yaw: a.yaw } : null; }

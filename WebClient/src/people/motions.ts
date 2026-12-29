@@ -60,9 +60,13 @@ export function rally(p: Puppet, u: number, overhead: boolean, back: boolean, ha
   p.hand(-1, ...h, { elbow: [1, -0.5, back ? 0.1 : -0.6], fingers: [back ? -0.8 * wind + 0.6 * on : 0.4 * wind - 0.4 * on, 0.35 + 0.5 * on - 0.4 * wind, 0.8], palm: [back ? 0.6 : -0.8, 0.2, 0.3], curl: 0.95 }); p.hand(1, 0.2, 0.76 + 0.05 * wind, 0.1 - 0.05 * on, { elbow: [1, -0.6, -0.3], fingers: [0.3, 0.1, 0.9], palm: [-0.4, -0.8, 0], curl: 0.2 });
 }
 /** How far a swing with somebody on it is from hanging straight, t seconds after they sat down. */
+/** The playground goes by one clock, so that everybody on a board or a roundabout moves together and with it. */
+export const playClock = () => performance.now() / 1000, seesawAt = (now: number) => 0.2 * Math.sin(now * 2), roundAt = (now: number) => now * 1.3 % TURN;
 export const SWING = Math.PI * 2 / 2.9, swingAt = (t: number) => 0.52 * Math.min(1, t / 5) * Math.sin(t * SWING);
 const guard = (p: Puppet, t: number, tight = 1) => both(k => p.hand(k, 0.095, 0.88 + 0.012 * Math.sin(t * 6 + k), 0.15 * tight, { elbow: [0.75, -1, -0.2], fingers: [-0.25, 0.85, 0.45], palm: [-0.9, 0, -0.2], curl: 1 }));
 
+/** On one end of the seesaw: end 1 rises with the angle of the board, -1 goes down. */
+const rocking = (p: Puppet, end: 1 | -1) => { const a = seesawAt(playClock()), high = 0.75 + end * 1.55 * Math.sin(a), up = end * Math.cos(playClock() * 2); p.hips(-0.75 / p.scale, high / p.scale + 0.08 - 0.55, 0, 0.05 - end * a * 0.6); p.spine(0.1 + 0.05 * up, 0, 0); p.head(-0.05 - 0.06 * up, 0, 0); both(k => { p.leg(k, 0.95 + 0.2 * up, 0.24, 1.05 + 0.25 * up, { pitch: 0.2 }); p.hand(k, 0.13, 0.72, 0.22, { elbow: [1, -0.6, -0.3], fingers: [-0.4, -0.3, 0.8], palm: [-0.5, -0.8, 0], curl: 0.9 }); }); };
 export const MOTIONS: Record<string, Motion> = {
   /** The legs of a punch thrown while standing: weight goes from the back foot to the front one. The fist itself is a jab on top. */
   punch: { loop: false, long: 0.5, mood: 'focused', play: (p, u, t) => { const out = ease(0.16, 0.34, u) * (1 - ease(0.55, 1, u)); p.hips(0, -0.03 - 0.02 * out, 0.02 + 0.075 * out, 0.05 * out); p.spine(0.06, 0, 0); p.head(0, 0, 0); p.foot(1, 0.02, 0.015 * during(u, 0.12, 0.26, 0.06), 0.05 + 0.1 * out, { yaw: 0.1, knee: 0.18 }); p.foot(-1, 0.035, 0, -0.06, { yaw: 0.45, knee: 0.25, pitch: 0.45 * out, toes: -0.45 * out }); jab(p, u, -1); void t; } },
@@ -92,6 +96,17 @@ export const MOTIONS: Record<string, Motion> = {
   /** On a swing that hangs two metres down: the whole body goes with the ropes (SWING in park/place.ts moves the seat alike). */
   swinging: { loop: true, long: 2.9, mood: 'laugh', play: (p, _, t) => {
     const a = swingAt(t), k = 2.02 / p.scale, go = Math.cos(t * SWING); p.hips(0, 0.42 / p.scale + 0.078 - 0.55 + (1 - Math.cos(a)) * k, Math.sin(a) * k, -a - 0.12 * go); p.spine(0.02 + 0.16 * go, 0, 0); p.head(0.04 - 0.1 * go, 0, 0); both(s => { p.leg(s, 1.42, 0.06, 0.95 - 0.8 * go, { pitch: 0.3 }); p.hand(s, 0.155, 0.93, 0.06, { elbow: [0.9, -1, -0.2], fingers: [-0.2, 0.75, 0.6], palm: [-0.9, 0, 0.1], curl: 0.95 }); });
+  } },
+  /** Down the slide of the park: a moment on top, then the wave of the chute (see 'slide' in park/shapes.ts), and up again at its end, where the player really stands. */
+  sliding: { loop: false, long: 4.4, mood: 'laugh', play: (p, _, t) => {
+    const s = clamp((t - 0.9) / 2.3) ** 1.35, off = clamp((t - 3.5) / 0.8), d = mix(-0.75, 3.1, s) - 3.75, high = 1.52 * (1 - s) + 0.14 + 0.13 * Math.sin(s * TURN) * (1 - s * 0.4), arms = during(s, 0.08, 0.92, 0.1); p.hips(0, mix(high / p.scale + 0.1 - 0.55, 0, off), mix(d / p.scale, 0, off), -0.2 * (1 - off)); p.spine(mix(0.1 - 0.25 * arms, 0, off), 0, 0.05 * Math.sin(t * 7) * arms); p.head(-0.05, 0, 0);
+    both(k => { p.leg(k, 1.45 * (1 - off), 0.12, 0.25 * (1 - off), { pitch: 0.2 }); p.hand(k, mix(0.24, 0.3, arms), mix(0.62, 1.14, arms * (1 - off)), 0.06, { elbow: [1, -0.4, -0.3], fingers: [0.3, mix(-1, 1, arms), 0.2], palm: [-1, 0, 0.1], curl: 0.15 }); });
+  } },
+  /** The two ends of the seesaw: sitting on the end that rises, and on the one that goes down. */
+  seesaw: { loop: true, long: 3.2, mood: 'laugh', play: p => rocking(p, 1) }, seesaw2: { loop: true, long: 3.2, mood: 'laugh', play: p => rocking(p, -1) },
+  /** On the roundabout: the body goes round its middle, one and a half metres before the player. */
+  carousel: { loop: true, long: 4.8, mood: 'laugh', play: (p, _, t) => {
+    const w = roundAt(playClock()) + Math.PI / 6, r = 0.62 / p.scale; p.hips(-Math.cos(w) * r, 0.24 / p.scale + 0.1 - 0.55, 1.5 / p.scale + Math.sin(w) * r, 0, w, 0.06); p.spine(-0.05, 0, 0.1 + 0.04 * Math.sin(t * 2)); p.head(0, 0.2, 0); both(k => { p.leg(k, 1.5, 0.16, 0.7, { pitch: 0.2 }); p.hand(k, k > 0 ? 0.2 : 0.3, k > 0 ? 0.72 : 1.1, 0.12, { elbow: [1, -0.6, -0.2], fingers: [0, k > 0 ? -0.2 : 1, 0.7], palm: [-0.9, 0, 0], curl: k > 0 ? 0.9 : 0.1 }); });
   } },
   /** Slow figures on a mat: arms to the sky, the tree, and a bow. */
   yoga: { loop: true, long: 12, mood: 'happy', play: (p, u, t) => {

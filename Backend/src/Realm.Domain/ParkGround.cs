@@ -28,8 +28,8 @@ public sealed class ParkGround
     public double TrackLength => 2 * (Track.X1 - Track.X0 + Track.Z1 - Track.Z0) - (8 - 2 * Math.PI) * Corner;
     public IReadOnlyList<ParkThing> Things { get; } public IReadOnlyList<ParkThing> Benches { get; } public IReadOnlyList<ParkThing> Lamps { get; } public IReadOnlyList<ParkStation> Stations { get; }
 
-    public static readonly IReadOnlyList<Exercise> Exercises = [new("pullup", 9, 4, 3, 0.6), new("stepper", 10, 3, 3, 0.6), new("situp", 9, 3, 2, 0.5), new("yoga", 12, 6, 1, 0.4), new("stretch", 8, 4, 1, 0.3), new("swinging", 16, 7, 0, 0)];
-    private static readonly string[] Moves = ["Tập xà đơn", "Tập đi bộ trên không", "Tập gập bụng", "Tập yoga", "Khởi động, giãn cơ", "Ngồi xích đu"];
+    public static readonly IReadOnlyList<Exercise> Exercises = [new("pullup", 9, 4, 3, 0.6), new("stepper", 10, 3, 3, 0.6), new("situp", 9, 3, 2, 0.5), new("yoga", 12, 6, 1, 0.4), new("stretch", 8, 4, 1, 0.3), new("swinging", 16, 7, 0, 0), new("sliding", 4.4, 4, 0, 0), new("seesaw", 14, 6, 0, 0), new("seesaw2", 14, 6, 0, 0), new("carousel", 14, 6, 0, 0)];
+    private static readonly string[] Moves = ["Tập xà đơn", "Tập đi bộ trên không", "Tập gập bụng", "Tập yoga", "Khởi động, giãn cơ", "Ngồi xích đu", "Chơi cầu trượt", "Chơi bập bênh", "Chơi bập bênh", "Ngồi đu quay"];
 
     public ParkGround(string name, Patch bounds, double gate)
     {
@@ -60,6 +60,7 @@ public sealed class ParkGround
             S("map", gate - x - 4.6, -37.4, h, "Bản đồ công viên"), S("map", gate - x + 4.6, -37.4, h, "Nội quy và giờ mở"), S("gear", 32.2, 5.0, 0, "Thuê vợt, thuê sân"), S("court", 14, 5.0, 0, "Vào Sân cầu lông 1", 0), S("court", 25, 5.0, 0, "Vào Sân cầu lông 2", 1),
             S("move", -30.8, 8.72, h, Moves[0], 0), S("move", -29.2, 8.72, h, Moves[0], 0), S("move", -24, 8.62, h, Moves[1], 1), S("move", -21, 8.62, h, Moves[1], 1), S("move", -30.6, 14.3, h, Moves[2], 2), S("move", -28.2, 14.3, h, Moves[2], 2), S("move", -24.5, 19.6, 0, Moves[3], 3), S("move", -29.5, 19.6, 0, Moves[3], 3), S("move", -21, 15.4, h, Moves[4], 4),
             S("move", 21.6, -16.4, q, Moves[5], 5), S("move", 21.6, -18.6, q, Moves[5], 5),
+            S("move", 27.5, -21.25, 0, Moves[6], 6), S("move", 32.05, -13.25, -q, Moves[7], 7), S("move", 28.95, -14.75, q, Moves[8], 8), S("move", 28.9, -19.4, q, Moves[9], 9), S("move", 31.9, -19.4, -q, Moves[9], 9),
             S("wash", 28.6, -37.4, h, "Rửa mặt, rửa tay"), S("wash", 33.4, -37.4, h, "Rửa mặt, rửa tay"), S("drink", 9.0, -9.0, q / 2, "Uống nước")
         ];
         ParkStation S(string action, double u, double v, double yaw, string label, int item = -1) => new(action, x + u, z + v, yaw, label, item);
