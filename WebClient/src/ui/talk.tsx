@@ -11,11 +11,12 @@ const PAGES: Record<Page, string> = { health: 'Xem sức khỏe', bank: 'Mở ng
 
 /** Someone to talk to, and the talk itself. */
 export function Conversation({ game, onOpen, onCover }: { game: Game; onOpen: (page: Page) => void; onCover: (bottom: number, right: number) => void }) {
-  const [near, setNear] = useState<{ id: number; name: string; key?: string } | null>(null), [talk, setTalk] = useState<Talk | null>(null);
+  const [near, setNear] = useState<{ id: number; name: string; key?: string } | null>(null), [talk, setTalk] = useState<Talk | null>(null), [all, setAll] = useState(false); useEffect(() => setAll(false), [talk]);
   useEffect(() => { const off = [game.on('near', setNear), game.on('talk', setTalk)]; return () => off.forEach(f => f()); }, []);
   if (!talk) return near && <button class="greet" onClick={() => game.greet()}><kbd>T</kbd><Icon name={near.key ? 'wave' : 'talk'} />{near.key ? 'Gặp' : 'Nói chuyện với'} {near.name}</button>;
-  const to = talk.goto, page = talk.open && talk.open in PAGES ? talk.open as Page : null;
+  // Two questions that suit this person; the others wait behind one more button. The cross says goodbye.
+  const asks = talk.topics.filter(t => t.id !== 'bye'), some = all ? asks : asks.slice(0, 2), to = talk.goto, page = talk.open && talk.open in PAGES ? talk.open as Page : null;
   return <Window id="talk" layer="card" kind="talk" title={talk.name} status={talk.role} mark={{ d: PATHS.talk, color: '#3a7ca5' }} onClose={() => game.ask('bye')} onCover={onCover}><p aria-live="polite">{talk.text}</p>
     {(to || page) && <div class="row">{to && <button class="primary" onClick={() => { game.guide(to); game.emitTarget(to); game.ask('bye'); }}>Chỉ đường tới đó</button>}{page && <button class={to ? '' : 'primary'} onClick={() => onOpen(page)}>{PAGES[page]}</button>}</div>}
-    <div class="topics">{talk.topics.map(t => <button key={t.id} onClick={() => game.ask(t.id)}>{t.label}</button>)}</div></Window>;
+    <div class="topics">{some.map(t => <button key={t.id} onClick={() => game.ask(t.id)}>{t.label}</button>)}{!all && asks.length > 2 && <button class="more" aria-label="Hỏi chuyện khác" onClick={() => setAll(true)}>Khác…</button>}</div></Window>;
 }

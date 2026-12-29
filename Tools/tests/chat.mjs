@@ -1,0 +1,17 @@
+// The small shared chat: a word to everybody, one line on the screen when somebody speaks, words to those nearby, gestures; and Messages with the line to write in always in view.
+// Usage: node Tools/tests/chat.mjs <screenshot-prefix> [chrome|msedge] [desktop|phone|landscape]
+import { play } from './player.mjs';
+const [prefix, channel, screen] = process.argv.slice(2), { p, check, shot, run } = await play(prefix, channel, screen), wait = ms => p.waitForTimeout(ms), desk = screen === 'desktop', hello = 'Chào cả nhà ' + Math.random().toString(36).slice(2, 8), other = text => p.evaluate(text => window.realm.emit('said', { room: 'city', id: Math.floor(Math.random() * 1e9), who: '00000000-0000-0000-0000-000000000001', name: 'Minh Anh', text, at: new Date().toISOString() }), text);
+const reach = sel => p.locator(sel).last().evaluate(e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(e.tagName) === e; });
+await p.addInitScript(() => { localStorage.setItem('realm.quality', 'low'); localStorage.setItem('realm.relief', '0'); });
+await run(async () => {
+  await wait(1500); await other('Tối nay ai đi câu cá ở bến phía nam không, mình đang thiếu người đây'); await wait(400); await shot('hear');
+  if (desk) {
+    check('the last words stand in the corner', await p.locator('.chat .log p').count() >= 1); await p.locator('.chat input').click(); await p.locator('.chat input').fill(hello); await shot('write'); await p.keyboard.press('Enter'); check('everybody can be spoken to', await p.locator('.chat .log p', { hasText: hello }).waitFor({ timeout: 4000 }).then(() => true, () => false)); await wait(10500); check('and the corner is empty again', await p.locator('.chat .log p').count() === 0);
+  } else {
+    const line = await p.locator('.whisper').boundingBox(); check('one line on the screen', line && line.height < 40, JSON.stringify(line)); check('the button counts it', await p.locator('.say-near .badge').textContent() === '1'); await wait(4500); check('the line is gone again', await p.locator('.whisper').count() === 0);
+    await p.locator('.say-near').click(); await wait(400); await p.locator('.near input').fill(hello); await p.locator('.near form .primary').click(); check('everybody can be spoken to', await p.locator('.near .log p', { hasText: hello }).waitFor({ timeout: 4000 }).then(() => true, () => false)); await shot('box'); const box = await p.locator('.win.near').boundingBox(); check('the box is low', box.height < (screen === 'phone' ? 320 : 380), String(Math.round(box.height))); check('one can write in it', await reach('.near form input'));
+    await p.getByRole('tab', { name: 'Gần đây' }).click(); await p.locator('.near input').fill('Bạn ơi'); await p.locator('.near form .primary').click(); check('those nearby can be spoken to', await p.locator('.near .log p', { hasText: 'Bạn ơi' }).waitFor({ timeout: 4000 }).then(() => true, () => false)); await p.locator('.near .moves').click(); await wait(200); await shot('moves'); await p.locator('.gestures button', { hasText: 'Vỗ tay' }).click(); check('gestures are one tap away', await p.evaluate(() => window.realm.emote === 'clap'));
+  }
+  await p.evaluate(() => window.realm.emit('app', 'messages')); await p.locator('.letters form').waitFor(); await wait(600); await shot('messages'); check('Messages: the line to write in and the Zalo group are in view', await reach('.letters form input') && await reach('a.zalo'));
+});

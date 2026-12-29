@@ -2,6 +2,15 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Chat chung nhỏ gọn, nhóm Zalo, bớt nút với NPC
+
+- Khung trò chuyện trên màn hình (`WebClient/src/ui/chat.tsx`): Chung, Gần đây, Riêng; cử chỉ nằm sau nút mặt cười. Tin chung chỉ hiện một dòng trong 4 giây và số tin mới trên nút.
+- Nói chuyện với NPC: còn hai câu gợi ý, các câu khác nằm sau nút "Khác…". Bỏ nút Tạm biệt vì đã có dấu X.
+- Sửa lỗi: trong Tin nhắn, dòng nhập chữ trước đây nằm ngoài màn hình khi có nhiều tin; tên người nói bị nhòe.
+- Kiểm thử: `Tools/tests/chat.mjs` ở ba cỡ màn hình, `community.mjs`, `whatsnew.mjs`.
+
+Đầu mục Tin nhắn có nút tham gia nhóm Zalo của người chơi (`ZALO` trong `WebClient/src/ui/social.tsx`), mở ở trang mới nên không thoát game.
+
 ## 29/12/2026: Bảng "Có gì mới"
 
 **Đã làm.** Mỗi lần đăng nhập hoặc mở game, ngay ở màn hình chọn nhân vật, có một bảng giới thiệu từng chức năng mới: hình chụp trong game, một câu, nút thử ngay, dấu X để đóng. Bấm thử thì vào thành phố rồi mở đúng chỗ; có nhiều nhân vật thì chọn nhân vật trước. Xem lại trong Điện thoại, mục "Có gì mới". Bản đầu chỉ hiện một lần và bị ẩn khi đang có nhiệm vụ hướng dẫn, chủ game không thấy nên đã đổi.

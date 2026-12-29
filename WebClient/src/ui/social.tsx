@@ -38,8 +38,13 @@ export function Friends({ game, api, id, contacts, onOpen }: Props) {
 }
 
 type RoomName = 'friends' | 'city' | 'club';
+let first: RoomName = 'city';
+/** Which talk Messages shows when it is opened next. */
+export const showRoom = (r: RoomName) => { first = r; }, firstRoom = () => { const r = first; first = 'city'; return r; };
+/** The players' group outside the game. */
+const ZALO = 'https://zalo.me/g/nz36avpoho4ujjsocnvi';
 export function Messages({ room, onRoom, ...p }: Props & { room: RoomName; onRoom: (r: RoomName) => void }) {
-  return <><div class="tabs" role="tablist">{([['city', 'Thành phố'], ['club', 'Hội'], ['friends', 'Bạn bè']] as const).map(([k, n]) => <button key={k} role="tab" aria-selected={room === k} onClick={() => onRoom(k)}>{n}</button>)}</div>{room === 'friends' ? <Dialogues contacts={p.contacts} onOpen={p.onOpen} /> : <Room game={p.game} api={p.api} id={p.id} room={room} onPerson={p.onOpen} />}</>;
+  return <><a class="zalo" href={ZALO} target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5" /></svg><span>Nhóm Zalo<small>Hỏi đáp, rủ nhau vào chơi</small></span><b>Tham gia</b></a><div class="tabs" role="tablist">{([['city', 'Thành phố'], ['club', 'Hội'], ['friends', 'Bạn bè']] as const).map(([k, n]) => <button key={k} role="tab" aria-selected={room === k} onClick={() => onRoom(k)}>{n}</button>)}</div>{room === 'friends' ? <Dialogues contacts={p.contacts} onOpen={p.onOpen} /> : <Room game={p.game} api={p.api} id={p.id} room={room} onPerson={p.onOpen} />}</>;
 }
 function Dialogues({ contacts, onOpen }: Pick<Props, 'contacts' | 'onOpen'>) {
   const friends = contacts.list.filter(c => c.state === 'friend'); if (!friends.length) return <Empty>Bạn nhắn tin được với bạn bè. Hãy kết bạn với ai đó trước.</Empty>;

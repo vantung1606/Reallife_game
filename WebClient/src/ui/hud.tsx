@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Game, Line, Person } from '../game/game';
+import type { Game, Person } from '../game/game';
 import { clockText } from '../world/daylight';
 import { Sky } from './weather';
 import { money, type Api, type CharacterDetail, type Home, type Wallet } from '../net/api';
 import { BuildMode } from './build';
 import { CityMode } from './city';
 import { Creator } from './creator/creator';
-import { Actions, Lens, TalkButton } from './mobile/actions';
+import { Actions, Lens } from './mobile/actions';
 import { Dock, TopBar } from './mobile/bars';
 import { Arrange } from './mobile/arrange';
 import { Icon, PATHS } from './mobile/icons';
@@ -34,6 +34,7 @@ import { Conversation, type Page } from './talk';
 import { Dashboard } from './drive';
 import { BikeDashboard } from './bike';
 import { Heart } from './community';
+import { Chat, TalkButton } from './chat';
 import { tryOut, WhatsNew, type Item } from './whatsnew';
 import { NeedsBar } from './goods';
 import { TaskCard } from './task';
@@ -111,7 +112,7 @@ export function Hud({ game, api, me, items, arrived, wish, onWished, onLook, onL
     {building && <BuildMode guide={building.guide} quest={quest} game={game} api={api} id={id} balance={wallet?.balance ?? 0} onHome={setHome} onMoney={() => void refresh()} onClose={() => setBuilding(null)} />}
     {planning && <CityMode game={game} api={api} id={id} balance={wallet?.balance ?? 0} start={planning.start} onMoney={() => void refresh()} onGuide={l => { setPlanning(null); guide({ label: l.name ?? `${l.number} ${l.street}`, position: { x: (l.bounds.x0 + l.bounds.x1) / 2, z: (l.bounds.z0 + l.bounds.z1) / 2 }, id: l.parcelId }); }} onClose={() => setPlanning(null)} />}
     {!inside && <Heart game={game} api={api} id={id} />}{inside && !building && <div class="fix"><button onClick={() => openBuild()}>Sửa nhà <kbd>B</kbd></button>{guests && <button onClick={() => void api.sendGuestsHome(id).then(() => setGuests(false))}>Tiễn khách</button>}</div>}
-    {mobile ? <><TopBar game={game} name={me.character.name} clock={clock} place={place} online={online} state={state} wallet={wallet} bank={bank} fresh={notices.fresh} onApp={openPanel} />{free && <><Stick game={game} off={String(side)} /><Actions game={game} /><Lens game={game} onPhoto={snap} onHide={() => setBare(true)} /><Dock won={won} app={app} waiting={contacts.waiting} onApp={openPanel} /><TalkButton game={game} waiting={contacts.waiting} onApp={openPanel} onCover={cover} /><PickedCard game={game} favourites={favourites} onParcel={setParcel} /></>}</> : <header class="who"><LevelBadge game={game} onOpen={() => phone('feats')} /><b>{me.character.name}</b><span title={place}><time>{clock}</time><Sky game={game} />{place || 'NOVA CITY'}</span><Energy game={game} /><NeedsBar game={game} onOpen={() => phone('bag')} /></header>}
+    {mobile ? <><TopBar game={game} name={me.character.name} clock={clock} place={place} online={online} state={state} wallet={wallet} bank={bank} fresh={notices.fresh} onApp={openPanel} />{free && <><Stick game={game} off={String(side)} /><Actions game={game} /><Lens game={game} onPhoto={snap} onHide={() => setBare(true)} /><Dock won={won} app={app} waiting={contacts.waiting} onApp={openPanel} /><TalkButton game={game} api={api} id={id} onPerson={setPerson} waiting={contacts.waiting} onApp={openPanel} onCover={cover} /><PickedCard game={game} favourites={favourites} onParcel={setParcel} /></>}</> : <header class="who"><LevelBadge game={game} onOpen={() => phone('feats')} /><b>{me.character.name}</b><span title={place}><time>{clock}</time><Sky game={game} />{place || 'NOVA CITY'}</span><Energy game={game} /><NeedsBar game={game} onOpen={() => phone('bag')} /></header>}
     <Conversation game={game} onOpen={showPage} onCover={cover} />
     <Activity game={game} api={api} id={id} onShop={openShop} onCover={cover} />
     {free && !dressing && <FishingHud game={game} api={api} id={id} name={me.character.name} onBook={() => (mobile ? openPanel('fishing') : setApp('fishing'))} onCover={cover} />}
@@ -127,12 +128,12 @@ export function Hud({ game, api, me, items, arrived, wish, onWished, onLook, onL
     <WantedCard game={game} onDesk={() => { windows.unfold('app'); setShell('panel'); setApp('police'); }} />{!drawn && !building && !planning && <ClaimCard game={game} onRepair={() => (mobile ? openPanel('repair') : setApp('repair'))} onFines={() => (mobile ? openPanel('police') : setApp('police'))} />}{free && (!drawn || up?.id === 'leash') && <Leash game={game} onPets={() => (mobile ? openPanel('pets') : setApp('pets'))} />}
     {/* Before the other news: while somebody needs help, those wait (.alarm ~ .news). */}
     {!drawn && !building && !planning && <Alarm game={game} api={api} id={id} onGuide={guide} />}
-    {app === 'whatsnew' && <WhatsNew onClose={() => setApp(null)} onTry={n => { setApp(null); tryOut(n, game, guide, openPage); }} />}<FeastNews game={game} api={api} id={id} quiet={!!wish || !!app || quest?.status === 'active'} onChange={refresh} /><FestivalNews game={game} guided={target?.label} onGuide={guide} />{!app && quest?.status !== 'active' && <BuildingNews game={game} onGuide={guide} />}
+    {app === 'whatsnew' && <WhatsNew onClose={() => setApp(null)} onTry={n => { setApp(null); tryOut(n, game, guide, openPage); }} />}<FeastNews game={game} api={api} id={id} quiet={!!wish || drawn || !!app || quest?.status === 'active'} onChange={refresh} /><FestivalNews game={game} guided={target?.label} onGuide={guide} />{!app && quest?.status !== 'active' && <BuildingNews game={game} onGuide={guide} />}
     <News reading={app === 'messages' && person?.chat ? person.key : undefined} game={game} onOpen={meet} onGuide={guide} />
     {deeds}
     {app && app !== 'whatsnew' && <Phone gift={gift} casino={casino} suite={suite} busLine={busLine} farm={farm} racing={paddock} courts={courts} football={football} journey={journey} chapter={chapter} favourites={favourites} onArrange={mobile ? () => { setApp(null); setArranging(true); } : undefined} notices={notices} touch={mobile ? shell : undefined} onCover={cover} contacts={contacts} person={person} onPerson={setPerson} game={game} api={api} me={me} app={app} clock={clock} wallet={wallet} quest={quest} home={home} target={target} onApp={setApp} onClose={() => setApp(null)} onGuide={guide} onParcel={l => { setFromMap(app === 'map'); setParcel(l); }} onChange={refresh} onBuild={openBuild} onLessons={() => { setChapter('guide'); setApp('quests'); }} onCity={() => openCity()} onWardrobe={() => { setApp(null); setWardrobe(true); }} onVip={() => { setApp(null); setWardrobe('vip'); }} onLeave={onLeave} />}
     {card}
-    {!mobile && <Chat game={game} />}<Dashboard game={game} /><BikeDashboard game={game} />
+    {!mobile && <Chat game={game} api={api} id={id} onPerson={setPerson} />}<Dashboard game={game} /><BikeDashboard game={game} />
     {!mobile && <div class="emotes" aria-label="Cử chỉ">{EMOTES.map(([k, n], i) => <button key={k} onClick={() => game.playEmote(k)}><kbd>{i + 1}</kbd>{n}</button>)}</div>}
     {arranging && free && <Arrange game={game} onClose={() => setArranging(false)} />}
     {welcome && home && <Window id="arrival" layer="dialog" kind="arrival" title={`Đây là nhà của bạn, ${me.character.name.split(' ').pop()}`} mark={{ d: PATHS.home, color: '#b8432a' }} onClose={() => setWelcome(false)} footer={<><button class="primary" onClick={() => setWelcome(false)}>Bắt đầu</button><button onClick={() => { setWelcome(false); openJourney('path'); }}>Xem lộ trình 10 chương</button></>}><p>Bạn vừa nhận một mảnh đất nhỏ và một căn nhà đơn sơ. Trong ví có {wallet ? money(wallet.balance) : '…'}, vừa đủ vốn mở một tiệm nhỏ. Phần còn lại là do bạn làm nên: đi làm, sửa nhà, mở tiệm, mua đất, rồi đứng lên quy hoạch cả Nova City.</p>{!mobile && <HomeCard home={home} />}</Window>}
@@ -142,7 +143,3 @@ export function Hud({ game, api, me, items, arrived, wish, onWished, onLook, onL
   </div></>;
 }
 
-function Chat({ game }: { game: Game }) {
-  const [lines, setLines] = useState<Line[]>([]), end = useRef<HTMLDivElement>(null); useEffect(() => game.on('chat', l => setLines(a => [...a.slice(-49), l])), []); useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [lines]);
-  return <div class="chat"><div class="log" role="log">{lines.map(l => <p key={l.id} class={l.system ? 'system' : ''}>{l.name && <b>{l.name}</b>} {l.text}</p>)}<div ref={end} /></div><form onSubmit={e => { e.preventDefault(); const i = (e.currentTarget as HTMLFormElement).elements.namedItem('text') as HTMLInputElement, t = i.value.trim(); if (t) game.chat(t); i.value = ''; i.blur(); }}><input name="text" maxLength={200} autocomplete="off" placeholder="Nhấn Enter để nói với người ở gần" onKeyDown={e => e.key === 'Escape' && e.currentTarget.blur()} /></form></div>;
-}
