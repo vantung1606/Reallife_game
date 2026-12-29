@@ -1,0 +1,113 @@
+using Realm.Domain.Cards;
+
+namespace Realm.Api.Realtime;
+
+/// <summary>What a player wants at a card table. What: open, join, leave, start, bots, lock, out, invite, play, pass or say. Text: cards with commas between them, or a person.</summary>
+public sealed record CardMove(string What, int N = 0, string Text = "");
+/// <summary>A place at a table. Who is null for the computer. Away: the computer plays for somebody who is gone or asleep. In: their number in the game that runs, or -1.</summary>
+public sealed class Chair(Guid? who, string name) { public Guid? Who = who; public string Name = name; public int Score, In = -1, Slept; public double Missing; public bool Gone; public bool Away => Who is null || Gone || Slept >= 2; }
+/// <summary>Two to four people around a table. They may be anywhere in the city: the table is in their phones.</summary>
+public sealed class CardTable(int id, Guid host)
+{
+    public int Id { get; } = id; public Guid Host = host; public List<Chair> Chairs { get; } = []; public bool Open = true, Bots = true; public HashSet<Guid> Invited { get; } = []; public Dictionary<Guid, DateTimeOffset> Asked { get; } = []; public Deal? Deal; public int Games, First = -1; public Guid? Winner; public double Left, Think, Idle; public List<Happening> Told { get; } = [];
+    public bool Playing => Deal is { Over: false }; public Chair? Of(Guid who) => Chairs.FirstOrDefault(c => c.Who == who);
+}
+
+/// <summary>Tiến lên with friends. It is played for points that count at the table only: no money, no chips and no diamonds are ever moved here. Every hand is known to the server and told only to whoever holds it. Runs on the simulation loop.</summary>
+public sealed class CardTables(IConfiguration settings)
+{
+    public const int Most = 4, MostTables = 60; public const double Turn = 25, Pause = 14, Lost = 4, Forget = 45, Unused = 600; private static readonly string[] Names = ["Cô Ba", "Chú Tư", "Anh Năm", "Chị Bảy", "Dì Tám", "Bác Chín"];
+    /// <summary>What can be said at a table with one press.</summary>
+    public static readonly string[] Words = ["Chặt nè!", "Nhanh lên bạn ơi", "Hay quá!", "Thôi xong rồi", "Haha", "Ván nữa nhé!"];
+    private readonly Dictionary<int, CardTable> tables = []; private int numbers; private bool changed; private byte[] told = []; private IReadOnlyCollection<Client> around = []; private readonly double pace = settings.GetValue("Realm:CardPace", 1.0); public IReadOnlyCollection<CardTable> Tables => tables.Values;
+    private static void Notice(Client c, string text) => c.Send(new { t = "notice", text }); private CardTable? Of(Guid who) => tables.Values.FirstOrDefault(t => t.Of(who) is not null); private Client? Find(Guid who) => around.FirstOrDefault(c => c.CharacterId == who && !c.Gone);
+
+    public void Greet(Client c) { c.Send(Overview()); if (Of(c.CharacterId) is { } t) { var chair = t.Of(c.CharacterId)!; (chair.Gone, chair.Missing, chair.Slept) = (false, 0, 0); Tell(t); } else c.Send(new { t = "tl", room = (object?)null }); }
+    private object Overview() => new { t = "tls", rooms = tables.Values.Select(t => new { t.Id, host = t.Of(t.Host)?.Name, t.Open, playing = t.Playing, players = t.Chairs.Count(c => c.Who is not null), full = t.Chairs.Count(c => c.Who is not null) >= Most }) };
+
+    public void Tick(IReadOnlyCollection<Client> clients, double dt)
+    {
+        around = clients; foreach (var c in clients) while (c.CardMoves.TryDequeue(out var m)) if (!c.Gone) Handle(c, m); foreach (var t in tables.Values.ToArray()) Keep(t, dt); if (changed) { changed = false; var all = WorldServer.Pack(Overview()); if (!all.AsSpan().SequenceEqual(told)) { told = all; foreach (var c in clients) c.Send(all); } }
+    }
+    private void Handle(Client c, CardMove m)
+    {
+        var t = Of(c.CharacterId); if (m.What == "open") { Open(c, m.N == 1); return; } if (m.What == "join") { Join(c, m.N); return; } if (t is null) return; var me = t.Of(c.CharacterId)!; var host = t.Host == c.CharacterId; t.Idle = 0; if (me.Slept > 0) { var asleep = me.Slept >= 2; me.Slept = 0; if (asleep) Tell(t); }
+        switch (m.What)
+        {
+            case "leave": Leave(t, me); break;
+            case "start" when host && !t.Playing: if (!Start(t)) Notice(c, "Cần ít nhất hai người. Mời bạn vào, hoặc cho máy ngồi chỗ trống."); break;
+            case "bots" when host: t.Bots = m.N == 1; if (!t.Bots && !t.Playing) t.Chairs.RemoveAll(q => q.Who is null); Tell(t); break;
+            case "lock" when host: t.Open = m.N != 1; Tell(t); break;
+            case "out" when host && Guid.TryParse(m.Text, out var who) && who != t.Host && t.Of(who) is { } other: if (Find(who) is { } gone) Notice(gone, "Chủ bàn đã mời bạn rời bàn."); Leave(t, other); break;
+            case "invite" when Guid.TryParse(m.Text, out var asked): Invite(c, t, asked); break;
+            case "say" when m.N >= 0 && m.N < Words.Length: foreach (var q in t.Chairs) if (q.Who is { } w && Find(w) is { } o && !o.Muted.Contains(c.CharacterId)) o.Send(new { t = "tlsay", seat = t.Chairs.IndexOf(me), n = m.N }); break;
+            case "pass" when t.Playing && me.In >= 0: if (t.Deal!.Pass(me.In)) After(t); break;
+            case "play" when t.Playing && me.In >= 0:
+                var cards = m.Text.Split(',').Select(s => int.TryParse(s, out var n) ? n : -1).ToArray(); if (t.Deal!.Refuses(me.In, cards) is { } why) { Notice(c, why); Tell(t, c); break; } t.Deal.Play(me.In, cards); After(t); break;
+        }
+    }
+    private bool Free(Client c)
+    {
+        if (Of(c.CharacterId) is not null) { Notice(c, "Bạn đang ngồi ở một bàn rồi."); return false; } if (c.Pitch is not null || c.Race is not null || c.Rally is not null || c.Shift is not null || c.Cuffed) { Notice(c, "Bạn đang bận việc khác, xong rồi vào đánh bài nhé."); return false; }
+        if (c.Actor.Motion is "drive" or "bike") { Notice(c, "Dừng xe lại rồi hãy đánh bài nhé."); return false; } return true;
+    }
+    /// <summary>A new table. now: against the computer at once.</summary>
+    private void Open(Client c, bool now) { if (!Free(c)) return; if (tables.Count >= MostTables) { Notice(c, "Các bàn đang kín, bạn thử lại sau ít phút nhé."); return; } var t = tables[++numbers] = new(numbers, c.CharacterId); t.Chairs.Add(new(c.CharacterId, c.Actor.Name)); if (now) { t.Open = false; Start(t); } else Tell(t); }
+    private void Join(Client c, int number)
+    {
+        if (!Free(c)) return; if (!tables.TryGetValue(number, out var t)) { Notice(c, "Bàn này không còn nữa."); return; } if (!t.Open && !t.Invited.Contains(c.CharacterId)) { Notice(c, "Bàn này chỉ dành cho người được mời."); return; } if (t.Chairs.Count(q => q.Who is not null) >= Most) { Notice(c, "Bàn đã đủ bốn người."); return; }
+        // A computer gives up its chair, also in the middle of a game: the newcomer goes on with its cards.
+        if (t.Chairs.FirstOrDefault(q => q.Who is null) is { } bot) { (bot.Who, bot.Name, bot.Score, bot.Slept, bot.Gone, bot.Missing) = (c.CharacterId, c.Actor.Name, 0, 0, false, 0); if (t.Playing && t.Deal!.Turn == bot.In) t.Left = Turn; } else t.Chairs.Add(new(c.CharacterId, c.Actor.Name));
+        foreach (var q in t.Chairs) if (q.Who is { } w && w != c.CharacterId && Find(w) is { } o) Notice(o, $"{c.Actor.Name} đã vào bàn."); t.Idle = 0; Tell(t);
+    }
+    private void Invite(Client c, CardTable t, Guid who)
+    {
+        if (Find(who) is not { } guest) { Notice(c, "Người này không có trong thành phố."); return; } if (guest.Muted.Contains(c.CharacterId) || t.Of(who) is not null) return; var now = DateTimeOffset.UtcNow; if (t.Asked.TryGetValue(who, out var last) && now - last < TimeSpan.FromSeconds(5)) return; t.Asked[who] = now; t.Invited.Add(who); guest.Send(new { t = "tlinvite", room = t.Id, from = c.Actor.Name }); Notice(c, $"Đã mời {guest.Actor.Name}.");
+    }
+    private void Leave(CardTable t, Chair chair)
+    {
+        var who = chair.Who!.Value; if (Find(who) is { } c) c.Send(new { t = "tl", room = (object?)null });
+        // In a game the computer goes on with the cards, so that the others can finish.
+        if (t.Playing && chair.In >= 0) (chair.Who, chair.Name) = (null, Name(t)); else t.Chairs.Remove(chair); if (t.Chairs.All(q => q.Who is null)) { tables.Remove(t.Id); changed = true; return; } if (t.Host == who) t.Host = t.Chairs.First(q => q.Who is not null).Who!.Value; Tell(t);
+    }
+    private static string Name(CardTable t) => Names.Where(n => t.Chairs.All(q => q.Name != $"{n} (máy)")).OrderBy(_ => Random.Shared.Next()).First() + " (máy)";
+
+    private bool Start(CardTable t)
+    {
+        if (!t.Bots) t.Chairs.RemoveAll(q => q.Who is null); else while (t.Chairs.Count < Most) t.Chairs.Add(new(null, Name(t))); if (t.Chairs.Count < 2) return false; for (var k = 0; k < t.Chairs.Count; k++) t.Chairs[k].In = k;
+        // Whoever won begins the next game; when they are gone, the lowest card decides.
+        t.Deal = new(t.Chairs.Count, t.Winner is { } w ? t.Chairs.FindIndex(q => q.Who == w) : t.First >= 0 && t.First < t.Chairs.Count && t.Chairs[t.First].Who is null ? t.First : -1, Random.Shared); t.Games++; t.Idle = 0; After(t); return true;
+    }
+    /// <summary>After everything that happens in a game: the clock of the next one, and points when it is over.</summary>
+    private void After(CardTable t)
+    {
+        var d = t.Deal!; t.Told.AddRange(d.News); d.News.Clear(); if (d.Over) { foreach (var q in t.Chairs) if (q.In >= 0) q.Score += d.Points[q.In]; var first = t.Chairs.First(q => q.In == d.Order[0]); t.Winner = first.Who; t.First = t.Chairs.IndexOf(first); t.Left = Pause * pace; } else { t.Left = Turn; t.Think = (0.9 + Random.Shared.NextDouble() * 0.9 + (d.On is null ? 0.4 : 0)) * pace; } Tell(t); t.Told.Clear();
+    }
+    private void Keep(CardTable t, double dt)
+    {
+        foreach (var q in t.Chairs.ToArray()) if (q.Who is { } who) { if (Find(who) is not null) { q.Missing = 0; if (q.Gone) { q.Gone = false; Tell(t); } } else if ((q.Missing += dt) > Forget || !t.Playing && q.Missing > Lost * 3) { Leave(t, q); if (!tables.ContainsKey(t.Id)) return; } else if (q.Missing > Lost && !q.Gone) { q.Gone = true; Tell(t); } }
+        if (t.Deal is not { } d) { if ((t.Idle += dt) > Unused) foreach (var q in t.Chairs.ToArray()) if (q.Who is { } w) { if (Find(w) is { } c) Notice(c, "Bàn bài đóng vì lâu quá chưa chia bài."); Leave(t, q); } return; }
+        t.Left -= dt; if (d.Over)
+        {
+            // The next game begins by itself, unless everybody has fallen asleep.
+            if (t.Left > 0) return; if (t.Chairs.All(q => q.Away)) { foreach (var q in t.Chairs.ToArray()) if (q.Who is not null) Leave(t, q); return; } if (!Start(t)) { t.Deal = null; foreach (var q in t.Chairs) q.In = -1; Tell(t); } return;
+        }
+        var chair = t.Chairs.First(q => q.In == d.Turn); t.Think -= dt; if (chair.Away) { if (t.Think > 0) return; } else if (t.Left > 0) return; else chair.Slept++;
+        if (Player.Choose(d, d.Turn, Random.Shared) is { } cards && (chair.Away || d.On is null)) d.Play(d.Turn, cards); else d.Pass(d.Turn); After(t);
+    }
+
+    /// <summary>The table as one of them sees it: their own cards, of the others only how many. After the game everybody shows what is left.</summary>
+    private void Tell(CardTable t, Client? only = null)
+    {
+        changed = true; var d = t.Deal; foreach (var (me, seat) in t.Chairs.Select((q, k) => (q, k)).ToArray()) if (me.Who is { } who && Find(who) is { } c && (only is null || only == c)) c.Send(new
+        {
+            t = "tl", room = new
+            {
+                t.Id, t.Host, t.Open, t.Bots, t.Games, phase = d is null ? "wait" : d.Over ? "over" : "play", me = seat, left = d is null ? 0 : Math.Round(t.Left, 1), limit = d is { Over: true } ? Pause : Turn, turn = d is { Over: false } ? t.Chairs.FindIndex(q => q.In == d.Turn) : -1, must = d is not null && me.In == d.Turn ? d.Must : -1, white = d?.White,
+                hand = d is not null && me.In >= 0 ? d.Hands[me.In] : [], pile = d?.Pile ?? [], owner = d is { Owner: >= 0 } ? t.Chairs.FindIndex(q => q.In == d.Owner) : -1,
+                seats = t.Chairs.Select(q => new { q.Who, q.Name, q.Score, bot = q.Who is null, away = q.Who is not null && q.Away, count = d is not null && q.In >= 0 ? d.Hands[q.In].Count : 0, plays = q.In >= 0 && d is not null, passed = d is { Over: false } && q.In >= 0 && d.Passed[q.In], place = d is not null && q.In >= 0 ? d.Order.IndexOf(q.In) + 1 : 0, stuck = d is not null && d.Stuck.Contains(q.In), won = d is { Over: true } && q.In >= 0 ? d.Points[q.In] : (int?)null, rest = d is { Over: true } && q.In >= 0 ? d.Hands[q.In] : null })
+            },
+            news = t.Told.Select(n => new { what = n.What, seat = t.Chairs.FindIndex(q => q.In == n.Seat), amount = n.Amount, other = n.Other < 0 ? -1 : t.Chairs.FindIndex(q => q.In == n.Other), text = n.Text })
+        });
+    }
+}

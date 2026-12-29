@@ -163,6 +163,12 @@ HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): tha
 - Tin nhắn từ server: `fuel` (`left`, `range`, `filling`), `bus` (`state`: `wait`, `ride`, `there`, `missed`, `off`). Hết xăng thì server gửi `tune` với tốc độ thấp, nên phép đoán của client vẫn khớp.
 - Thử nhanh: chạy server với `Realm__Thirst=60` (chỉ ở môi trường phát triển) rồi `Tools/tests/stations.mjs`.
 
+## Đánh bài (`src/cards`, `src/ui/cards`)
+
+- `cards/session.ts` nhận `tl` (bàn như người chơi thấy), `tls` (danh sách bàn), `tlinvite`, `tlsay`; gửi `{t:'tl', a, n, text}`. `cards/rules.ts` chỉ để gợi ý và bật nút, máy chủ quyết định.
+- `Game.resting`: đặt khi có thứ che kín màn hình, cảnh 3D được vẽ thưa đi.
+- Lớp CSS đều bắt đầu bằng `tl-` hoặc `is-`: các tên ngắn như `.top`, `.mine` đã có trang khác dùng.
+
 ## Công viên và cầu lông (`src/park`, `src/badminton`)
 
 - Server giữ bản vẽ: `ParkGround` (Realm.Domain) sinh từ thửa đất và cổng, gửi trong `GET /world/map` mục `park`. `plan.ts` thêm lối đi, cây, cỏ, ánh đèn; `shapes.ts` dựng hình; `place.ts` ghép vào thành phố. Đổi chỗ một món thì sửa ở server, rồi chạy `ParkTests` (mọi món phải đi tới được, không món nào chồng nhau).

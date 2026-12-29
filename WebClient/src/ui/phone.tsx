@@ -36,6 +36,7 @@ import type { Quest } from '../net/socket';
 import { FishingPage, type FishingTab } from './fishing/page';
 import { GardenPage } from './garden';
 import { FarmPage, type FarmTab } from './farm/page';
+import { CardsPage } from './cards/page';
 import { BadmintonPage, type CourtTab } from './badminton/page';
 import { ParkPage } from './park';
 import { BusPage, PetrolPage } from './stations';
@@ -47,7 +48,7 @@ import { FootballPage, type FootballTab } from './football/page';
 import { RacingPage, type RacingTab } from './racing/page';
 import { Failed, Loading } from './window/states';
 
-export type AppName = 'whatsnew' | 'clubs' | 'market' | 'rankings' | 'suites' | 'casino' | 'petrol' | 'bus' | 'badminton' | 'park' | 'pets' | 'repair' | 'police' | 'farm' | 'handbook' | 'racing' | 'build' | 'health' | 'reports' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'cards' | 'whatsnew' | 'clubs' | 'market' | 'rankings' | 'suites' | 'casino' | 'petrol' | 'bus' | 'badminton' | 'park' | 'pets' | 'repair' | 'police' | 'farm' | 'handbook' | 'racing' | 'build' | 'health' | 'reports' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are in the menu, sorted by what a player wants to do. */
 const GROUPS: [string, { id: AppName | 'go-home' | 'vip' | 'clothes'; name: string; color: string; icon: string }[]][] = [
   ['Đi lại', [
@@ -84,6 +85,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'vip' | 'clothes'; name: stri
   ]],
   ['Vui chơi', [
     { id: 'fun', name: 'Đi chơi', color: '#d9772e', icon: 'M12 21s-6.500-5.500-6.500-11a6.500 6.500 0 0 1 13 0C18.500 15.500 12 21 12 21M12 7.200l1 2 2.200.300-1.600 1.500.400 2.200-2-1-2 1 .400-2.200-1.600-1.500 2.200-.300z' },
+    { id: 'cards', name: 'Đánh bài', color: '#246650', icon: 'M4 7.500l8-3.500 5 11.500-8 3.500zM14 5.500h5.500V17l-2 .5M9.500 9.200l2.800 1-1.300 2.700-2.800-1z' },
     { id: 'racing', name: 'Đua xe', color: '#c0392b', icon: 'M4 15l1.800-4.500A3 3 0 0 1 8.600 8.500h6a3 3 0 0 1 2.300 1.100L20 13v3.500h-2M4 15v1.500h2M10 16.500h4M8 18.200a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400M16 18.200a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400M3 5h5M2 8h3' },
     { id: 'badminton', name: 'Cầu lông', color: '#2f8f83', icon: 'M9.500 13.500a5.200 5.200 0 1 1 5-8.900 5.200 5.200 0 0 1-5 8.900M9.500 13.500 4 21M7.500 4.500l7 8.500M12.500 3l-6 8M17.500 15.500l2.500 2-2 2.500-2.500-2z' }, { id: 'park', name: 'Công viên', color: '#4f9a4a', icon: 'M12 21v-7M12 14c-3.500 0-5.500-2-5.500-4.500 0-1.700 1-3 2.500-3.500C9.500 4 10.600 3 12 3s2.500 1 3 3c1.500.5 2.500 1.800 2.500 3.500 0 2.500-2 4.500-5.500 4.500M4 21h16' },
     { id: 'football', name: 'Bóng đá', color: '#3f8f3a', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 8.200l3.700 2.700-1.400 4.300H9.700l-1.400-4.300zM12 8.200V3.200M15.700 10.900l4.900-1.500M14.300 15.200l2.900 4M9.700 15.200l-2.900 4M8.300 10.900 3.400 9.400' },
@@ -127,6 +129,7 @@ export function Phone(p: Props) {
       {app === 'garden' && <GardenPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'farm' && <FarmPage game={p.game} api={p.api} id={p.me.character.id} start={p.farm?.tab} plot={p.farm?.plot} onGuide={p.onGuide} onTaxi={() => onApp('fun')} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'racing' && <RacingPage game={p.game} api={p.api} id={p.me.character.id} start={p.racing} contacts={p.contacts.list} onGuide={p.onGuide} onTaxi={() => onApp('fun')} onChange={p.onChange} onClose={p.onClose} />}
+      {app === 'cards' && <CardsPage game={p.game} onClose={p.onClose} />}
       {app === 'badminton' && <BadmintonPage game={p.game} api={p.api} id={p.me.character.id} start={p.courts?.tab} court={p.courts?.court} contacts={p.contacts.list} onGuide={p.onGuide} onTaxi={() => onApp('fun')} onChange={p.onChange} onClose={p.onClose} />}{app === 'park' && <ParkPage game={p.game} onGuide={p.onGuide} onCourts={() => onApp('badminton')} onClose={p.onClose} />}
       {app === 'football' && <FootballPage game={p.game} api={p.api} id={p.me.character.id} start={p.football?.tab} pitch={p.football?.pitch} contacts={p.contacts.list} onGuide={p.onGuide} onTaxi={() => onApp('fun')} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'fishing' && <FishingPage game={p.game} api={p.api} id={p.me.character.id} name={p.me.character.name} start={p.fishing} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
@@ -155,7 +158,7 @@ export function Phone(p: Props) {
       {app === 'handbook' && <Handbook api={p.api} id={p.me.character.id} onOpen={code => (code === 'flat' || code === 'hotel' || code === 'casino' || code === 'club' || code === 'market' || code === 'garden' ? (readAgain(code), onApp(code === 'casino' ? 'casino' : code === 'club' ? 'clubs' : code === 'market' ? 'market' : code === 'garden' ? 'garden' : 'suites')) : code === 'park' || code === 'badminton' || code === 'petrol' || code === 'bus' ? (void p.api.markGuide(p.me.character.id, code, 'done', 0).catch(() => {}), onApp(code)) : code === 'vip' ? p.onVip() : p.onBuild(code))} onLessons={() => p.onLessons()} />}
       {app === 'settings' && <Settings onReports={() => onApp('reports')} api={p.api} id={p.me.character.id} onClose={p.onClose} onTaxi={() => onApp('taxi')} touch={!!p.touch} onArrange={p.onArrange} game={p.game} onLeave={p.onLeave} onDeleted={p.onDeleted} />}
     </div>;
-  const look = APPS.find(a => a.id === app), mark = chat ? { d: PATHS.chat, color: '#3a7ca5' } : look ? { d: look.icon, color: look.color } : app === 'build' ? { d: PATHS.build, color: '#a4572c' } : { d: PATHS.grid, color: '#6b4a30' }, large = app === 'casino' || app === 'map' || app === 'taxi' || app === 'fishing' || app === 'football' || app === 'badminton' || app === 'park' || app === 'racing' || app === 'garden' || app === 'pets' || app === 'farm';
+  const look = APPS.find(a => a.id === app), mark = chat ? { d: PATHS.chat, color: '#3a7ca5' } : look ? { d: look.icon, color: look.color } : app === 'build' ? { d: PATHS.build, color: '#a4572c' } : { d: PATHS.grid, color: '#6b4a30' }, large = app === 'casino' || app === 'map' || app === 'taxi' || app === 'fishing' || app === 'football' || app === 'badminton' || app === 'cards' || app === 'park' || app === 'racing' || app === 'garden' || app === 'pets' || app === 'farm';
   const spStatus = app === 'home' ? <span class="sp-status-bar"><time>{p.clock}</time><span>NOVA Mobile</span><svg class="sp-sys-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19v-3M9 19v-6M14 19v-9M19 19V6" /></svg><svg class="sp-sys-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM21 10.5v3M6 10h9v4H6z" /></svg></span> : undefined;
   return <Window id="app" kind={here ? 'phone' : 'phone home'} title={chat ? chat.name : here?.name ?? 'Điện thoại'} status={spStatus} mark={mark} tall={large} wide={large || app === 'home'} foldable onClose={p.onClose} backName={chat ? 'Về danh sách tin nhắn' : 'Về màn hình chính'} onBack={back} onCover={p.onCover}>{page}</Window>;
 }

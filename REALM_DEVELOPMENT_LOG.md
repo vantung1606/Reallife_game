@@ -2,6 +2,14 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Đánh bài Tiến lên miền Nam
+
+- Mục "Đánh bài" trong điện thoại: đánh với máy (chia bài ngay) hoặc mở bàn mời bạn bè, 2 đến 4 người, đang ở đâu trong thành phố cũng vào được. Máy ngồi chỗ trống, đánh thay khi có người mất mạng, bỏ đi hay để quá giờ hai lượt.
+- Luật ở `Realm.Domain/Cards/TienLen.cs`: đủ bộ, chặt heo, chặt chồng, bốn đôi thông chặt ngoài lượt, tới trắng, cóng, thối heo. Trình duyệt có cùng luật (`cards/rules.ts`), đối chiếu bằng `tests/tienlen.json`.
+- Máy chủ giữ mọi lá bài và chỉ gửi bài của ai cho người đó. **Chỉ tính điểm trong bàn, không dùng tiền, chip hay kim cương.** Điểm không lưu sau khi rời bàn.
+- Bàn che cả màn hình nên cảnh 3D phía sau chỉ vẽ khoảng 5 hình/giây cho đỡ nóng máy.
+- Kiểm thử: 1.200 ván máy tự đánh đúng luật; `CardTests` ở máy chủ; `Tools/tests/cards.mjs` hai điện thoại chỉ chạm, nằm ngang và đứng.
+
 ## 29/12/2026: Bỏ thuê sân bóng và sân cầu lông
 
 - Không còn đặt sân, chọn sân, chọn giờ. Hai nút lớn: đá với máy (bấm là vào sân) và đá với bạn bè (mở phòng, mời ngay). Máy chủ tự lấy sân trống. Phần ít dùng nằm trong "Tùy chỉnh trận đấu". Cầu lông làm giống vậy.

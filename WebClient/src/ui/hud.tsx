@@ -41,6 +41,7 @@ import { Activity } from './work';
 import { FishingHud } from './fishing/hud';
 import { CourtNote, CourtScreen, LapClock } from './badminton/hud';
 import type { CourtTab } from './badminton/page';
+import { CardTableScreen } from './cards/table';
 import { useBadminton } from './badminton/parts';
 import { ParkWelcome } from './park';
 import { BusNote } from './stations';
@@ -125,7 +126,7 @@ export function Hud({ game, api, me, items, arrived, wish, onWished, autoNews = 
     {free && !dressing && <FishingHud game={game} api={api} id={id} name={me.character.name} onBook={() => (mobile ? openPanel('fishing') : setApp('fishing'))} onCover={cover} />}
     {free && !dressing && <FarmHud game={game} api={api} id={id} onPage={(tab, plot) => openFarm(tab, plot ?? null)} onGuide={guide} />}
     <MatchScreen game={game} api={api} id={id} mobile={mobile} onArrange={() => setArranging(true)} /><TaxiTrip game={game} /><RaceScreen game={game} id={id} mobile={mobile} /><RaceInvite game={game} onOpen={() => { setPaddock('race'); openPage('racing'); }} />
-    <CourtScreen game={game} id={id} mobile={mobile} />{free && !building && !planning && <LapClock game={game} />}<RingCard game={game} api={api} id={id} />{free && <BusNote game={game} api={api} id={id} />}<CourtNote game={game} onOpen={() => { setCourts({ tab: 'play', court: game.badminton?.invite?.court ?? 0 }); if (mobile) openPanel('badminton'); else setApp('badminton'); }} />{!app && !welcome && <ParkWelcome game={game} onOpen={() => (mobile ? openPanel('park') : setApp('park'))} />}
+    <CardTableScreen game={game} id={id} contacts={contacts.list} /><CourtScreen game={game} id={id} mobile={mobile} />{free && !building && !planning && <LapClock game={game} />}<RingCard game={game} api={api} id={id} />{free && <BusNote game={game} api={api} id={id} />}<CourtNote game={game} onOpen={() => { setCourts({ tab: 'play', court: game.badminton?.invite?.court ?? 0 }); if (mobile) openPanel('badminton'); else setApp('badminton'); }} />{!app && !welcome && <ParkWelcome game={game} onOpen={() => (mobile ? openPanel('park') : setApp('park'))} />}
     <FootballInvite game={game} onGo={() => { setFootball({ tab: 'play', pitch: 0 }); if (mobile) openPanel('football'); else setApp('football'); }} />
     <TaskCard game={game} onCover={cover} /><FeatNews wait={!!reward} game={game} onOpen={() => { windows.unfold('app'); setApp('feats'); }} />
     {!building && !planning && <Chips />}

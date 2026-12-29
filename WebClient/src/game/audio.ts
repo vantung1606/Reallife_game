@@ -50,6 +50,7 @@ export class Sound {
   }
   /** For the voices of racing cars, which are a thing of their own. Null until the browser lets the page be heard. */
   get booth(): { context: AudioContext; out: AudioNode; noise: AudioBuffer } | null { const c = this.context; return c ? { context: c, out: this.buses.effects, noise: this.noise } : null; }
+  /** A card on the cloth; loud 0 to 1. */ card(loud: number) { this.burst(1900, 0.32 * loud, 0.05, 0); this.burst(5200, 0.12 * loud, 0.03, 0); this.tone(170, 110, 0.12 * loud, 0.05, 'sine'); }
   // --- football
   /** How loud the people around a pitch are, 0 to 1. */ crowd(level: number) { if (this.context) this.ease(this.beds.crowd.gain, level * 0.42, 0.25); }
   /** A foot against a ball. */ kick(gain: number, pan: number) { if (gain < 0.02) return; this.tone(190, 62, 0.42 * gain, 0.11, 'sine', 0, pan); this.burst(1500 + 1800 * gain, 0.5 * gain, 0.045, pan); }
