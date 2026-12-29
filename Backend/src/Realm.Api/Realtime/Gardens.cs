@@ -26,9 +26,9 @@ public sealed class Gardens(WorldMap map, HomeRegistry homes, GardenService gard
     public object All => plants.Select(p => View(p.Key.Lot, p.Key.Bed, p.Value));
     public object Crops => crops.Values.Select(c => new { c.Code, c.Name, c.Seconds, c.Moist });
 
-    private bool Mine(Guid character, int lot) => homes.All.Any(h => h.Lot == lot && h.Holder == character);
-    /// <summary>Whether a place is on the plot of the home of this character.</summary>
-    public bool Home(Guid character, double x, double z) => homes.All.Any(h => h.Holder == character && map.Lots[h.Lot].Bounds is var b && x >= b.X0 && x <= b.X1 && z >= b.Z0 && z <= b.Z1);
+    private bool Mine(Guid userId, Guid character, int lot) => homes.All.Any(h => h.Lot == lot && (h.Holder == character || (h.UserId != Guid.Empty && h.UserId == userId)));
+    /// <summary>Whether a place is on the plot of the home of this account's household.</summary>
+    public bool Home(Guid userId, Guid character, double x, double z) => homes.All.Any(h => (h.Holder == character || (h.UserId != Guid.Empty && h.UserId == userId)) && map.Lots[h.Lot].Bounds is var b && x >= b.X0 && x <= b.X1 && z >= b.Z0 && z <= b.Z1);
     /// <summary>The bed of a player's garden somebody stands in front of.</summary>
     private (int Lot, int Bed)? At(Actor a)
     {
@@ -41,7 +41,7 @@ public sealed class Gardens(WorldMap map, HomeRegistry homes, GardenService gard
     /// <summary>The action key in front of a bed: picks what is ripe, waters what is dry, and otherwise shows the garden. False when nobody stands at a bed.</summary>
     public bool Use(Client c, Begin begin)
     {
-        if (At(c.Actor) is not { } at) return false; var now = DateTimeOffset.UtcNow; var mine = Mine(c.CharacterId, at.Lot); var parcel = map.Lots[at.Lot].ParcelId;
+        if (At(c.Actor) is not { } at) return false; var now = DateTimeOffset.UtcNow; var mine = Mine(c.UserId, c.CharacterId, at.Lot); var parcel = map.Lots[at.Lot].ParcelId;
         if (!plants.TryGetValue(at, out var plant)) { if (mine) c.Send(new { t = "open", panel = "garden" }); return mine; }
         var crop = crops[plant.Crop];
         if (Domain.Gardening.Thirsty(crop, plant, now)) begin(WaterSeconds, "water", "Tưới nước", Facing(at.Lot), () => Do(c, async () =>
@@ -52,7 +52,7 @@ public sealed class Gardens(WorldMap map, HomeRegistry homes, GardenService gard
         else if (!mine) return false;
         else if (Domain.Gardening.Ripe(crop, plant, now)) begin(PickSeconds, "pick", "Thu hoạch", Facing(at.Lot), () => Do(c, async () =>
         {
-            var got = await garden.PickAsync(c.CharacterId, parcel, at.Bed); var view = Keep(got.Row);
+            var got = await garden.PickAsync(c.UserId, c.CharacterId, parcel, at.Bed); var view = Keep(got.Row);
             return () => { Activities.SetEnergy(c, got.Energy); Activities.Feel(c, c.Needs.Plus(mood: 4)); Changed?.Invoke(new { t = "beds", beds = new[] { view } }); c.Send(new { t = "picked", code = got.Crop.Code, name = got.Crop.Name, quantity = got.Quantity, xp = got.Xp, total = got.Total, level = got.Level, up = got.Up }); c.Send(new { t = "bag" }); };
         }));
         else c.Send(new { t = "open", panel = "garden" });
@@ -63,7 +63,7 @@ public sealed class Gardens(WorldMap map, HomeRegistry homes, GardenService gard
     /// <summary>Sows what the player has chosen in the bed in front of them.</summary>
     public void Sow(Client c, string code, Begin begin)
     {
-        if (At(c.Actor) is not { } at || !Mine(c.CharacterId, at.Lot)) { c.Send(new { t = "notice", text = "Hãy đứng trước một luống trong vườn nhà bạn." }); return; }
+        if (At(c.Actor) is not { } at || !Mine(c.UserId, c.CharacterId, at.Lot)) { c.Send(new { t = "notice", text = "Hãy đứng trước một luống trong vườn nhà bạn." }); return; }
         if (plants.ContainsKey(at)) { c.Send(new { t = "notice", text = "Luống này đang có cây." }); return; }
         if (!crops.TryGetValue(code, out var crop)) return; var key = Guid.NewGuid(); var parcel = map.Lots[at.Lot].ParcelId;
         begin(SowSeconds, "sow", $"Gieo {crop.Name.ToLowerInvariant()}", Facing(at.Lot), () => Do(c, async () =>

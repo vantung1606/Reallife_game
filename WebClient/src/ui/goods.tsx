@@ -84,7 +84,7 @@ export function Shop({ game, api, id, wallet, onChange, onGuide, onClose }: { ga
   const { goods, error, load } = useBag(game, api, id), [room, setRoom] = useState(game.room), [basket, setBasket] = useState<Record<string, number>>({}), [filter, setFilter] = useState<(typeof SHOP_FILTERS)[number][0]>('all'), [busy, setBusy] = useState(false), [note, setNote] = useState(''), [key, setKey] = useState(crypto.randomUUID());
   useEffect(() => game.on('room', r => { setRoom(r); setBasket({}); }), []);
   if (!goods) return error ? <Failed text={error} /> : <Loading />;
-  const style = room?.style, owned = goods.some(g => g.stock !== null), here = goods.filter(g => g.stock !== 0 && ((style === 'cafe' && g.inCafe) || (style === 'mall' && g.inShop) || (style === 'bar' && g.inBar))), total = here.reduce((s, g) => s + g.price * (basket[g.code] ?? 0), 0);
+  const style = room?.style, isHotelShop = style === 'hotel' || style === 'hotelroom', owned = goods.some(g => g.stock !== null), here = goods.filter(g => g.stock !== 0 && ((style === 'cafe' && g.inCafe) || (style === 'mall' && g.inShop) || (style === 'bar' && g.inBar) || (isHotelShop && (g.inCafe || g.inShop || g.inBar)))), shownHere = isHotelShop && filter !== 'all' ? here.filter(g => g.kind === filter) : here, total = here.reduce((s, g) => s + g.price * (basket[g.code] ?? 0), 0);
   const go = (kinds: string[], label: string) => { const { x, z } = game.player, l = game.map.lots.filter(q => q.building && (q.shop ? kinds.includes(q.shop.style) : kinds.includes(q.kind))).map(q => { const f = q.building!.footprint, at = { x: (f.x0 + f.x1) / 2, z: q.building!.facing > 0 ? f.z1 + 1.5 : f.z0 - 1.5 }; return { at, name: placeName(q), d: Math.hypot(at.x - x, at.z - z) }; }).sort((a, b) => a.d - b.d)[0]; if (l) { onGuide({ label: l.name ?? label, position: l.at }); onClose(); } };
   if (!here.length && owned) return <><h3>{room?.name}</h3><Empty>Quầy đang hết hàng.</Empty></>;
   if (!here.length) {
@@ -112,10 +112,20 @@ export function Shop({ game, api, id, wallet, onChange, onGuide, onClose }: { ga
   }
   const change = (code: string, by: number) => { setKey(crypto.randomUUID()); setNote(''); setBasket(b => ({ ...b, [code]: Math.max(0, Math.min(20, goods.find(g => g.code === code)?.stock ?? 20, (b[code] ?? 0) + by)) })); };
   const pay = async () => { setBusy(true); setNote(''); try { await api.buyGoods(id, here.filter(g => basket[g.code]).map(g => ({ code: g.code, quantity: basket[g.code] })), total, key); setBasket({}); setKey(crypto.randomUUID()); setNote('Đã mua xong.'); game.sound.cash(); onChange(); void load(); } catch (e) { setNote((e as Error).message); } setBusy(false); };
-  return <div class="shop-view">
-    <h3 class="shop-room">{room!.name}</h3>
+  return <div class={`shop-view${isHotelShop ? ' hotel-boutique' : ''}`}>
+    {isHotelShop ? (
+      <div class="boutique-head">
+        <div>
+          <span class="boutique-tag">{style === 'hotelroom' ? 'Minibar & Room Service' : 'Boutique Khách Sạn'}</span>
+          <h3 class="shop-room">{room!.name}</h3>
+        </div>
+        <div class="shop-cats" role="tablist" aria-label="Danh mục">
+          {SHOP_FILTERS.map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={filter === k} onClick={() => setFilter(k)}>{n}</button>)}
+        </div>
+      </div>
+    ) : <h3 class="shop-room">{room!.name}</h3>}
     <ul class="good-grid">
-      {here.map(g => {
+      {shownHere.map(g => {
         const qty = basket[g.code] ?? 0;
         return (
           <li class={`good-card${qty > 0 ? ' picked' : ''}`} key={g.code}>

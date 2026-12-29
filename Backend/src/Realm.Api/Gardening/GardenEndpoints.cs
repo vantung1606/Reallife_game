@@ -12,7 +12,7 @@ public static class GardenEndpoints
         me.MapPost("/sales", async (Guid id, ProduceRequest r, GardenService garden, Gardens gardens, WorldServer world, HttpContext h) =>
         {
             // The van stops at the own plot only.
-            if (world.WhereIs(id) is not { } at || !gardens.Home(id, at.X, at.Z)) throw AppException.Conflict("not_here", "Hãy về vườn nhà bạn để bán cho xe thu mua.");
+            if (world.WhereIs(id) is not { } at || !gardens.Home(h.User.UserId(), id, at.X, at.Z)) throw AppException.Conflict("not_here", "Hãy về vườn nhà bạn để bán cho xe thu mua.");
             return Reply.Ok(new { paid = await garden.SellAsync(h.User.UserId(), id, r.Code, r.Quantity, h.Request.Headers["Idempotency-Key"].ToString(), h.Ip()) });
         });
     }

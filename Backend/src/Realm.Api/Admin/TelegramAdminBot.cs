@@ -9,7 +9,10 @@ using Realm.Api.City;
 using Realm.Api.Events;
 using Realm.Api.Realtime;
 using Realm.Api.Vehicles;
+using Realm.Api.World;
 using Realm.Domain;
+using Realm.Domain.Farming;
+using Realm.Domain.Racing;
 
 namespace Realm.Api.Admin;
 
@@ -28,6 +31,7 @@ public sealed class TelegramAdminBot(
     CityOffice office,
     Garage garage,
     Festivals festivals,
+    WorldMap map,
     ILogger<TelegramAdminBot> logger) : BackgroundService
 {
     private static readonly NumberFormatInfo Viet = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
@@ -49,10 +53,23 @@ public sealed class TelegramAdminBot(
 
     private sealed record CharRow
     {
+        public Guid Id { get; init; }
         public string Name { get; init; } = "";
         public int Age { get; init; }
         public long CashCents { get; init; }
         public int ParcelCount { get; init; }
+        public double LastX { get; init; }
+        public double LastZ { get; init; }
+    }
+
+    private sealed record WhereRow
+    {
+        public Guid Id { get; init; }
+        public string Username { get; init; } = "";
+        public string Name { get; init; } = "";
+        public double LastX { get; init; }
+        public double LastZ { get; init; }
+        public DateTime? LastSeenAt { get; init; }
     }
 
     private sealed record PaymentRow
@@ -183,7 +200,8 @@ public sealed class TelegramAdminBot(
         {
             new { command = "menu", description = "Bảng điều khiển nhanh" },
             new { command = "status", description = "Tình trạng server & hiệu năng" },
-            new { command = "online", description = "Người chơi đang online" },
+            new { command = "online", description = "Người chơi đang online & vị trí chi tiết" },
+            new { command = "where", description = "Định vị người chơi (/where tên)" },
             new { command = "players", description = "Người chơi mới đăng ký" },
             new { command = "find", description = "Tra cứu tài khoản (/find tên)" },
             new { command = "economy", description = "Tổng quan kinh tế & kim cương" },
@@ -265,6 +283,11 @@ public sealed class TelegramAdminBot(
                 case "/online":
                 case "cb:online":
                     await SendAsync(http, apiBase, chatId, BuildOnline(), MenuKeyboard(), stop);
+                    break;
+                case "/where":
+                    await SendAsync(http, apiBase, chatId, arg.Length == 0
+                        ? "Cách dùng: <code>/where tên_nhân_vật_hoặc_username</code>"
+                        : await WherePlayerAsync(arg), MenuKeyboard(), stop);
                     break;
                 case "/players":
                 case "cb:players":
@@ -363,13 +386,149 @@ public sealed class TelegramAdminBot(
         if (list.Length == 0) return "👥 Hiện không có người chơi nào online.";
         var sb = new StringBuilder();
         sb.AppendLine($"👥 <b>Đang online ({list.Length})</b>");
-        foreach (var c in list.Take(40))
+        foreach (var c in list.Take(30))
         {
-            var place = c.Actor.Space == 0 ? "ngoài trời" : $"trong nhà #{c.Actor.Space}";
-            sb.AppendLine($"• <b>{Esc(c.Actor.Name)}</b> ({c.Actor.X:0},{c.Actor.Z:0}) · {place}");
+            var loc = DescribeClientLocation(c);
+            var act = DescribeActivity(c);
+            sb.AppendLine($"• <b>{Esc(c.Actor.Name)}</b> · <i>{act}</i>\n  📍 {Esc(loc)}");
         }
-        if (list.Length > 40) sb.AppendLine($"… và {list.Length - 40} người khác.");
+        if (list.Length > 30) sb.AppendLine($"… và {list.Length - 30} người khác.");
+        sb.AppendLine("\n<i>Dùng <code>/where tên</code> để xem chi tiết từng người.</i>");
         return sb.ToString();
+    }
+
+    private async Task<string> WherePlayerAsync(string query)
+    {
+        var q = query.Trim();
+        await using var db = await source.OpenConnectionAsync();
+        var rows = (await db.QueryAsync<WhereRow>("""
+            SELECT c.id, u.username::text AS username, c.name::text AS name,
+              c.last_x::float8 AS last_x, c.last_z::float8 AS last_z, s.last_login_at AS last_seen_at
+            FROM characters c
+            JOIN users u ON u.id = c.user_id
+            LEFT JOIN account_security s ON s.user_id = u.id
+            WHERE c.deleted_at IS NULL
+              AND (c.name::text ILIKE @filter OR u.username::text ILIKE @filter OR u.email::text ILIKE @filter)
+            ORDER BY c.name
+            LIMIT 8
+            """, new { filter = $"%{q}%" })).ToArray();
+
+        if (rows.Length == 0)
+            return $"🔍 Không tìm thấy người chơi nào khớp <code>{Esc(q)}</code>.";
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"📍 <b>Định vị: {Esc(q)}</b>");
+        foreach (var r in rows)
+        {
+            if (world.Playing(r.Id) is { } live)
+            {
+                var (ox, oz) = live.Actor.Space == 0 ? (live.Actor.X, live.Actor.Z) : (live.DoorX, live.DoorZ);
+                sb.AppendLine($"\n🟢 <b>{Esc(r.Name)}</b> (<code>{Esc(r.Username)}</code>) — <b>ĐANG ONLINE</b>");
+                sb.AppendLine($"• Trạng thái: {DescribeActivity(live)}");
+                sb.AppendLine($"• Vị trí: <b>{Esc(DescribeClientLocation(live))}</b>");
+                sb.AppendLine($"• Tọa độ TP: <code>X={ox:0.0}, Z={oz:0.0}</code>");
+            }
+            else
+            {
+                var seen = r.LastSeenAt is { } t ? t.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture) : "chưa rõ";
+                sb.AppendLine($"\n⚪ <b>{Esc(r.Name)}</b> (<code>{Esc(r.Username)}</code>) — Offline");
+                sb.AppendLine($"• Vị trí cuối: {Esc(DescribeOutdoor(r.LastX, r.LastZ))}");
+                sb.AppendLine($"• Tọa độ TP: <code>X={r.LastX:0.0}, Z={r.LastZ:0.0}</code>");
+                sb.AppendLine($"• Đăng nhập cuối: {seen}");
+            }
+        }
+        return sb.ToString();
+    }
+
+    private string DescribeClientLocation(Client c)
+    {
+        if (c.Actor.Space == 0) return DescribeOutdoor(c.Actor.X, c.Actor.Z);
+        var lotIdx = Activities.LotOf(c.Actor.Space);
+        var suite = Activities.SuiteOf(c.Actor.Space);
+        var floor = suite > 0 ? Suites.Split(suite).Floor : (c.Actor.Space - 1) / 10_000;
+        var hasLot = lotIdx >= 0 && lotIdx < map.Lots.Count;
+        var lot = hasLot ? map.Lots[lotIdx] : null;
+        var ward = lot is not null && lot.Ward >= 0 && lot.Ward < map.Wards.Count ? map.Wards[lot.Ward].Name : "";
+        var title = c.Room?.Name;
+        if (string.IsNullOrWhiteSpace(title) && lot is not null)
+            title = lot.Name ?? $"{lot.Number} {lot.Street}";
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(title)) parts.Add($"Trong {title}");
+        else parts.Add("Trong nhà");
+        if (suite > 0) parts.Add($"Phòng/Căn {suite:0000}");
+        else if (floor > 0) parts.Add($"Tầng {floor + 1}");
+        if (lot is not null)
+        {
+            var addr = $"{lot.Number} {lot.Street}".Trim();
+            if (addr.Length > 0 && (title is null || !title.Contains(addr, StringComparison.OrdinalIgnoreCase)))
+                parts.Add(addr);
+        }
+        if (ward.Length > 0) parts.Add(ward);
+        return string.Join(" · ", parts);
+    }
+
+    private string DescribeOutdoor(double x, double z)
+    {
+        string? landmark = null;
+        if (FarmGround.Holds(x, z)) landmark = "Khu Nông trại Làng Nam Sông";
+        else if (RacingGround.Holds(x, z)) landmark = "Trường đua Racing World";
+        else if (map.Park is { } park && x >= park.Bounds.X0 && x <= park.Bounds.X1 && z >= park.Bounds.Z0 && z <= park.Bounds.Z1)
+            landmark = park.Name;
+        else if (map.Piers.FirstOrDefault(p => p.Decks.Any(d => x >= d.X0 - 2.5 && x <= d.X1 + 2.5 && z >= d.Z0 - 2.5 && z <= d.Z1 + 2.5)) is { } pier)
+            landmark = pier.Name;
+        else if (z > map.Sea.Middle(x) - map.Sea.Half - 12)
+            landmark = "Bãi biển Nova";
+
+        var onLot = map.Lots.FirstOrDefault(l => x >= l.Bounds.X0 && x <= l.Bounds.X1 && z >= l.Bounds.Z0 && z <= l.Bounds.Z1);
+        var road = NearestRoad(x, z);
+        var ward = map.Wards.FirstOrDefault(w => x >= w.Bounds.X0 && x <= w.Bounds.X1 && z >= w.Bounds.Z0 && z <= w.Bounds.Z1)?.Name
+                   ?? map.Wards.OrderBy(w => RectDist(w.Bounds, x, z)).FirstOrDefault()?.Name ?? "";
+
+        var parts = new List<string>();
+        if (landmark is not null) parts.Add(landmark);
+        else if (onLot is not null)
+        {
+            var label = onLot.Name is { Length: > 0 } n ? $"Trước {n}" : onLot.Building?.Style == "cottage" ? $"Sân nhà số {onLot.Number}" : $"Lô đất {onLot.Number}";
+            parts.Add($"{label} {onLot.Street}".Trim());
+        }
+        else if (road is not null) parts.Add($"Đường {road}");
+        if (ward.Length > 0 && landmark is null) parts.Add(ward);
+        else if (ward.Length > 0 && road is not null && !landmark!.Contains("Nông trại") && !landmark.Contains("Trường đua"))
+            parts.Add(road);
+        parts.Add($"({x:0}, {z:0})");
+        return string.Join(" · ", parts);
+    }
+
+    private string? NearestRoad(double x, double z)
+    {
+        string? best = null;
+        var bestDist = double.MaxValue;
+        foreach (var r in map.Roads)
+        {
+            double dx = r.X1 - r.X0, dz = r.Z1 - r.Z0;
+            double len2 = dx * dx + dz * dz;
+            double t = len2 < 1e-9 ? 0 : Math.Clamp(((x - r.X0) * dx + (z - r.Z0) * dz) / len2, 0, 1);
+            double d = Math.Sqrt(Math.Pow(x - (r.X0 + t * dx), 2) + Math.Pow(z - (r.Z0 + t * dz), 2));
+            if (d < bestDist) { bestDist = d; best = r.Name; }
+        }
+        return bestDist <= 120 ? best : null;
+    }
+
+    private static double RectDist(Rect b, double x, double z)
+    {
+        var dx = Math.Max(0, Math.Max(b.X0 - x, x - b.X1));
+        var dz = Math.Max(0, Math.Max(b.Z0 - z, z - b.Z1));
+        return Math.Sqrt(dx * dx + dz * dz);
+    }
+
+    private static string DescribeActivity(Client c)
+    {
+        if (c.Race is not null) return "đang đua xe";
+        if (c.Car is not null) return "đang lái ô tô";
+        if (c.Bike is not null) return "đang đi xe đạp/máy";
+        if (c.Shift is not null) return "đang làm ca";
+        if (c.Actor.Space > 0) return "trong nhà";
+        return "ngoài trời";
     }
 
     private async Task<string> BuildPlayersAsync()
@@ -422,7 +581,8 @@ public sealed class TelegramAdminBot(
         if (u is null) return $"🔍 Không tìm thấy tài khoản nào khớp <code>{Esc(query)}</code>.";
 
         var chars = (await db.QueryAsync<CharRow>("""
-            SELECT c.name::text AS name, c.age::int AS age, coalesce(la.balance, 0) AS cash_cents,
+            SELECT c.id, c.name::text AS name, c.age::int AS age, coalesce(la.balance, 0) AS cash_cents,
+              c.last_x::float8 AS last_x, c.last_z::float8 AS last_z,
               (SELECT count(*)::int FROM parcel_ownership po WHERE po.character_id = c.id AND po.released_at IS NULL) AS parcel_count
             FROM characters c
             LEFT JOIN wallets w ON w.character_id = c.id
@@ -441,7 +601,13 @@ public sealed class TelegramAdminBot(
         {
             sb.AppendLine("• Nhân vật:");
             foreach (var c in chars)
-                sb.AppendLine($"  – <b>{Esc(c.Name)}</b> ({c.Age}t) · {Rc(c.CashCents)} · {c.ParcelCount} lô đất");
+            {
+                var live = world.Playing(c.Id);
+                var where = live is not null
+                    ? $"🟢 {DescribeClientLocation(live)} ({DescribeActivity(live)})"
+                    : $"⚪ Offline · cuối ở {DescribeOutdoor(c.LastX, c.LastZ)}";
+                sb.AppendLine($"  – <b>{Esc(c.Name)}</b> ({c.Age}t) · {Rc(c.CashCents)} · {c.ParcelCount} lô đất\n    📍 {Esc(where)}");
+            }
         }
         return sb.ToString();
     }
@@ -677,9 +843,10 @@ public sealed class TelegramAdminBot(
         "<b>Danh sách lệnh REALM Admin</b>\n"
         + "• <code>/menu</code> — Bảng nút điều khiển\n"
         + "• <code>/status</code> — Online, NPC, RAM, tick, sổ cái\n"
-        + "• <code>/online</code> — Người chơi đang trong game\n"
+        + "• <code>/online</code> — Người chơi đang online & vị trí chi tiết\n"
+        + "• <code>/where &lt;tên&gt;</code> — Định vị nhanh người chơi (online/offline)\n"
         + "• <code>/players</code> — 10 tài khoản mới nhất\n"
-        + "• <code>/find &lt;tên&gt;</code> — Tra cứu người chơi & nhân vật\n"
+        + "• <code>/find &lt;tên&gt;</code> — Tra cứu tài khoản, nhân vật & vị trí\n"
         + "• <code>/economy</code> — Ngân sách, cung tiền, kim cương\n"
         + "• <code>/topup</code> — 10 giao dịch nạp gần nhất\n"
         + "• <code>/incidents</code> — Sự cố & cuộc gọi khẩn cấp\n"

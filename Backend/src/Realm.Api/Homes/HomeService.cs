@@ -41,7 +41,7 @@ public sealed class HomeService(NpgsqlDataSource source, WorldMap map, HomeRegis
             if (plot is not null) break;
         }
         if (plot is null) { logger.LogWarning("No starter plot is left for user {User}; a new residential area is needed", userId); return null; }
-        var home = new HomeLook(map.IndexOf(plot.ParcelId), 1, Random.Shared.Next(WallColors), Random.Shared.Next(RoofColors), Owner: await db.QuerySingleAsync<string>("SELECT name::text FROM characters WHERE id = @characterId", new { characterId }), Holder: characterId);
+        var home = new HomeLook(map.IndexOf(plot.ParcelId), 1, Random.Shared.Next(WallColors), Random.Shared.Next(RoofColors), Owner: await db.QuerySingleAsync<string>("SELECT name::text FROM characters WHERE id = @characterId", new { characterId }), Holder: characterId, UserId: userId);
         await db.ExecuteAsync("""
             INSERT INTO starter_grants(user_id, character_id, parcel_id) VALUES (@userId, @characterId, @ParcelId);
             UPDATE parcel_ownership SET released_at = now() WHERE id = @OwnershipId;

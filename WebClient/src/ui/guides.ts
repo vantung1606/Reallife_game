@@ -94,6 +94,12 @@ export const GUIDES: GuideText[] = [
     { title: 'Bán', text: 'Chọn món trong túi và đặt giá. Món rời túi lúc đem rao, nên không ai mua hụt. Lấy lại lúc nào cũng được.' },
     { title: 'Để riêng cho bạn bè', text: 'Chọn tên bạn thì chỉ người đó thấy và mua được. Đây là cách trao đổi an toàn: trả tiền xong mới nhận đồ.' },
     { title: 'Tặng quà', text: 'Chọn bạn rồi đánh dấu Tặng. Quà tới ngay, không mất phí, mỗi ngày tối đa 30 lần.' }
+  ] },
+  { code: 'garden', title: 'Vườn sau nhà', about: 'Ra sân sau trồng rau, tưới nước, thu hoạch và bán nông sản.', steps: [
+    { title: 'Đi ra vườn sau nhà', text: 'Từ cửa chính, đi vòng qua hông nhà (lối đỗ xe) ra hàng rào phía sau là thấy 6 luống đất. Hoặc bấm “Chỉ đường tới vườn” / chạm trực tiếp vào một luống ở bảng này.' },
+    { title: 'Đứng sát luống và gieo hạt', text: 'Đứng trước một luống trống cho tới khi hiện nút “Gieo hạt”, rồi mở mục Hạt giống và bấm Gieo. Các nhân vật cùng tài khoản dùng chung một mảnh vườn.' },
+    { title: 'Tưới nước hoặc đợi trời mưa', text: 'Gieo xong phải tưới nước thì cây mới lớn. Đất khô cây chỉ tạm dừng chứ không héo; trời mưa cả vườn tự ẩm. Bạn bè cũng sang tưới giúp được.' },
+    { title: 'Thu hoạch và bán nông sản', text: 'Khi trên luống hiện ngôi sao vàng là cây đã chín, bấm “Thu hoạch”. Nông sản dùng để ăn, nấu ăn trong bếp nhà mình hoặc bán cho xe thu mua ngay tại sân nhà.' }
   ] }
 ];
 /** The guide that opens by itself with a page of the drawing board. */

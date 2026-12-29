@@ -41,7 +41,7 @@ public sealed class GoodsService(NpgsqlDataSource source)
     {
         if (key.Length is < 8 or > 100) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-100 characters.");
         var lines = Check(r); var all = await CatalogueAsync(); var goods = lines.Select(l => (Good: all.GetValueOrDefault(l.Code ?? "") ?? throw AppException.NotFound("Good"), l.Quantity)).ToArray();
-        if (goods.Any(g => !(style == "cafe" && g.Good.InCafe || style == "mall" && g.Good.InShop || style == "bar" && g.Good.InBar))) throw AppException.Conflict("not_here", "Hãy đứng trong quán hoặc cửa hàng có bán món này.");
+        if (goods.Any(g => !(style == "cafe" && g.Good.InCafe || style == "mall" && g.Good.InShop || style == "bar" && g.Good.InBar || style is "hotel" or "hotelroom" && (g.Good.InCafe || g.Good.InShop || g.Good.InBar)))) throw AppException.Conflict("not_here", "Hãy đứng trong quán, khách sạn hoặc cửa hàng có bán món này.");
         var festival = Festival.At(DateTimeOffset.UtcNow); var total = goods.Sum(g => Festival.Sale(g.Good.Price, festival) * g.Quantity); if (total != r.ExpectedTotal) throw AppException.Conflict("price_changed", "Giá vừa thay đổi. Hãy xem lại.");
         await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId); await using var tx = await db.BeginTransactionAsync();
         await db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @characterId FOR UPDATE", new { characterId });
