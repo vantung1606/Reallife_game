@@ -1,0 +1,641 @@
+import type { Surface } from './material';
+import { SURFACE } from './material';
+import { mix, rgb, type Rgb } from './types';
+
+/** Exterior side of a building in building-local coordinates (where +z points to the street). */
+export type WallSide = 'front' | 'right' | 'rear' | 'left';
+
+/**
+ * One opening in an exterior wall in metres from the left end of that wall (as viewed from outside)
+ * and metres above that storey's floor.
+ * Matches `Hole` in `styles.ts` and `pierced()` in `interior.ts`.
+ */
+export interface Aperture {
+  u0: number;
+  u1: number;
+  v0: number;
+  v1: number;
+  cols?: number;
+  rows?: number;
+  /** True for round-topped arched openings; false/undefined for crisp rectangular openings. */
+  arch?: boolean;
+  /** Role of the opening so interiors can draw real doors, sliding balcony doors, or recessed windows. */
+  kind?: 'window' | 'gardenDoor' | 'balconyDoor' | 'frontDoor' | 'glassWall';
+}
+
+/** Optional architectural feature visible inside because it sits on/through the exterior envelope. */
+export interface ChimneyBreast {
+  side: WallSide;
+  /** Centre and half-width in exterior wall u coordinates (from outside left edge). */
+  u0: number;
+  u1: number;
+  /** Depth projecting into the room. */
+  depth: number;
+  surface: Surface;
+  color: Rgb;
+}
+
+export interface SkylightSpec {
+  /** Local coordinates from the footprint centre (+z toward street). */
+  x: number;
+  z: number;
+  halfW: number;
+  halfD: number;
+}
+
+export interface BalconyView {
+  /** Extent along building-local x (0 = centre of building). */
+  x0: number;
+  x1: number;
+  /** Depth projecting outward past the front wall (+z). */
+  depth: number;
+  rail: 'baluster' | 'glass' | 'bar' | 'wood' | 'rope';
+  railColor: Rgb;
+  deckSurface: Surface;
+  deckColor: Rgb;
+  planters?: boolean;
+}
+
+/** Shared material & trim identity connecting exterior facade and interior shell of one building. */
+export interface InteriorTheme {
+  wallSurface: Surface;
+  /** Optional tint override when style forces wood/stone/white walls instead of generic paint. */
+  wallColor?: Rgb;
+  /** Optional lower dado colour (e.g. wainscoting, stone plinth, wood band). */
+  lowerColor?: Rgb;
+  trimColor: Rgb;
+  /** Window frame width and reveal depth into the room wall. */
+  frameWidth: number;
+  revealDepth: number;
+  /** True if the exterior front door is rectangular instead of arched. */
+  squareDoor: boolean;
+  /** Warm ceiling rafters/beams visible in timber, village, three-bay, cabin, and resort homes. */
+  beams?: { color: Rgb; surface: Surface; spacing: number };
+  /** Slight lean-to ceiling slope on the rear extension of level-2 default homes. */
+  leanToRear?: { fromZ: number; lowY: number; highY: number };
+}
+
+/** Full architectural blueprint of a single storey for a player home. */
+export interface FloorBlueprint {
+  /** Exterior half-width (xExt) and half-depth (zExt) in metres. */
+  xExt: number;
+  zExt: number;
+  /** Exterior wall height of this storey (usually 3.1m, 3.15m for villas, 3.05..3.35m for starter cottages). */
+  storeyHeight: number;
+  /** Openings on each exterior wall in exterior-wall coordinates. */
+  openings: Record<WallSide, Aperture[]>;
+  /** Exterior door shape on the ground floor. */
+  doorShape: 'arched' | 'square';
+  /** Exterior porch / balcony visible immediately outside the front wall on this floor. */
+  balcony?: BalconyView;
+  /** Interior chimney breast projecting from a wall where an exterior chimney runs up it. */
+  chimneys: ChimneyBreast[];
+  /** Overhead roof light well visible from inside on this floor. */
+  skylights: SkylightSpec[];
+  /** Style-matched interior walls, trim, frames, and rafters. */
+  theme: InteriorTheme;
+}
+
+/** Style-independent constants shared between exterior models and interior rooms. */
+export const HOME_INSET = 0.3;
+export const EXT_STOREY = 3.1;
+export const VILLA_STOREY = 3.15;
+export const COTTAGE_DEPTH = 8;
+export const COTTAGE_EAVES = 3.05;
+export const COTTAGE_PORCH = 1.75;
+export const REAR_GARDEN_DOOR = { half: 0.5, low: 0.1, top: 2.15 } as const;
+export const BALCONY_DOOR = { half: 0.8, low: 0, top: 2.45 } as const;
+
+const CREAM = rgb(0xfff1d8), WHITE = CREAM, DARK = rgb(0x4b3b34), HONEY = rgb(0xe4b87e), COCOA = rgb(0x5b463d);
+const SLATE = rgb(0x59636b), STONE = rgb(0xd8cbb4), TEAK = rgb(0x9a5f3c), LOG = rgb(0xd49a62), C_STONE = rgb(0xcfc3b2);
+const WOOD = mix(HONEY, COCOA, 0.2);
+
+/** Same helper as `row()` in `styles.ts` and bay placement in `facade.ts`. */
+export const apertureRow = (
+  a: number,
+  e: number,
+  n: number,
+  width: number,
+  v0: number,
+  v1: number,
+  cols = 2,
+  rows = 1,
+  arch = false,
+  kind: Aperture['kind'] = 'window',
+): Aperture[] =>
+  Array.from({ length: n }, (_, k) => {
+    const c = a + (k + 0.5) * (e - a) / n;
+    const h = Math.min(width, (e - a) / n - 0.3) / 2;
+    return { u0: c - h, u1: c + h, v0, v1, cols, rows, arch, kind };
+  });
+
+/**
+ * Exact window positions generated by `facade.ts` `wall()` for a given length and `WallStyle` bay/width/sill/head.
+ * Mirrors lines 17-24 of `facade.ts` so exterior `wall()` and interior openings align to the millimetre.
+ */
+export function wallBays(
+  length: number,
+  bay: number,
+  width: number,
+  sill: number,
+  head: number,
+  arch = true,
+  kind: Aperture['kind'] = 'window',
+): Aperture[] {
+  const bays = Math.floor(length / bay);
+  if (bays < 1) return [];
+  const step = length / bays;
+  const half = Math.min(width, step - 0.7) / 2;
+  return Array.from({ length: bays }, (_, i) => {
+    const c = (i + 0.5) * step;
+    return { u0: c - half, u1: c + half, v0: sill, v1: head, cols: 2, rows: 2, arch, kind };
+  });
+}
+
+/** Shifts a list of openings along an exterior wall segment starting at `offset`. */
+export const shiftApertures = (list: readonly Aperture[], offset: number): Aperture[] =>
+  list.map(h => ({ ...h, u0: h.u0 + offset, u1: h.u1 + offset }));
+
+/** Exact `holes()` specification for each of the 12 purchasable house styles (`HOME_STYLES[1..12]`). */
+export function styleHoles(build: number, floor: number, side: WallSide | 'side', length: number): Aperture[] {
+  const k = floor, l = length, isSide = side === 'side' || side === 'left' || side === 'right';
+  switch (build) {
+    case 1: // thai
+      return side === 'front'
+        ? (k
+          ? [...apertureRow(0, l / 2 - 0.95, 1, 2.1, 0.6, 2.5, 3, 2, false, 'window'), ...apertureRow(l * 0.42, l, 2, 1.25, 0.85, 2.45, 2, 2, false, 'window')]
+          : [...apertureRow(0, l / 2 - 0.9, 1, 1.9, 0.7, 2.4, 3, 2), ...apertureRow(l / 2 + 0.9, l, 1, 1.9, 0.7, 2.4, 3, 2)])
+        : apertureRow(0, l, isSide ? 3 : 2, 1.2, 0.9, 2.4, 2, 2);
+    case 2: // japanese
+      return side === 'front'
+        ? (k
+          ? apertureRow(0.3, l - 0.3, 3, 2.3, 0.35, 2.3, 4, 4)
+          : [...apertureRow(0, l / 2 - 0.9, 1, 2.9, 0.3, 2.35, 4, 4), ...apertureRow(l / 2 + 0.9, l, 1, 2.9, 0.3, 2.35, 4, 4)])
+        : apertureRow(0, l, isSide ? 3 : 2, 1.7, 0.9, 2.3, 3, 3);
+    case 3: // village
+      return side === 'front'
+        ? (k
+          ? [
+            ...apertureRow(0, l / 2 - 0.9, 1, 2.4, 0.1, 2.3, 4, 3, false, 'balconyDoor'),
+            ...apertureRow(l / 2 - 0.9, l / 2 + 0.9, 1, 1.3, 0.1, 2.3, 2, 3, false, 'balconyDoor'),
+            ...apertureRow(l / 2 + 0.9, l, 1, 2.4, 0.1, 2.3, 4, 3, false, 'balconyDoor'),
+          ]
+          : [...apertureRow(0, l / 2 - 0.9, 1, 2.9, 0.1, 2.35, 5, 3), ...apertureRow(l / 2 + 0.9, l, 1, 2.9, 0.1, 2.35, 5, 3)])
+        : apertureRow(0, l, 2, 1.05, 0.95, 2.2, 2, 1);
+    case 4: // town
+      return side === 'front'
+        ? (k
+          ? [
+            { u0: 0.5, u1: l / 2 - 0.2, v0: 0.1, v1: 2.55, cols: 3, kind: k % 2 === 1 ? 'window' : 'balconyDoor' },
+            { u0: l / 2 + 0.2, u1: l - 0.5, v0: 0.1, v1: 2.55, cols: 3, kind: k % 2 === 1 ? 'balconyDoor' : 'window' },
+          ]
+          : [
+            { u0: 0.4, u1: l / 2 - 1.05, v0: 0.25, v1: 2.5, cols: 3 },
+            { u0: l / 2 + 1.05, u1: l - 0.4, v0: 0.25, v1: 2.5, cols: 3 },
+          ])
+        : apertureRow(0, l, isSide ? 3 : 2, 0.95, 0.5, 2.5, 1, 2);
+    case 5: { // minimal
+      if (side === 'front') {
+        if (!k) return [{ u0: l / 2 + 1.15, u1: l - 0.25, v0: 0.1, v1: 2.6, cols: 2, kind: 'glassWall' }];
+        // Upper storeys slide ±0.55m sideways over the ground box (`styles.ts` minimal()).
+        const shift = k % 2 ? 0.55 : -0.55, bayLen = l + 0.55, origin = Math.min(0, shift);
+        return [k % 2
+          ? { u0: Math.max(0.25, origin + 0.35), u1: Math.min(l - 0.25, origin + bayLen * 0.62), v0: 0.55, v1: 2.55, cols: 3, kind: 'glassWall' }
+          : { u0: Math.max(0.25, origin + bayLen * 0.3), u1: Math.min(l - 0.25, origin + bayLen - 0.35), v0: 0.2, v1: 2.55, cols: 4, kind: 'glassWall' }];
+      }
+      return side === 'rear'
+        ? [{ u0: 0.6, u1: l - 0.6, v0: 1.0, v1: 2.3, cols: 5 }]
+        : [{ u0: 0.8, u1: l * 0.45, v0: 1.7, v1: 2.4, cols: 3 }];
+    }
+    case 6: // nordic
+      return side === 'front'
+        ? (k
+          ? [
+            ...apertureRow(0, l / 2 - 0.9, 1, 1.3, 0.8, 2.3, 2, 2),
+            { u0: l / 2 - 0.55, u1: l / 2 + 0.55, v0: 0.12, v1: 2.4, cols: 2, rows: 3, kind: 'balconyDoor' },
+            ...apertureRow(l / 2 + 0.9, l, 1, 1.3, 0.8, 2.3, 2, 2),
+          ]
+          : [...apertureRow(0, l / 2 - 0.9, 1, 1.6, 0.7, 2.3, 2, 2), ...apertureRow(l / 2 + 0.9, l, 1, 1.6, 0.7, 2.3, 2, 2)])
+        : apertureRow(0, l, isSide ? 3 : 2, 1.05, 0.95, 2.25, 2, 2);
+    case 7: // tropical
+      return side === 'front'
+        ? (k
+          ? [
+            { u0: 0.4, u1: l / 2 - 0.3, v0: 0.08, v1: 2.5, cols: 4, kind: 'balconyDoor' },
+            { u0: l / 2 + 0.3, u1: l - 0.4, v0: 0.08, v1: 2.5, cols: 4, kind: 'balconyDoor' },
+          ]
+          : [
+            { u0: 0.35, u1: l / 2 - 1.1, v0: 0.1, v1: 2.5, cols: 3 },
+            { u0: l / 2 + 1.1, u1: l - 0.35, v0: 0.1, v1: 2.5, cols: 3 },
+          ])
+        : apertureRow(0, l, isSide ? 3 : 2, 1.2, 0.7, 2.4, 3, 1);
+    case 8: { // european
+      if (side === 'front') {
+        if (!k) return [...wallBays(l / 2 - 0.9, 2.6, 1.05, 0.6, 2.5, true), ...shiftApertures(wallBays(l / 2 - 0.9, 2.6, 1.05, 0.6, 2.5, true), l / 2 + 0.9)];
+        return [
+          ...wallBays(3, 2.6, 1.05, 0.6, 2.5, true),
+          ...shiftApertures(wallBays(3, 3, 1.5, 0.1, 2.5, true, 'balconyDoor'), 3),
+          ...shiftApertures(wallBays(3, 2.6, 1.05, 0.6, 2.5, true), 6),
+        ];
+      }
+      return wallBays(l, 2.6, 1.05, 0.6, 2.5, true);
+    }
+    case 9: // timber
+      return side === 'front'
+        ? (k
+          ? [
+            ...apertureRow(0, l / 2 - 0.9, 1, 1.5, 0.7, 2.2, 2, 2),
+            { u0: l / 2 - 0.6, u1: l / 2 + 0.6, v0: 0.1, v1: 2.25, cols: 2, rows: 3, kind: 'balconyDoor' },
+            ...apertureRow(l / 2 + 0.9, l, 1, 1.5, 0.7, 2.2, 2, 2),
+          ]
+          : [...apertureRow(0, l / 2 - 0.9, 1, 1.6, 0.85, 2.2, 2, 2), ...apertureRow(l / 2 + 0.9, l, 1, 1.6, 0.85, 2.2, 2, 2)])
+        : apertureRow(0, l, isSide ? 3 : 2, 1, 0.95, 2.15, 2, 2);
+    case 10: // gardenVilla
+      return side === 'front'
+        ? (k
+          ? [{ u0: 0.9, u1: l - 0.9, v0: 0.08, v1: 2.6, cols: 6, kind: 'glassWall' }]
+          : [{ u0: 0.9, u1: l / 2 - 1.05, v0: 0.1, v1: 2.6, cols: 2, kind: 'glassWall' }, { u0: l / 2 + 1.05, u1: l - 0.3, v0: 0.1, v1: 2.6, cols: 3, kind: 'glassWall' }])
+        : side === 'rear'
+          ? [{ u0: 0.6, u1: l - 0.6, v0: 0.3, v1: 2.5, cols: 5, kind: 'glassWall' }]
+          : apertureRow(0, l, 2, 1.6, 0.5, 2.5, 2);
+    case 11: // resort
+      return side === 'front'
+        ? (k
+          ? apertureRow(0.2, l - 0.2, 3, 2.35, 0.08, 2.45, 4, 1, false, 'balconyDoor')
+          : [...apertureRow(0.1, l / 2 - 0.95, 1, 2.9, 0.08, 2.45, 5, 1), ...apertureRow(l / 2 + 0.95, l - 0.1, 1, 2.9, 0.08, 2.45, 5, 1)])
+        : apertureRow(0, l, isSide ? 3 : 2, 1.1, 0.6, 2.3, 3, 2);
+    case 12: // lakeside
+      return side === 'front'
+        ? (k
+          ? [
+            ...apertureRow(0, l / 2 - 0.9, 1, 1.5, 0.6, 2.35, 2, 3),
+            { u0: l / 2 - 0.65, u1: l / 2 + 0.65, v0: 0.1, v1: 2.35, cols: 2, rows: 4, kind: 'balconyDoor' },
+            ...apertureRow(l / 2 + 0.9, l, 1, 1.5, 0.6, 2.35, 2, 3),
+          ]
+          : [...apertureRow(0, l / 2 - 0.9, 1, 1.9, 0.65, 2.35, 3, 3), ...apertureRow(l / 2 + 0.9, l, 1, 1.9, 0.65, 2.35, 3, 3)])
+        : apertureRow(0, l, isSide ? 3 : 2, 1.05, 0.85, 2.3, 2, 3);
+    default:
+      return [];
+  }
+}
+
+/** Ensures the ground-floor rear garden door matches the exterior `rearWall()` / `shell()` opening. */
+function withRearDoor(holes: Aperture[], length: number, arch: boolean): Aperture[] {
+  const c = length / 2, hw = arch ? 0.5 : 0.6, top = arch ? REAR_GARDEN_DOOR.top : 2.3;
+  const filtered = holes.filter(h => h.u1 < c - 0.8 || h.u0 > c + 0.8);
+  return [...filtered, { u0: c - hw, u1: c + hw, v0: 0.1, v1: top, cols: 2, rows: 1, arch, kind: 'gardenDoor' }];
+}
+
+/** Exact cottage openings for `build === 0` and `level <= 2`, indexed by `houseModel` (0..13 from `modelOf`). */
+function cottageOpenings(
+  xExt: number,
+  zExt: number,
+  houseModel: number,
+  level: number,
+  side: WallSide,
+): Aperture[] {
+  const frontDepth = COTTAGE_DEPTH;
+  const extBack = level === 2 ? zExt * 2 - frontDepth : 0;
+  const wExt = xExt * 2;
+  const dExt = zExt * 2;
+  const isTent = houseModel === 6;
+  const isThreeBays = houseModel === 9;
+  const isGlass = houseModel === 11;
+  const isKeep = houseModel === 12;
+  const isCabin = houseModel === 10;
+
+  if (isTent) {
+    // Tent (A-frame) only has front windows on the ground floor + attic gable window; sloping roof sides have none.
+    if (side === 'front') {
+      return [
+        { u0: xExt - 2.15 - 0.48, u1: xExt - 2.15 + 0.48, v0: 0.95, v1: 2.25, cols: 2, rows: 2, arch: true },
+        { u0: xExt + 2.15 - 0.48, u1: xExt + 2.15 + 0.48, v0: 0.95, v1: 2.25, cols: 2, rows: 2, arch: true },
+      ];
+    }
+    if (side === 'rear' && level === 2) {
+      return withRearDoor(wallBays(wExt, 3.4, 1.3, 0.95, 2.1, true), wExt, true);
+    }
+    return [];
+  }
+
+  const frontStyle = isGlass
+    ? { bay: 3.4, width: 2.7, sill: 0.32, head: 2.62, arch: true, kind: 'glassWall' as const }
+    : isThreeBays
+      ? { bay: 3.4, width: 1.6, sill: 0.95, head: 2.45, arch: true, kind: 'window' as const }
+      : isKeep
+        ? { bay: 3.2, width: 1.1, sill: 0.95, head: 2.45, arch: true, kind: 'window' as const }
+        : { bay: 3.4, width: 1.45, sill: 0.95, head: 2.45, arch: true, kind: 'window' as const };
+
+  if (side === 'front') {
+    const gap = 0.9, seg = xExt - gap;
+    const left = wallBays(seg, frontStyle.bay, frontStyle.width, frontStyle.sill, frontStyle.head, frontStyle.arch, frontStyle.kind);
+    const right = shiftApertures(left, xExt + gap);
+    return [...left, ...right];
+  }
+
+  if (side === 'rear') {
+    if (level === 2) return withRearDoor(wallBays(wExt, 3.4, 1.3, 0.95, 2.1, true), wExt, true);
+    return wallBays(wExt, 3.4, 1.3, 1.0, 2.4, true);
+  }
+
+  // Side wall (right or left): on level 1, matches cottage `body()`. On level 2, front 8m + rear 3.5m extension.
+  const sideMain = (): Aperture[] => {
+    if (isCabin && side === 'right') {
+      const c0 = frontDepth / 2 - 0.15, c1 = frontDepth / 2 + 1.25;
+      return [
+        ...(c0 > 1.8 ? wallBays(c0, 3.4, 1.3, 1.0, 2.4, true) : []),
+        ...(frontDepth - c1 > 1.8 ? shiftApertures(wallBays(frontDepth - c1, 3.4, 1.3, 1.0, 2.4, true), c1) : []),
+      ];
+    }
+    return wallBays(frontDepth, 3.4, 1.3, 1.0, 2.4, true);
+  };
+  const main = sideMain();
+  if (level === 1) return main;
+  const rearSeg = wallBays(extBack, 3.4, 1.3, 0.95, 2.1, true);
+  // On `right` (`Frame(x, z, 0, -1)`), u runs from front (+z) to rear (-z). On `left` (`Frame(-x, -z, 0, 1)`), u runs rear -> front.
+  void dExt;
+  return side === 'right'
+    ? [...main, ...shiftApertures(rearSeg, frontDepth)]
+    : [...rearSeg, ...shiftApertures(main, extBack)];
+}
+
+/** Exact exterior-matched openings for default homes level 3..7 (`family`, `modern`, `villa`). */
+function homeOpenings(
+  level: number,
+  floor: number,
+  floors: number,
+  xExt: number,
+  zExt: number,
+  side: WallSide,
+): Aperture[] {
+  const wExt = xExt * 2, dExt = zExt * 2;
+  if (level === 3) { // family (2 storeys)
+    if (side === 'front') {
+      if (floor === 0) {
+        const seg = xExt - 0.9;
+        return [...wallBays(seg, 3, 1.35, 0.95, 2.4, true), ...shiftApertures(wallBays(seg, 3, 1.35, 0.95, 2.4, true), xExt + 0.9)];
+      }
+      return [
+        ...wallBays(3, 3, 1.35, 0.95, 2.4, true),
+        { u0: xExt - BALCONY_DOOR.half, u1: xExt + BALCONY_DOOR.half, v0: 0.05, v1: 2.45, cols: 2, rows: 2, arch: true, kind: 'balconyDoor' },
+        ...shiftApertures(wallBays(3, 3, 1.35, 0.95, 2.4, true), xExt + 1.5),
+      ];
+    }
+    if (side === 'rear') {
+      return floor === 0
+        ? withRearDoor(wallBays(wExt, 3, 1.35, 0.95, 2.4, true), wExt, true)
+        : wallBays(wExt, 3, 1.35, 0.95, 2.4, true);
+    }
+    return wallBays(dExt, 3, 1.35, 0.95, 2.4, true);
+  }
+
+  if (level === 4) { // modern (2 storeys)
+    if (side === 'front') {
+      if (floor === 0) {
+        return [
+          { u0: 0.6, u1: xExt - 1.4, v0: 0.55, v1: 2.5, cols: 3, arch: true, kind: 'glassWall' },
+          { u0: xExt + 0.9 + 0.5, u1: wExt - 0.6, v0: 0.55, v1: 2.3, cols: 3, arch: true, kind: 'glassWall' },
+        ];
+      }
+      // Upper timber bay hangs across [-xExt - 0.12 .. 1.6] with wide 4-pane window; right side solid with turret.
+      return [{ u0: 0.78, u1: xExt + 1.6 - 0.9, v0: 0.65, v1: 2.6, cols: 4, arch: true, kind: 'glassWall' }];
+    }
+    if (side === 'rear') {
+      return floor === 0
+        ? withRearDoor(wallBays(wExt, 3.4, 1.5, 0.85, 2.5, true), wExt, true)
+        : wallBays(wExt, 3.6, 1.5, 0.85, 2.5, true);
+    }
+    return wallBays(dExt, 3.6, 1.5, 0.85, 2.5, true);
+  }
+
+  // levels 5..7: villa (3..5 storeys)
+  if (side === 'front') {
+    if (floor === 0) {
+      const seg = xExt - 0.9;
+      return [...wallBays(seg, 2.9, 1.3, 0.75, 2.5, true), ...shiftApertures(wallBays(seg, 2.9, 1.3, 0.75, 2.5, true), xExt + 0.9)];
+    }
+    if (floor === floors - 1) {
+      // Top setback penthouse floor has a panoramic 6-pane front glazing wall.
+      return [{ u0: 0.8, u1: wExt - 0.8, v0: 0.1, v1: 2.5, cols: 6, arch: true, kind: 'glassWall' }];
+    }
+    return [
+      ...wallBays(3, 2.9, 1.3, 0.75, 2.5, true),
+      { u0: xExt - BALCONY_DOOR.half, u1: xExt + BALCONY_DOOR.half, v0: 0.05, v1: 2.45, cols: 2, rows: 2, arch: true, kind: 'balconyDoor' },
+      ...shiftApertures(wallBays(3, 2.9, 1.3, 0.75, 2.5, true), xExt + 1.5),
+    ];
+  }
+  if (side === 'rear') {
+    return floor === 0
+      ? withRearDoor(wallBays(wExt, 2.9, 1.3, 0.75, 2.5, true), wExt, true)
+      : wallBays(wExt, 2.9, 1.3, 0.75, 2.5, true);
+  }
+  // Side walls on top setback floor cover only the shorter setback depth; match within interior wall length.
+  return wallBays(floor === floors - 1 ? dExt - 4.6 : dExt, 3.2, 1.3, 0.75, 2.5, true);
+}
+
+/** Style-matched interior walls, trims, rafters, skylights, chimneys, and exterior balconies. */
+export interface HomeLookInput {
+  level: number;
+  floor: number;
+  floors: number;
+  /** Exterior style 0..12 (`BuildingInfo.build`). */
+  build: number;
+  /** Cottage starter model 1..14 (`BuildingInfo.house`, 0 = seeded). */
+  houseModel: number;
+  /** Exterior wall paint RGB (optional, used to tint wood/stone finishes). */
+  wallColor?: Rgb;
+  /** Exterior door paint RGB (optional). */
+  doorColor?: Rgb;
+  /** Exterior roof tile RGB (optional). */
+  roofColor?: Rgb;
+  /** Room's interior footprint width/depth (from server, already inset by 0.3m per side). */
+  intW: number;
+  intD: number;
+}
+
+/**
+ * Computes the single-source-of-truth architectural blueprint for one floor of a player's home.
+ * Every window, door shape, rear garden door, balcony view, chimney breast, skylight, and material finish
+ * directly mirrors the 3D exterior drawn by `cottage.ts`, `house-models.ts`, `homes.ts`, and `styles.ts`.
+ */
+export function playerHomeBlueprint(input: HomeLookInput): FloorBlueprint {
+  const { level, floor, floors, build, houseModel, intW, intD } = input;
+  const xExt = intW / 2 + HOME_INSET;
+  const zExt = intD / 2 + HOME_INSET;
+  const wExt = xExt * 2, dExt = zExt * 2;
+  const extWall = input.wallColor ?? rgb(0xfff0cc);
+  const extDoor = input.doorColor ?? rgb(0xa5683f);
+  const extRoof = input.roofColor ?? rgb(0xd9643f);
+  const isVilla = build === 0 && level >= 5;
+  const storeyHeight = isVilla ? VILLA_STOREY : build === 0 && level <= 2 ? COTTAGE_EAVES : EXT_STOREY;
+
+  // --- Purchasable architectural styles (1..12)
+  if (build >= 1 && build <= 12) {
+    const squareDoor = [2, 4, 5, 6, 7, 10, 11, 12].includes(build);
+    const doorShape: 'arched' | 'square' = squareDoor ? 'square' : 'arched';
+    const raw = (s: WallSide, l: number) => {
+      const holes = styleHoles(build, floor, s, l);
+      return s === 'rear' && floor === 0 ? withRearDoor(holes, l, doorShape === 'arched') : holes;
+    };
+    const openings: Record<WallSide, Aperture[]> = {
+      front: raw('front', wExt),
+      right: raw('right', dExt),
+      rear: raw('rear', wExt),
+      left: raw('left', dExt),
+    };
+    const wood = mix(extDoor, WOOD, 0.5);
+    const dark = mix(extDoor, DARK, 0.5);
+    const themes: Record<number, InteriorTheme> = {
+      1: { wallSurface: SURFACE.painted, trimColor: WHITE, frameWidth: 0.1, revealDepth: 0.22, squareDoor },
+      2: { wallSurface: SURFACE.plaster, wallColor: mix(extWall, WHITE, 0.65), trimColor: dark, lowerColor: mix(dark, WHITE, 0.35), frameWidth: 0.07, revealDepth: 0.2, squareDoor, beams: { color: dark, surface: SURFACE.oak, spacing: 2.2 } },
+      3: { wallSurface: SURFACE.plaster, wallColor: mix(extWall, WHITE, 0.35), trimColor: mix(extDoor, WOOD, 0.45), frameWidth: 0.09, revealDepth: 0.24, squareDoor, beams: { color: mix(wood, DARK, 0.35), surface: SURFACE.oak, spacing: 2.0 } },
+      4: { wallSurface: SURFACE.painted, trimColor: SLATE, lowerColor: floor === 0 ? mix(extWall, SLATE, 0.22) : undefined, frameWidth: 0.05, revealDepth: 0.2, squareDoor },
+      5: { wallSurface: SURFACE.painted, wallColor: mix(extWall, WHITE, 0.8), trimColor: mix(SLATE, DARK, 0.25), frameWidth: 0.04, revealDepth: 0.2, squareDoor },
+      6: { wallSurface: SURFACE.oak, wallColor: mix(extWall, WHITE, 0.25), trimColor: mix(WHITE, extWall, 0.1), frameWidth: 0.09, revealDepth: 0.22, squareDoor, beams: { color: mix(WHITE, extWall, 0.2), surface: SURFACE.oak, spacing: 2.4 } },
+      7: { wallSurface: floor === 0 ? SURFACE.sidewalk : SURFACE.painted, wallColor: floor === 0 ? mix(STONE, extWall, 0.4) : mix(extWall, WHITE, 0.35), trimColor: wood, frameWidth: 0.08, revealDepth: 0.22, squareDoor, beams: { color: wood, surface: SURFACE.oak, spacing: 2.1 } },
+      8: { wallSurface: SURFACE.painted, trimColor: WHITE, lowerColor: mix(extWall, WHITE, 0.5), frameWidth: 0.1, revealDepth: 0.26, squareDoor },
+      9: { wallSurface: SURFACE.oak, wallColor: mix(WOOD, extWall, 0.28), trimColor: mix(extDoor, DARK, 0.35), frameWidth: 0.11, revealDepth: 0.26, squareDoor, beams: { color: mix(extDoor, DARK, 0.35), surface: SURFACE.oak, spacing: 1.9 } },
+      10: { wallSurface: SURFACE.painted, wallColor: mix(extWall, WHITE, 0.6), trimColor: mix(SLATE, DARK, 0.25), frameWidth: 0.05, revealDepth: 0.2, squareDoor },
+      11: { wallSurface: SURFACE.plaster, wallColor: mix(extWall, rgb(0xf0dcb4), 0.4), trimColor: mix(extDoor, WOOD, 0.55), frameWidth: 0.09, revealDepth: 0.22, squareDoor, beams: { color: mix(extDoor, WOOD, 0.5), surface: SURFACE.oak, spacing: 2.1 } },
+      12: { wallSurface: SURFACE.painted, trimColor: WHITE, lowerColor: mix(extWall, WHITE, 0.55), frameWidth: 0.1, revealDepth: 0.22, squareDoor },
+    };
+    const balcony: BalconyView | undefined = floor > 0
+      ? build === 3
+        ? { x0: -xExt, x1: xExt, depth: 1.65, rail: 'wood', railColor: wood, deckSurface: SURFACE.oak, deckColor: wood }
+        : build === 4
+          ? { x0: floor % 2 === 1 ? 0.35 : -xExt, x1: floor % 2 === 1 ? xExt : -0.35, depth: 1.0, rail: 'glass', railColor: SLATE, deckSurface: SURFACE.concrete, deckColor: WHITE }
+          : build === 6
+            ? { x0: -0.75, x1: 0.75, depth: 0.34, rail: 'bar', railColor: WHITE, deckSurface: SURFACE.plain, deckColor: WHITE }
+            : build === 7
+              ? { x0: -xExt, x1: xExt, depth: 1.85, rail: 'wood', railColor: wood, deckSurface: SURFACE.oak, deckColor: wood, planters: true }
+              : build === 8
+                ? { x0: floor === 1 ? -2.35 : -1.45, x1: floor === 1 ? 2.35 : 1.45, depth: floor === 1 ? 1.75 : 0.85, rail: 'baluster', railColor: WHITE, deckSurface: SURFACE.marble, deckColor: WHITE }
+                : build === 9
+                  ? { x0: -xExt, x1: xExt, depth: 1.6, rail: 'wood', railColor: dark, deckSurface: SURFACE.oak, deckColor: dark, planters: true }
+                  : build === 10
+                    ? { x0: -xExt, x1: xExt, depth: 0.75 + (floors - floor - 1) * 0.32, rail: 'glass', railColor: SLATE, deckSurface: SURFACE.painted, deckColor: WHITE, planters: true }
+                    : build === 11
+                      ? { x0: -xExt, x1: xExt, depth: 1.75, rail: 'wood', railColor: wood, deckSurface: SURFACE.oak, deckColor: wood }
+                      : build === 12
+                        ? { x0: -xExt, x1: xExt, depth: floor === 1 ? 1.7 : 1.15, rail: 'bar', railColor: WHITE, deckSurface: SURFACE.plain, deckColor: WHITE }
+                        : undefined
+      : undefined;
+
+    return { xExt, zExt, storeyHeight, openings, doorShape, balcony, chimneys: [], skylights: [], theme: themes[build] };
+  }
+
+  // --- Default homes (build === 0), levels 1..2 (cottage + 14 starter models)
+  if (level <= 2) {
+    const isThreeBays = houseModel === 9;
+    const isCabin = houseModel === 10;
+    const isGlass = houseModel === 11;
+    const isKeep = houseModel === 12;
+    const isBarn = houseModel === 13;
+    const slab = mix(WHITE, rgb(0xe9ecec), 0.5);
+    const wood = mix(LOG, extWall, 0.22);
+    const barnRed = mix(rgb(0xd9614f), extWall, 0.12);
+    const stoneColor = mix(extWall, C_STONE, 0.45);
+    const theme: InteriorTheme = isThreeBays
+      ? { wallSurface: SURFACE.plaster, trimColor: TEAK, frameWidth: 0.1, revealDepth: 0.24, squareDoor: false, beams: { color: TEAK, surface: SURFACE.oak, spacing: 2.0 } }
+      : isCabin
+        ? { wallSurface: SURFACE.oak, wallColor: mix(wood, WHITE, 0.2), trimColor: mix(wood, DARK, 0.3), frameWidth: 0.11, revealDepth: 0.26, squareDoor: false, beams: { color: mix(wood, DARK, 0.35), surface: SURFACE.oak, spacing: 2.0 } }
+        : isGlass
+          ? { wallSurface: SURFACE.painted, wallColor: mix(extWall, WHITE, 0.72), trimColor: slab, frameWidth: 0.05, revealDepth: 0.2, squareDoor: false }
+          : isKeep
+            ? { wallSurface: SURFACE.sidewalk, wallColor: mix(stoneColor, WHITE, 0.35), trimColor: mix(stoneColor, DARK, 0.18), frameWidth: 0.11, revealDepth: 0.32, squareDoor: false, beams: { color: mix(HONEY, COCOA, 0.35), surface: SURFACE.oak, spacing: 2.2 } }
+            : isBarn
+              ? { wallSurface: SURFACE.oak, wallColor: mix(barnRed, WHITE, 0.55), trimColor: WHITE, frameWidth: 0.09, revealDepth: 0.22, squareDoor: false, beams: { color: WHITE, surface: SURFACE.oak, spacing: 2.2 } }
+              : { wallSurface: SURFACE.plaster, trimColor: WHITE, frameWidth: 0.09, revealDepth: 0.22, squareDoor: false };
+
+    if (level === 2) {
+      // Rear lean-to extension reaches behind the original 8m house.
+      theme.leanToRear = { fromZ: zExt - COTTAGE_DEPTH, lowY: 2.5, highY: 2.8 };
+    }
+
+    const chimneys: ChimneyBreast[] = [];
+    if (isCabin) {
+      // Exterior chimney stands on +X wall spanning local z ∈ [-1.25, 0.15] of the front 8m cottage.
+      const frontMidZ = level === 2 ? zExt - COTTAGE_DEPTH / 2 : 0;
+      const uStart = zExt - (frontMidZ + 0.15);
+      const uEnd = zExt - (frontMidZ - 1.25);
+      chimneys.push({ side: 'right', u0: uStart, u1: uEnd, depth: 0.14, surface: SURFACE.sidewalk, color: C_STONE });
+    }
+
+    // `glassHouse` has a rooftop light well centred at (2.1, -1.2) inside the 8m cottage.
+    const skylights: SkylightSpec[] = isGlass
+      ? [{ x: 2.1, z: (level === 2 ? zExt - COTTAGE_DEPTH / 2 : 0) - 1.2, halfW: 1.35, halfD: 1.15 }]
+      : [];
+
+    void extRoof;
+    return {
+      xExt,
+      zExt,
+      storeyHeight,
+      openings: {
+        front: cottageOpenings(xExt, zExt, houseModel, level, 'front'),
+        right: cottageOpenings(xExt, zExt, houseModel, level, 'right'),
+        rear: cottageOpenings(xExt, zExt, houseModel, level, 'rear'),
+        left: cottageOpenings(xExt, zExt, houseModel, level, 'left'),
+      },
+      doorShape: 'arched',
+      chimneys,
+      skylights,
+      theme,
+    };
+  }
+
+  // --- Default homes (build === 0), levels 3..7 (family, modern, villa)
+  const balcony: BalconyView | undefined =
+    level === 3 && floor === 1
+      ? { x0: -2.3, x1: 2.3, depth: 1.72, rail: 'baluster', railColor: WHITE, deckSurface: SURFACE.plaza, deckColor: WHITE, planters: true }
+      : level >= 5 && floor > 0 && floor < floors - 1
+        ? { x0: -2.95, x1: 2.95, depth: 1.3, rail: 'baluster', railColor: WHITE, deckSurface: SURFACE.plaza, deckColor: WHITE }
+        : undefined;
+
+  return {
+    xExt,
+    zExt,
+    storeyHeight,
+    openings: {
+      front: homeOpenings(level, floor, floors, xExt, zExt, 'front'),
+      right: homeOpenings(level, floor, floors, xExt, zExt, 'right'),
+      rear: homeOpenings(level, floor, floors, xExt, zExt, 'rear'),
+      left: homeOpenings(level, floor, floors, xExt, zExt, 'left'),
+    },
+    doorShape: 'arched',
+    balcony,
+    chimneys: [],
+    skylights: [],
+    theme: {
+      wallSurface: SURFACE.plaster,
+      trimColor: WHITE,
+      lowerColor: level >= 5 ? mix(STONE, WHITE, 0.4) : undefined,
+      frameWidth: 0.09,
+      revealDepth: 0.24,
+      squareDoor: false,
+      beams: level === 4 && floor === 1 ? { color: mix(WOOD, extDoor, 0.3), surface: SURFACE.oak, spacing: 2.4 } : undefined,
+    },
+  };
+}
+
+/**
+ * Maps an exterior wall interval `[u0, u1]` (measured left-to-right from outside on a wall of length `extLen`)
+ * to the matching interior wall interval `[iu0, iu1]` (measured left-to-right from INSIDE on a wall of length `intLen`).
+ *
+ * Notice the winding flip: looking at a wall from inside reverses left ↔ right relative to looking from outside!
+ * `intLen = extLen - 2 * inset`. Output is clamped safely to `[pad, intLen - pad]` and omitted if narrower than `0.35m`.
+ */
+export function mapExtToIntInterval(
+  extLen: number,
+  intLen: number,
+  u0: number,
+  u1: number,
+  inset = HOME_INSET,
+  pad = 0.14,
+): [number, number] | null {
+  const raw0 = extLen - inset - u1;
+  const raw1 = extLen - inset - u0;
+  const a = Math.max(pad, Math.min(intLen - pad, raw0));
+  const e = Math.max(pad, Math.min(intLen - pad, raw1));
+  return e - a >= 0.35 ? [a, e] : null;
+}

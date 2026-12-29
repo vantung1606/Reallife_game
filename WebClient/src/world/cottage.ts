@@ -1,3 +1,4 @@
+import { COTTAGE_EAVES, COTTAGE_PORCH } from './blueprint';
 import { Builder, Frame } from './builder';
 import { DARK, edges, planter, rectangle, wall, WHITE, type Random, type WallStyle } from './facade';
 import { SURFACE, type Surface } from './material';
@@ -7,7 +8,7 @@ import { mix, rgb, type Rgb } from './types';
 /** The paints a house can have; the server stores the number. */
 export const WALL_HEX = [0xfff0cc, 0xffdc94, 0xcfecd6, 0xfffaf0, 0xc3e2f0, 0xffcfb4, 0xe4d5f3, 0xd9e9ab], ROOF_HEX = [0xd9643f, 0xa84f47, 0x5f89a6, 0x4f9a84], DOOR_HEX = [0xa5683f, 0xfff0d6, 0x4a9384, 0x4f7fb8, 0x5f4c48, 0xdc5a48];
 export const HOME_WALLS = WALL_HEX.map(rgb), HOME_ROOFS = ROOF_HEX.map(rgb);
-export const EAVES = 3.05, PORCH = 1.75;
+export const EAVES = COTTAGE_EAVES, PORCH = COTTAGE_PORCH;
 export const HOME_DOORS = DOOR_HEX.map(rgb);
 
 /** The cross-section of the roof from the front eave over the ridge to the rear one: steep like a hat, running on gently over the veranda. */
@@ -31,7 +32,7 @@ export function entrance(b: Builder, f: Frame, c: number, random: Random, DOOR: 
 }
 
 /** One small house: half its width and depth, and its colours. */
-export interface Cottage { b: Builder; x: number; z: number; near: boolean; random: Random; color: Rgb; tiles: Rgb; door: Rgb; timber: Rgb; stone: Rgb; /** The front door is a mesh of its own just now. */ open?: boolean; /** Another covering of the walls, and other windows in front. */ skin?: { surface?: Surface; front?: Partial<WallStyle> } }
+export interface Cottage { b: Builder; x: number; z: number; near: boolean; random: Random; color: Rgb; tiles: Rgb; door: Rgb; timber: Rgb; stone: Rgb; /** The front door is a mesh of its own just now. */ open?: boolean; /** Another covering of the walls, and other windows in front. */ skin?: { surface?: Surface; front?: Partial<WallStyle> }; /** Skip a side window hidden behind an exterior chimney (`sides[1]` right wall). */ skipRightChimney?: boolean }
 
 /** Four walls with arched windows, field stones at the foot, white corners, the front door in the middle and the paving before it. top: height of the walls. */
 export function body(h: Cottage, top = EAVES + 0.1, boxes = 1) {
@@ -41,7 +42,15 @@ export function body(h: Cottage, top = EAVES + 0.1, boxes = 1) {
   if (!near) { sides.forEach(({ frame, length }) => b.panel(frame, 0, length, 0, top, 0, SURFACE.farPunched, color)); return; }
   const shutter = mix(DOOR, WHITE, DOOR[0] > 0.9 ? 0 : 0.15), style = { surface: skin, color, bay: 3.4, width: 1.3, sill: 1.0, head: 2.4, trim: WHITE, flowers: 0.35 }, wide = { ...style, width: 1.45, sill: 0.95, head: 2.45, flowers: boxes, shutters: DOOR[0] > 0.9 ? tiles : shutter, ...h.skin?.front }, face = sides[0].frame, door = x, gap = 0.9, side = x - gap;
   wall(b, face, side, 0, 1, wide, random, top); wall(b, new Frame(gap, z, 1, 0), side, 0, 1, wide, random, top); setBack(b, face, door, gap, top, skin, color, h.open); b.panel(face, door - gap, door - 0.84, 0, top, 0, skin, color); b.panel(face, door + 0.84, door + gap, 0, top, 0, skin, color); b.panel(face, door - 0.84, door + 0.84, 2.45, top, 0, skin, color);
-  for (const k of [1, 2, 3]) wall(b, sides[k].frame, sides[k].length, 0, 1, style, random, top);
+  for (const k of [1, 2, 3]) {
+    if (k === 1 && h.skipRightChimney) {
+      // Split around the exterior stone chimney (`z ∈ [-1.25, 0.15]`, measured from `z` toward `-z`).
+      const c0 = z - 0.15, c1 = z + 1.25, f = sides[k].frame, l = sides[k].length;
+      if (c0 > 1.8) wall(b, f, c0, 0, 1, style, random, top); else b.panel(f, 0, c0, 0, top, 0, skin, color);
+      b.panel(f, c0, c1, 0, top, 0, skin, color);
+      if (l - c1 > 1.8) wall(b, new Frame(x, -z + (l - c1), 0, -1), l - c1, 0, 1, style, random, top); else b.panel(f, c1, l, 0, top, 0, skin, color);
+    } else wall(b, sides[k].frame, sides[k].length, 0, 1, style, random, top);
+  }
   // Round field stones at the foot of the walls.
   sides.forEach(({ frame, length }, k) => { for (const [a, c] of k ? [[-0.06, length + 0.06]] : [[-0.06, door - gap], [door + gap, length + 0.06]]) { b.block(frame, a, c, 0, 0.5, 0, 0.08, SURFACE.sidewalk, mix(stone, WHITE, 0.6), 'ftlr'); b.block(frame, a - 0.02, c + 0.02, 0.5, 0.6, 0, 0.11, SURFACE.plain, WHITE, 'ftblr'); } });
   for (const [px, pz] of [[-x, z], [x, z], [-x, -z], [x, -z]]) b.box(px - 0.13, px + 0.13, 0.5, top - 0.05, pz - 0.13, pz + 0.13, SURFACE.plain, WHITE);

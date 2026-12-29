@@ -1,5 +1,6 @@
 import type { Camera } from 'three';
 import type { Catalogue, Home } from '../net/api';
+import { modelOf } from '../world/cottages';
 import type { HomeState } from '../world/types';
 import { begin, costOf, doorAt, draftOf, isChanged, keepDraft, keptDraft, move, moveWall, newKey, now, problemIn, putAway, removeWall, step, takeOut, wallNear, withFloor, withPiece, type Costs, type Draft, type Floor, type Look, type Piece, type Steps } from './draft';
 import { boundsOf, onWall, problemOf, settle, SIZES, troubleWith, type Wall } from './plan';
@@ -8,7 +9,7 @@ import type { BuildStage, Picked } from './stage';
 export type Tool = 'select' | 'wall' | 'door';
 export type Side = 'inside' | 'outside';
 /** What the session needs from the game around it. */
-export interface Surroundings { camera: Camera; /** Shows the house from outside like this, or as it is. */ preview: (home: HomeState | null) => void; /** The name on the board over the gate. */ owner: string; /** Looks at the inside or the outside. */ look: (side: Side) => void; /** The spot the camera looks at, in the drawing. */ centre: () => [number, number] }
+export interface Surroundings { camera: Camera; /** Shows the house from outside like this, or as it is. */ preview: (home: HomeState | null) => void; /** The name on the board over the gate. */ owner: string; /** Plot seed deciding the default starter house model. */ seed?: number; /** Looks at the inside or the outside. */ look: (side: Side) => void; /** The spot the camera looks at, in the drawing. */ centre: () => [number, number] }
 
 /** One visit to the drawing board: the drawing with its history, what is selected, and the meaning of every touch. Nothing here is final; the server decides when the drawing is sent. */
 export class BuildSession {
@@ -33,7 +34,7 @@ export class BuildSession {
   get trouble() { const p = this.piece; return p && troubleWith(this.level, this.floor, this.plan, this.plan.items, this.plan.items.indexOf(p)); }
 
   private refresh() {
-    this.stage.object.visible = this.side === 'inside'; if (this.side === 'inside') this.stage.show(this.level, this.floor, this.plan, this.draft.look, this.picked, !!this.trouble, !!this.live);
+    this.stage.object.visible = this.side === 'inside'; if (this.side === 'inside') this.stage.show(this.level, this.floor, this.plan, this.draft.look, this.picked, !!this.trouble, !!this.live, { build: this.styling ?? this.home.style, house: modelOf({ seed: this.around.seed ?? 0, house: this.draft.look.house }) });
     else { const l = this.draft.look; this.around.preview([this.lot, this.showing || this.level, l.wall, l.roof, l.door, l.fence, this.showing || this.styling !== null ? 0 : this.home.work?.level ?? 0, this.around.owner, l.house, this.styling ?? this.home.style]); }
     this.onChange();
   }

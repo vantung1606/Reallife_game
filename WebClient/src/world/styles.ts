@@ -1,3 +1,4 @@
+import { EXT_STOREY, styleHoles, type Aperture } from './blueprint';
 import { Builder, Frame, type V3 } from './builder';
 import { DOORWAY, entrance, passage, setBack } from './cottage';
 import { DARK, edges, flatRoof, pane, planter, rectangle, shrub, wall, WHITE, type Random } from './facade';
@@ -8,7 +9,7 @@ import { mix, rgb, type Rgb } from './types';
 /** What a house is drawn with. z runs to the street; 0,0 is the middle of the footprint; x and z are half its width and depth. */
 export interface Site { b: Builder; x: number; z: number; near: boolean; random: Random; color: Rgb; tiles: Rgb; door: Rgb; /** The front door is a mesh of its own just now. */ open?: boolean }
 /** From one floor to the next, inside and outside. */
-export const STOREY = 3.1;
+export const STOREY = EXT_STOREY;
 const H = STOREY, GLASS = rgb(0x9fd3e2), STONE = rgb(0xd8cbb4), SLATE = rgb(0x59636b), WOOD = mix(HONEY, COCOA, 0.2), LEAVES = rgb(0x86b85a);
 
 /** An opening in a wall: from u0 to u1 along it and from v0 to v1 above the floor. */
@@ -28,8 +29,6 @@ function pierced(b: Builder, f: Frame, length: number, y: number, holes: readonl
   }
   b.panel(f, from, length, y, y + high, 0, s.surface, s.color);
 }
-/** The same opening n times, spread evenly between a and e. */
-const row = (a: number, e: number, n: number, width: number, v0: number, v1: number, cols = 2, rows = 1): Hole[] => Array.from({ length: n }, (_, k) => { const c = a + (k + 0.5) * (e - a) / n, h = Math.min(width, (e - a) / n - 0.3) / 2; return { u0: c - h, u1: c + h, v0, v1, cols, rows }; });
 /** A square front door in the same opening as the round-topped ones, which the server knows; open: only the frame and the way through the wall. */
 function squareDoor(b: Builder, f: Frame, c: number, color: Rgb, trim: Rgb, open = false) {
   const { half, low, top, wall } = DOORWAY; if (open) passage(b, f, c, -0.13, -wall); else { b.panel(f, c - half, c + half, 0, low, -0.13, SURFACE.plain, trim); squareLeaf(b, f, c - half, c + half, low, top, color, -0.13); }
@@ -79,11 +78,11 @@ function plinth(s: Site, high: number, color: Rgb, surface: Surface = SURFACE.si
 /** Thai: steep crossing gables of different heights, one over a bay that steps forward. */
 function thai(s: Site, n: number) {
   const { b, x, z, near, color, tiles, random } = s, top = n * H, out = 1.0, bay = -0.95, trim = WHITE;
-  shell(s, n, { door: 'arched', skin: () => ({ surface: SURFACE.painted, color, trim, frame: 0.12, sill: true }), holes: (k, side, l) => side === 'front' ? (k ? row(l * 0.42, l, 2, 1.25, 0.85, 2.45, 2, 2) : [...row(0, l / 2 - 0.9, 1, 1.9, 0.7, 2.4, 3, 2), ...row(l / 2 + 0.9, l, 1, 1.9, 0.7, 2.4, 3, 2)]) : row(0, l, side === 'side' ? 3 : 2, 1.2, 0.9, 2.4, 2, 2) });
+  shell(s, n, { door: 'arched', skin: () => ({ surface: SURFACE.painted, color, trim, frame: 0.12, sill: true }), holes: (k, side, l) => styleHoles(1, k, side, l).filter(h => !(side === 'front' && k > 0 && h.u1 <= l / 2 - 0.9)) });
   const slope: [number, number][] = [[z + 0.75, top - 0.5], [z, top], [0, top + 2.6]], rear = slope.map(([d, y]) => [-d, y] as [number, number]); saddleRoof(b, -x - 0.6, x + 0.6, slope, rear, tiles, trim, near, 0.18, 0);
   for (const [f, flip] of [[new Frame(x, z, 0, -1), 1], [new Frame(-x, -z, 0, 1), 1]] as const) gable(b, f, top, [[2 * z, top], [z, top + 2.55], [0, top]].map(p => [p[0] * flip, p[1]] as const), SURFACE.painted, color);
   // The bay: from the first floor up on posts, or an open porch when there is one storey only.
-  if (n > 1) { const y0 = H - 0.15; b.box(-x, bay, y0, y0 + 0.02, z, z + out, SURFACE.plain, trim, 'b'); for (let k = 1; k < n; k++) { const f = new Frame(-x, z + out, 1, 0), l = bay + x; if (near) pierced(b, f, l, k * H, row(0, l, 1, 2.1, 0.6, 2.5, 3, 2), { surface: SURFACE.painted, color: mix(color, WHITE, 0.45), trim, frame: 0.12, sill: true }, random); else b.panel(f, 0, l, k * H, k * H + H, 0, SURFACE.farPunched, color); }
+  if (n > 1) { const y0 = H - 0.15; b.box(-x, bay, y0, y0 + 0.02, z, z + out, SURFACE.plain, trim, 'b'); for (let k = 1; k < n; k++) { const f = new Frame(-x, z + out, 1, 0), l = bay + x; if (near) pierced(b, f, l, k * H, styleHoles(1, k, 'front', 2 * x).filter(h => h.u1 <= l + 0.01), { surface: SURFACE.painted, color: mix(color, WHITE, 0.45), trim, frame: 0.12, sill: true }, random); else b.panel(f, 0, l, k * H, k * H + H, 0, SURFACE.farPunched, color); }
     b.panel(new Frame(-x, z, 0, 1), 0, out, H, top, 0, SURFACE.painted, color); b.panel(new Frame(bay, z + out, 0, -1), 0, out, H, top, 0, SURFACE.painted, color); b.block(new Frame(-x, z + out, 1, 0), -0.06, bay + x + 0.06, H - 0.2, H + 0.06, -out, 0.08, SURFACE.plain, trim); }
   gableRoof(b, -x, bay, 0, z + out, top - 0.05, 2.9, tiles, SURFACE.painted, mix(color, WHITE, 0.45), near, 0.5); for (const p of [-x + 0.2, bay - 0.2]) b.column(p, z + out - 0.22, 0, n > 1 ? H - 0.15 : top, 0.15, SURFACE.plain, trim, near ? 12 : 5);
   gableRoof(b, 0.35, x - 0.2, z - (n > 1 ? 0.2 : 1.7), z + 1.5, n > 1 ? H - 0.1 : top - 0.55, 1.35, tiles, SURFACE.painted, mix(color, WHITE, 0.45), near, 0.35); b.column(x - 0.45, z + 1.3, 0, n > 1 ? H - 0.1 : top - 0.55, 0.13, SURFACE.plain, trim, near ? 12 : 5); steps(b, z, x, 1.55); if (!near) return;
@@ -95,7 +94,7 @@ function thai(s: Site, n: number) {
 /** Japanese: low hipped roofs with deep eaves over every storey, dark timbers on pale walls, paper screens and a raised deck. */
 function japanese(s: Site, n: number) {
   const { b, x, z, near, color, tiles } = s, dark = mix(s.door, DARK, 0.55), roof = mix(tiles, SLATE, 0.55), pale = mix(color, WHITE, 0.55), over = 1.05;
-  shell(s, n, { door: 'square', far: pale, skin: () => ({ surface: SURFACE.plaster, color: pale, trim: dark, frame: 0.07 }), holes: (k, side, l) => side === 'front' ? (k ? row(0.3, l - 0.3, 3, 2.3, 0.35, 2.3, 4, 4) : [...row(0, l / 2 - 0.9, 1, 2.9, 0.3, 2.35, 4, 4), ...row(l / 2 + 0.9, l, 1, 2.9, 0.3, 2.35, 4, 4)]) : row(0, l, side === 'side' ? 3 : 2, 1.7, 0.9, 2.3, 3, 3) });
+  shell(s, n, { door: 'square', far: pale, skin: () => ({ surface: SURFACE.plaster, color: pale, trim: dark, frame: 0.07 }), holes: (k, side, l) => styleHoles(2, k, side, l) });
   for (let k = 1; k <= n; k++) {
     const y = k * H - 0.32, o = [-x - over, -z - over, x + over, z + over] as const, last = k === n;
     if (last) { const ridge = Math.max(0.6, x - 2.4), rise = y + 2.35; slopes(b, o, y, [-ridge, -0.02, ridge, 0.02], rise, roof, dark); hips(b, [[[-ridge - 0.35, rise + 0.04, 0], [ridge + 0.35, rise + 0.04, 0]], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => [[i * (x + over), y + 0.18, j * (z + over)], [i * ridge, rise, 0]] as const)], mix(roof, DARK, 0.35), near, 0.12); if (near) for (const i of [-1, 1]) { b.lathe(i * (ridge + 0.35), 0, [[0.16, rise - 0.05], [0.2, rise + 0.12], [0.05, rise + 0.5]], 8, SURFACE.plain, mix(roof, DARK, 0.35)); ball(b, i * (x + over), y + 0.2, z + over, 0.14, mix(roof, DARK, 0.3)); } }
@@ -109,7 +108,7 @@ function japanese(s: Site, n: number) {
 /** Vietnamese countryside: a wide roof of rounded tiles whose ridge turns up at the ends, a row of folding timber doors behind round pillars, a gallery on every upper floor. */
 function village(s: Site, n: number) {
   const { b, x, z, near, color, tiles, random } = s, top = n * H, out = 1.75, wood = mix(s.door, WOOD, 0.45), brown = mix(wood, DARK, 0.4), lime = mix(color, WHITE, 0.25);
-  shell(s, n, { door: 'arched', far: lime, skin: () => ({ surface: SURFACE.plaster, color: lime, trim: wood, frame: 0.1 }), holes: (k, side, l) => side === 'front' ? (k ? [...row(0, l / 2 - 0.9, 1, 2.4, 0.1, 2.3, 4, 3), ...row(l / 2 - 0.9, l / 2 + 0.9, 1, 1.3, 0.1, 2.3, 2, 3), ...row(l / 2 + 0.9, l, 1, 2.4, 0.1, 2.3, 4, 3)] : [...row(0, l / 2 - 0.9, 1, 2.9, 0.1, 2.35, 5, 3), ...row(l / 2 + 0.9, l, 1, 2.9, 0.1, 2.35, 5, 3)]) : row(0, l, 2, 1.05, 0.95, 2.2, 2, 1) });
+  shell(s, n, { door: 'arched', far: lime, skin: () => ({ surface: SURFACE.plaster, color: lime, trim: wood, frame: 0.1 }), holes: (k, side, l) => styleHoles(3, k, side, l) });
   const front: [number, number][] = [[z + out + 0.55, top - 0.62], [z + 0.4, top + 0.1], [z * 0.45, top + 1.35], [0, top + 2.35]], rear: [number, number][] = [[-z - 0.75, top - 0.3], [-z * 0.45, top + 1.2], [0, top + 2.35]]; saddleRoof(b, -x - 0.65, x + 0.65, front, rear, tiles, mix(tiles, WHITE, 0.45), near, 0.2, 0);
   for (const f of [new Frame(x, z, 0, -1), new Frame(-x, -z, 0, 1)]) { const right = f.x > 0, at = (d: number) => (right ? z - d : d + z); gable(b, f, top, ([[z, top], [z * 0.45, top + 1.33], [0, top + 2.3], [-z * 0.45, top + 1.18], [-z, top]] as const).map(([d, y]) => [at(d), y] as const).sort((p, q) => q[0] - p[0]), SURFACE.plaster, lime); }
   // The ridge with its raised ends.
@@ -125,7 +124,7 @@ function village(s: Site, n: number) {
 /** Town house: a flat roof, boxes that step out by turns, timber slats before one half and glass rails before the other. */
 function town(s: Site, n: number) {
   const { b, x, z, near, color, tiles, door, random } = s, top = n * H, grey = mix(color, SLATE, 0.62), wood = mix(door, WOOD, 0.5), white = mix(color, WHITE, 0.6), out = 1.15;
-  shell(s, n, { door: 'square', far: white, skin: (k, side) => ({ surface: k === 0 && side === 'front' ? SURFACE.concrete : SURFACE.painted, color: k === 0 && side === 'front' ? grey : white, trim: SLATE, frame: 0.05 }), holes: (k, side, l) => side === 'front' ? (k ? [{ u0: 0.5, u1: l / 2 - 0.2, v0: 0.1, v1: 2.55, cols: 3 }, { u0: l / 2 + 0.2, u1: l - 0.5, v0: 0.1, v1: 2.55, cols: 3 }] : [{ u0: 0.4, u1: l / 2 - 1.05, v0: 0.25, v1: 2.5, cols: 3 }, { u0: l / 2 + 1.05, u1: l - 0.4, v0: 0.25, v1: 2.5, cols: 3 }]) : row(0, l, side === 'side' ? 3 : 2, 0.95, 0.5, 2.5, 1, 2) });
+  shell(s, n, { door: 'square', far: white, skin: (k, side) => ({ surface: k === 0 && side === 'front' ? SURFACE.concrete : SURFACE.painted, color: k === 0 && side === 'front' ? grey : white, trim: SLATE, frame: 0.05 }), holes: (k, side, l) => styleHoles(4, k, side, l) });
   flatRoof(b, rectangle(-x, -z, x, z), top, SURFACE.painted, white, 0.55); steps(b, z, x, 1.3, mix(grey, WHITE, 0.4));
   for (let k = 1; k < n; k++) {
     const left = k % 2 === 1, [a, e] = left ? [-x, 0.15] : [-0.15, x], [c, g] = left ? [0.35, x] : [-x, -0.35], y = k * H;
@@ -142,7 +141,7 @@ function town(s: Site, n: number) {
 /** Minimalist: plain blocks, each storey slid a little over the one below, a band of glass and nothing else. */
 function minimal(s: Site, n: number) {
   const { b, x, z, near, color, door, random } = s, white = mix(color, WHITE, 0.75), top = n * H, line = mix(SLATE, DARK, 0.3), wood = mix(door, WOOD, 0.55);
-  shell(s, n, { door: 'square', far: white, skin: () => ({ surface: SURFACE.painted, color: white, trim: line, frame: 0.03 }), holes: (k, side, l) => side === 'front' ? (k ? [] : [{ u0: l / 2 + 1.15, u1: l - 0.25, v0: 0.1, v1: 2.6, cols: 2 }]) : side === 'rear' ? [{ u0: 0.6, u1: l - 0.6, v0: 1.0, v1: 2.3, cols: 5 }] : [{ u0: 0.8, u1: l * 0.45, v0: 1.7, v1: 2.4, cols: 3 }] });
+  shell(s, n, { door: 'square', far: white, skin: () => ({ surface: SURFACE.painted, color: white, trim: line, frame: 0.03 }), holes: (k, side, l) => side === 'front' && k ? [] : styleHoles(5, k, side, l) });
   for (let k = 1; k < n; k++) {
     const slide = (k % 2 ? 1 : -1) * 0.55, out = k % 2 ? 1.25 : 0.55, x0 = -x + Math.min(0, slide), x1 = x + Math.max(0, slide), y = k * H, f = new Frame(x0, z + out, 1, 0), l = x1 - x0, end = k === n - 1 ? top + 0.45 : y + H;
     if (near) pierced(b, f, l, y, k % 2 ? [{ u0: 0.35, u1: l * 0.62, v0: 0.55, v1: 2.55, cols: 3 }] : [{ u0: l * 0.3, u1: l - 0.35, v0: 0.2, v1: 2.55, cols: 4 }], { surface: SURFACE.painted, color: white, trim: line, frame: 0.03 }, random, end - y); else b.panel(f, 0, l, y, end, 0, SURFACE.farPunched, white);
@@ -157,7 +156,7 @@ function minimal(s: Site, n: number) {
 /** Scandinavian: upright boards from the ground to a steep plain gable without eaves, a tall window under the ridge. */
 function nordic(s: Site, n: number) {
   const { b, x, z, near, color, tiles, door, random } = s, top = n * H, rise = 4.1, board = color, line = mix(WHITE, color, 0.1), slate = mix(tiles, SLATE, 0.7), wood = mix(door, WOOD, 0.5);
-  shell(s, n, { door: 'square', skin: () => ({ surface: SURFACE.oak, color: board, trim: line, frame: 0.11 }), holes: (k, side, l) => side === 'front' ? (k ? [...row(0, l / 2 - 0.9, 1, 1.3, 0.8, 2.3, 2, 2), { u0: l / 2 - 0.55, u1: l / 2 + 0.55, v0: 0.12, v1: 2.4, cols: 2, rows: 3 }, ...row(l / 2 + 0.9, l, 1, 1.3, 0.8, 2.3, 2, 2)] : [...row(0, l / 2 - 0.9, 1, 1.6, 0.7, 2.3, 2, 2), ...row(l / 2 + 0.9, l, 1, 1.6, 0.7, 2.3, 2, 2)]) : row(0, l, side === 'side' ? 3 : 2, 1.05, 0.95, 2.25, 2, 2) });
+  shell(s, n, { door: 'square', skin: () => ({ surface: SURFACE.oak, color: board, trim: line, frame: 0.11 }), holes: (k, side, l) => styleHoles(6, k, side, l) });
   const r: V3[][] = [-1, 1].map(i => [[i * (x + 0.12), top - 0.1, z + 0.12], [i * (x + 0.12), top - 0.1, -z - 0.12], [0, top + rise, -z - 0.12], [0, top + rise, z + 0.12]]); b.face(r[1], SURFACE.metal, slate); b.face([...r[0]].reverse(), SURFACE.metal, slate);
   for (const f of [new Frame(-x, z, 1, 0), new Frame(x, -z, -1, 0)]) { b.face([f.at(0, top, 0), f.at(2 * x, top, 0), f.at(x, top + rise - 0.1, 0)], SURFACE.oak, board); for (const [p, q] of [[f.at(-0.1, top - 0.1, 0.08), f.at(x, top + rise + 0.02, 0.08)], [f.at(2 * x + 0.1, top - 0.1, 0.08), f.at(x, top + rise + 0.02, 0.08)]]) b.tube([p, q], [0.12, 0.12], near ? 6 : 4, SURFACE.plain, line, true); }
   chimney(b, x * 0.45, -z * 0.4, top + 1.4, top + rise + 0.7, mix(SLATE, WHITE, 0.2), near); steps(b, z, 1.7, 1.35, mix(WOOD, WHITE, 0.4), SURFACE.oak); b.box(-1.35, 1.35, 2.72, 2.84, z, z + 1.3, SURFACE.metal, slate, 'ftblr'); for (const p of [-1.25, 1.25]) post(b, p, z + 1.18, 0.12, 2.72, 0.05, SURFACE.oak, wood); if (!near) return;
@@ -171,7 +170,7 @@ function nordic(s: Site, n: number) {
 /** Tropical: verandas as wide as the house on every floor, screens of slats, a roof lifted off the walls so the wind goes through. */
 function tropical(s: Site, n: number) {
   const { b, x, z, near, color, tiles, door, random } = s, top = n * H, out = 1.85, wood = mix(door, WOOD, 0.5), pale = mix(color, WHITE, 0.3);
-  shell(s, n, { door: 'square', far: pale, skin: (k, side) => ({ surface: k === 0 ? SURFACE.sidewalk : SURFACE.painted, color: k === 0 ? mix(STONE, color, 0.3) : pale, trim: wood, frame: 0.08 }), holes: (k, side, l) => side === 'front' ? (k ? [{ u0: 0.4, u1: l / 2 - 0.3, v0: 0.08, v1: 2.5, cols: 4 }, { u0: l / 2 + 0.3, u1: l - 0.4, v0: 0.08, v1: 2.5, cols: 4 }] : [{ u0: 0.35, u1: l / 2 - 1.1, v0: 0.1, v1: 2.5, cols: 3 }, { u0: l / 2 + 1.1, u1: l - 0.35, v0: 0.1, v1: 2.5, cols: 3 }]) : row(0, l, side === 'side' ? 3 : 2, 1.2, 0.7, 2.4, 3, 1) });
+  shell(s, n, { door: 'square', far: pale, skin: (k, side) => ({ surface: k === 0 ? SURFACE.sidewalk : SURFACE.painted, color: k === 0 ? mix(STONE, color, 0.3) : pale, trim: wood, frame: 0.08 }), holes: (k, side, l) => styleHoles(7, k, side, l) });
   // Two roofs with a gap between them.
   const y = top + 0.35; for (let u = -x + 0.1; u <= x; u += (2 * x - 0.2) / 5) for (const v of [-z + 0.1, z - 0.1]) post(b, u, v, top, y + 0.05, 0.07, SURFACE.oak, wood); slopes(b, [-x - 0.9, -z - 0.9, x + 0.9, z + out + 0.45], y, [-1.9, -1.5, 1.9, 1.5 + out / 2], y + 1.75, tiles, wood); slopes(b, [-2.4, -2, 2.4, 2 + out / 2], y + 1.95, [-1.1, -0.02 + out / 4, 1.1, 0.02 + out / 4], y + 3, tiles, wood); for (const [u, v] of [[-1.8, -1.4], [1.8, -1.4], [-1.8, 1.4 + out / 2], [1.8, 1.4 + out / 2]]) post(b, u, v, y + 1.6, y + 1.97, 0.06, SURFACE.oak, wood);
   hips(b, [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => [[i * (x + 0.9), y + 0.18, j > 0 ? z + out + 0.45 : -z - 0.9], [i * 1.9, y + 1.77, j > 0 ? 1.5 + out / 2 : -1.5]] as const), mix(tiles, DARK, 0.25), near);
@@ -203,7 +202,7 @@ function european(s: Site, n: number) {
 /** Timber: round logs that cross at the corners, a stone foot, a broad low gable and balconies as wide as the front. */
 function timber(s: Site, n: number) {
   const { b, x, z, near, color, tiles, door, random } = s, top = n * H, log = mix(WOOD, color, 0.3), dark = mix(door, DARK, 0.35), out = 1.6, roof = mix(tiles, DARK, 0.2), over = 0.95, rise = 2.5, reach = z + out + 0.35;
-  const holes = (k: number, side: Side, l: number) => side === 'front' ? (k ? [...row(0, l / 2 - 0.9, 1, 1.5, 0.7, 2.2, 2, 2), { u0: l / 2 - 0.6, u1: l / 2 + 0.6, v0: 0.1, v1: 2.25, cols: 2, rows: 3 }, ...row(l / 2 + 0.9, l, 1, 1.5, 0.7, 2.2, 2, 2)] : [...row(0, l / 2 - 0.9, 1, 1.6, 0.85, 2.2, 2, 2), ...row(l / 2 + 0.9, l, 1, 1.6, 0.85, 2.2, 2, 2)]) : row(0, l, side === 'side' ? 3 : 2, 1, 0.95, 2.15, 2, 2);
+  const holes = (k: number, side: Side, l: number): Aperture[] => styleHoles(9, k, side, l);
   shell(s, n, { door: 'arched', far: log, skin: () => ({ surface: SURFACE.oak, color: log, trim: dark, frame: 0.13, sill: true }), holes });
   const k0 = rise / x, eave = top - over * k0, r: V3[][] = [-1, 1].map(i => [[i * (x + over), eave, reach], [i * (x + over), eave, -z - 0.7], [0, top + rise, -z - 0.7], [0, top + rise, reach]]); for (const [q, i] of [[r[1], 1], [r[0], -1]] as const) { const up = q.map(([u, y, v]) => [u, y + 0.2, v] as V3); b.face(i > 0 ? up : [...up].reverse(), SURFACE.roofTile, roof); b.face(i > 0 ? [...q].reverse() : q, SURFACE.oak, mix(log, WHITE, 0.2)); for (const v of [reach, -z - 0.7]) b.tube([[i * (x + over), eave + 0.08, v], [0, top + rise + 0.1, v]], [0.16, 0.16], near ? 7 : 4, SURFACE.oak, dark, true); b.tube([[i * (x + over), eave + 0.09, reach], [i * (x + over), eave + 0.09, -z - 0.7]], [0.12, 0.12], near ? 6 : 4, SURFACE.oak, dark, true); }
   for (const f of [new Frame(-x, z, 1, 0), new Frame(x, -z, -1, 0)]) b.face([f.at(0, top, 0), f.at(2 * x, top, 0), f.at(x, top + rise, 0)], SURFACE.oak, log); chimney(b, -x * 0.5, -z * 0.3, top + 0.8, top + rise + 0.8, STONE, near);
@@ -218,7 +217,7 @@ function timber(s: Site, n: number) {
 /** Garden villa: glass behind long troughs of plants on every floor, a meadow on the roof and a green wall at the corner. */
 function gardenVilla(s: Site, n: number) {
   const { b, x, z, near, color, tiles, door, random } = s, top = n * H, slab = mix(color, WHITE, 0.55), wood = mix(door, WOOD, 0.5), soil = mix(tiles, COCOA, 0.55);
-  shell(s, n, { door: 'square', far: slab, skin: (_, side) => ({ surface: side === 'front' ? SURFACE.oak : SURFACE.painted, color: side === 'front' ? wood : slab, trim: mix(SLATE, DARK, 0.3), frame: 0.05 }), holes: (k, side, l) => side === 'front' ? (k ? [{ u0: 0.9, u1: l - 0.9, v0: 0.08, v1: 2.6, cols: 6 }] : [{ u0: 0.9, u1: l / 2 - 1.05, v0: 0.1, v1: 2.6, cols: 2 }, { u0: l / 2 + 1.05, u1: l - 0.3, v0: 0.1, v1: 2.6, cols: 3 }]) : side === 'rear' ? [{ u0: 0.6, u1: l - 0.6, v0: 0.3, v1: 2.5, cols: 5 }] : row(0, l, 2, 1.6, 0.5, 2.5, 2) });
+  shell(s, n, { door: 'square', far: slab, skin: (_, side) => ({ surface: side === 'front' ? SURFACE.oak : SURFACE.painted, color: side === 'front' ? wood : slab, trim: mix(SLATE, DARK, 0.3), frame: 0.05 }), holes: (k, side, l) => styleHoles(10, k, side, l) });
   // Every slab reaches less far than the one below it, like steps of a hillside.
   for (let k = 1; k <= n; k++) { const out = 0.75 + (n - k) * (n > 3 ? 0.32 : 0.45), y = k * H; b.box(-x - 0.35, x + 0.35, y - 0.26, y + 0.02, -z - 0.2, z + out, SURFACE.painted, slab, 'ftblrk'); b.box(-x - 0.35, x + 0.35, y + 0.02, y + 0.42, z + out - 0.62, z + out, SURFACE.painted, slab, 'fblrk'); b.box(-x - 0.25, x + 0.25, y + 0.36, y + 0.37, z + out - 0.54, z + out - 0.08, SURFACE.ground, soil, 't'); if (near) { hedge(s, -x - 0.2, x + 0.2, z + out - 0.32, y + 0.3, 0.33, true); if (k < n) glassRail(b, -x - 0.2, x + 0.2, z, z + out - 0.62, y + 0.05, SLATE); } else b.box(-x - 0.2, x + 0.2, y + 0.35, y + 0.75, z + out - 0.55, z + out - 0.1, SURFACE.plain, LEAVES); }
   b.box(-x - 0.3, x + 0.3, top + 0.02, top + 0.2, -z - 0.15, z + 0.1, SURFACE.grass, rgb(0xe6f0d8), 'tfblrk'); if (near) { for (let k = 0; k < 7; k++) shrub(b, -x + 0.7 + k * 1.25, -z + 1 + random() * (2 * z - 2.4), top + 0.18, 0.35 + random() * 0.25, random, 4); b.tube([[x * 0.4, top, -z * 0.3], [x * 0.42, top + 1.4, -z * 0.3], [x * 0.38, top + 2, -z * 0.3]], [0.13, 0.1, 0.08], 7, SURFACE.bark, WHITE); bush(b, x * 0.4, -z * 0.3, top + 1.7, 1.05, random, 0.85); } else b.lathe(x * 0.4, -z * 0.3, [[0.1, top], [0.1, top + 1.6], [1, top + 2], [0.9, top + 2.7], [0.05, top + 3.1]], 6, SURFACE.plain, LEAVES);
@@ -228,7 +227,7 @@ function gardenVilla(s: Site, n: number) {
 /** Resort: a pavilion on a platform, round pillars in pairs, folding doors, lanterns, a high thatched roof in two tiers and a skirt of thatch over every floor. */
 function resort(s: Site, n: number) {
   const { b, x, z, near, color, tiles, door, random } = s, top = n * H, thatch = mix(rgb(0xc9a468), tiles, 0.22), wood = mix(door, WOOD, 0.55), sand = mix(color, rgb(0xf0dcb4), 0.4), out = 1.9;
-  shell(s, n, { door: 'square', far: sand, skin: (k, side) => ({ surface: side === 'front' ? SURFACE.oak : SURFACE.plaster, color: side === 'front' ? mix(wood, WHITE, 0.3) : sand, trim: wood, frame: 0.1 }), holes: (k, side, l) => side === 'front' ? (k ? row(0.2, l - 0.2, 3, 2.35, 0.08, 2.45, 4, 1) : [...row(0.1, l / 2 - 0.95, 1, 2.9, 0.08, 2.45, 5, 1), ...row(l / 2 + 0.95, l - 0.1, 1, 2.9, 0.08, 2.45, 5, 1)]) : row(0, l, side === 'side' ? 3 : 2, 1.1, 0.6, 2.3, 3, 2) });
+  shell(s, n, { door: 'square', far: sand, skin: (k, side) => ({ surface: side === 'front' ? SURFACE.oak : SURFACE.plaster, color: side === 'front' ? mix(wood, WHITE, 0.3) : sand, trim: wood, frame: 0.1 }), holes: (k, side, l) => styleHoles(11, k, side, l) });
   hatRoof(b, -x - 1, x + 1, -z - 0.9, z + out + 0.5, top - 0.35, 2.5, thatch, mix(thatch, DARK, 0.15), near); const m = out / 2; hatRoof(b, -x * 0.52, x * 0.52, -z * 0.5 + m * 0.5, z * 0.5 + m * 0.7, top + 1.75, 2.5, thatch, mix(thatch, DARK, 0.15), near); ball(b, 0, top + 4.5, m * 0.6, 0.2, rgb(0xe9b24a), SURFACE.metal, near ? 10 : 6);
   steps(b, z, x + 0.3, out, rgb(0xeadcc2), SURFACE.marble); for (const p of [-x + 0.15, -x + 0.65, -1.55, 1.55, x - 0.65, x - 0.15]) b.column(p, z + out - 0.25, 0.12, top - 0.2, 0.11, SURFACE.oak, wood, near ? 10 : 5);
   for (let k = 1; k < n; k++) { b.box(-x, x, k * H - 0.18, k * H + 0.02, z, z + out - 0.1, SURFACE.oak, wood, 'ftblr'); slopes(b, [-x - 0.75, -z - 0.7, x + 0.75, z + out + 0.45], k * H - 0.62, [-x, -z, x, z + out - 0.15], k * H - 0.05, thatch, mix(thatch, DARK, 0.2), SURFACE.wood); if (!near) continue; const y = k * H + 0.02; for (const [f, l] of [[new Frame(-x, z + out - 0.14, 1, 0), 2 * x]] as const) { b.block(f, 0, l, y + 0.82, y + 0.92, -0.05, 0.05, SURFACE.oak, wood, 'ftblrk'); for (let u = 0; u < l - 0.1; u += l / 6) for (const flip of [0, 1]) b.tube([f.at(u, y + (flip ? 0.82 : 0.05), 0), f.at(u + l / 6, y + (flip ? 0.05 : 0.82), 0)], [0.035, 0.035], 5, SURFACE.oak, wood); } }
@@ -239,7 +238,7 @@ function resort(s: Site, n: number) {
 /** Lake house: clapboard under a barn roof with two pitches, round windows, white decks with rope between the posts. */
 function lakeside(s: Site, n: number) {
   const { b, x, z, near, color, tiles, door, random } = s, top = n * H, blue = color, out = 1.75, roof = mix(tiles, SLATE, 0.4), rope = rgb(0xe8cf9a);
-  shell(s, n, { door: 'square', skin: () => ({ surface: SURFACE.painted, color: blue, trim: WHITE, frame: 0.12, sill: true }), holes: (k, side, l) => side === 'front' ? (k ? [...row(0, l / 2 - 0.9, 1, 1.5, 0.6, 2.35, 2, 3), { u0: l / 2 - 0.65, u1: l / 2 + 0.65, v0: 0.1, v1: 2.35, cols: 2, rows: 4 }, ...row(l / 2 + 0.9, l, 1, 1.5, 0.6, 2.35, 2, 3)] : [...row(0, l / 2 - 0.9, 1, 1.9, 0.65, 2.35, 3, 3), ...row(l / 2 + 0.9, l, 1, 1.9, 0.65, 2.35, 3, 3)]) : row(0, l, side === 'side' ? 3 : 2, 1.05, 0.85, 2.3, 2, 3) });
+  shell(s, n, { door: 'square', skin: () => ({ surface: SURFACE.painted, color: blue, trim: WHITE, frame: 0.12, sill: true }), holes: (k, side, l) => styleHoles(12, k, side, l) });
   // The profile from the eave to the ridge; the steep part hides the attic.
   const line: [number, number][] = [[x + 0.5, top - 0.25], [x + 0.08, top + 0.1], [x * 0.68, top + 2.15], [0, top + 3.35]], barn = new Builder(); saddleRoof(barn, -z - 0.45, z + 0.35, line, line.map(([d, y]) => [-d, y] as [number, number]), roof, WHITE, near, 0.16, 0); b.append(barn, 0, 0, true);
   for (const f of [new Frame(-x, z, 1, 0), new Frame(x, -z, -1, 0)]) b.face([f.at(0, top, 0), f.at(2 * x, top, 0), f.at(x * 1.68, top + 2.1, 0), f.at(x, top + 3.3, 0), f.at(x * 0.32, top + 2.1, 0)], SURFACE.painted, blue);

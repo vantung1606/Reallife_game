@@ -37,5 +37,5 @@ export function BusPage({ game, api, id, start, onGuide, onClose }: Props & { /*
 /** While somebody waits for a bus, and the screen on the way. */
 export function BusNote({ game, api, id }: { game: Game; api: Api; id: string }) {
   const [bus, setBus] = useState(game.bus), [, tick] = useState(0); useEffect(() => game.on('bus', setBus), []); useEffect(() => { if (!bus) return; const t = setInterval(() => tick(n => n + 1), 250); return () => clearInterval(t); }, [!!bus]); if (!bus) return null; const left = Math.max(0, Math.ceil(bus.at - performance.now() / 1000));
-  return <div class="bus-note" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v13H5zM5 11h14M8 17v2.500M16 17v2.500M8 14h.01M16 14h.01" /></svg><p><b>Xe đi {bus.to}</b><span>{left > 0 ? `Còn ${left} giây, đứng chờ ở đây nhé` : 'Xe đang vào bến'}</span></p><button onClick={() => void api.boardBus(id, null).catch(() => {})}>Thôi</button></div>;
+  return <div class="bus-note" role="status"><span class="bus-dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v13H5zM5 11h14M8 17v2.500M16 17v2.500M8 14h.01M16 14h.01" /></svg></span><p><b>Xe đi {bus.to}</b><span>{left > 0 ? `Còn ${left}s · đứng chờ tại trạm` : 'Xe đang vào bến'}</span></p><button type="button" onClick={() => void api.boardBus(id, null).catch(() => {})}>Thôi</button></div>;
 }

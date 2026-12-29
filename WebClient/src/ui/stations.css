@@ -3,8 +3,56 @@
 .tank { position: relative; flex: none; width: 74px; height: 108px; border-radius: 18px; background: #fff3dc; box-shadow: inset 0 0 0 3px #e3c79c; overflow: hidden; } .tank i { position: absolute; inset: auto 0 0; background: #ffb43c; transition: height .5s linear; } .tank i.plan { background: #ffe0a3; } .tank.low i:not(.plan) { background: #f0705c; } .tank b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 1.25rem/1 var(--title); color: #4b301a; }
 .petrol .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: .5rem; } .petrol .steps button { display: grid; gap: .15rem; min-height: 56px; padding: .4rem .3rem; } .petrol button small { display: block; font-weight: 500; color: inherit; opacity: .85; } .petrol .wide { width: 100%; min-height: 48px; }
 .buses .rows li { display: flex; align-items: center; gap: .7rem; } .buses .rows li > span { flex: 1; min-width: 0; } .buses .line { flex: none; width: 14px; height: 38px; border-radius: 7px; } .buses .rows button { flex: none; width: auto; min-width: 74px; min-height: 44px; justify-content: center; text-align: center; }
-.bus-note { position: absolute; z-index: 4; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 122px); translate: -50% 0; display: flex; align-items: center; gap: .7rem; width: max-content; max-width: min(92vw, 420px); padding: .5rem .6rem .5rem .8rem; border-radius: 18px; background: #fffaf0f2; color: #4b301a; box-shadow: 0 6px 18px #4b301a30; } .bus-note p { margin: 0; display: grid; } .bus-note span { font-size: .85rem; font-variant-numeric: tabular-nums; } .bus-note svg { flex: none; width: 28px; height: 28px; fill: none; stroke: #1c8a56; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .bus-note button { min-height: 40px; }
+.bus-note {
+  position: fixed;
+  z-index: 6;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: calc(env(safe-area-inset-left, 0px) + 64px);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
+  max-width: min(21rem, calc(100vw - 260px));
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(252, 249, 242, 0.96);
+  color: var(--rlm-ink, #4b301a);
+  box-shadow: 0 0 0 1.5px rgba(28, 138, 86, 0.42), 0 6px 18px rgba(32, 20, 14, 0.22);
+}
+.bus-note .bus-dot {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #dff0e6;
+  color: #1c7d4d;
+}
+.bus-note svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bus-note p { margin: 0; display: grid; min-width: 0; line-height: 1.15; }
+.bus-note b { font-size: 0.78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bus-note span { font-size: 0.7rem; color: var(--rlm-ink-muted, #6f5d4b); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bus-note button {
+  flex: none;
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgba(59, 47, 36, 0.08);
+  color: var(--rlm-ink, #4b301a);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (min-width: 1024px) {
+  .bus-note { left: 50%; transform: translateX(-50%); max-width: min(24rem, calc(100vw - 480px)); }
+}
+@media (max-width: 560px) {
+  .bus-note { top: calc(env(safe-area-inset-top, 0px) + 174px); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 16px); }
+}
 .speed .gauge { grid-column: 1 / -1; display: flex; align-items: center; gap: .4rem; margin-top: .3rem; min-width: 104px; } .speed .gauge svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .speed .gauge i { position: relative; flex: 1; height: 6px; padding: 0; border-radius: 3px; background: #ffffff3d; overflow: hidden; } .speed .gauge i::after { content: ''; position: absolute; inset: 0; transform: scaleX(var(--left)); transform-origin: left; background: #ffc24d; } .speed .gauge.low { color: #ffb3a3; } .speed .gauge.low i::after { background: #ff7f6e; }
-.hud:has(.bus-note) .news.brief { visibility: hidden; } .hud.mobile .bus-note { top: calc(var(--head) + 62px); }
-/* While somebody needs help, the clock of a run and the bus wait lie under that news. */
-.hud:has(.news.alarm) :is(.lap, .bus-note) { top: calc(env(safe-area-inset-top, 0px) + 212px); }
+.hud:has(.bus-note) .news.brief { visibility: hidden; }
+/* Stack cleanly below the top alarm pill when both are active. */
+.hud:has(.alarm-pill) .bus-note { top: calc(env(safe-area-inset-top, 0px) + 54px); }
+@media (max-width: 560px) { .hud:has(.alarm-pill) .bus-note { top: calc(env(safe-area-inset-top, 0px) + 220px); } }
+.hud:has(.news.alarm) .lap { top: calc(env(safe-area-inset-top, 0px) + 212px); }

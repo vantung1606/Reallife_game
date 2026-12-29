@@ -1,5 +1,6 @@
 import { BoxGeometry, type Camera, EdgesGeometry, Group, LineBasicMaterial, LineSegments, type Material, Mesh, MeshBasicMaterial, Plane, PlaneGeometry, Raycaster, Vector2, Vector3 } from 'three';
 import { Builder } from '../world/builder';
+import { DOOR_HEX, ROOF_HEX, WALL_HEX } from '../world/cottage';
 import { addFurniture } from '../world/furniture';
 import { buildPartition, buildRoom, FLOOR, type Room } from '../world/interior';
 import { nightLight } from '../world/night';
@@ -23,10 +24,10 @@ export class BuildStage {
   constructor(readonly site: Site, private readonly material: Material) { this.object.position.set(site.x, 0, site.z); this.object.rotation.y = site.front > 0 ? 0 : Math.PI; this.frame.renderOrder = 9; this.object.add(this.plate, this.frame); this.object.updateMatrixWorld(true); }
 
   /** Draws the floor. While something is dragged the tiles and windows wait until it is let go. */
-  show(level: number, floor: number, f: Floor, look: Look, picked: Picked, trouble: boolean, dragging: boolean) {
-    const b = boundsOf(level), { solid, open } = cut(f), plan = JSON.stringify([level, floor, f.walls, f.doors, look.floorStyle, look.roomColor]);
+  show(level: number, floor: number, f: Floor, look: Look, picked: Picked, trouble: boolean, dragging: boolean, ext?: { build: number; house: number }) {
+    const b = boundsOf(level), { solid, open } = cut(f), plan = JSON.stringify([level, floor, f.walls, f.doors, look.floorStyle, look.roomColor, ext?.build ?? 0, ext?.house ?? 0, look.wall, look.door]);
     // The stage always lies on the ground, whichever floor it shows; the stairs still know theirs.
-    this.room = { style: 'cottage', name: '', job: null, ...b, height: 2.8, front: 1, doorX: 0, items: f.items.map(i => [i.kind, i.x, i.z, i.turn, i.color]), stations: [], solids: [], partitions: solid.map(span), doorways: open.map(span), floor, floors: floorsOf(level), floorStyle: look.floorStyle, roomColor: look.roomColor, base: FLOOR };
+    this.room = { style: 'cottage', name: '', job: null, ...b, height: 2.8, front: 1, doorX: 0, items: f.items.map(i => [i.kind, i.x, i.z, i.turn, i.color]), stations: [], solids: [], partitions: solid.map(span), doorways: open.map(span), level, floor, floors: floorsOf(level), floorStyle: look.floorStyle, roomColor: look.roomColor, base: FLOOR, build: ext?.build ?? 0, house: ext?.house ?? 0, wallColor: WALL_HEX[look.wall], roofColor: ROOF_HEX[look.roof], doorColor: DOOR_HEX[look.door] };
     const wet = plan + JSON.stringify(f.items.filter(i => ['toilet', 'shower', 'basin', 'kitchen'].includes(i.kind)).map(i => [i.kind, i.x, i.z, i.turn]));
     if (wet !== this.shellOf && (!dragging || !this.shell)) { this.shellOf = wet; this.shell = this.replace(this.shell, buildRoom({ ...this.room, items: this.room.items.filter(i => ['toilet', 'shower', 'basin', 'kitchen'].includes(i[0])) }).shell); }
     if (plan !== this.wallsOf) { this.wallsOf = plan; const all = new Builder(); for (const [list, gap] of [[solid, false], [open, true]] as const) for (const w of list) all.append(buildPartition(span(w), this.room, gap, true)); this.walls = this.replace(this.walls, all); this.walls.visible = solid.length + open.length > 0; }
