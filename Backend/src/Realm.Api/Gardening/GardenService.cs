@@ -37,9 +37,10 @@ public sealed class GardenService(NpgsqlDataSource source, IConfiguration settin
     public async Task<IEnumerable<BedRow>> PlantedAsync() { await using var db = await source.OpenConnectionAsync(); return (await db.QueryAsync<Row>($"SELECT {Columns} FROM garden_beds WHERE crop_code IS NOT NULL")).Select(r => r.Bedded).ToArray(); }
 
     private static Task<decimal> XpAsync(NpgsqlConnection db, Guid id) => db.ExecuteScalarAsync<decimal>("SELECT coalesce((SELECT value FROM character_stats WHERE character_id = @id AND stat_key = 'gardening_xp'), 0)", new { id });
-    private static async Task OwnAsync(NpgsqlConnection db, Guid id, Guid parcel)
+    private static async Task OwnAsync(NpgsqlConnection db, Guid userId, Guid parcel)
     {
-        if (!await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM parcel_ownership WHERE parcel_id = @parcel AND character_id = @id AND released_at IS NULL)", new { parcel, id })) throw AppException.Conflict("not_yours", "Đây là vườn của người khác.");
+        // Characters of one account share the same household home and backyard garden.
+        if (!await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM parcel_ownership o JOIN characters c ON c.id = o.character_id WHERE o.parcel_id = @parcel AND c.user_id = @userId AND o.released_at IS NULL)", new { parcel, userId })) throw AppException.Conflict("not_yours", "Đây là vườn của người khác.");
     }
     private static Task LockAsync(NpgsqlConnection db, Guid id) => db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @id FOR UPDATE", new { id });
     private async Task<Plant?> FindAsync(NpgsqlConnection db, Guid parcel, int bed) => (await db.QuerySingleOrDefaultAsync<Row>($"SELECT {Columns} FROM garden_beds WHERE parcel_id = @parcel AND bed = @bed FOR UPDATE", new { parcel, bed }))?.Bedded.Plant;
@@ -47,7 +48,7 @@ public sealed class GardenService(NpgsqlDataSource source, IConfiguration settin
     /// <summary>Buys the seed for one bed and sows it. It starts to grow with the first water.</summary>
     public async Task<(BedRow Row, Crop Crop, double Energy)> SowAsync(Guid userId, Guid id, Guid parcel, int bed, string code, Guid key)
     {
-        var crop = (await CropsAsync()).GetValueOrDefault(code) ?? throw AppException.NotFound("Crop"); await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync(); await LockAsync(db, id); await OwnAsync(db, id, parcel);
+        var crop = (await CropsAsync()).GetValueOrDefault(code) ?? throw AppException.NotFound("Crop"); await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync(); await LockAsync(db, id); await OwnAsync(db, userId, parcel);
         var level = Domain.Gardening.Level((double)await XpAsync(db, id)); if (level < crop.MinLevel) throw AppException.Conflict("level", $"{crop.Name} cần cấp làm vườn {crop.MinLevel}. Bạn đang ở cấp {level}.");
         if (await FindAsync(db, parcel, bed) is not null) throw AppException.Conflict("bed_taken", "Luống này đang có cây.");
         await JobService.TransferAsync(db, userId, id, -crop.SeedPrice, "purchase", key.ToString(), $"Hạt giống {crop.Name.ToLowerInvariant()}");
@@ -74,9 +75,9 @@ public sealed class GardenService(NpgsqlDataSource source, IConfiguration settin
         return (await db.QueryAsync<Row>($"UPDATE garden_beds b SET grown = {Reached}, since = now(), wet_until = greatest(b.wet_until, now() + make_interval(secs => @Rain)) WHERE crop_code IS NOT NULL RETURNING {Columns}", new { Rain = (double)Domain.Gardening.Rain })).Select(r => r.Bedded).ToArray();
     }
 
-    public async Task<Harvest> PickAsync(Guid id, Guid parcel, int bed)
+    public async Task<Harvest> PickAsync(Guid userId, Guid id, Guid parcel, int bed)
     {
-        var all = await CropsAsync(); await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync(); await LockAsync(db, id); await OwnAsync(db, id, parcel);
+        var all = await CropsAsync(); await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync(); await LockAsync(db, id); await OwnAsync(db, userId, parcel);
         var plant = await FindAsync(db, parcel, bed) ?? throw AppException.Conflict("nothing_grows", "Luống này chưa gieo gì."); var crop = all[plant.Crop]; if (!Domain.Gardening.Ripe(crop, plant, DateTimeOffset.UtcNow)) throw AppException.Conflict("not_ripe", $"{crop.Name} chưa chín.");
         var quantity = Domain.Gardening.Yield(crop, Random.Shared); var have = await db.ExecuteScalarAsync<int>("SELECT coalesce((SELECT quantity::int FROM character_goods WHERE character_id = @id AND good_code = @Code), 0)", new { id, crop.Code });
         if (have + quantity > Domain.Gardening.Carry) throw AppException.Conflict("bag_full", $"Túi chỉ đựng được {Domain.Gardening.Carry} {crop.Name.ToLowerInvariant()}. Bán bớt rồi thu hoạch nhé.");

@@ -74,17 +74,18 @@ public static class Suites
         }
         // The bathroom: washing, bathing and the toilet behind a door of their own.
         Put(quality > 1 && X > 4 ? "bathtub" : "shower", quality > 1 && X > 4 ? -X + 0.9 : -X + 0.52, -Z + (quality > 1 && X > 4 ? 0.46 : 0.52)); Put("toilet", -X + 0.42, b - 0.42, 1); Put("basin", -1.95, -Z + 0.32); if (k.Hotel == false) Put("washer", -X + 1.9, b - 0.42, 2);
-        // The kitchen, or in a small hotel room a counter with a fridge.
-        if (k.Code is "standard" or "deluxe" or "family") { Put("fridge", X - 0.42, -Z + 0.42, 3); Put("cabinet", X - 0.3, -Z + 1.45, 3); Put("wardrobe", X - 0.36, -Z + 2.8, 3); } else { Put("kitchen", X - 1.62, -Z + 0.36); Put("fridge", X - 0.42, -Z + 1.25, 3); if (X > 5) { Put("dining", 1.6, -Z + 2.0); Put("chair", 1.2, -Z + 1.28); Put("chair", 2.0, -Z + 1.28); } }
+        // The kitchen, or in a small hotel room a luxury minibar espresso console with fridge.
+        if (k.Code is "standard" or "deluxe" or "family") { Put("fridge", X - 0.42, -Z + 0.42, 3); Put("minibar", X - 0.32, -Z + 1.45, 3); Put("wardrobe", X - 0.36, -Z + 2.8, 3); } else { Put("kitchen", X - 1.62, -Z + 0.36); Put("fridge", X - 0.42, -Z + 1.25, 3); if (k.Hotel) { if (right is null) Put("minibar", X - 0.32, -Z + 2.18, 3); else Put("minibar", X - 3.42, -Z + 0.3, 0); } if (X > 5) { Put("dining", 1.6, -Z + 2.0); Put("chair", 1.2, -Z + 1.28); Put("chair", 2.0, -Z + 1.28); } }
         if (left is null)
         {
             Put("bed", -X + 1.12, b + 1.15, 1); Put("rug", -X + 2.4, b + 1.3, 1); if (k.Code == "family") { Put("singlebed", X - 1.1, b + 2.6, 3); Put("singlebed", X - 1.1, b + 1.35, 3); Put("tv", -X + 0.25, g - 0.95, 1); }
-            else { if (!k.Hotel) Put("wardrobe", -X + 0.36, b + 2.8, 1); Put("tv", -X + 0.25, g - 0.95, 1); Put("sofa", X - 0.52, g - 1.15, 3); Put("coffeetable", X - 1.6, g - 1.15, 1); Put("gamedesk", X - 0.46, b + 1.1, 3); }
+            else { if (!k.Hotel) Put("wardrobe", -X + 0.36, b + 2.8, 1); Put("tv", -X + 0.25, g - 0.95, 1); Put("sofa", X - 0.52, g - 1.15, 3); Put("coffeetable", X - 1.6, g - 1.15, 1); if (k.Hotel) Put("loungechair", X - 0.65, b + 1.15, 3); else Put("gamedesk", X - 0.46, b + 1.1, 3); }
         }
         else
         {
             if (split) { Bedroom(-X, left.Value, b, middle, true, false); Bedroom(-X, left.Value, middle, g, true, true); } else Bedroom(-X, left.Value, b, g, true, true); if (right is { } q) Bedroom(q, X, b, g, false, !split || k.Code != "three");
-            double w0 = left.Value, w1 = right ?? X, cz = right is null ? g - 1.6 : middle + 0.2; Put("tv", w0 + 0.26, cz, 1); Put("sofa", w1 - 0.52, cz, 3); Put("coffeetable", w1 - 1.65, cz, 1); Put("rug", (w0 + w1) / 2 + 0.3, cz, 1); if (quality > 1) { if (right is not null) Put("armchair", (w0 + w1) / 2 + 0.6, cz - 1.55); Put("floorlamp", w1 - 0.3, cz + 1.4); } if (right is null) Put("gamedesk", w1 - 0.46, b + 1.05, 3);
+            double w0 = left.Value, w1 = right ?? X, cz = right is null ? g - 1.6 : middle + 0.2; Put("tv", w0 + 0.26, cz, 1); Put("sofa", w1 - 0.52, cz, 3); Put("coffeetable", w1 - 1.65, cz, 1); Put("rug", (w0 + w1) / 2 + 0.3, cz, 1); if (quality > 1) { if (right is not null) Put(k.Hotel ? "loungechair" : "armchair", (w0 + w1) / 2 + 0.6, cz - 1.55); Put("floorlamp", w1 - 0.3, cz + 1.4); } if (right is null) Put(k.Hotel ? "loungechair" : "gamedesk", w1 - 0.46, b + 1.05, 3);
+            if (k.Hotel) { Put("chandelier", (w0 + w1) / 2, cz); if (X > 7) Put("sculpture", w0 + 0.55, g - 0.65); }
             if (X > 7) { Put("piano", w1 - 1.1, g - 0.4, 2); Put("fireplace", w0 + 0.3, b + 1.9, 1); Put("aquarium", w1 - 0.28, b + 1.2, 3); }
         }
         if (quality > 1) { Put("bookcase", X - 0.24, b + 0.5, 3); Put("plant", 0.95, b + 0.4); } if (quality > 2) { Put("aquarium", X - 0.28, g - 0.8, 3); Put("plant", 0.95, g - 0.4); Put("picture", 0.9, -Z + 0.04); }

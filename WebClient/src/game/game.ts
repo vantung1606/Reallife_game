@@ -170,6 +170,8 @@ export class Game {
   get ownBed(): number | null { const at = this.room || this.car || this.bikeId ? null : this.gardens.before(this.player.x, this.player.z); return at && at.lot === this.ownLot ? at.bed : null; }
   /** Where one stands to work in the own garden: before the first free bed, or in the middle. */
   get gardenPlace() { const lot = this.ownLot, l = this.map.lots[lot]; if (!l?.building) return null; const free = this.ownBeds.find(b => !b.view)?.number ?? 2; return beforeBed(l, free); }
+  /** Where one stands right in front of a specific bed in the own backyard garden. */
+  bedPlace(bed: number) { const l = this.map.lots[this.ownLot]; return l?.building ? beforeBed(l, bed) : null; }
   /** Whether the player is on the plot of the own house. */
   get inGarden() { const b = this.map.lots[this.ownLot]?.bounds, { x, z } = this.player; return !!b && !this.room && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1; }
   sow(crop: string) { this.socket?.send({ t: 'sow', crop }); }

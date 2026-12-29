@@ -11,7 +11,7 @@ public sealed record GuideState(string? Status, int Step);
 public sealed class GuideBook(NpgsqlDataSource source)
 {
     /// <summary>The guides there are; the same names as GUIDES in ui/guides.ts.</summary>
-    public static readonly string[] Codes = ["build", "style", "floor", "speed", "vip", "park", "badminton", "petrol", "bus", "flat", "hotel", "casino", "club", "market"];
+    public static readonly string[] Codes = ["build", "style", "floor", "speed", "vip", "park", "badminton", "petrol", "bus", "flat", "hotel", "casino", "club", "market", "garden"];
     private static readonly string[] states = ["active", "done", "skipped"];
     private sealed record Row { public string Guide { get; init; } = ""; public string Status { get; init; } = ""; public int Step { get; init; } }
 

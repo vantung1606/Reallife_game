@@ -123,7 +123,141 @@ const MODELS: Record<string, (p: Piece) => void> = {
   slot(p) { const red = rgb(0xc93f4c); p.soft(-0.36, 0.36, 0, 0.72, -0.3, 0.26, 0.05, SURFACE.plain, rgb(0x5b2b45)); p.soft(-0.38, 0.38, 0.7, 1.62, -0.32, 0.16, 0.07, SURFACE.plain, red); p.soft(-0.38, 0.38, 0.68, 0.8, -0.1, 0.32, 0.03, SURFACE.plain, BRASS); p.box(-0.29, 0.29, 0.96, 1.36, 0.16, 0.172, SURFACE.screen, rgb(0xfff3cf), 'f'); for (const u of [-0.19, 0, 0.19]) { p.box(u - 0.08, u + 0.08, 1.0, 1.32, 0.172, 0.176, SURFACE.plain, WHITE, 'f'); p.round(u, 0.185, [[0, 1.1], [0.045, 1.13], [0.05, 1.17], [0.0, 1.22]], SURFACE.plain, [rgb(0xe8484f), rgb(0xffc531), rgb(0x57b368)][Math.round((u + 0.19) / 0.19)], 10); } p.arch(-0.34, 0.34, 1.6, 1.98, -0.12, 0.02, 0.16, SURFACE.screen, rgb(0xffc94a)); for (let k = 0; k < 7; k++) p.knob(-0.27 + k * 0.09, 1.68, 0.03, 0.018, WHITE); p.b.tube([p.at(0.4, 0.95, -0.05), p.at(0.46, 1.0, -0.05), p.at(0.47, 1.38, -0.02)], [0.02, 0.02, 0.018], 8, SURFACE.metal, CHROME); p.knob(0.47, 1.42, -0.02, 0.045, red); for (const u of [-0.15, 0.05, 0.2]) p.knob(u, 0.81, 0.2, 0.026, rgb(0xffe08a)); },
   roulette(p) { gaming(p, 1.3, 0.65, rgb(0x2f7d58)); const u = -0.72, wood = rgb(0x7a432c); p.round(u, 0, [[0.46, 0.8], [0.5, 0.86], [0.47, 0.93], [0.4, 0.9], [0.36, 0.85], [0.1, 0.87], [0.05, 0.95], [0.03, 1.04], [0.0, 1.06]], SURFACE.oak, wood, 30); for (let k = 0; k < 37; k++) { const a = k / 37 * 6.2832, e = (k + 1) / 37 * 6.2832, q = (r: number, g: number) => p.at(u + Math.cos(g) * r, 0.898, Math.sin(g) * r); p.b.face([q(0.38, a), q(0.27, a), q(0.27, e), q(0.38, e)], SURFACE.plain, k ? k % 2 ? rgb(0xc8323c) : rgb(0x26262b) : rgb(0x2c9a55)); } p.knob(u + 0.3, 0.915, 0.12, 0.018, WHITE); for (let i = 0; i < 12; i++) for (let j = 0; j < 3; j++) p.box(-0.14 + i * 0.105, -0.045 + i * 0.105, 0.838, 0.841, -0.3 + j * 0.18, -0.14 + j * 0.18, SURFACE.plain, (i + j) % 2 ? rgb(0xc8323c) : rgb(0x26262b), 't'); chips(p, 0.3, 0.42); chips(p, 0.85, 0.44); },
   cardtable(p) { gaming(p, 1.15, 0.65, rgb(0x35608c)); for (const [k, u] of [-0.6, -0.1, 0.45].entries()) for (const d of [0, 0.09]) p.box(u + d, u + d + 0.13, 0.84 + d * 0.02, 0.843 + d * 0.02, 0.12, 0.31, SURFACE.plain, k === 1 && d ? rgb(0xd9485a) : WHITE, 'tflr'); p.soft(0.72, 0.92, 0.838, 0.95, -0.4, -0.14, 0.02, SURFACE.plain, rgb(0x7a432c), 1); chips(p, -0.75, -0.25); chips(p, -0.4, 0.44); chips(p, 0.6, 0.44); },
-  dicetable(p) { gaming(p, 1.3, 0.65, rgb(0x7d3350)); for (const s of [-1, 1]) p.box(-1.12, 1.12, 0.838, 0.841, s * 0.2 - 0.012, s * 0.2 + 0.012, SURFACE.plain, rgb(0xf2d58c), 't'); for (const [u, d, a] of [[-0.12, 0.04, 0], [0.06, -0.05, 1], [0.16, 0.1, 2]] as const) { p.soft(u - 0.05, u + 0.05, 0.84, 0.94, d - 0.05, d + 0.05, 0.016, SURFACE.plain, WHITE); p.knob(u, 0.94, d, 0.012, a ? DARK : rgb(0xd23b3b)); } p.round(-0.55, 0, [[0.12, 0.84], [0.13, 1.02], [0.1, 1.02], [0.09, 0.86]], SURFACE.plain, rgb(0x7a432c), 18); chips(p, 0.7, 0.4); chips(p, -0.8, 0.42); }
+  dicetable(p) { gaming(p, 1.3, 0.65, rgb(0x7d3350)); for (const s of [-1, 1]) p.box(-1.12, 1.12, 0.838, 0.841, s * 0.2 - 0.012, s * 0.2 + 0.012, SURFACE.plain, rgb(0xf2d58c), 't'); for (const [u, d, a] of [[-0.12, 0.04, 0], [0.06, -0.05, 1], [0.16, 0.1, 2]] as const) { p.soft(u - 0.05, u + 0.05, 0.84, 0.94, d - 0.05, d + 0.05, 0.016, SURFACE.plain, WHITE); p.knob(u, 0.94, d, 0.012, a ? DARK : rgb(0xd23b3b)); } p.round(-0.55, 0, [[0.12, 0.84], [0.13, 1.02], [0.1, 1.02], [0.09, 0.86]], SURFACE.plain, rgb(0x7a432c), 18); chips(p, 0.7, 0.4); chips(p, -0.8, 0.42); },
+  // 5-star modern boutique hotel collection: champagne brass, travertine marble, smoked glass & velvet.
+  chandelier(p) {
+    const gold = rgb(0xd8b164), glow = rgb(0xfff1cf), n = 24;
+    const ring = (r: number, y: number) => Array.from({ length: n + 1 }, (_, k) => { const q = k / n * Math.PI * 2; return p.at(Math.cos(q) * r, y, Math.sin(q) * r); });
+    // Central slim brass stem + twin tiered modern light rings + warm crystal globes.
+    p.b.tube([p.at(0, 2.38, 0), p.at(0, 3.16, 0)], [0.022, 0.022], 10, SURFACE.metal, gold);
+    p.round(0, 0, [[0.09, 2.36], [0.08, 2.42], [0.03, 2.46]], SURFACE.metal, gold, 14);
+    for (const [r, y, thick, globes] of [[0.78, 2.66, 0.026, 10], [0.46, 2.46, 0.022, 6]] as const) {
+      p.b.tube(ring(r, y), Array(n + 1).fill(thick), 8, SURFACE.metal, gold);
+      p.b.tube(ring(r * 0.985, y - 0.022), Array(n + 1).fill(0.015), 6, SURFACE.lamp, glow);
+      for (let k = 0; k < globes; k++) {
+        const q = k / globes * Math.PI * 2, gx = Math.cos(q) * r, gz = Math.sin(q) * r;
+        const at = p.at(gx, y - 0.055, gz);
+        ball(p.b, at[0], at[1], at[2], 0.052, glow, SURFACE.lamp, 10);
+        if (k % 2 === 0) p.b.tube([p.at(gx, y, gz), p.at(0, 3.08, 0)], [0.006, 0.006], 5, SURFACE.metal, gold);
+      }
+    }
+    p.round(0, 0, [[0.14, 3.08], [0.16, 3.12], [0.06, 3.18]], SURFACE.metal, gold, 16);
+  },
+  luggagecart(p) {
+    const gold = rgb(0xd8b164), velvet = rgb(0x7c2c3c), darkLeather = rgb(0x4f3527), tanLeather = rgb(0xb87e4d), wheel = rgb(0x2d2828);
+    // Platform & rubber bumper skirt on 4 brass caster wheels.
+    for (const u of [-0.36, 0.36]) for (const d of [-0.22, 0.22]) {
+      p.round(u, d, [[0.065, 0], [0.07, 0.05], [0.03, 0.09]], SURFACE.plain, wheel, 12);
+      p.round(u, d, [[0.042, 0.08], [0.03, 0.13]], SURFACE.metal, gold, 10);
+    }
+    p.soft(-0.49, 0.49, 0.11, 0.18, -0.32, 0.32, 0.025, SURFACE.metal, gold, 1);
+    p.soft(-0.46, 0.46, 0.16, 0.22, -0.29, 0.29, 0.02, SURFACE.plain, velvet, 1);
+    // Iconic arched brass birdcage bars & finial crown.
+    for (const s of [-1, 1]) {
+      const u = s * 0.42;
+      p.b.tube([p.at(u, 0.2, -0.24), p.at(u, 1.38, -0.24), p.at(u * 0.65, 1.66, -0.14), p.at(0, 1.78, 0)], [0.022, 0.022, 0.02, 0.02], 8, SURFACE.metal, gold);
+      p.b.tube([p.at(u, 0.2, 0.24), p.at(u, 1.38, 0.24), p.at(u * 0.65, 1.66, 0.14), p.at(0, 1.78, 0)], [0.022, 0.022, 0.02, 0.02], 8, SURFACE.metal, gold);
+      p.b.tube([p.at(u, 1.32, -0.24), p.at(u, 1.32, 0.24)], [0.018, 0.018], 8, SURFACE.metal, gold, true);
+    }
+    p.b.tube([p.at(-0.42, 1.32, 0), p.at(0.42, 1.32, 0)], [0.018, 0.018], 8, SURFACE.metal, gold, true);
+    p.knob(0, 1.84, 0, 0.055, gold);
+    // Luxury vintage stitched suitcases stacked on velvet deck.
+    p.soft(-0.34, 0.22, 0.22, 0.56, -0.2, 0.2, 0.032, SURFACE.plain, darkLeather, 2);
+    for (const u of [-0.22, 0.1]) p.box(u, u + 0.035, 0.22, 0.565, -0.205, 0.205, SURFACE.metal, gold, 'ftk');
+    p.soft(-0.26, 0.16, 0.56, 0.84, -0.15, 0.15, 0.03, SURFACE.plain, tanLeather, 2);
+    p.b.tube([p.at(-0.1, 0.84, 0), p.at(-0.05, 0.91, 0), p.at(0.05, 0.91, 0), p.at(0.08, 0.84, 0)], [0.014, 0.014, 0.014, 0.014], 6, SURFACE.plain, darkLeather);
+    p.round(0.28, 0.04, [[0.13, 0.22], [0.135, 0.42], [0.14, 0.46]], SURFACE.plain, rgb(0xe7d6bd), 16);
+    p.round(0.28, 0.04, [[0.142, 0.43], [0.142, 0.47]], SURFACE.metal, gold, 16);
+  },
+  displaycase(p) {
+    const gold = rgb(0xd8b164), ivory = rgb(0xf3ece0), marble = rgb(0xfaf5ec), velvet = rgb(0x3a2f2b), glass = rgb(0xcde6f0), warm = rgb(0xffe8b8);
+    // Fluted travertine plinth & champagne brass trim band.
+    p.soft(-0.78, 0.78, 0, 0.08, -0.28, 0.28, 0.02, SURFACE.metal, gold, 1);
+    p.soft(-0.76, 0.76, 0.08, 0.88, -0.27, 0.27, 0.03, SURFACE.marble, ivory, 2);
+    for (let u = -0.66; u <= 0.67; u += 0.165) p.soft(u - 0.04, u + 0.04, 0.16, 0.8, 0.255, 0.29, 0.015, SURFACE.marble, marble, 1);
+    p.soft(-0.8, 0.8, 0.87, 0.94, -0.3, 0.3, 0.02, SURFACE.marble, marble, 1);
+    p.soft(-0.74, 0.74, 0.94, 0.97, -0.24, 0.24, 0.01, SURFACE.plain, velvet, 1);
+    // Boutique luxury merchandise: perfume bottles, gold watch stand, silk gift boxes & decanter.
+    p.soft(-0.56, -0.3, 0.97, 1.07, -0.1, 0.1, 0.012, SURFACE.plain, rgb(0xe8c7a0), 1);
+    p.box(-0.44, -0.42, 0.97, 1.075, -0.105, 0.105, SURFACE.metal, gold, 'ftk');
+    p.round(-0.12, 0.04, [[0.045, 0.97], [0.055, 1.1], [0.02, 1.14], [0.028, 1.2]], SURFACE.plain, rgb(0xefd1b5), 14);
+    p.round(-0.12, 0.04, [[0.026, 1.16], [0.03, 1.22]], SURFACE.metal, gold, 10);
+    p.round(0.06, -0.05, [[0.038, 0.97], [0.042, 1.08], [0.016, 1.12]], SURFACE.plain, rgb(0xc29dd4), 12);
+    // Watch display bust.
+    p.round(0.28, 0.02, [[0.05, 0.97], [0.018, 1.02], [0.018, 1.12]], SURFACE.metal, gold, 10);
+    p.soft(0.22, 0.34, 1.12, 1.19, -0.03, 0.07, 0.018, SURFACE.plain, rgb(0x5b3f2e), 2);
+    p.knob(0.28, 1.16, 0.075, 0.028, gold);
+    p.soft(0.46, 0.64, 0.97, 1.14, -0.09, 0.09, 0.012, SURFACE.plain, rgb(0x7c2c3c), 1);
+    p.box(0.54, 0.56, 0.97, 1.145, -0.095, 0.095, SURFACE.metal, gold, 'ftk');
+    // Open luxury jewelers' vitrine hood with brass frame, warm overhead LED strip & gleaming merchandise inside.
+    for (const u of [-0.76, 0.74]) for (const d of [-0.26, 0.24]) p.box(u, u + 0.022, 0.94, 1.38, d, d + 0.022, SURFACE.metal, gold);
+    for (const d of [-0.26, 0.24]) p.box(-0.76, 0.76, 1.36, 1.385, d, d + 0.024, SURFACE.metal, gold);
+    for (const u of [-0.76, 0.74]) p.box(u, u + 0.022, 1.36, 1.385, -0.26, 0.26, SURFACE.metal, gold);
+    p.box(-0.72, 0.72, 1.345, 1.36, -0.02, 0.02, SURFACE.lamp, warm, 'b');
+    void glass;
+  },
+  loungechair(p) {
+    const gold = rgb(0xd8b164), tones = [rgb(0x2f685a), rgb(0x9a6448), rgb(0x6e4756), rgb(0x41607d)], velvet = tones[Math.floor(p.random() * tones.length)], light = mix(velvet, WHITE, 0.2);
+    // Tapered champagne-brass legs with subtle outward splay.
+    for (const u of [-0.28, 0.28]) for (const d of [-0.27, 0.27]) p.leg(u, d, 0.26, 0.024, gold, 0.045);
+    p.soft(-0.37, 0.37, 0.24, 0.33, -0.35, 0.34, 0.05, SURFACE.metal, gold, 2);
+    // Deep round velvet seat cushion.
+    p.soft(-0.35, 0.35, 0.29, 0.48, -0.31, 0.36, 0.1, SURFACE.plain, light, 3);
+    // Silky smooth curved barrel backrest with zero stair-stepping.
+    const n = 18;
+    const hAt = (t: number) => 0.6 + Math.sin(t * Math.PI) * 0.3;
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n, t1 = (k + 1) / n;
+      const a0 = -Math.PI * 0.1 + t0 * (Math.PI * 1.2), a1 = -Math.PI * 0.1 + t1 * (Math.PI * 1.2);
+      const rIn = 0.31, rOut = 0.4, h0 = hAt(t0), h1 = hAt(t1);
+      const p0 = p.at(Math.cos(a0) * rIn, 0.28, -Math.sin(a0) * rIn), p1 = p.at(Math.cos(a1) * rIn, 0.28, -Math.sin(a1) * rIn);
+      const o0 = p.at(Math.cos(a0) * rOut, 0.28, -Math.sin(a0) * rOut), o1 = p.at(Math.cos(a1) * rOut, 0.28, -Math.sin(a1) * rOut);
+      p.b.face([p0, p1, [p1[0], p.y + h1, p1[2]], [p0[0], p.y + h0, p0[2]]], SURFACE.plain, k % 2 ? velvet : light);
+      p.b.face([o1, o0, [o0[0], p.y + h0, o0[2]], [o1[0], p.y + h1, o1[2]]], SURFACE.plain, velvet);
+      p.b.face([[p0[0], p.y + h0, p0[2]], [p1[0], p.y + h1, p1[2]], [o1[0], p.y + h1, o1[2]], [o0[0], p.y + h0, o0[2]]], SURFACE.plain, light);
+    }
+    p.soft(-0.18, 0.18, 0.46, 0.72, -0.27, -0.15, 0.055, SURFACE.plain, rgb(0xe7d4ae), 3);
+  },
+  minibar(p) {
+    const walnut = rgb(0x523729), gold = rgb(0xd8b164), marble = rgb(0xf8f3eb), glass = rgb(0xc2dde8), amber = rgb(0xffd788);
+    for (const u of [-0.36, 0.36]) for (const d of [-0.16, 0.16]) p.leg(u, d, 0.12, 0.025, gold);
+    p.soft(-0.44, 0.44, 0.1, 0.84, -0.24, 0.23, 0.03, SURFACE.oak, walnut, 2);
+    p.soft(-0.46, 0.46, 0.82, 0.88, -0.25, 0.25, 0.022, SURFACE.marble, marble, 1);
+    // Left side: warmly illuminated brass-framed wine & beverage chiller niche showing chilled bottles clearly.
+    p.box(-0.39, 0.04, 0.16, 0.78, 0.205, 0.238, SURFACE.metal, gold, 'flr');
+    p.b.panel(p.f, -0.37, 0.02, p.y + 0.18, p.y + 0.76, 0.228, SURFACE.screen, mix(walnut, amber, 0.48));
+    for (const [u, h, c] of [[-0.28, 0.36, 0x3b7a57], [-0.18, 0.31, 0x8a2f43], [-0.08, 0.27, 0xc89a3d]] as const) {
+      p.round(u, 0.255, [[0.028, 0.2], [0.028, 0.2 + h * 0.62], [0.013, 0.2 + h]], SURFACE.plain, rgb(c), 10);
+    }
+    p.b.tube([p.at(0.015, 0.38, 0.26), p.at(0.015, 0.56, 0.26)], [0.01, 0.01], 6, SURFACE.metal, gold, true);
+    void glass;
+    // Right side: fluted walnut cabinet drawer with brass bar pull.
+    for (const y of [0.18, 0.5]) { p.soft(0.08, 0.38, y, y + 0.26, 0.22, 0.245, 0.012, SURFACE.oak, mix(walnut, WHITE, 0.12), 1); p.b.tube([p.at(0.16, y + 0.13, 0.258), p.at(0.3, y + 0.13, 0.258)], [0.01, 0.01], 6, SURFACE.metal, gold, true); }
+    // Countertop: matte black & brass espresso maker, porcelain cups & champagne bucket.
+    p.soft(-0.38, -0.1, 0.88, 1.18, -0.16, 0.08, 0.022, SURFACE.plain, rgb(0x363234), 2);
+    p.box(-0.34, -0.14, 1.1, 1.18, 0.06, 0.1, SURFACE.metal, gold, 'ftlr');
+    p.round(-0.24, 0.14, [[0.032, 0.88], [0.04, 0.94], [0.036, 0.94]], SURFACE.plain, WHITE, 12);
+    p.round(0.04, 0.06, [[0.03, 0.88], [0.036, 0.93]], SURFACE.plain, WHITE, 10);
+    p.round(0.28, -0.02, [[0.075, 0.88], [0.095, 1.06], [0.105, 1.12]], SURFACE.metal, gold, 16);
+    p.round(0.28, -0.02, [[0.034, 1.06], [0.036, 1.24], [0.015, 1.3]], SURFACE.plain, rgb(0x4b8f64), 10);
+    p.round(0.28, -0.02, [[0.016, 1.26], [0.018, 1.31]], SURFACE.metal, gold, 8);
+  },
+  sculpture(p) {
+    const trav = rgb(0xece1ce), marble = rgb(0xfaf4ea), gold = rgb(0xd8b164), glow = rgb(0xfff0c8);
+    // Fluted travertine pedestal column with champagne brass collar and uplight ring.
+    p.round(0, 0, [[0.28, 0], [0.29, 0.06], [0.24, 0.09], [0.23, 0.96], [0.28, 1.0], [0.28, 1.06]], SURFACE.marble, trav, 18);
+    p.round(0, 0, [[0.295, 0.02], [0.295, 0.055]], SURFACE.metal, gold, 18);
+    p.round(0, 0, [[0.285, 0.99], [0.285, 1.03]], SURFACE.metal, gold, 18);
+    p.round(0, 0, [[0.22, 1.06], [0.22, 1.072]], SURFACE.lamp, glow, 16);
+    // Abstract interlocking champagne-gold sculptural rings crowning the pedestal.
+    p.b.tube([p.at(0, 1.06, 0), p.at(0, 1.22, 0)], [0.04, 0.03], 10, SURFACE.metal, gold);
+    const n = 22;
+    const loopA = Array.from({ length: n + 1 }, (_, k) => { const q = k / n * Math.PI * 2; return p.at(Math.cos(q) * 0.22, 1.46 + Math.sin(q) * 0.26, Math.sin(q) * 0.06); });
+    const loopB = Array.from({ length: n + 1 }, (_, k) => { const q = k / n * Math.PI * 2; return p.at(Math.sin(q) * 0.14, 1.54 + Math.sin(q) * 0.18, Math.cos(q) * 0.2); });
+    p.b.tube(loopA, Array(n + 1).fill(0.032), 10, SURFACE.metal, gold);
+    p.b.tube(loopB, Array(n + 1).fill(0.024), 10, SURFACE.marble, marble);
+    const core = p.at(0, 1.5, 0); ball(p.b, core[0], core[1], core[2], 0.075, gold, SURFACE.metal, 14);
+  }
 };
 /** A gaming table: a padded rim round a cloth, on two stout legs. */
 function gaming(p: Piece, w: number, d: number, cloth: Rgb) { const ring = (a: number, e: number, y: number): V3[] => Array.from({ length: 32 }, (_, k) => { const q = -k / 32 * 6.2832, f = (v: number) => Math.sign(v) * Math.abs(v) ** 0.55; return p.at(f(Math.cos(q)) * a, y, f(Math.sin(q)) * e); }); const wood = rgb(0x7a432c); p.b.face(ring(w - 0.1, d - 0.1, 0.836), SURFACE.plain, cloth); const line = ring(w - 0.06, d - 0.06, 0.835); p.b.tube([...line, line[0]], Array(33).fill(0.06), 9, SURFACE.plain, rgb(0x4a2a24)); for (const [a, e, y0, y1] of [[w - 0.04, d - 0.04, 0.7, 0.82]]) { const lo = ring(a - 0.03, e - 0.03, y0), hi = ring(a, e, y1); for (let k = 0; k < 32; k++) { const j = (k + 1) % 32; p.b.face([lo[k], hi[k], hi[j], lo[j]], SURFACE.oak, wood); } } for (const s of [-1, 1]) p.round(s * w * 0.5, 0, [[0.28, 0], [0.26, 0.08], [0.1, 0.16], [0.09, 0.5], [0.2, 0.72]], SURFACE.oak, wood, 20); }

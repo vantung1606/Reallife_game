@@ -1,5 +1,46 @@
-/* The page about the garden behind the house */
-.garden-beds { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; } .garden-beds li { position: relative; display: grid; justify-items: center; align-content: start; gap: .2rem; min-width: 0; padding: .4rem .35rem .55rem; border-radius: 18px; background: #fffdf7; box-shadow: inset 0 0 0 1.5px var(--line); text-align: center; line-height: 1.2; }
-.garden-beds .fish-picture { width: 100%; height: auto; aspect-ratio: 1.25; border-radius: 13px; background: #e9f3d3; } .garden-beds .soil { width: 100%; aspect-ratio: 1.25; border-radius: 13px; background: repeating-linear-gradient(180deg, #a77451 0 9px, #8f6043 9px 18px); box-shadow: inset 0 0 0 4px #d9a56b; } .garden-beds b { font: 700 .98rem/1.1 var(--title); } .garden-beds small { font-size: .8rem; }
-.garden-beds .meter { width: 88%; } .garden-beds .meter i { background: #6fb04a; } .garden-beds .dry small { color: #1f6f9c; font-weight: 700; } .garden-beds .ripe { background: #fff1c4; box-shadow: inset 0 0 0 2px #f0bf4c; } .garden-beds .ripe small { color: #8a5a00; font-weight: 700; } .garden-beds .here { outline: 3px solid #6fb04a; outline-offset: 1px; }
-.garden-level .meter i { background: #6fb04a; } .shop-list .sown { align-self: center; }
+/* The page about the garden behind the house — mobile-first */
+.garden-hint { margin: 0 0 .55rem; line-height: 1.45; }
+.garden-hint.ready { padding: .55rem .75rem; border-radius: 14px; background: #e9f3d3; color: #2f5416; font-weight: 600; box-shadow: inset 0 0 0 1px #b9d39a; }
+.garden-callout { display: grid; gap: .55rem; margin-bottom: .75rem; padding: .7rem .85rem; border-radius: 16px; background: #fff3d6; box-shadow: inset 0 0 0 1.5px #e6c67c; }
+.garden-callout p { margin: 0; color: #5b3f0e; line-height: 1.45; font-size: .92rem; }
+.garden-go { width: 100%; min-height: 44px; margin-bottom: .65rem; }
+.garden-callout .garden-go { margin-bottom: 0; }
+
+.garden-beds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin: 0 0 .85rem; padding: 0; list-style: none; }
+.garden-beds li { min-width: 0; border-radius: 18px; background: #fffdf7; box-shadow: inset 0 0 0 1.5px var(--line); }
+.garden-beds .garden-bed { width: 100%; min-height: 44px; display: grid; justify-items: center; align-content: start; gap: .22rem; padding: .42rem .38rem .58rem; border: 0; border-radius: 18px; background: transparent; color: inherit; text-align: center; line-height: 1.2; cursor: pointer; transition: transform 120ms ease, background 120ms ease; }
+.garden-beds .garden-bed:hover, .garden-beds .garden-bed:focus-visible { background: #f6efe0; translate: none; }
+.garden-beds .garden-bed:active { transform: scale(.98); }
+.garden-beds .fish-picture { width: 100%; height: auto; aspect-ratio: 1.25; border-radius: 13px; background: #e9f3d3; }
+.garden-beds .soil { width: 100%; aspect-ratio: 1.25; border-radius: 13px; background: repeating-linear-gradient(180deg, #a77451 0 9px, #8f6043 9px 18px); box-shadow: inset 0 0 0 4px #d9a56b; }
+.garden-beds b { font: 700 .96rem/1.15 var(--title); word-break: break-word; }
+.garden-beds small { font-size: .8rem; color: var(--ink-soft); }
+.garden-beds .meter { width: 88%; }
+.garden-beds .meter i { background: #6fb04a; }
+.garden-beds .dry small { color: #1f6f9c; font-weight: 700; }
+.garden-beds .ripe { background: #fff1c4; box-shadow: inset 0 0 0 2px #f0bf4c; }
+.garden-beds .ripe small { color: #8a5a00; font-weight: 700; }
+.garden-beds .here { outline: 3px solid #6fb04a; outline-offset: 1px; }
+.bed-tap { margin-top: .12rem; font-size: .72rem; font-weight: 600; color: #547a2f; }
+.garden-beds .ripe .bed-tap { color: #8a5a00; }
+.garden-beds .dry .bed-tap { color: #1f6f9c; }
+
+.garden-level .meter i { background: #6fb04a; }
+
+.shop-list.garden-seeds li { grid-template-columns: auto minmax(0, 1fr); gap: .55rem .7rem; }
+.shop-list.garden-seeds .seed-meta { min-width: 0; display: grid; gap: .12rem; }
+.shop-list.garden-seeds .seed-meta small { overflow-wrap: break-word; }
+.shop-list.garden-seeds .gear-do { grid-column: 1 / -1; justify-items: stretch; gap: .2rem; }
+.shop-list.garden-seeds .gear-do button { width: 100%; min-height: 44px; white-space: normal; }
+.shop-list.garden-seeds .seed-note { text-align: center; font-size: .76rem; color: var(--ink-soft); }
+.shop-list.garden-seeds .seed-note.error { color: var(--brick, #b8432a); font-weight: 600; }
+.groups[aria-label="Vườn nhà"] { flex-wrap: wrap; gap: .35rem; }
+.groups[aria-label="Vườn nhà"] button { padding: .42rem .72rem; font-size: .9rem; }
+
+@media (min-width: 420px) {
+  .garden-beds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .shop-list.garden-seeds li { grid-template-columns: auto minmax(0, 1fr) auto; gap: .75rem; }
+  .shop-list.garden-seeds .gear-do { grid-column: auto; justify-items: end; }
+  .shop-list.garden-seeds .gear-do button { width: auto; min-width: 6.8rem; }
+  .shop-list.garden-seeds .seed-note { text-align: right; }
+}

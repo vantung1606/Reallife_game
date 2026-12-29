@@ -12,6 +12,7 @@ export const SIZES: Record<string, readonly [number, number]> = {
   desk: [1.6, 0.8], chair: [0.5, 0.5], counter: [2, 0.7], bar: [2.4, 0.8], shelf: [2, 0.45], gondola: [2.4, 0.9], hospitalbed: [1.1, 2.1], bed: [1.7, 2.1], sofa: [2, 0.9], table: [0.9, 0.9], dining: [1.6, 0.9], cabinet: [1, 0.5], plant: [0.5, 0.5], machine: [2.2, 1.4], crate: [1.2, 1], conveyor: [4, 0.9],
   kitchen: [2.6, 0.65], fridge: [0.75, 0.7], tv: [1.6, 0.4], wardrobe: [1.4, 0.6], bench: [1.8, 0.5], sorter: [2.4, 0.6], singlebed: [1.02, 2.06], toilet: [0.42, 0.7], basin: [0.62, 0.5], shower: [0.92, 0.92], floorlamp: [0.4, 0.4], 
   armchair: [0.9, 0.85], coffeetable: [1.1, 0.6], bookcase: [1.2, 0.4], piano: [1.5, 0.65], aquarium: [1.2, 0.45], fireplace: [1.5, 0.5], vanity: [1.1, 0.5], bathtub: [1.7, 0.8], washer: [0.65, 0.65], gamedesk: [1.6, 0.8], treadmill: [0.8, 1.7], firtree: [1.1, 1.1],
+  chandelier: [0, 0], luggagecart: [1.0, 0.65], displaycase: [1.6, 0.6], loungechair: [0.85, 0.85], minibar: [0.9, 0.5], sculpture: [0.7, 0.7],
   cocktailbar: [2.4, 0.8], bottles: [2.4, 0.45], stool: [0.45, 0.45], djbooth: [2.6, 1], speaker: [0.8, 0.7], dancefloor: [0, 0],
   board: [0, 0], rug: [0, 0], picture: [0, 0]
 };
