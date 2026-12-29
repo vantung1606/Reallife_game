@@ -13,14 +13,11 @@ export interface RacingCar { code: string; name: string; class: string; about: s
 export interface RacingInfo { xp: number; level: number; from: number; next: number | null; total: { races: number; won: number; earned: number; top: number; drift: number }; fee: number; style: number; rentMinutes: number; cars: RacingCar[]; boards: { track: string; rows: { rank: number; name: string; model: string; best: number; mine: boolean }[] }[]; last: { track: string; mode: string; endedAt: string; place: number; cars: number; timeMs: number | null; bestLapMs: number | null; score: number; reward: number; model: string }[] }
 export interface RacketInfo { code: string; name: string; about: string; price: number | null; rent: number | null; rentMinutes: number | null; power: number; control: number; color: number; owned: boolean; until: string | null }
 /** Everything about badminton that belongs to one player: their rackets, the courts that are rented, and what they played. */
-export interface BadmintonInfo { xp: number; level: number; from: number; next: number | null; played: number; won: number; racket: string | null; rackets: RacketInfo[]; rates: { minutes: number; price: number }[]; bookings: { court: number; name: string; until: string; mine: boolean }[]; log: { id: string; other: string; level: number | null; score: [number, number][]; won: boolean; givenUp: boolean; longest: number; seconds: number; at: string }[] }
+export interface BadmintonInfo { xp: number; level: number; from: number; next: number | null; played: number; won: number; racket: string | null; rackets: RacketInfo[]; log: { id: string; other: string; level: number | null; score: [number, number][]; won: boolean; givenUp: boolean; longest: number; seconds: number; at: string }[] }
 /** Something from the football shop. until: rented up to then. */
 export interface FootballGood { code: string; kind: string; name: string; about: string; price: number; rent: number | null; rentMinutes: number | null; minLevel: number; owned: boolean; until: string | null }
 export interface FootballKit { items: string[]; number: number }
 export interface FootballInfo { xp: number; level: number; from: number; next: number | null; kit: FootballKit; total: { matches: number; won: number; goals: number; assists: number; saves: number; best: number }; goods: FootballGood[] }
-/** price and refund are only told about one's own bookings. */
-export interface PitchBooking { id: string; pitch: number; from: string; to: string; mode: string; players: number; name: string; mine: boolean; price: number | null; refund: number | null }
-export interface PitchPlan { now: string; days: number; most: number; pitches: { id: number; name: string; about: string }[]; rates: { minutes: number; price: number }[]; bookings: PitchBooking[] }
 export interface PlayedMatch { id: string; pitch: number; mode: string; level: number; endedAt: string; seconds: number; score: [number, number]; spots: [number, number]; winner: number; team: 0 | 1; goals: number; assists: number; saves: number; best: boolean }
 export interface MatchPlayer { place: number; team: 0 | 1; me: boolean; person: boolean; name: string; number: number; goals: number; own: number; assists: number; shots: number; onTarget: number; passes: number; accurate: number; tackles: number; blocks: number; saves: number; fouls: number; best: boolean }
 export interface MatchReport extends Omit<PlayedMatch, 'team' | 'goals' | 'assists' | 'saves' | 'best'> { possession: number; goals: { at: number; team: 0 | 1; who: number; by: number; own: boolean }[]; players: MatchPlayer[] }
@@ -249,13 +246,9 @@ export class Api {
   async racingCar(id: string, model: string, what: string, key: string, body: unknown = {}) { return (await this.call<RacingInfo>('POST', `/characters/${id}/racing/cars/${model}/${what}`, body, { 'Idempotency-Key': key })).data; }
   async badminton(id: string) { return (await this.call<BadmintonInfo>('GET', `/characters/${id}/badminton`)).data; }
   async racket(id: string, code: string, how: 'buy' | 'rent' | 'use', key: string) { return (await this.call<BadmintonInfo>('POST', `/characters/${id}/badminton/rackets/${code}`, { how }, { 'Idempotency-Key': key })).data; }
-  async rentCourt(id: string, court: number, minutes: number, key: string) { return (await this.call<BadmintonInfo>('POST', `/characters/${id}/badminton/courts`, { court, minutes }, { 'Idempotency-Key': key })).data; }
   async football(id: string) { return (await this.call<FootballInfo>('GET', `/characters/${id}/football`)).data; }
   async footballGood(id: string, code: string, rent: boolean, key: string) { return (await this.call<FootballInfo>('POST', `/characters/${id}/football/goods/${code}`, { rent }, { 'Idempotency-Key': key })).data; }
   async saveKit(id: string, kit: FootballKit) { return (await this.call<FootballKit>('PUT', `/characters/${id}/football/kit`, kit)).data; }
-  async pitches(id: string) { return (await this.call<PitchPlan>('GET', `/characters/${id}/football/pitches`)).data; }
-  async bookPitch(id: string, b: { pitch: number; minutes: number; startsAt: string | null; mode: string; players: number }, key: string) { return (await this.call<{ booking: string; pitches: PitchPlan }>('POST', `/characters/${id}/football/bookings`, b, { 'Idempotency-Key': key })).data.pitches; }
-  async cancelPitch(id: string, booking: string) { return (await this.call<{ back: number; pitches: PitchPlan }>('DELETE', `/characters/${id}/football/bookings/${booking}`)).data; }
   async matches(id: string) { return (await this.call<PlayedMatch[]>('GET', `/characters/${id}/football/matches`)).data; }
   async match(id: string, match: string) { return (await this.call<MatchReport>('GET', `/characters/${id}/football/matches/${match}`)).data; }
   async fishing(id: string) { return (await this.call<Fishing>('GET', `/characters/${id}/fishing`)).data; }

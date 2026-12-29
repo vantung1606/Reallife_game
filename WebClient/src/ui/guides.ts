@@ -46,7 +46,7 @@ export const GUIDES: GuideText[] = [
   ] },
   { code: 'badminton', title: 'Đánh cầu lông', about: 'Thuê vợt, chọn sân, giao cầu và ghi điểm.', steps: [
     { title: 'Thuê vợt', text: 'Quầy mái xanh cạnh sân. Vợt của sân 15 RC cho 30 phút, kèm cầu.' },
-    { title: 'Chọn đối thủ', text: 'Đấu với máy ba mức, hoặc đứng chờ người vào và mời bạn bè. Thuê sân riêng để chơi 21 điểm, ba ván.' },
+    { title: 'Chọn đối thủ', text: 'Đấu với máy ba mức, hoặc mở sân rồi mời bạn bè vào.' },
     { title: 'Giao cầu', text: 'Khi hiện "Tới lượt bạn giao cầu", bấm Giao ngắn hoặc Giao dài. Cầu phải rơi vào ô chéo bên kia.' },
     { title: 'Đánh trả', text: 'Vòng vàng dưới đất là chỗ cầu sẽ rơi. Chạy tới đó rồi bấm Đập, Cao sâu hoặc Bỏ nhỏ. Giữ hướng nào, cầu bay về hướng đó.' },
     { title: 'Ghi điểm', text: 'Lượt nào thắng cũng được một điểm và được giao cầu tiếp. Với xa hay chạy quá nhanh thì đánh kém chính xác.' }

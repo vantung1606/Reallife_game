@@ -11,36 +11,31 @@ namespace Realm.Api.Football;
 public sealed record FootballGood { public string Code { get; init; } = ""; public string Kind { get; init; } = ""; public string Name { get; init; } = ""; public string About { get; init; } = ""; public long Price { get; init; } public long? Rent { get; init; } public int? RentMinutes { get; init; } public int MinLevel { get; init; } }
 /// <summary>What somebody wears on the pitch, and the number on the shirt.</summary>
 public sealed record Kit(string[] Items, int Number) { public static readonly Kit Plain = new([], 10); }
-public sealed record Booking { public Guid Id { get; init; } public int Pitch { get; init; } public Guid CharacterId { get; init; } public string Name { get; init; } = ""; public DateTime StartsAt { get; init; } public DateTime EndsAt { get; init; } public string Mode { get; init; } = ""; public int Players { get; init; } public long Price { get; init; } }
-public sealed record BookingRequest(int Pitch, int Minutes, DateTimeOffset? StartsAt, string? Mode, int Players);
 public sealed record GoodRequest(bool Rent);
 public sealed record KitRequest(string[]? Items, int Number);
 /// <summary>A finished match as the simulation saw it.</summary>
-public sealed record Result(int Pitch, string Mode, int Level, Guid? Booking, DateTimeOffset Started, Match Match, IReadOnlyList<int> Numbers);
+public sealed record Result(int Pitch, string Mode, int Level, DateTimeOffset Started, Match Match, IReadOnlyList<int> Numbers);
 
 /// <summary>Money and memory of the football ground. Prices, dates and results are decided here and in the simulation, never by a browser.</summary>
 public sealed class FootballService(NpgsqlDataSource source, TimeProvider time, ILogger<FootballService> logger)
 {
     public static readonly string[] Modes = ["friendly", "ai", "pvp", "training", "free"];
     public const string PitchBall = "bong_tieu_chuan";
-    public const int DaysAhead = 2, MostBookings = 3; private const long Drink = 500;
-    private IReadOnlyDictionary<string, FootballGood>? goods; private volatile IReadOnlyList<Booking> bookings = [];
-    /// <summary>Bookings that have not ended, for the simulation.</summary>
-    public IReadOnlyList<Booking> Bookings => bookings;
-    public event Action? BookingsChanged;
+    private const long Drink = 500;
+    private IReadOnlyDictionary<string, FootballGood>? goods;
 
     public async Task<IReadOnlyDictionary<string, FootballGood>> GoodsAsync()
     {
         if (goods is { } known) return known; await using var db = await source.OpenConnectionAsync();
         return goods = (await db.QueryAsync<FootballGood>("SELECT code, kind, name, about, price, rent, rent_minutes::int, min_level::int FROM football_goods ORDER BY sort_order")).ToDictionary(g => g.Code);
     }
-    public async Task RefreshAsync()
+    /// <summary>Pitches are no longer rented: whoever comes plays. What somebody paid for a time that was still to come, or was over since yesterday at most, goes back to the wallet, once.</summary>
+    public async Task<int> GiveBackAsync()
     {
-        await using var db = await source.OpenConnectionAsync();
-        bookings = (await db.QueryAsync<Booking>("SELECT b.id, b.pitch::int, b.character_id, c.name::text, b.starts_at, b.ends_at, b.mode, b.players::int, b.price FROM pitch_bookings b JOIN characters c ON c.id = b.character_id WHERE b.cancelled_at IS NULL AND b.ends_at > now() ORDER BY b.starts_at")).ToArray(); BookingsChanged?.Invoke();
+        await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync(); var open = (await db.QueryAsync<(Guid Id, Guid Character, Guid User, long Price, int Pitch)>("SELECT b.id, b.character_id, c.user_id, b.price, b.pitch::int FROM pitch_bookings b JOIN characters c ON c.id = b.character_id WHERE b.cancelled_at IS NULL AND b.ends_at > @since AND c.deleted_at IS NULL ORDER BY b.character_id FOR UPDATE OF b", new { since = time.GetUtcNow().AddDays(-1).UtcDateTime })).ToArray();
+        foreach (var b in open) { await LockAsync(db, b.Character); var ledger = await JobService.TransferAsync(db, b.User, b.Character, b.Price, "rent", $"refund:{b.Id}", $"Hoàn tiền thuê sân bóng {b.Pitch + 1}, sân nay miễn phí"); await db.ExecuteAsync("UPDATE pitch_bookings SET cancelled_at = now(), refund_transaction_id = @ledger WHERE id = @Id", new { b.Id, ledger }); }
+        await tx.CommitAsync(); if (open.Length > 0) logger.LogInformation("{Count} pitch rentals were paid back", open.Length); return open.Length;
     }
-    public Booking? Now(int pitch, DateTimeOffset now) => bookings.FirstOrDefault(b => b.Pitch == pitch && b.StartsAt <= now.UtcDateTime && b.EndsAt > now.UtcDateTime);
-    public Booking? Next(int pitch, DateTimeOffset now) => bookings.FirstOrDefault(b => b.Pitch == pitch && b.StartsAt > now.UtcDateTime);
 
     private static Task LockAsync(NpgsqlConnection db, Guid id) => db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @id FOR UPDATE", new { id });
     private static Task<decimal> XpAsync(NpgsqlConnection db, Guid id) => db.ExecuteScalarAsync<decimal>("SELECT coalesce((SELECT value FROM character_stats WHERE character_id = @id AND stat_key = 'football_xp'), 0)", new { id });
@@ -89,48 +84,14 @@ public sealed class FootballService(NpgsqlDataSource source, TimeProvider time, 
     /// <summary>A cup from the machine. Paid with the wallet like everything else.</summary>
     public async Task DrinkAsync(Guid userId, Guid id, Guid key) { await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync(); await JobService.TransferAsync(db, userId, id, -Drink, "purchase", $"drink:{key}", "Nước ở sân bóng"); await tx.CommitAsync(); }
 
-    // ---- Renting a pitch ----------------------------------------------------------------------------------------------
-
-    public async Task<object> PitchesAsync(Guid userId, Guid viewer)
-    {
-        await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, viewer); await RefreshAsync(); var now = time.GetUtcNow();
-        return new
-        {
-            now, days = DaysAhead, most = MostBookings, pitches = (await db.QueryAsync("SELECT id::int, name, about FROM pitches ORDER BY id")).Select(p => new { p.id, p.name, p.about }), rates = (await db.QueryAsync("SELECT minutes::int, price FROM pitch_rates ORDER BY minutes")).Select(r => new { r.minutes, r.price }),
-            bookings = bookings.Select(b => new { b.Id, b.Pitch, from = b.StartsAt, to = b.EndsAt, b.Mode, b.Players, b.Name, mine = b.CharacterId == viewer, price = b.CharacterId == viewer ? b.Price : (long?)null, refund = b.CharacterId == viewer ? SportsGround.Refund(new(b.StartsAt, TimeSpan.Zero), now) : (int?)null })
-        };
-    }
-    /// <summary>Rents a pitch from now or from a full or half hour. The table itself refuses two bookings at one time.</summary>
-    public async Task<Guid> BookAsync(Guid userId, Guid id, BookingRequest r, string key, string? ip)
-    {
-        Check(key); if (!Modes.Contains(r.Mode) || r.Players is < 1 or > 10 || r.Pitch < 0 || r.Pitch >= SportsGround.Pitches.Count) throw AppException.Invalid("Hãy chọn sân, kiểu chơi và từ 1 đến 10 người."); var now = time.GetUtcNow(); var from = r.StartsAt?.ToUniversalTime() ?? now;
-        if (r.StartsAt is not null && (from.Minute % 30 != 0 || from.Second != 0 || from.Millisecond != 0)) throw AppException.Invalid("Giờ bắt đầu phải tròn giờ hoặc nửa giờ."); if (from < now.AddMinutes(-1)) throw AppException.Conflict("past", "Giờ này đã qua, hãy chọn giờ khác."); if (from > now.AddDays(DaysAhead)) throw AppException.Conflict("too_far", $"Chỉ đặt trước được {DaysAhead} ngày.");
-        await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, id); await using var tx = await db.BeginTransactionAsync(); await LockAsync(db, id);
-        if (await db.ExecuteScalarAsync<Guid?>("SELECT b.id FROM ledger_transactions t JOIN pitch_bookings b ON b.ledger_transaction_id = t.id WHERE t.idempotency_scope = @scope AND t.idempotency_key = @key", new { scope = $"user:{userId}", key }) is { } known) return known;
-        var price = await db.ExecuteScalarAsync<long?>("SELECT price FROM pitch_rates WHERE minutes = @Minutes", new { r.Minutes }) ?? throw AppException.Invalid("Hãy chọn 30, 60, 90 hoặc 120 phút."); if (await db.ExecuteScalarAsync<int>("SELECT count(*)::int FROM pitch_bookings WHERE character_id = @id AND cancelled_at IS NULL AND ends_at > now()", new { id }) >= MostBookings) throw AppException.Conflict("too_many", $"Mỗi người giữ tối đa {MostBookings} lượt đặt sân.");
-        var taken = AppException.Conflict("taken", "Khung giờ này đã có người đặt. Hãy chọn giờ hoặc sân khác."); if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pitch_bookings WHERE pitch = @Pitch AND cancelled_at IS NULL AND tstzrange(starts_at, ends_at) && tstzrange(@from, @to))", new { r.Pitch, from, to = from.AddMinutes(r.Minutes) })) throw taken;
-        if (await JobService.TransferAsync(db, userId, id, -price, "rent", key, $"Thuê sân {r.Pitch + 1}, {r.Minutes} phút") is not { } ledger) throw AppException.Invalid("Lượt đặt này đã được dùng. Hãy thử lại.");
-        Guid booking; try { booking = await db.ExecuteScalarAsync<Guid>("INSERT INTO pitch_bookings(pitch, character_id, starts_at, ends_at, mode, players, price, ledger_transaction_id) VALUES (@Pitch, @id, @from, @to, @Mode, @Players, @price, @ledger) RETURNING id", new { r.Pitch, id, from, to = from.AddMinutes(r.Minutes), r.Mode, r.Players, price, ledger }); }
-        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.ExclusionViolation) { throw taken; }   // somebody else was quicker; the payment is rolled back with it
-        await Audit.WriteAsync(db, userId, "football.book", "pitch_booking", booking.ToString(), ip, new { r.Pitch, from, r.Minutes, price }); await tx.CommitAsync(); await RefreshAsync(); return booking;
-    }
-    public async Task<long> CancelAsync(Guid userId, Guid id, Guid booking, string? ip)
-    {
-        await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, id); await using var tx = await db.BeginTransactionAsync(); await LockAsync(db, id);
-        var b = await db.QuerySingleOrDefaultAsync<(DateTime Starts, long Price, int Pitch)?>("SELECT starts_at, price, pitch::int FROM pitch_bookings WHERE id = @booking AND character_id = @id AND cancelled_at IS NULL FOR UPDATE", new { booking, id }) ?? throw AppException.NotFound("Booking");
-        var share = SportsGround.Refund(new(b.Starts, TimeSpan.Zero), time.GetUtcNow()); if (share == 0) throw AppException.Conflict("started", "Giờ thuê đã bắt đầu, không hủy được nữa."); var back = b.Price * share / 100;
-        var ledger = await JobService.TransferAsync(db, userId, id, back, "rent", $"refund:{booking}", $"Hoàn tiền hủy sân {b.Pitch + 1}"); await db.ExecuteAsync("UPDATE pitch_bookings SET cancelled_at = now(), refund_transaction_id = @ledger WHERE id = @booking", new { booking, ledger });
-        await Audit.WriteAsync(db, userId, "football.cancel", "pitch_booking", booking.ToString(), ip, new { back }); await tx.CommitAsync(); await RefreshAsync(); return back;
-    }
-
     // ---- What happened ------------------------------------------------------------------------------------------------
 
     /// <summary>Writes a finished match down and gives experience to the players of it. Returns the experience by place.</summary>
     public async Task<(Guid Id, IReadOnlyDictionary<int, int> Xp)> RecordAsync(Result r)
     {
         var m = r.Match; var held = m.Possession[0] + m.Possession[1]; var best = m.Best?.Index ?? -1; await using var db = await source.OpenConnectionAsync(); await using var tx = await db.BeginTransactionAsync();
-        var id = await db.ExecuteScalarAsync<Guid>("INSERT INTO football_matches(pitch, mode, level, booking_id, started_at, seconds, score, spots, winner, possession, goals) VALUES (@Pitch, @Mode, @Level, @Booking, @Started, @seconds, @score, @spots, @Winner, @possession, @goals::jsonb) RETURNING id",
-            new { r.Pitch, r.Mode, r.Level, r.Booking, r.Started, seconds = (int)m.Played, score = m.Score.Select(s => (short)s).ToArray(), spots = m.Spots.Select(s => (short)s).ToArray(), m.Winner, possession = held > 0 ? m.Possession[0] * 100 / held : 50, goals = JsonSerializer.Serialize(m.Goals.Select(g => new { at = (int)g.At, team = g.Team, who = g.Who, by = g.By, own = g.Own })) });
+        var id = await db.ExecuteScalarAsync<Guid>("INSERT INTO football_matches(pitch, mode, level, started_at, seconds, score, spots, winner, possession, goals) VALUES (@Pitch, @Mode, @Level, @Started, @seconds, @score, @spots, @Winner, @possession, @goals::jsonb) RETURNING id",
+            new { r.Pitch, r.Mode, r.Level, r.Started, seconds = (int)m.Played, score = m.Score.Select(s => (short)s).ToArray(), spots = m.Spots.Select(s => (short)s).ToArray(), m.Winner, possession = held > 0 ? m.Possession[0] * 100 / held : 50, goals = JsonSerializer.Serialize(m.Goals.Select(g => new { at = (int)g.At, team = g.Team, who = g.Who, by = g.By, own = g.Own })) });
         var xp = new Dictionary<int, int>(); foreach (var k in m.Kickers)
         {
             var t = k.Tally; await db.ExecuteAsync("INSERT INTO football_match_players VALUES (@id, @Index, @Team, @Owner, @Name, @number, @Goals, @Own, @Assists, @Shots, @OnTarget, @Passes, @Accurate, @Tackles, @Blocks, @Saves, @Fouls, @best)", new { id, k.Index, k.Team, k.Owner, k.Name, number = r.Numbers[k.Index], t.Goals, t.Own, t.Assists, t.Shots, t.OnTarget, t.Passes, t.Accurate, t.Tackles, t.Blocks, t.Saves, t.Fouls, best = k.Index == best });

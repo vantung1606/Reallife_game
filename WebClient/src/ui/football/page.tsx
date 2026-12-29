@@ -8,14 +8,13 @@ import { History } from './history';
 import { KitPage } from './kit';
 import { useFootball } from './parts';
 import { Play } from './play';
-import { Rent } from './rent';
 import { FootballShop } from './shop';
 import { Failed, Loading } from '../window/states';
 
-export type FootballTab = 'play' | 'rent' | 'shop' | 'kit' | 'log';
+export type FootballTab = 'play' | 'shop' | 'kit' | 'log';
 export interface FootballProps { game: Game; api: Api; id: string; start?: FootballTab; /** The pitch at whose gate the page was opened. */ pitch?: number; contacts: Contact[]; onGuide: (t: Target) => void; onTaxi: () => void; onChange: () => void; onClose: () => void }
 export interface Inner extends FootballProps { info: FootballInfo; setInfo: (i: FootballInfo) => void; /** Stands at the ground, where one can buy and play. */ here: boolean; onTab: (t: FootballTab) => void }
-const TABS: [FootballTab, string][] = [['play', 'Chơi'], ['rent', 'Thuê sân'], ['shop', 'Cửa hàng'], ['kit', 'Trang phục'], ['log', 'Lịch sử']];
+const TABS: [FootballTab, string][] = [['play', 'Chơi'], ['shop', 'Cửa hàng'], ['kit', 'Trang phục'], ['log', 'Lịch sử']];
 
 /** Everything around football that is not the match itself. */
 export function FootballPage(p: FootballProps) {
@@ -26,5 +25,5 @@ export function FootballPage(p: FootballProps) {
   return <div class="football"><div class="rank football-level"><b>Cấp bóng đá {info.level}</b><span>{info.next === null ? `${info.xp} điểm` : `${info.xp}/${info.next} điểm`}</span><div class="meter"><i style={{ transform: `scaleX(${info.next === null ? 1 : (info.xp - info.from) / (info.next - info.from)})` }} /></div></div>
     {!here && <div class="away-note"><p>Bạn đang cách sân bóng {metres(far)}. Tới nơi mới vào đá và mua đồ được.</p><div class="row"><button class="primary" onClick={go}>Chỉ đường</button><button onClick={p.onTaxi}>Gọi taxi</button></div></div>}
     <div class="groups" role="tablist" aria-label="Bóng đá">{TABS.map(([k, n]) => <button role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
-    {tab === 'play' ? <Play {...inner} f={f} /> : tab === 'rent' ? <Rent {...inner} /> : tab === 'shop' ? <FootballShop {...inner} /> : tab === 'kit' ? <KitPage {...inner} /> : <History {...inner} />}</div>;
+    {tab === 'play' ? <Play {...inner} f={f} onWay={go} /> : tab === 'shop' ? <FootballShop {...inner} /> : tab === 'kit' ? <KitPage {...inner} /> : <History {...inner} />}</div>;
 }

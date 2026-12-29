@@ -11,7 +11,7 @@ export interface Lying { x: number; y: number; z: number; design: number }
 export interface Title { x: number; y: number; z: number; text: string; high: number; turn?: number }
 export interface Hall { shape: Builder; balls: Lying[]; titles: Title[] }
 const WALL = 0.16, HIGH = 3.5, NAVY = rgb(0x31506e), WALLS: Record<UnitKind, Rgb> = { wc: rgb(0xcfe9e6), lockers: rgb(0xffe3bd), desk: rgb(0xffeccb), shop: rgb(0xd9efe8), fitting: rgb(0xffd9d0), drinks: rgb(0xfff0c9) };
-const TITLES: Record<UnitKind, string> = { wc: 'Nhà vệ sinh', lockers: 'Phòng thay đồ', desk: 'Lễ tân · Đặt sân', shop: 'Cửa hàng bóng đá', fitting: 'Thử đồ', drinks: 'Quầy nước' };
+const TITLES: Record<UnitKind, string> = { wc: 'Nhà vệ sinh', lockers: 'Phòng thay đồ', desk: 'Lễ tân · Vào sân', shop: 'Cửa hàng bóng đá', fitting: 'Thử đồ', drinks: 'Quầy nước' };
 
 /** A shirt on a hanger that looks towards +z. */
 export function shirt(b: Builder, x: number, y: number, z: number, body: Rgb, trim: Rgb, turn = 0) {

@@ -7,7 +7,7 @@ import { thing } from '../src/football/goods';
 import { dressedFor, KIT, kitItem, TEAM_HUES } from '../src/football/kit';
 import { ACT, isFootball, PHASE, RESTART, TOUCH } from '../src/football/protocol';
 import { OwnRunner, RUN, run, type Runner, STEP, turnTo } from '../src/football/running';
-import { clockOf, overlaps, startsOn } from '../src/ui/football/words';
+import { clockOf } from '../src/ui/football/words';
 
 /** One way of running: start (x z vx vz yaw breath), aim (x z), fast, pace, with the ball, and where it ends after thirty steps. */
 type Way = [number[], number[], boolean, number, boolean, number[]];
@@ -49,8 +49,6 @@ describe('the own footballer', () => {
   it('never leaves the cage', () => { let q = 0; const r = new OwnRunner(); r.begin(); r.confirm(0, [PITCH.FenceX - 1, 0, 6, 0, 0, 1], 0, 0, true); for (let k = 0; k < 90; k++) r.update(1 / 30, go, () => ++q, () => {}); expect(r.view.x).toBeLessThanOrEqual(PITCH.FenceX - RUN.Body + 1e-9); });
 });
 describe('booking', () => {
-  it('offers only half hours that are still to come', () => { const now = new Date(2026, 5, 3, 14, 10), today = startsOn(0, now); expect(today[0]).toEqual(new Date(2026, 5, 3, 14, 30)); expect(today.at(-1)).toEqual(new Date(2026, 5, 3, 23, 30)); expect(startsOn(1, now)).toHaveLength(48); });
-  it('knows which times collide', () => { const b = { from: '2026-06-03T10:00:00Z', to: '2026-06-03T11:00:00Z' }, t = (h: number, m = 0) => Date.UTC(2026, 5, 3, h, m); expect(overlaps(b, t(9), t(10))).toBe(false); expect(overlaps(b, t(9, 30), t(10, 30))).toBe(true); expect(overlaps(b, t(10, 15), t(10, 30))).toBe(true); expect(overlaps(b, t(11), t(12))).toBe(false); });
   it('writes the clock', () => { expect([clockOf(180), clockOf(59.2), clockOf(-1)]).toEqual(['3:00', '1:00', '0:00']); });
 });
 it('tells football from everything else on the line', () => { expect(isFootball({ t: 'fl' })).toBe(true); expect(isFootball({ t: 's' })).toBe(false); });

@@ -42,7 +42,7 @@ public static class SportsGround
         new("play", 44.4, -43.9, Math.PI, "Vào Sân 1", 0), new("play", 57.6, -43.9, Math.PI, "Vào Sân 2", 1),
         new("rent", 38, Counter + 1, Math.PI, "Quầy lễ tân"), new("kit", 25, Counter + 1, Math.PI, "Phòng thay đồ"), new("wash", 16, Counter + 1, Math.PI, "Rửa mặt mũi, tay chân"),
         new("shop", 63, Counter + 1, Math.PI, "Cửa hàng bóng đá"), new("shop", 69.5, Counter + 1, Math.PI, "Quầy thu ngân"), new("kit", 78.5, Counter + 1, Math.PI, "Phòng thử đồ"), new("drink", 85.5, Counter + 1, Math.PI, "Mua nước"), new("drink", 47, -28.8, -Math.PI / 2, "Máy bán nước"),
-        new("board", 51, -36.6, Math.PI, "Bảng lịch sân")
+        new("board", 51, -36.6, Math.PI, "Bảng tỉ số")
     ];
     private static IEnumerable<GroundSeat> Rows()
     {
@@ -82,6 +82,4 @@ public static class SportsGround
     public static int Level(double xp) => Math.Min(MaxLevel, 1 + (int)(xp / XpPerLevel));
     public static int Xp(Tally t, bool won, double share) => (int)Math.Round((8 + (won ? 6 : 0) + Math.Clamp(t.Worth, 0, 12)) * Math.Clamp(share, 0, 1));
 
-    /// <summary>Share of the price that comes back when a booking is given up: all of it half an hour before, half of it until the start.</summary>
-    public static int Refund(DateTimeOffset starts, DateTimeOffset now) => starts - now >= TimeSpan.FromMinutes(30) ? 100 : now < starts ? 50 : 0;
 }

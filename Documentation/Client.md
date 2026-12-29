@@ -132,7 +132,7 @@ Bốn mức chất lượng và từng mục riêng trong Cài đặt (`graphics
 ## Biển, câu cá, âm thanh
 
 - `fishing/`: cần, dây, phao, 24 mô hình cá, ảnh cá; `ui/fishing/`: thanh căng dây, thẻ cá, sổ cá, quầy, xếp hạng.
-- `football/`: sân, cỏ, lưới, khu nhà, bóng, đồ đá bóng, động tác, máy quay, hiệu ứng; `session.ts` là cửa vào duy nhất cho phần còn lại của game. `ui/football/`: thuê sân, cửa hàng, thử đồ, phòng chờ, màn hình trận đấu, kết quả, lịch sử.
+- `football/`: sân, cỏ, lưới, khu nhà, bóng, đồ đá bóng, động tác, máy quay, hiệu ứng; `session.ts` là cửa vào duy nhất cho phần còn lại của game. `ui/football/`: vào sân và phòng chờ, cửa hàng, thử đồ, phòng chờ, màn hình trận đấu, kết quả, lịch sử.
 - `world/coast.ts`: bờ cát và sóng; `world/offing.ts`: đảo, hải đăng, thuyền ở xa; `world/piers.ts`: cầu câu.
 - `game/speaker.ts` giữ cho tiếng luôn bật trên điện thoại; `game/audio.ts` tạo từng tiếng. `Tools/tests/sound.mjs` đo tiếng thật ngay trước khi ra loa.
 

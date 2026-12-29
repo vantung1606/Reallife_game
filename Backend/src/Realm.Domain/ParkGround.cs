@@ -57,7 +57,7 @@ public sealed class ParkGround
         Lamps = [.. new[] { (gate - x - 2.6, -33.0), (gate - x + 2.6, -27.0), (-5.5, 34.0), (5.5, 34.0), (2.2, 17.0), (-2.2, 25.0), (-15.0, 2.2), (-28.0, -2.2), (15.0, -2.2), (28.0, 2.2), (34.6, -28), (34.6, -9), (-34.6, -26), (-34.6, 16), (-17, -8.6), (-24.4, -29.4), (-18, 24.4) }.Select(p => T("lamp", p.Item1, p.Item2, Math.Atan2(-p.Item1, -p.Item2)))];
         Stations =
         [
-            S("map", gate - x - 4.6, -37.4, h, "Bản đồ công viên"), S("map", gate - x + 4.6, -37.4, h, "Nội quy và giờ mở"), S("gear", 32.2, 5.0, 0, "Thuê vợt, thuê sân"), S("court", 14, 5.0, 0, "Vào Sân cầu lông 1", 0), S("court", 25, 5.0, 0, "Vào Sân cầu lông 2", 1),
+            S("map", gate - x - 4.6, -37.4, h, "Bản đồ công viên"), S("map", gate - x + 4.6, -37.4, h, "Nội quy và giờ mở"), S("gear", 32.2, 5.0, 0, "Thuê vợt"), S("court", 14, 5.0, 0, "Vào Sân cầu lông 1", 0), S("court", 25, 5.0, 0, "Vào Sân cầu lông 2", 1),
             S("move", -30.8, 8.72, h, Moves[0], 0), S("move", -29.2, 8.72, h, Moves[0], 0), S("move", -24, 8.62, h, Moves[1], 1), S("move", -21, 8.62, h, Moves[1], 1), S("move", -30.6, 14.3, h, Moves[2], 2), S("move", -28.2, 14.3, h, Moves[2], 2), S("move", -24.5, 19.6, 0, Moves[3], 3), S("move", -29.5, 19.6, 0, Moves[3], 3), S("move", -21, 15.4, h, Moves[4], 4),
             S("move", 21.6, -16.4, q, Moves[5], 5), S("move", 21.6, -18.6, q, Moves[5], 5),
             S("move", 27.5, -21.25, 0, Moves[6], 6), S("move", 32.05, -13.25, -q, Moves[7], 7), S("move", 28.95, -14.75, q, Moves[8], 8), S("move", 28.9, -19.4, q, Moves[9], 9), S("move", 31.9, -19.4, -q, Moves[9], 9),

@@ -14,7 +14,7 @@ import { fibres, turfMaterial, turfShape } from './turf';
 
 export type CourtMode = 'friendly' | 'ai' | 'pvp' | 'training' | 'free';
 /** What a pitch is doing, as the server tells everybody. */
-export interface Court { id: number; state: 'free' | 'room' | 'show' | 'play' | 'over'; mode: CourtMode | null; host: string | null; open: boolean; players: number; score: [number, number] | null; left: number; /** Who has rented it now, and until when. */ rented: { key: string; name: string; until: string } | null }
+export interface Court { id: number; state: 'free' | 'room' | 'show' | 'play' | 'over'; mode: CourtMode | null; host: string | null; open: boolean; players: number; score: [number, number] | null; left: number; }
 export const MODES: Record<CourtMode, string> = { friendly: 'Giao hữu', ai: 'Đấu với máy', pvp: 'Đấu với người', training: 'Luyện tập', free: 'Đá tự do' };
 const SEATS = [0x2f9c95, 0xff7f6e, 0xffc24d], TREES = [0, 2, 1];
 
@@ -67,7 +67,7 @@ export class SportsPlace {
   set shade(on: boolean) { for (const m of this.small) m.castShadow = on; }
   set density(d: number) { this.tufts.density = d; }
   /** What both pitches are doing. */
-  show(courts: Court[]) { const was = JSON.stringify(this.courts.map(c => [c.state, c.mode, c.players, c.score, Math.ceil(c.left / 15), c.rented])); this.courts = courts; if (was !== JSON.stringify(courts.map(c => [c.state, c.mode, c.players, c.score, Math.ceil(c.left / 15), c.rented]))) this.write(); }
+  show(courts: Court[]) { const was = JSON.stringify(this.courts.map(c => [c.state, c.mode, c.players, c.score, Math.ceil(c.left / 15)])); this.courts = courts; if (was !== JSON.stringify(courts.map(c => [c.state, c.mode, c.players, c.score, Math.ceil(c.left / 15)]))) this.write(); }
   /** Takes the posts out of the picture that stand between the camera and a match. */
   lookInto(pitch: number, eye: { x: number; z: number }) { const [x, z] = this.sports.pitches[pitch], [south, north, east, west] = this.rails[pitch]; south.visible = eye.z < z + PITCH.FenceZ - 0.3; north.visible = eye.z > z - PITCH.FenceZ + 0.3; east.visible = eye.x < x + PITCH.FenceX - 0.3; west.visible = eye.x > x - PITCH.FenceX + 0.3; }
   /** While somebody plays, the wire between the eye and the pitch gives way, and the net over it is left out. */
@@ -75,10 +75,10 @@ export class SportsPlace {
   private write() {
     const { canvas, map } = this.times, g = canvas.getContext('2d')!; g.fillStyle = '#23454a'; g.fillRect(0, 0, 1024, 540); g.fillStyle = '#ffc24d'; g.font = `700 58px ${LETTERS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LỊCH SÂN HÔM NAY', 512, 58);
     this.sports.pitches.forEach((_, k) => {
-      const c = this.courts[k], y = 176 + k * 172, idle = !c || c.state === 'free' || c.state === 'show', rented = idle ? c?.rented : null, busy = !idle || !!rented; g.fillStyle = 'rgba(255,255,255,.09)'; g.beginPath(); g.roundRect(34, y - 66, 956, 148, 30); g.fill(); g.fillStyle = busy ? '#ff7f6e' : '#8fd17a'; g.beginPath(); g.arc(92, y + 8, 22, 0, 7); g.fill(); g.textAlign = 'left'; g.fillStyle = '#fff8e8'; g.font = `700 54px ${LETTERS}`; g.fillText(`Sân ${k + 1}`, 138, y - 18);
-      g.font = '600 36px "Be Vietnam Pro", sans-serif'; g.fillStyle = '#cfe6df'; g.fillText(rented ? `${rented.name} thuê đến ${new Date(rented.until).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : !c || c.state === 'free' ? 'Đang trống, vào đá ngay được' : c.state === 'show' ? 'Hàng xóm đang đá giao lưu' : `${c.mode ? MODES[c.mode] : 'Trận đấu'} · ${c.players} người`, 138, y + 40); if (c?.score && c.state !== 'free') { g.textAlign = 'right'; g.fillStyle = '#fff8e8'; g.font = `700 72px ${LETTERS}`; g.fillText(`${c.score[0]} : ${c.score[1]}`, 958, y + 8); }
+      const c = this.courts[k], y = 176 + k * 172, idle = !c || c.state === 'free' || c.state === 'show', busy = !idle; g.fillStyle = 'rgba(255,255,255,.09)'; g.beginPath(); g.roundRect(34, y - 66, 956, 148, 30); g.fill(); g.fillStyle = busy ? '#ff7f6e' : '#8fd17a'; g.beginPath(); g.arc(92, y + 8, 22, 0, 7); g.fill(); g.textAlign = 'left'; g.fillStyle = '#fff8e8'; g.font = `700 54px ${LETTERS}`; g.fillText(`Sân ${k + 1}`, 138, y - 18);
+      g.font = '600 36px "Be Vietnam Pro", sans-serif'; g.fillStyle = '#cfe6df'; g.fillText(!c || c.state === 'free' ? 'Đang trống, vào đá ngay được' : c.state === 'show' ? 'Hàng xóm đang đá giao lưu' : `${c.mode ? MODES[c.mode] : 'Trận đấu'} · ${c.players} người`, 138, y + 40); if (c?.score && c.state !== 'free') { g.textAlign = 'right'; g.fillStyle = '#fff8e8'; g.font = `700 72px ${LETTERS}`; g.fillText(`${c.score[0]} : ${c.score[1]}`, 958, y + 8); }
     });
-    g.textAlign = 'center'; g.fillStyle = '#cfe6df'; g.font = '600 32px "Be Vietnam Pro", sans-serif'; g.fillText('Đặt sân theo giờ ở quầy lễ tân', 512, 496); map.needsUpdate = true;
+    g.textAlign = 'center'; g.fillStyle = '#cfe6df'; g.font = '600 32px "Be Vietnam Pro", sans-serif'; g.fillText('Vào sân miễn phí ở cổng hoặc quầy lễ tân', 512, 496); map.needsUpdate = true;
   }
   update(focus: Vector3, now: number, sway: number, wide: boolean, sight = Infinity) {
     const dt = Math.min(0.1, Math.max(0, now - this.last)), b = this.sports.bounds, night = nightLight.night.value; this.last = now; const away = Math.hypot(Math.max(b.x0 - focus.x, 0, focus.x - b.x1), Math.max(b.z0 - focus.z, 0, focus.z - b.z1)); this.fine.visible = away < Math.min(320, sight * 0.6) || wide && sight === Infinity; this.tufts.update(focus, sway, !wide && away < 12);

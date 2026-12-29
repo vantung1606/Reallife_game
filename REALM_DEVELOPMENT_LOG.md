@@ -2,6 +2,14 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Bỏ thuê sân bóng và sân cầu lông
+
+- Không còn đặt sân, chọn sân, chọn giờ. Hai nút lớn: đá với máy (bấm là vào sân) và đá với bạn bè (mở phòng, mời ngay). Máy chủ tự lấy sân trống. Phần ít dùng nằm trong "Tùy chỉnh trận đấu". Cầu lông làm giống vậy.
+- Trận dài tới 15 phút, cầu lông 21 điểm hay ba ván: ai cũng chọn được.
+- Người vào phòng là sẵn sàng luôn. Phòng chưa vào sân sau 5 phút tự đóng để không giữ sân.
+- **Hoàn tiền:** khi máy chủ khởi động, mọi lượt thuê còn hiệu lực hoặc vừa hết trong một ngày qua được trả lại đủ vào ví, mỗi lượt đúng một lần (`GiveBackAsync`). Bảng `pitch_bookings`, `badminton_bookings` giữ lại làm sổ cũ.
+- Gỡ các API `football/pitches`, `football/bookings`, `badminton/courts`. Kiểm thử mới `football-online.mjs`: hai điện thoại, chỉ chạm.
+
 ## 29/12/2026: Chơi online: cầu lông bấm không ăn, phòng đua báo sai
 
 - **Cầu lông:** quả cầu trên màn hình trễ hơn máy chủ đúng bằng độ trễ mạng, nên bấm theo mắt là đánh hụt. Nay máy khách đo thời gian một cú bấm tới nơi (`bd ping`, `bping`) và vẽ cầu đang bay tới sớm hơn chừng đó (`Badminton.lag`, tối đa 0,4 giây). Đo với đường truyền chậm 110 ms mỗi chiều (`court-lag.mjs`): trước 4 trúng trên 11 lần bấm, nay gần như lần nào cũng trúng.

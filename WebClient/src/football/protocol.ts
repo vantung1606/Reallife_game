@@ -11,8 +11,8 @@ export const ROLES = ['Thủ môn', 'Hậu vệ', 'Cánh trái', 'Cánh phải',
 export type Order = 'pass' | 'long' | 'shoot' | 'skill';
 
 export interface SeatView { who: string; name: string; place: number; ready: boolean; number: number }
-/** A room in which a match is agreed on. booked: until when the pitch is rented; null for a quick game. */
-export interface RoomView { pitch: number; mode: CourtMode; host: string; minutes: number; level: number; ball: string; open: boolean; hues: [number, number]; booked: string | null; playing: boolean; seats: SeatView[] }
+/** A room in which a match is agreed on. */
+export interface RoomView { pitch: number; mode: CourtMode; host: string; minutes: number; level: number; ball: string; open: boolean; hues: [number, number]; playing: boolean; seats: SeatView[] }
 export interface Listed { team: 0 | 1; role: number; name: string; key: string | null; number: number; look: CharacterLook; bench: string[] }
 export interface LineUp { p: number; show: boolean; mode: CourtMode | 'show'; free: boolean; level: number; minutes: number; ball: string; hues: [number, number]; k: Listed[] | null }
 /** One moment of a match. k: five numbers for each player: x and z in centimetres, direction in hundredths, act and side of a dive, whether a player steers it. */

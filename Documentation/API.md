@@ -100,9 +100,6 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `GET /characters/{id}/football` | Cấp bóng đá, thành tích, bộ đồ đang chọn, hàng ở cửa hàng kèm món đã mua hoặc đang thuê |
 | `POST .../football/goods/{code}` | Mua hoặc thuê (`rent`) một món. Phải đứng ở sân bóng; cần `Idempotency-Key` |
 | `PUT .../football/kit` | Chọn đồ và số áo; chỉ nhận đồ mình có |
-| `GET .../football/pitches` | Hai sân, bảng giá, các lượt đã đặt |
-| `POST .../football/bookings` | Đặt sân 30, 60, 90 hoặc 120 phút, từ bây giờ (`startsAt: null`) hoặc từ một nửa giờ sắp tới; cần `Idempotency-Key`. Trùng giờ trả về `409 taken` |
-| `DELETE .../football/bookings/{booking}` | Hủy: trước 30 phút hoàn đủ, sát hơn hoàn nửa, tới giờ thì `409 started` |
 | `GET .../football/matches`, `/matches/{match}` | Lịch sử và số liệu từng trận; chỉ người đã đá trận đó xem được |
 | WebSocket `fb` | Lập phòng, vào phòng, chọn chỗ, sẵn sàng, mời, vào sân, sút, chuyền, xoạc, đổi người. Server trả `courts`, `froom`, `finvite`, `fin`, `fl`, `f`, `fm`, `fe`, `fend` |
 | `GET /characters/{id}/garden`, `POST .../garden/sales` | Vườn sau nhà: hạt giống, nông sản; bán nông sản khi đứng ở vườn nhà mình, cần `Idempotency-Key` |

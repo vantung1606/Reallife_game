@@ -13,9 +13,9 @@ public sealed record PitchMove(string What, int A = 0, string Text = "", double 
 public sealed record Seat(Guid Who, string Name, int Place, bool Ready, Kit Kit);
 
 /// <summary>People who are going to play together, and how.</summary>
-public sealed class Room(int pitch, Guid host, string mode, Booking? booking)
+public sealed class Room(int pitch, Guid host, string mode)
 {
-    public int Pitch { get; } = pitch; public Guid Host = host; public string Mode = mode; public Booking? Booking { get; } = booking; public int Minutes = 3, Level = 1; public string Ball = FootballService.PitchBall; public bool Open = true; public int[] Hues = [0, 1];
+    public int Pitch { get; } = pitch; public Guid Host = host; public string Mode = mode; public int Minutes = 5, Level = 1; public string Ball = FootballService.PitchBall; public bool Open = true; public int[] Hues = [0, 1];
     public Dictionary<Guid, Seat> Seats { get; } = []; public HashSet<Guid> Invited { get; } = [];
     /// <summary>Whether goals decide something; otherwise people only kick about.</summary>
     public bool Counts => Mode is "friendly" or "ai" or "pvp";
@@ -23,7 +23,7 @@ public sealed class Room(int pitch, Guid host, string mode, Booking? booking)
 /// <summary>One pitch as it is now.</summary>
 public sealed class Court(int id)
 {
-    public int Id { get; } = id; public Room? Room; public Match? Match; public Kit[] Kits = []; public Look[] Looks = []; public DateTimeOffset Started; public double OverFor, Lonely, Told; public int Tick; public bool Recorded, Show;
+    public int Id { get; } = id; public Room? Room; public Match? Match; public Kit[] Kits = []; public Look[] Looks = []; public DateTimeOffset Started; public double OverFor, Lonely, Told, Idle; public int Tick; public bool Recorded, Show;
     /// <summary>Whether people of a room play; neighbours who kick about for themselves make way at once.</summary>
     public bool Playing => !Show && Match is { Phase: not Phase.Over };
     /// <summary>Who has been told who plays.</summary>
@@ -33,15 +33,15 @@ public sealed class Court(int id)
 /// <summary>The football ground as it lives: rooms, matches and everybody who watches. Runs on the simulation loop; only database work happens elsewhere.</summary>
 public sealed class Matches(FootballService football, IConfiguration settings, ILogger<Matches> logger)
 {
-    private const double Sight = 78, After = 40, Alone = 60; private const int QuickMinutes = 3, SpaceOf = -10;
+    private const double Sight = 78, After = 40, Alone = 60, Unused = 300; private const int SpaceOf = -10;
     private static readonly int[] Lengths = [3, 5, 8, 10, 15];
-    private readonly Court[] courts = [.. SportsGround.Pitches.Select((_, i) => new Court(i))]; private double refresh, frames; private int show; private bool changed;
+    private readonly Court[] courts = [.. SportsGround.Pitches.Select((_, i) => new Court(i))]; private double frames; private int show; private bool changed;
     /// <summary>Tests do not want to wait: matches of a room last this share of their time.</summary>
     private readonly double pace = settings.GetValue("Realm:MatchPace", 1.0);
     public IReadOnlyList<Court> Courts => courts;
     internal static bool OnPitch(int space) => space <= SpaceOf && space > SpaceOf - SportsGround.Pitches.Count;
 
-    public async Task LoadAsync() { await football.GoodsAsync(); await football.RefreshAsync(); }
+    public async Task LoadAsync() { await football.GoodsAsync(); await football.GiveBackAsync(); }
     private static Vector2 Middle(int pitch) => SportsGround.Pitches[pitch];
     private static bool Watches(Client c, int pitch) => c.Pitch?.Court.Id == pitch || c.Actor.Space == 0 && Math.Abs(c.Actor.X - Middle(pitch).X) < Sight && Math.Abs(c.Actor.Z - Middle(pitch).Y) < Sight;
     private static void Notice(Client c, string text) => c.Send(new { t = "notice", text });
@@ -80,17 +80,17 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
 
     public void Tick(IReadOnlyCollection<Client> clients, double dt, Func<string, string, string[]?, Actor> cast)
     {
-        around = clients; if ((refresh -= dt) <= 0) { refresh = 20; _ = Task.Run(async () => { try { await football.RefreshAsync(); } catch (Exception e) { logger.LogError(e, "Bookings could not be read"); } }); }
+        around = clients;
         foreach (var c in clients) { if (c.Gone) continue; 
             // A kick belongs to one step of running and waits for it, so that both sides see the foot at the ball in the same step.
             while (c.Moves.TryPeek(out var move)) { if (c.Pitch is not null && move.Seq > c.LastSeq && move.Seq <= c.LastSeq + 6 && c.Waits++ < 5) break; c.Waits = 0; if (c.Moves.TryDequeue(out move)) Handle(c, move, cast); }
         }
         frames += dt; var tell = frames >= 0.095; if (tell) frames = 0;
-        foreach (var court in courts) { Keep(court, clients, dt, cast); if (court.Match is not null) Play(court, clients, dt, tell); if ($"{State(court)}{football.Now(court.Id, DateTimeOffset.UtcNow)?.Id}" is var state && state != court.State) { court.State = state; changed = true; } }
+        foreach (var court in courts) { Keep(court, clients, dt, cast); if (court.Match is not null) Play(court, clients, dt, tell); if ($"{State(court)}" is var state && state != court.State) { court.State = state; changed = true; } }
         if (changed) { changed = false; var all = Overview(); foreach (var c in clients) c.Send(all); }
     }
     private static string State(Court q) => $"{q.Room?.Mode}{q.Room?.Host}{q.Room?.Open}{q.Room?.Seats.Count}{q.Show}{q.Match is null}{q.Match?.Phase == Phase.Over}{q.Match?.Score[0]}{q.Match?.Score[1]}";
-    private object Overview() => new { t = "courts", courts = courts.Select(q => new { q.Id, state = q.Match is null ? q.Room is null ? "free" : "room" : q.Show ? "show" : q.Match.Phase == Phase.Over ? "over" : "play", mode = q.Room?.Mode, host = q.Room?.Seats.GetValueOrDefault(q.Room.Host)?.Name, open = q.Room?.Open ?? false, players = q.Room?.Seats.Count ?? 0, score = q.Match?.Score, left = q.Match is { } m ? (int)m.Left : 0, rented = football.Now(q.Id, DateTimeOffset.UtcNow) is { } b ? new { key = b.CharacterId, b.Name, until = b.EndsAt } : null }) };
+    private object Overview() => new { t = "courts", courts = courts.Select(q => new { q.Id, state = q.Match is null ? q.Room is null ? "free" : "room" : q.Show ? "show" : q.Match.Phase == Phase.Over ? "over" : "play", mode = q.Room?.Mode, host = q.Room?.Seats.GetValueOrDefault(q.Room.Host)?.Name, open = q.Room?.Open ?? false, players = q.Room?.Seats.Count ?? 0, score = q.Match?.Score, left = q.Match is { } m ? (int)m.Left : 0 }) };
 
     // ---- Rooms --------------------------------------------------------------------------------------------------------
 
@@ -125,11 +125,10 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
     private static bool Fits(Room r, int place) => r.Mode switch { "ai" => place < 5, "training" or "free" => place < 8, _ => true };
     private void Open(Client c, int pitch, string mode)
     {
-        if (pitch < 0 || pitch >= courts.Length || !FootballService.Modes.Contains(mode) || !Near(c)) return; if (RoomOf(c.CharacterId) is not null) { Notice(c, "Bạn đang ở trong một phòng rồi."); return; } var court = courts[pitch]; var now = DateTimeOffset.UtcNow; var booked = football.Now(pitch, now);
-        if (booked is not null && booked.CharacterId != c.CharacterId) { Notice(c, $"{booked.Name} đang thuê sân này."); return; } if (court.Room is not null) { Notice(c, "Sân này đang có người chơi. Bạn có thể xin vào cùng."); return; }
-        // Without a booking there is only time for a short game, and only until somebody who paid comes.
-        if (booked is null && football.Next(pitch, now) is { } next && next.StartsAt < now.UtcDateTime.AddMinutes(QuickMinutes + 3)) { Notice(c, "Sân sắp tới giờ người khác đã đặt."); return; }
-        c.Run(logger, async () => { var kit = await football.KitAsync(c.CharacterId); return () => { if (c.Gone || court.Room is not null || RoomOf(c.CharacterId) is not null) return; var room = court.Room = new(pitch, c.CharacterId, mode, booked) { Minutes = booked is null ? QuickMinutes : 5 }; room.Seats[c.CharacterId] = new(c.CharacterId, c.Actor.Name, 4, true, kit); Tell(room); }; });
+        if (pitch >= courts.Length || !FootballService.Modes.Contains(mode) || !Near(c)) return; if (RoomOf(c.CharacterId) is not null) { Notice(c, "Bạn đang ở trong một phòng rồi."); return; }
+        // The pitch at whose gate somebody stands if it is free, or any other: nobody has to choose.
+        var court = courts.Where(q => q.Room is null).OrderBy(q => q.Id == pitch ? 0 : 1).FirstOrDefault(); if (court is null) { Notice(c, "Các sân đang có người đá. Bạn vào chung một phòng, hoặc chờ trận xong nhé."); return; }
+        c.Run(logger, async () => { var kit = await football.KitAsync(c.CharacterId); return () => { if (c.Gone || RoomOf(c.CharacterId) is not null) return; if (court.Room is not null && (court = courts.FirstOrDefault(q => q.Room is null)) is null) { Notice(c, "Sân vừa có người vào trước. Thử lại sau ít phút nhé."); return; } court.Idle = 0; var room = court.Room = new(court.Id, c.CharacterId, mode); room.Seats[c.CharacterId] = new(c.CharacterId, c.Actor.Name, 4, true, kit); Tell(room); }; });
     }
     private static bool Near(Client c) { if (c.Pitch is not null || c.Actor.Space == 0 && SportsGround.Holds(c.Actor.X, c.Actor.Z, 6)) return true; Notice(c, "Hãy tới Sân bóng Mini Nova trước đã."); return false; }
     private void Join(Client c, int pitch)
@@ -142,7 +141,7 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
             {
                 if (c.Gone || court.Room != room || RoomOf(c.CharacterId) is not null) return; var free = new[] { 4, 9, 2, 7, 3, 8, 1, 6, 0, 5 }.Where(p => Fits(room, p) && room.Seats.Values.All(s => s.Place != p)).ToArray(); if (free.Length == 0) { Notice(c, "Phòng đã đủ người."); return; }
                 // In a friendly game newcomers stand with the host first; whoever wants to play against each other changes sides.
-                var place = room.Mode == "pvp" ? free.OrderBy(p => p / 5 == 1 ? 0 : 1).First() : free[0]; room.Seats[c.CharacterId] = new(c.CharacterId, c.Actor.Name, place, false, kit);
+                var place = room.Mode == "pvp" ? free.OrderBy(p => p / 5 == 1 ? 0 : 1).First() : free[0]; room.Seats[c.CharacterId] = new(c.CharacterId, c.Actor.Name, place, true, kit);
                 if (court.Playing) { var m = court.Match!; if (!room.Counts) Rebuild(court); else if (m.Kickers[place].Owner is null) { var k = m.Kickers[place]; k.Owner = c.CharacterId; k.Name = c.Actor.Name; court.Kits[place] = kit; court.Looks[place] = Dressed(c.Actor.Look, room, place, kit); court.Known.Clear(); Seat(c, court, place); } } Tell(room);
             };
         });
@@ -153,7 +152,7 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
     {
         switch (m.Text)
         {
-            case "minutes" when Lengths.Contains(m.A): if (r.Booking is null && m.A > QuickMinutes) { Notice(c, $"Chưa thuê sân thì đá trận nhanh {QuickMinutes} phút. Thuê sân ở quầy lễ tân để đá lâu hơn."); return; } r.Minutes = m.A; break;
+            case "minutes" when Lengths.Contains(m.A): r.Minutes = m.A; break;
             case "level" when m.A is >= 0 and <= 2: r.Level = m.A; break; case "open": r.Open = m.A == 1; break;
             case "home" or "away" when m.A is >= 0 and < 8: var i = m.Text == "home" ? 0 : 1; if (r.Hues[1 - i] == m.A) { Notice(c, "Hai đội phải khác màu áo."); return; } r.Hues = i == 0 ? [m.A, r.Hues[1]] : [r.Hues[0], m.A]; break;
             case "mode:friendly" or "mode:ai" or "mode:pvp" or "mode:training" or "mode:free": r.Mode = m.Text[5..]; foreach (var s in r.Seats.Values.Where(s => !Fits(r, s.Place)).ToArray()) r.Seats[s.Who] = s with { Place = Enumerable.Range(0, 10).First(p => Fits(r, p) && r.Seats.Values.All(o => o.Place != p)) }; break;
@@ -161,7 +160,7 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
         }
         Tell(r);
     }
-    private object View(Room r) => new { t = "froom", room = new { r.Pitch, r.Mode, host = r.Host, r.Minutes, r.Level, r.Ball, r.Open, r.Hues, booked = r.Booking?.EndsAt, playing = courts[r.Pitch].Playing, seats = r.Seats.Values.Select(s => new { s.Who, s.Name, s.Place, s.Ready, s.Kit.Number }) } };
+    private object View(Room r) => new { t = "froom", room = new { r.Pitch, r.Mode, host = r.Host, r.Minutes, r.Level, r.Ball, r.Open, r.Hues, playing = courts[r.Pitch].Playing, seats = r.Seats.Values.Select(s => new { s.Who, s.Name, s.Place, s.Ready, s.Kit.Number }) } };
     private void Tell(Room r) { var view = View(r); foreach (var c in around) if (r.Seats.ContainsKey(c.CharacterId)) c.Send(view); }
 
     /// <summary>Out of the match and of the room. The computer goes on playing for somebody who leaves.</summary>
@@ -180,7 +179,7 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
     {
         var room = q.Room!; if (q.Playing) return; if (room.Counts && room.Seats.Values.FirstOrDefault(s => !s.Ready && s.Who != room.Host) is { } waits) { Notice(c, $"{waits.Name} chưa sẵn sàng."); return; }
         if (room.Mode == "pvp" && room.Seats.Values.Select(s => s.Place / 5).Distinct().Count() < 2) { Notice(c, "Đấu người với người cần ít nhất một người ở mỗi đội."); return; } if (room.Seats.Keys.Any(id => around.FirstOrDefault(o => o.CharacterId == id) is { } o && (o.Car is not null || o.Pitch is null && (o.Actor.Space != 0 || !SportsGround.Holds(o.Actor.X, o.Actor.Z, 6))))) { Notice(c, "Có người trong phòng chưa đứng ở khu sân bóng."); return; }
-        var now = DateTimeOffset.UtcNow; if (room.Booking is null ? football.Now(q.Id, now) is not null : room.Booking.EndsAt < now.UtcDateTime && football.Now(q.Id, now) is not null) { Notice(c, "Sân đã tới giờ của người khác."); return; } if (room.Booking is null || room.Booking.EndsAt < now.UtcDateTime) room.Minutes = Math.Min(room.Minutes, QuickMinutes);
+        var now = DateTimeOffset.UtcNow;
         if (!room.Counts) { Clear(q); Rebuild(q); Tell(room); return; }
         Clear(q); Line(q, cast, room); q.Started = now; foreach (var s in room.Seats.Values) if (around.FirstOrDefault(o => o.CharacterId == s.Who) is { } o) Seat(o, q, s.Place); Tell(room);
     }
@@ -239,18 +238,16 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
     /// <summary>What happens on a pitch besides the game: somebody whose time has come, players who are gone, and neighbours who play when nobody else does.</summary>
     private void Keep(Court q, IReadOnlyCollection<Client> clients, double dt, Func<string, string, string[]?, Actor> cast)
     {
-        var now = DateTimeOffset.UtcNow; if (q.Room is { } room)
+        if (q.Room is { } room)
         {
             foreach (var s in room.Seats.Values.ToArray()) if (clients.All(c => c.CharacterId != s.Who) && !q.Playing) room.Seats.Remove(s.Who);
             if (room.Seats.Count == 0) { Close(q); return; } if (!room.Seats.ContainsKey(room.Host)) { room.Host = room.Seats.Values.First().Who; Tell(room); }
-            if (football.Now(q.Id, now) is { } b && b.Id != room.Booking?.Id && b.CharacterId != room.Host)
-            {
-                foreach (var c in clients) if (room.Seats.ContainsKey(c.CharacterId)) Notice(c, $"Tới giờ {b.Name} đã thuê sân. Cảm ơn bạn đã nhường sân."); if (q.Playing && room.Counts) q.Match!.Finish(); else { foreach (var c in clients.Where(c => room.Seats.ContainsKey(c.CharacterId)).ToArray()) Leave(c); if (q.Room is not null) Close(q); return; }
-            }
+            // A room that never begins does not keep the pitch from everybody else.
+            q.Idle = q.Playing || q.Match is not null ? 0 : q.Idle + dt; if (q.Idle > Unused) { foreach (var c in clients.Where(c => room.Seats.ContainsKey(c.CharacterId)).ToArray()) { Notice(c, "Phòng đóng vì chưa vào sân sau 5 phút. Bấm Đá bóng để vào lại nhé."); Leave(c); } if (q.Room is not null) Close(q); return; }
             if (q.Match is { } match && !q.Show) { foreach (var k in match.Kickers) if (k.Driver is { } d && clients.All(c => c.CharacterId != d)) k.Driver = null; q.Lonely = match.Kickers.Any(k => k.Driver is not null) ? 0 : q.Lonely + dt; if (q.Lonely > Alone) { Close(q); return; } }
             return;
         }
-        var watched = clients.Any(c => Watches(c, q.Id)); if (watched && q.Match is null && football.Now(q.Id, now) is null) { q.Known.Clear(); Line(q, cast, null); q.Show = true; q.Recorded = true; } else if (!watched && q.Show && (q.Lonely += dt) > 20) Clear(q); else if (watched) q.Lonely = 0;
+        var watched = clients.Any(c => Watches(c, q.Id)); if (watched && q.Match is null) { q.Known.Clear(); Line(q, cast, null); q.Show = true; q.Recorded = true; } else if (!watched && q.Show && (q.Lonely += dt) > 20) Clear(q); else if (watched) q.Lonely = 0;
     }
 
     private void Play(Court q, IReadOnlyCollection<Client> clients, double dt, bool tell)
@@ -288,7 +285,7 @@ public sealed class Matches(FootballService football, IConfiguration settings, I
     }
     private void Record(Court q)
     {
-        var m = q.Match!; var room = q.Room; if (room is null || !room.Counts) return; var owners = m.Kickers.Where(k => k.Owner is not null).ToDictionary(k => k.Index, k => k.Owner!.Value); if (owners.Count == 0) return; var result = new Result(q.Id, room.Mode, room.Level, room.Booking?.Id, q.Started, m, [.. q.Kits.Select(k => k.Number)]);
+        var m = q.Match!; var room = q.Room; if (room is null || !room.Counts) return; var owners = m.Kickers.Where(k => k.Owner is not null).ToDictionary(k => k.Index, k => k.Owner!.Value); if (owners.Count == 0) return; var result = new Result(q.Id, room.Mode, room.Level, q.Started, m, [.. q.Kits.Select(k => k.Number)]);
         _ = Task.Run(async () =>
         {
             try { var (id, xp) = await football.RecordAsync(result); foreach (var c in around) foreach (var (place, who) in owners) if (c.CharacterId == who) c.Send(new { t = "fend", match = id, xp = xp.GetValueOrDefault(place) }); }

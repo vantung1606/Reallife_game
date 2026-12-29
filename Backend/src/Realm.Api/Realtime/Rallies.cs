@@ -29,22 +29,22 @@ public sealed class RallyCourt(int id, double x, double z)
 public sealed class Rallies(BadmintonService badminton, WorldMap map, ILogger<Rallies> logger)
 {
     private const double Sight = 75, Gone = 20, After = 45, Lonely = 300; private static readonly string[] Names = ["Cô Hạnh", "Anh Khải", "Chị Vân", "Bác Lộc", "Bé Na", "Thầy Phúc"], Levels = ["dễ", "vừa", "khó"];
-    private readonly RallyCourt[] courts = [.. (map.Park?.Courts ?? []).Select((c, i) => new RallyCourt(i, c.X, c.Z))]; private double refresh; private bool changed; private IReadOnlyCollection<Client> around = [];
+    private readonly RallyCourt[] courts = [.. (map.Park?.Courts ?? []).Select((c, i) => new RallyCourt(i, c.X, c.Z))]; private bool changed; private IReadOnlyCollection<Client> around = [];
     public IReadOnlyList<RallyCourt> Courts => courts;
     /// <summary>The computer's players, who are seen like everybody else.</summary>
     public IEnumerable<Actor> Performers => courts.Where(c => c.Level >= 0).Select(c => c.Sides[0]?.Actor).OfType<Actor>();
-    public Task LoadAsync() => badminton.RefreshAsync();
+    public Task LoadAsync() => badminton.GiveBackAsync();
     private static void Notice(Client c, string text) => c.Send(new { t = "notice", text });
     private RallyCourt? Of(Guid who) => courts.FirstOrDefault(c => c.SideOf(who) >= 0);
 
     public void Greet(Client c) { foreach (var q in courts) q.Known.Remove(c.CharacterId); c.Send(Overview()); if (Of(c.CharacterId) is not { } court) return; var side = court.SideOf(c.CharacterId); court.Sides[side]!.Actor = c.Actor; court.Sides[side]!.Missing = 0; if (court.Playing) Seat(c, court, side); else c.Send(new { t = "bplay", court = court.Id, side }); }
-    private object Overview() => new { t = "bcourts", courts = courts.Select(q => new { q.Id, state = q.Playing ? "play" : q.Match is not null ? "over" : q.Sides.Any(s => s is not null) ? "wait" : "free", names = q.Sides.Select(s => s?.Name), q.Level, q.To, q.Best, q.Open, games = q.Match?.Score.Games, points = q.Match?.Score.Points, rented = badminton.Now(q.Id) is { } b ? new { b.Name, key = b.CharacterId, until = b.EndsAt } : null }) };
+    private object Overview() => new { t = "bcourts", courts = courts.Select(q => new { q.Id, state = q.Playing ? "play" : q.Match is not null ? "over" : q.Sides.Any(s => s is not null) ? "wait" : "free", names = q.Sides.Select(s => s?.Name), q.Level, q.To, q.Best, q.Open, games = q.Match?.Score.Games, points = q.Match?.Score.Points }) };
 
     public void Tick(IReadOnlyCollection<Client> clients, double dt, Func<string, string, string[]?, Actor> cast)
     {
-        if (courts.Length == 0) return; around = clients; if ((refresh -= dt) <= 0) { refresh = 15; _ = Task.Run(async () => { try { await badminton.RefreshAsync(); } catch (Exception e) { logger.LogError(e, "Bookings of the courts could not be read"); } }); }
+        if (courts.Length == 0) return; around = clients;
         foreach (var c in clients) while (c.RacketMoves.TryDequeue(out var m)) if (!c.Gone) Handle(c, m, cast);
-        foreach (var q in courts) { Keep(q, dt); if (q.Match is not null) Play(q, dt); var state = $"{q.Playing}{q.Match is null}{q.Sides[0]?.Name}{q.Sides[1]?.Name}{q.Open}{badminton.Now(q.Id)?.Id}{q.Match?.Score.Points[0]}{q.Match?.Score.Points[1]}"; if (state != q.State) { q.State = state; changed = true; } }
+        foreach (var q in courts) { Keep(q, dt); if (q.Match is not null) Play(q, dt); var state = $"{q.Playing}{q.Match is null}{q.Sides[0]?.Name}{q.Sides[1]?.Name}{q.Open}{q.Match?.Score.Points[0]}{q.Match?.Score.Points[1]}"; if (state != q.State) { q.State = state; changed = true; } }
         if (changed) { changed = false; var all = Overview(); foreach (var c in clients) c.Send(all); }
     }
 
@@ -73,9 +73,9 @@ public sealed class Rallies(BadmintonService badminton, WorldMap map, ILogger<Ra
     /// <summary>Text: level:points:games:open, where level -1 waits for a person.</summary>
     private void Open(Client c, RacketMove m, Func<string, string, string[]?, Actor> cast)
     {
-        var how = m.Text.Split(':').Select(s => int.TryParse(s, out var n) ? n : 99).ToArray(); if (m.N < 0 || m.N >= courts.Length || how.Length != 4 || how[0] is < -1 or > 2 || how[1] is not (11 or 21) || how[2] is not (1 or 3) || !Ready(c)) return; var court = courts[m.N];
-        if (court.Sides.Any(s => s is not null)) { Notice(c, "Sân này đang có người. Hãy chọn sân kia hoặc xin vào cùng."); return; } var booked = badminton.Now(court.Id); if (booked is not null && booked.CharacterId != c.CharacterId) { Notice(c, $"{booked.Name} đang thuê sân này."); return; }
-        if (booked is null && (how[1] != 11 || how[2] != 1)) { Notice(c, "Chưa thuê sân thì chơi trận nhanh 11 điểm. Thuê sân ở quầy để chơi lâu hơn."); (how[1], how[2]) = (11, 1); }
+        var how = m.Text.Split(':').Select(s => int.TryParse(s, out var n) ? n : 99).ToArray(); if (m.N >= courts.Length || how.Length != 4 || how[0] is < -1 or > 2 || how[1] is not (11 or 21) || how[2] is not (1 or 3) || !Ready(c)) return;
+        // Any court that is free will do; the one that was asked for comes first.
+        var court = courts.Where(q => q.Sides.All(s => s is null)).OrderBy(q => q.Id == m.N ? 0 : 1).FirstOrDefault(); if (court is null) { Notice(c, "Các sân đang có người đánh. Bạn chờ trận xong hoặc vào chơi cùng người đang đợi nhé."); return; }
         WithRacket(c, r => { if (court.Sides.Any(s => s is not null) || !Ready(c)) return; Reset(court); (court.Level, court.To, court.Best, court.Open) = (how[0], how[1], how[2], how[3] != 0); court.Sides[1] = new(c.CharacterId, c.Actor.Name, c.Actor, r); if (how[0] < 0) { c.Send(new { t = "bplay", court = court.Id, side = 1 }); Tell(court); return; }
             var n = Random.Shared.Next(Names.Length); court.Sides[0] = new(null, $"{Names[n]} ({Levels[how[0]]})", cast(Names[n], n % 2 == 0 || n == 2 ? "female" : "male", null), null); Start(court); });
     }
@@ -108,7 +108,7 @@ public sealed class Rallies(BadmintonService badminton, WorldMap map, ILogger<Ra
     private void Keep(RallyCourt q, double dt)
     {
         if (q.Sides.All(s => s is null)) return; for (var side = 0; side < 2; side++) if (q.Sides[side] is { Who: { } who } s) { if (around.FirstOrDefault(c => c.CharacterId == who) is { } here) { s.Missing = 0; s.Actor = here.Actor; if (q.Playing && here.Rally is null) Seat(here, q, side); continue; } if ((s.Missing += dt) < Gone && q.Playing) continue; if (q.Playing) { q.GivenUp = true; q.Match!.GiveUp(side); Play(q, 0); } q.Sides[side] = null; }
-        if (q.Sides.All(s => s?.Who is null)) { Close(q); return; } if (badminton.Now(q.Id) is { } b && q.SideOf(b.CharacterId) < 0) { foreach (var c in Players(q).ToArray()) { Notice(c, $"{b.Name} đã thuê sân này. Cảm ơn bạn đã nhường sân."); c.Rally = null; c.Send(new { t = "bplay", court = -1, side = -1 }); } Close(q); return; }
+        if (q.Sides.All(s => s?.Who is null)) { Close(q); return; }
         if (q.Match is null && (q.Waits += dt) > Lonely) { foreach (var c in Players(q).ToArray()) { Notice(c, "Chưa có ai vào chơi cùng. Bạn thử đấu với máy nhé."); Leave(c); } return; } if (q.Match is { Phase: Phase.Over } && (q.OverFor += dt) > After) foreach (var c in Players(q).ToArray()) Leave(c);
     }
 
