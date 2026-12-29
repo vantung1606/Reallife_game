@@ -2,6 +2,12 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Đánh bài: luồng phòng rõ ràng
+
+- Trang Đánh bài: Tạo phòng (chọn cược, chỗ trống, khóa hay không rồi mới tạo), Tìm phòng (mã, danh sách, vào nhanh), Đánh với máy. Ai đang có phòng thấy ngay phòng của mình với nút Vào lại và Rời phòng.
+- Phòng chờ hiện bốn chỗ ngồi và ai đã vào. Rời phòng thì về lại trang phòng. Thu nhỏ thì có nút "Phòng bài 12345, Vào lại" ở mép trên.
+- Vào game lại không còn bị phòng cũ bật lên che màn hình. Tạo hoặc vào phòng khác thì tự rời phòng cũ, trước đây bị từ chối.
+
 ## 30/12/2026: Mã phòng, tìm phòng, vào nhanh
 
 - Đánh bài và đua xe: mỗi phòng có mã 5 số, chép được. Nhập mã là vào, không cần kết bạn hay được mời, kể cả phòng khóa. Nhập sai 8 lần trong một phút thì phải đợi (`RoomCodes`).

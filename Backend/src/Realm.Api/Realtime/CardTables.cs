@@ -37,10 +37,10 @@ public sealed class CardTables(CardStakes stakes, IConfiguration settings, ILogg
     }
     private void Handle(Client c, CardMove m)
     {
-        var t = Of(c.CharacterId); if (m.What == "open") { Open(c, m.N == 1); return; } if (m.What == "join") { Join(c, tables.GetValueOrDefault(m.N), false); return; }
+        var t = Of(c.CharacterId); if (m.What == "open") { Open(c, m.N == 1, m.Text); return; } if (m.What == "join") { Join(c, tables.GetValueOrDefault(m.N), false); return; }
         if (m.What == "code") { if (codes.Find(c.CharacterId, m.Text, tables.Values, q => q.Code, out var why) is { } found) Join(c, found, true); else Notice(c, why); return; }
         // Any table that is open and has a chair, one that waits first; when there is none, a new one that others find.
-        if (m.What == "quick") { if (tables.Values.Where(q => q.Open && q.Of(c.CharacterId) is null && q.Chairs.Count(k => k.Who is not null) < Most).OrderBy(q => q.Playing).ThenByDescending(q => q.Chairs.Count(k => k.Who is not null)).FirstOrDefault() is { } any) Join(c, any, false); else Open(c, false); return; } if (t is null) return; var me = t.Of(c.CharacterId)!; var host = t.Host == c.CharacterId; t.Idle = 0; if (me.Slept > 0) { var asleep = me.Slept >= 2; me.Slept = 0; if (asleep) Tell(t); }
+        if (m.What == "quick") { if (tables.Values.Where(q => q.Open && q.Of(c.CharacterId) is null && q.Chairs.Count(k => k.Who is not null) < Most).OrderBy(q => q.Playing).ThenByDescending(q => q.Chairs.Count(k => k.Who is not null)).FirstOrDefault() is { } any) Join(c, any, false); else Open(c, false, ""); return; } if (t is null) return; var me = t.Of(c.CharacterId)!; var host = t.Host == c.CharacterId; t.Idle = 0; if (me.Slept > 0) { var asleep = me.Slept >= 2; me.Slept = 0; if (asleep) Tell(t); }
         switch (m.What)
         {
             case "leave": Leave(t, me); break;
@@ -58,14 +58,20 @@ public sealed class CardTables(CardStakes stakes, IConfiguration settings, ILogg
     }
     private bool Free(Client c)
     {
-        if (Of(c.CharacterId) is not null) { Notice(c, "Bạn đang ngồi ở một bàn rồi."); return false; } if (c.Pitch is not null || c.Race is not null || c.Rally is not null || c.Shift is not null || c.Cuffed) { Notice(c, "Bạn đang bận việc khác, xong rồi vào đánh bài nhé."); return false; }
+        if (c.Pitch is not null || c.Race is not null || c.Rally is not null || c.Shift is not null || c.Cuffed) { Notice(c, "Bạn đang bận việc khác, xong rồi vào đánh bài nhé."); return false; }
         if (c.Actor.Motion is "drive" or "bike") { Notice(c, "Dừng xe lại rồi hãy đánh bài nhé."); return false; } return true;
     }
-    /// <summary>A new table. now: against the computer at once.</summary>
-    private void Open(Client c, bool now) { if (!Free(c)) return; if (tables.Count >= MostTables) { Notice(c, "Các bàn đang kín, bạn thử lại sau ít phút nhé."); return; } var t = tables[++numbers] = new(numbers, c.CharacterId, RoomCodes.New(tables.Values.Select(q => q.Code))); t.Chairs.Add(new(c.CharacterId, c.Actor.Name)); Purse(t, c); if (now) { t.Open = false; Start(t); } else Tell(t); }
+    /// <summary>Whoever goes to another room leaves the one before: nobody is ever stuck in a room they have forgotten.</summary>
+    private void Quit(Client c) { if (Of(c.CharacterId) is { } old) Leave(old, old.Of(c.CharacterId)!); }
+    /// <summary>A new table. now: against the computer at once. how: chips for a point, whether computers take the free chairs, and whether it is locked, with colons between them.</summary>
+    private void Open(Client c, bool now, string how)
+    {
+        if (!Free(c)) return; if (tables.Count >= MostTables) { Notice(c, "Các bàn đang kín, bạn thử lại sau ít phút nhé."); return; } Quit(c); var t = tables[++numbers] = new(numbers, c.CharacterId, RoomCodes.New(tables.Values.Select(q => q.Code))); if (how.Split(':') is [var chips, var bots, var locks]) { if (int.TryParse(chips, out var stake) && Stakes.Contains(stake)) t.Stake = stake; t.Bots = bots != "0"; t.Open = locks != "1"; }
+        t.Chairs.Add(new(c.CharacterId, c.Actor.Name)); Purse(t, c); if (now) { t.Open = false; Start(t); } else Tell(t);
+    }
     private void Join(Client c, CardTable? t, bool knows)
     {
-        if (!Free(c)) return; if (t is null) { Notice(c, "Bàn này không còn nữa."); return; } if (!knows && !t.Open && !t.Invited.Contains(c.CharacterId)) { Notice(c, "Bàn này đang khóa. Nhập mã phòng để vào."); return; } if (t.Chairs.Count(q => q.Who is not null) >= Most) { Notice(c, "Bàn đã đủ bốn người."); return; }
+        if (!Free(c)) return; if (t?.Of(c.CharacterId) is not null) { Tell(t, c); return; } if (t is null) { Notice(c, "Bàn này không còn nữa."); return; } if (!knows && !t.Open && !t.Invited.Contains(c.CharacterId)) { Notice(c, "Bàn này đang khóa. Nhập mã phòng để vào."); return; } if (t.Chairs.Count(q => q.Who is not null) >= Most) { Notice(c, "Bàn đã đủ bốn người."); return; } Quit(c);
         // A computer gives up its chair, also in the middle of a game: the newcomer goes on with its cards.
         if (t.Chairs.FirstOrDefault(q => q.Who is null) is { } bot) { (bot.Who, bot.Name, bot.Score, bot.Slept, bot.Gone, bot.Missing) = (c.CharacterId, c.Actor.Name, 0, 0, false, 0); (bot.Chips, bot.Net) = (null, 0); if (t.Playing && t.Deal!.Turn == bot.In) t.Left = Turn; } else t.Chairs.Add(new(c.CharacterId, c.Actor.Name)); Purse(t, c);
         foreach (var q in t.Chairs) if (q.Who is { } w && w != c.CharacterId && Find(w) is { } o) Notice(o, $"{c.Actor.Name} đã vào bàn."); t.Idle = 0; Tell(t);
