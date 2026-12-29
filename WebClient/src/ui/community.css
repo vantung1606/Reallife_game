@@ -8,3 +8,7 @@
 /* On the road the card goes under the buttons of the car, and news waits under it. */
 .hud.mobile.driving .job.trip { top: calc(var(--head) + 50px); width: min(15rem, calc(100vw - 116px)); padding: 8px 10px; } .job.trip h3 { font-size: 1rem; padding-right: 40px; } .hud.mobile.driving:has(.trip) .news { top: calc(var(--head) + 146px); } .hud.mobile.driving:has(.trip) .news:not(.alarm) { display: none; }
 @media (orientation: landscape) { .hud.mobile.driving .job.trip { top: var(--head); } .hud.mobile.driving:has(.trip) .news { top: calc(var(--head) + 100px); } }
+
+.feast-news { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 76px); translate: -50% 0; z-index: 6; width: min(22rem, calc(100vw - 24px)); pointer-events: auto; } .feast-news .tonight { box-shadow: var(--shade); }
+.tonight.feast { background: #a3262a; color: #fff8e6; margin-bottom: 12px; } .tonight.feast svg { stroke: #ffc24d; } .tonight.feast .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; } .tonight.feast .row button:not(.primary) { background: #ffffff26; color: #fff8e6; } .tonight.feast .row button { min-height: 44px; }
+.tonight.feast .row button.primary { background: #ffc24d; color: #4a2a10; }

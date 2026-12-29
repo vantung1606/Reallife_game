@@ -76,3 +76,5 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 `organizations` thêm huy hiệu và cách vào hội; mỗi hội có một tài khoản sổ cái loại `club`. `club_waiting`: người xin vào. `room_reads`: đã đọc tới đâu. `market_offers`: món đang bán, đã bán, đã tặng; đồ rời túi người bán ngay khi đăng. `weekly_prizes`, `weekly_closed`: giải tuần, mỗi tuần chốt đúng một lần. `bank_accounts.interest_since`: ngày bắt đầu tính lãi. 0051 mở bán ba mẫu xe máy.
 
 0052: `trips` (chuyến chở khách và món đồ giao giúp đã trả tiền), `club_goals` (mục tiêu tuần đã nhận thưởng).
+
+0053: `holiday_gifts`, mỗi nhân vật mỗi ngày một dòng. Ngày lễ tính ở `Realm.Domain/Holiday.cs`; ngày Tết và Trung thu là bảng ghi tay tới năm 2029, phải bổ sung trước năm 2030.

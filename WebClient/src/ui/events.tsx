@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CityNews } from '../net/socket';
 import type { Game } from '../game/game';
+import { money, type Api } from '../net/api';
 import type { FestivalInfo } from '../world/festival';
 import type { Target } from './map';
 import { Icon } from './mobile/icons';
@@ -17,6 +18,19 @@ export function Festivals({ game, onGuide, onClose }: { game: Game; onGuide: (t:
   const go = (e: FestivalInfo) => { onGuide(way(e)); onClose(); };
   return <>{f.now ? <section class="tonight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[f.now.kind]} /></svg><div><h3>{f.now.title}</h3><p>{f.now.about}</p>{f.now.place && <p>{f.now.place.address}</p>}<p><b>{f.paused ? 'Trời mưa, tạm nghỉ tới khi tạnh.' : `Còn ${wait(f.now.seconds - passed)}`}</b>{f.now.kind === 'cleanup' && !f.paused && `, còn ${game.litterLeft} món rác`}</p>{f.now.place && <button class="primary" onClick={() => go(f.now!)}>Chỉ đường</button>}</div></section> : <p>Lúc này chưa có sự kiện nào.</p>}
     <h3>Sắp tới</h3><ul class="rows coming">{f.next.map(e => <li key={e.kind + e.seconds}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[e.kind]} /></svg><span>{e.title}<small>{e.place?.address ?? 'Mọi cửa hàng của thành phố'}</small></span><b>{wait(e.seconds - passed)}</b></li>)}</ul></>;
+}
+
+const FEAST = 'M4 11h16v9H4zM3 7.500h18V11H3zM12 7.500V20M12 7.500C9 7.500 7.500 6 7.500 4.800S9 3 10 4s2 3.500 2 3.500M12 7.500c3 0 4.500-1.500 4.500-2.700S15 3 14 4s-2 3.500-2 3.500';
+/** The feast of the real calendar and its present of the day. onClose: null where it stays, on the page of events. */
+export function FeastCard({ game, api, id, onChange, onClose }: { game: Game; api: Api; id: string; onChange: () => void; onClose?: () => void }) {
+  const [f, setF] = useState(game.feast), [busy, setBusy] = useState(false), [error, setError] = useState(''); useEffect(() => game.on('feast', setF), []); if (!f) return null;
+  const take = async () => { setBusy(true); setError(''); try { game.celebrates(await api.takeGift(id)); onChange(); } catch (e) { setError((e as Error).message); } setBusy(false); };
+  return <section class="tonight feast"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={FEAST} /></svg><div><h3>{f.name}</h3><p>{f.wish} Phố treo đèn lồng, từ 19 giờ trong thành phố có pháo hoa trên công viên lớn.</p>{error && <p class="error" role="alert">{error}</p>}<div class="row">{f.taken ? <p role="status">Bạn đã nhận quà hôm nay. {f.last > new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10) ? 'Mai lại có nữa.' : ''}</p> : <button class="primary" disabled={busy} onClick={() => void take()}>Nhận quà {money(f.gift)}</button>}{onClose && <button onClick={onClose}>{f.taken ? 'Đóng' : 'Để sau'}</button>}</div></div></section>;
+}
+/** Asks once whether there is a feast, and shows it once a day. */
+export function FeastNews({ game, api, id, quiet, onChange }: { game: Game; api: Api; id: string; quiet: boolean; onChange: () => void }) {
+  const [open, setOpen] = useState(false); useEffect(() => { let gone = false; api.holiday(id).then(f => { if (gone || !f) return; game.celebrates(f); const key = 'realm.feast', day = new Date().toDateString(); try { if (f.taken || localStorage.getItem(key) === day) return; localStorage.setItem(key, day); } catch { /* shown every time then */ } setOpen(true); }, () => {}); return () => { gone = true; }; }, [id]);
+  return open && !quiet ? <div class="feast-news" role="dialog" aria-label="Ngày lễ"><FeastCard game={game} api={api} id={id} onChange={onChange} onClose={() => setOpen(false)} /></div> : null;
 }
 
 /** News of the city takes one small line: a tap on it shows the way, the cross puts it away. */

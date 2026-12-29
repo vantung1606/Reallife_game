@@ -1,3 +1,4 @@
+import type { Feast } from '../world/holiday';
 export class ApiError extends Error { constructor(readonly status: number, readonly code: string, message: string) { super(message); } }
 interface Tokens { accessToken: string; refreshToken: string }
 import type { CharacterLook, Gender } from '../people/look';
@@ -286,6 +287,9 @@ export class Api {
   async offer(id: string, o: { kind: string; code: string | null; quality: number; fish: string | null; quantity: number; price: number; for: string | null }, key: string) { return (await this.call<Market>('POST', `/characters/${id}/market`, o, { 'Idempotency-Key': key })).data; }
   async buyOffer(id: string, offer: string, expected: number, key: string) { return (await this.call<Market>('POST', `/characters/${id}/market/${offer}/buy`, { expected }, { 'Idempotency-Key': key })).data; }
   async takeBack(id: string, offer: string) { return (await this.call<Market>('DELETE', `/characters/${id}/market/${offer}`)).data; }
+  /** The feast of the real calendar, if there is one, and its present of the day. */
+  async holiday(id: string) { return (await this.call<Feast | null>('GET', `/characters/${id}/holiday`)).data; }
+  async takeGift(id: string) { return (await this.call<Feast | null>('POST', `/characters/${id}/holiday`, {})).data; }
   async rankings(id: string) { return (await this.call<Rankings>('GET', `/characters/${id}/rankings`)).data; }
   async credit(id: string) { return (await this.call<Credit>('GET', `/characters/${id}/credit`)).data; }
   async creditAct(id: string, what: string, amount: number, key: string) { return (await this.call<Credit>('POST', `/characters/${id}/credit`, { do: what, amount }, { 'Idempotency-Key': key })).data; }

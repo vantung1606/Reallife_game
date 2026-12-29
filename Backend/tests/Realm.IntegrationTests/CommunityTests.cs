@@ -87,6 +87,17 @@ public sealed partial class WorkTests
     }
 
     [Fact]
+    public async Task A_feast_gives_one_present_a_day()
+    {
+        var was = Realm.Domain.Holiday.Fixed; try
+        {
+            var (a, c) = await CitizenAsync(); var cash = await CashAsync(c); Realm.Domain.Holiday.Fixed = "tet"; var h = await SeeAsync(a, c, "holiday"); Assert.Equal(("tet", false), (h.GetProperty("code").GetString(), h.GetProperty("taken").GetBoolean()));
+            await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => SendAsync(a, c, "holiday", new { }))); Assert.Equal(cash + h.GetProperty("gift").GetInt64(), await CashAsync(c)); await SendAsync(a, c, "holiday", new { }).FailsAsync(409, "taken"); Realm.Domain.Holiday.Fixed = "none"; await SendAsync(a, c, "holiday", new { }).FailsAsync(409, "no_holiday"); Assert.Equal(0m, await TotalAsync());
+        }
+        finally { Realm.Domain.Holiday.Fixed = was; }
+    }
+
+    [Fact]
     public async Task The_whole_city_hears_and_a_banned_player_leaves()
     {
         var bank = Map.Lots.First(l => l.Kind == "bank"); var (x, p, c) = await ArriveAsync(bank); using var _x = x; var (y, q, d) = await ArriveAsync(bank); using var _y = y; await SendAsync(p, c, "rooms/city", new { text = "Có ai đi câu không?" }).DataAsync(); Assert.Equal("Có ai đi câu không?", (await y.UntilAsync("said")).GetProperty("text").GetString());

@@ -18,7 +18,7 @@ import { Bank } from './bank';
 import { Business } from './business';
 import { Cars } from './cars';
 import { Bag, Shop } from './goods';
-import { Festivals } from './events';
+import { FeastCard, Festivals } from './events';
 import { Diamonds } from './gems';
 import { EmergencyPage } from './safety';
 import { PetsMenu } from './pets';
@@ -146,7 +146,7 @@ export function Phone(p: Props) {
       {app === 'property' && <Property {...p} />}
       {app === 'cars' && <Cars game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'notices' && <Notices notices={p.notices} onOpen={onApp} />}
-      {app === 'events' && <Festivals game={p.game} onGuide={p.onGuide} onClose={p.onClose} />}
+      {app === 'events' && <FeastCard game={p.game} api={p.api} id={p.me.character.id} onChange={p.onChange} />}{app === 'events' && <Festivals game={p.game} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'gems' && <Diamonds onVip={p.onVip} api={p.api} id={p.me.character.id} onChange={p.onChange} onWardrobe={p.onWardrobe} />}
       {app === 'feats' && <Feats game={p.game} api={p.api} id={p.me.character.id} />}
       {app === 'profile' && <Profile {...p} />}

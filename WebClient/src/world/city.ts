@@ -53,6 +53,7 @@ export class City {
   private readonly farIds = new Map<string, number>();
   private readonly near = new Map<string, Near>(); private readonly plans = new Map<number, BuildingInfo>();
   /** Buildings that exist, and those in parts of the city where nobody has been yet. */ private readonly built: Lot[] = []; private readonly waiting = new Set<Lot>(); private next: Lot[] = [];
+  get lampPosts() { return this.props.lampPosts; }
   private props!: Props; private grass!: Grass; private rice: Grass[] = []; private signals!: SignalLights; private petals!: Petals; private piers!: Piers; /** Whoever sits on a swing of the park. */ swinging: { body: { since: number }; x: number; z: number }[] = []; /** What of the playground is in use. */ played: ReadonlySet<string> = new Set(); /** The city park. */ park: ParkPlace | null = null; private readonly stations: (PetrolPlace | BusPlace)[] = []; /** The football ground. */ sports: SportsPlace | null = null; /** Racing World, which exists only while somebody is near. */ racing: RacingPlace | null = null; /** For the people who work there. */ people: People | null = null; private offing: Offing | null = null; private lastTime = 0; private raced = 0;
   private material!: Material;
   private readonly last = new Vector3(1e9, 0, 0); private readonly trifles: Mesh[] = [];

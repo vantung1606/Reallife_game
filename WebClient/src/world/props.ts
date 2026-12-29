@@ -101,6 +101,7 @@ export class Props {
     this.halo = new Points(shape, new PointsMaterial({ map: map2, size: 2.4, transparent: true, depthWrite: false, blending: AdditiveBlending })); this.halo.frustumCulled = false; this.object.add(this.halo);
   }
   private readonly trees: Kind['places'][]; private readonly benches: Kind['places']; private readonly lamps: Kind['places'];
+  /** Where the street lamps stand. */ get lampPosts(): Kind['places'] { return this.solid.filter(s => s[0] === 'lamp').flatMap(s => s[1]); }
   private readonly solid: (readonly [Thing, Kind['places']])[];
   /** Garden trees that are not drawn at the simplest quality. */
   private bare(p: { x: number; z: number }) { return this.wood < 1 && Math.abs(Math.round(p.x * 7 + p.z * 3)) % 5 < 2; }

@@ -2,6 +2,19 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Khu vui chơi và ngày lễ
+
+**Đã làm**
+
+- Cầu trượt, bập bênh (hai người hai đầu), đu quay trong công viên lớn chơi được.
+- Ngày lễ theo lịch thật: Giáng sinh, Năm mới (đang diễn ra tới 2/1), Tết, Trung thu. Đèn lồng dưới đèn đường, pháo hoa trên công viên từ 19 giờ trong thành phố, quà mỗi ngày một lần, người ngoài phố chúc mừng.
+
+**Tệp chính.** `Realm.Domain/Holiday.cs`, `ParkGround.cs`; `Community/HolidayService.cs`; `Database/Migrations/0053_holidays.sql`; `WebClient/src/world/holiday.ts`, `park/place.ts`, `people/motions.ts`; `Tools/tests/playground.mjs`, `feast.mjs`.
+
+**Kiểm thử.** `playground.mjs` 8/8, `feast.mjs` 4/4 trong Chrome; quà chỉ nhận được một lần dù gửi bốn yêu cầu cùng lúc.
+
+**Còn thiếu.** Ngày Tết, Trung thu mới có tới năm 2029.
+
 ## 29/12/2026: Chở khách, ngồi sau xe máy, giúp hàng xóm, mục tiêu tuần của hội
 
 **Đã làm**

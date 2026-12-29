@@ -1,0 +1,12 @@
+// The feast of the real calendar: its card, the present that comes once a day, lanterns and fireworks. Only while there is one (Realm__Holiday=tet makes one).
+// Usage: node Tools/tests/feast.mjs <screenshot-prefix> [chrome|msedge] [desktop|phone]
+import { place, play } from './player.mjs';
+const [prefix, channel, screen] = process.argv.slice(2), { p, check, shot, leave, enter, run } = await play(prefix, channel, screen), wait = ms => p.waitForTimeout(ms), until = (f, arg = null, ms = 14000) => p.waitForFunction(f, arg, { timeout: ms }).then(() => true, () => false);
+await p.addInitScript(() => { localStorage.setItem('realm.quality', 'medium'); localStorage.setItem('realm.relief', '0'); });
+await run(async name => {
+  const g0 = await p.evaluate(() => { const b = window.realm.map.park.bounds; return { x: (b.x0 + b.x1) / 2 + 3, z: b.z1 - 5 }; }); await leave(); place(name, g0.x, g0.z); await enter(); await wait(1500);
+  check('the city knows the feast', await until(() => window.realm.feast), await p.evaluate(() => window.realm.feast?.name)); const card = p.locator('.feast-news'); if (!await card.count()) await p.evaluate(() => window.realm.emit('app', 'events')); await wait(500); await shot('card');
+  await p.locator('.feast .primary').first().click(); check('the present comes', await until(() => window.realm.feast?.taken)); await wait(500); await shot('taken'); for (let k = 0; k < 2 && await p.locator('.feast-news button, .win .shut').count(); k++) { await p.locator('.feast-news button, .win .shut').first().click(); await wait(300); }
+  await p.evaluate(() => { const g = window.realm; g.hour = 20; g.view.yaw = 0; g.view.pitch = -0.35; g.view.distance = 6; }); await wait(1500); await shot('day'); for (const n of [1, 2]) { await wait(1300); await shot('sky' + n); }
+  const lamp = await p.evaluate(() => { const g = window.realm, q = g.city.lampPosts.filter(l => Math.abs(Math.sin(l.turn)) < 0.1).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[4]; return { x: q.x + 4, z: q.z + Math.sign(Math.cos(q.turn)) * 3 }; }); await leave(); place(name, lamp.x, lamp.z); await enter(); await wait(1500); await p.evaluate(() => { const g = window.realm; g.hour = 20; g.view.yaw = Math.PI / 2 + 0.3; g.view.pitch = -0.12; g.view.distance = 4; }); await wait(1800); await shot('street'); check('lanterns hang', await p.evaluate(() => window.realm.feasts.lanterns?.count > 0));
+});
