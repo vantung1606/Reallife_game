@@ -121,7 +121,7 @@ export function Phone(p: Props) {
       {app === 'bank' && <Bank onCash={() => p.game.saw('ledger')} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} />}
       {app === 'friends' && <Friends {...social} onOpen={q => { p.onPerson(q); p.onClose(); }} />}
       {app === 'messages' && (chat ? <Letters {...social} key={chat.key} person={chat} /> : <Messages contacts={p.contacts} onOpen={p.onPerson} game={p.game} api={p.api} id={p.me.character.id} room={room} onRoom={setRoom} />)}
-      {app === 'bag' && <Bag game={p.game} api={p.api} id={p.me.character.id} onShop={() => onApp('shop')} />}
+      {app === 'bag' && <Bag game={p.game} api={p.api} id={p.me.character.id} onShop={() => onApp('shop')} onWardrobe={p.onWardrobe} />}
       {app === 'shop' && <Shop game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'business' && <Business game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'garden' && <GardenPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}

@@ -38,166 +38,312 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 }
 
 /* ==========================================================================
-   Desktop Floating HUD Cards — Compact Cream Glass & Champagne Brass
+   Unified Game HUD — Play Together / Premium Life Sim (Identical PC & Mobile)
+   Top-Left: Circular Avatar + Pinned Notepad Quest (text-only when folded)
+   Top-Right: Dark Teal Gem & Cash Pills + Bag / Shop / Menu Icons + Minimap
+   Bottom-Right: Single Floating Emote/Action Icon Button
    ========================================================================== */
-@media (min-width: 761px) {
-  .hud:not(.mobile) .who {
-    left: 14px;
-    top: 12px;
-    width: 14.8rem;
-    max-width: 14.8rem;
-    padding: 8px 12px 7px 9px;
-    border-radius: 22px;
-    background: var(--rlm-glass) !important;
-    backdrop-filter: var(--rlm-blur);
-    -webkit-backdrop-filter: var(--rlm-blur);
-    box-shadow: var(--rlm-edge), var(--rlm-shadow-sm) !important;
-    border: 0;
-  }
-  .hud:not(.mobile) .who > b {
-    font: 700 14.5px/1.2 'Be Vietnam Pro', sans-serif !important;
-    color: var(--rlm-ink);
-  }
-  .hud:not(.mobile) .who > span:not(.energy) {
-    font-size: 11.5px !important;
-    color: var(--rlm-ink-muted) !important;
-  }
-  .hud:not(.mobile) .who .level {
-    width: 42px;
-    height: 42px;
-    background: var(--rlm-ink) !important;
-    box-shadow: 0 0 0 2px var(--rlm-gold-light);
-    margin-right: 9px;
-  }
-  .hud:not(.mobile) .who .level .full { stroke: var(--rlm-gold-light) !important; }
-  .hud:not(.mobile) .who .level b {
-    font: 700 15px/42px var(--title) !important;
-    color: var(--rlm-gold-light);
-  }
-  .hud:not(.mobile) .who .energy {
-    height: 14px !important;
-    margin-top: 6px !important;
-    border-radius: 999px !important;
-    background: rgba(59, 47, 36, 0.12) !important;
-  }
-  .hud:not(.mobile) .who .energy i {
-    background: var(--rlm-sage) !important;
-    border-radius: 999px;
-  }
-  .hud:not(.mobile) .who .energy.low i { background: var(--rlm-coral) !important; }
-  .hud:not(.mobile) .who .energy b {
-    font: 600 10px/14px 'Be Vietnam Pro', sans-serif !important;
-    padding-left: 8px;
-  }
-  .hud:not(.mobile) .who .needs {
-    min-height: 28px;
-    margin-top: 3px;
-    padding: 2px 0 0;
-  }
-  .hud:not(.mobile) .who .needs svg {
-    width: 15px;
-    height: 15px;
-    stroke-width: 1.9;
-    color: var(--rlm-sage);
-  }
-  .hud:not(.mobile) .who .needs .low { color: var(--rlm-coral) !important; }
-  .hud:not(.mobile) .who .needs i {
-    height: 3.5px;
-    border-radius: 999px;
-    background: rgba(59, 47, 36, 0.12) !important;
-  }
 
-  /* Compact Active Quest Tracker under Player HUD */
-  .hud:not(.mobile) .quest {
-    left: 14px;
-    top: 10.6rem;
-    width: 16rem;
-    padding: 10px 36px 10px 12px;
-    border-radius: 16px;
-    background: var(--rlm-glass) !important;
-    backdrop-filter: var(--rlm-blur);
-    -webkit-backdrop-filter: var(--rlm-blur);
-    box-shadow: var(--rlm-edge), var(--rlm-shadow-sm) !important;
-  }
-  .hud:not(.mobile) .quest.small { width: 14.8rem; }
-  .hud:not(.mobile) .quest .chapter {
-    color: var(--rlm-gold-deep) !important;
-    font: 700 11px/1.2 'Be Vietnam Pro', sans-serif !important;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-  }
-  .hud:not(.mobile) .quest .task b {
-    font-size: 13px !important;
-    color: var(--rlm-ink);
-  }
-  .hud:not(.mobile) .quest.next.won {
-    box-shadow: 0 0 0 1.5px var(--rlm-gold), var(--rlm-shadow-sm) !important;
-  }
-  .hud:not(.mobile) .quest.next:hover {
-    background: var(--rlm-glass-strong) !important;
-  }
-
-  /* Top Floating Navigation Pill Bar */
-  .top {
-    top: 12px !important;
-    padding: 4px !important;
-    border-radius: 999px !important;
-    background: var(--rlm-glass) !important;
-    backdrop-filter: var(--rlm-blur);
-    -webkit-backdrop-filter: var(--rlm-blur);
-    box-shadow: var(--rlm-edge), var(--rlm-shadow-sm) !important;
-    border: 0 !important;
-    gap: 2px !important;
-  }
-  .top button {
-    min-height: 36px !important;
-    padding: 0 11px !important;
-    border-radius: 999px !important;
-    font-size: 12.5px !important;
-    color: var(--rlm-ink-2);
-    gap: 5px !important;
-  }
-  .top button:hover, .top button[aria-expanded='true'] {
-    background: var(--rlm-gold-soft) !important;
-    color: var(--rlm-ink) !important;
-  }
-  .top .ic { width: 17px !important; height: 17px !important; }
-  .top .cash {
-    background: linear-gradient(135deg, #ead1a0, #cfa55c) !important;
-    color: #3b260b !important;
-    padding: 0 13px !important;
-    font-weight: 700 !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  }
-  .top .cash:hover { filter: brightness(1.04); }
-  .top .nav-fold {
-    width: 30px;
-    padding: 0 !important;
-    color: var(--rlm-ink-muted);
-  }
-  .top .nav-fold .ic { width: 14px !important; height: 14px !important; }
-  .top.is-folded button:not(.cash):not(.nav-fold) { padding: 0 9px !important; }
-  @media (max-width: 1180px) {
-    .top { max-width: calc(100vw - 260px); }
-    .top button:not(.cash):not(.nav-fold) { font-size: 0 !important; gap: 0 !important; padding: 0 9px !important; }
-  }
-  @media (max-width: 960px) {
-    .top { top: 82px !important; max-width: calc(100vw - 24px); }
-    .hud:not(.mobile) .quest { top: 13.6rem !important; }
-  }
+/* ---- Top-Left: Circular Avatar + Popover ---- */
+.av-btn {
+  position: fixed;
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  z-index: 5;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(252, 249, 242, 0.94) !important;
+  box-shadow: 0 4px 14px rgba(24, 34, 42, 0.28), 0 0 0 2.5px #fff !important;
+  display: grid;
+  place-items: center;
+  overflow: visible;
 }
+.av-btn:hover { transform: scale(1.04); }
+.av-ring {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #f5e6ef, #e5dce8);
+}
+.av-ring img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+.av-fallback {
+  font: 800 1.35rem/1 var(--title);
+  color: var(--rlm-ink);
+}
+.av-xp {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: rgba(59, 47, 36, 0.14);
+  stroke-width: 3;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.av-xp .full { stroke: var(--rlm-gold); }
+.av-lvl {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--rlm-ink);
+  color: var(--rlm-gold-light);
+  border: 2px solid #fff;
+  font: 700 11px/17px 'Be Vietnam Pro', sans-serif;
+  text-align: center;
+}
+.av-alert {
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--rlm-coral);
+  border: 2px solid #fff;
+}
+.av-pop {
+  position: fixed;
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  top: calc(74px + env(safe-area-inset-top, 0px));
+  z-index: 7;
+  width: min(19.5rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  padding: 14px;
+  border-radius: 20px !important;
+  background: var(--rlm-glass-solid) !important;
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-lg) !important;
+  display: grid;
+  gap: 10px;
+  animation: rlm-pop-in var(--dur-fast) var(--ease-out) both;
+}
+.av-pop > .shut {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  border-radius: 50%;
+  background: var(--rlm-surface);
+}
+.av-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 36px;
+}
+.av-mini {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #e9e0ea;
+}
+.av-mini img { width: 100%; height: 100%; object-fit: cover; }
+.av-pop-head b { display: block; font: 700 1.05rem/1.2 var(--title); color: var(--rlm-ink); }
+.av-pop-head small { display: flex; align-items: center; gap: 3px; font-size: 0.78rem; color: var(--rlm-ink-muted); }
+.av-en {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.av-en .meter { grid-column: 1 / -1; height: 7px; border-radius: 999px; background: var(--rlm-surface-2); overflow: hidden; }
+.av-en .meter i { display: block; height: 100%; background: var(--rlm-sage); transform-origin: left; }
+.av-en.low .meter i { background: var(--rlm-coral); }
+.av-pop .feel { gap: 8px 10px; font-size: 0.82rem; }
+.av-pop .feel .meter { height: 5px; }
+.av-stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  font-size: 0.82rem;
+  padding-top: 8px;
+  border-top: 1px solid var(--rlm-border);
+}
+.av-stats dt { color: var(--rlm-ink-muted); }
+.av-stats dd { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.av-pop-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.av-pop-acts button { min-height: 38px; padding: 0 10px; font-size: 0.84rem; border-radius: 12px; }
 
-/* ==========================================================================
-   Clickable Circular Minimap (Desktop & Mobile!)
-   ========================================================================== */
+/* ---- Top-Left Under Avatar: Pinned Notepad Quest (NO background when folded!) ---- */
+.quest-pin {
+  position: fixed;
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  top: calc(74px + env(safe-area-inset-top, 0px));
+  z-index: 4;
+  max-width: min(17rem, calc(100vw - 140px));
+  background: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+.qnote-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 !important;
+  background: none !important;
+  border-radius: 12px;
+  text-align: left;
+  box-shadow: none !important;
+}
+.qnote-btn:hover { background: none !important; transform: translateY(-1px); }
+.qnote-ic-wrap { position: relative; flex: none; display: grid; }
+.qnote-svg {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  filter: drop-shadow(0 3px 7px rgba(24, 24, 20, 0.34));
+}
+.qnote-ic-wrap .badge { position: absolute; right: -2px; top: 2px; }
+.qnote-words {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(24, 18, 12, 0.92), 0 0 8px rgba(24, 18, 12, 0.62);
+}
+.qnote-words b {
+  font: 700 0.82rem/1.2 'Be Vietnam Pro', sans-serif;
+  color: #ffe299;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qnote-words small {
+  font: 600 0.82rem/1.25 'Be Vietnam Pro', sans-serif;
+  color: #fff;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.quest-pin.won .qnote-words b { color: #ffd46a; }
+
+/* Expanded Quest Card — background appears ONLY when clicked open! */
+.hud .quest.is-open {
+  left: calc(12px + env(safe-area-inset-left, 0px)) !important;
+  top: calc(74px + env(safe-area-inset-top, 0px)) !important;
+  width: min(19rem, calc(100vw - 24px)) !important;
+  padding: 12px 42px 12px 14px !important;
+  border-radius: 18px !important;
+  background: var(--rlm-glass-solid) !important;
+  backdrop-filter: var(--rlm-blur);
+  -webkit-backdrop-filter: var(--rlm-blur);
+  color: var(--rlm-ink) !important;
+  text-shadow: none !important;
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-lg) !important;
+  z-index: 6;
+}
+.hud .quest.is-open .chapter { color: var(--rlm-gold-deep) !important; }
+.hud .quest.is-open .fold svg { stroke: var(--rlm-ink) !important; filter: none; }
+.hud .quest.is-open .skip { color: var(--rlm-ink-muted) !important; }
+
+/* ---- Top-Right: Currency Pills + Game Icon Buttons (Image 4!) ---- */
+.tr-bar {
+  position: fixed;
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  z-index: 5;
+  display: grid;
+  justify-items: end;
+  gap: 7px;
+  pointer-events: none;
+}
+.tr-bar > * { pointer-events: auto; }
+.curr-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.curr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 33px;
+  padding: 3px 12px 3px 4px !important;
+  border-radius: 999px !important;
+  background: rgba(18, 63, 73, 0.88) !important;
+  color: #fff !important;
+  font: 700 0.88rem/1 'Be Vietnam Pro', sans-serif !important;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 3px 10px rgba(14, 34, 40, 0.30) !important;
+  white-space: nowrap;
+}
+.curr-pill:hover { background: rgba(24, 80, 92, 0.94) !important; transform: translateY(-1px); }
+.curr-ic {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  margin-left: 1px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.28));
+}
+.qicons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.qicon {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0 !important;
+  background: none !important;
+  border-radius: 14px !important;
+  display: grid;
+  place-items: center;
+  box-shadow: none !important;
+}
+.qicon svg {
+  width: 42px;
+  height: 42px;
+  filter: drop-shadow(0 3px 6px rgba(24, 24, 20, 0.30));
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.qicon:hover svg, .qicon.on svg { transform: translateY(-2px) scale(1.06); }
+.qicon .badge {
+  position: absolute;
+  right: -3px;
+  top: -3px;
+}
+.qicons .round { width: 38px; height: 38px; }
+
+/* ---- Circular Clickable Minimap Right Below Top-Right Icons ---- */
 .map {
   right: calc(12px + env(safe-area-inset-right, 0px)) !important;
-  top: calc(12px + env(safe-area-inset-top, 0px)) !important;
+  top: calc(108px + env(safe-area-inset-top, 0px)) !important;
+  z-index: 4 !important;
   width: auto !important;
   justify-items: end !important;
   gap: 6px !important;
 }
-.radar-wrap { position: relative; }
+.radar-wrap { position: relative; pointer-events: auto; }
 .radar {
   position: relative !important;
   display: block !important;
@@ -206,14 +352,15 @@ input:not([type='range']):focus, select:focus, textarea:focus {
   background: var(--rlm-cream) !important;
   overflow: hidden !important;
   cursor: pointer !important;
-  box-shadow: 0 0 0 3px var(--rlm-cream), 0 0 0 4.5px var(--rlm-gold-ring), var(--rlm-shadow-md) !important;
+  pointer-events: auto !important;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 4.5px rgba(18, 63, 73, 0.32), var(--rlm-shadow-md) !important;
   transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) !important;
 }
-.hud:not(.mobile) .radar { width: 148px !important; height: 148px !important; }
-.hud:not(.mobile) .map.is-big .radar { width: 204px !important; height: 204px !important; }
+.hud:not(.mobile) .radar { width: 112px !important; height: 112px !important; }
+.hud:not(.mobile) .map.is-big .radar { width: 184px !important; height: 184px !important; }
 .radar:hover {
-  transform: scale(1.025);
-  box-shadow: 0 0 0 3px var(--rlm-cream), 0 0 0 5px var(--rlm-gold), var(--rlm-shadow-lg) !important;
+  transform: scale(1.04);
+  box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--rlm-gold), var(--rlm-shadow-lg) !important;
 }
 .radar canvas {
   width: 100% !important;
@@ -222,17 +369,18 @@ input:not([type='range']):focus, select:focus, textarea:focus {
   border: 0 !important;
   box-shadow: none !important;
   border-radius: 50% !important;
+  pointer-events: none !important;
 }
 .radar-north {
   position: absolute;
-  top: 5px;
+  top: 4px;
   left: 50%;
   transform: translateX(-50%);
   padding: 1px 5px;
   border-radius: 999px;
-  background: rgba(59, 47, 36, 0.78);
-  color: var(--rlm-gold-light);
-  font: 700 9px/1.2 'Be Vietnam Pro', sans-serif;
+  background: rgba(18, 63, 73, 0.86);
+  color: #fff;
+  font: 700 8.5px/1.2 'Be Vietnam Pro', sans-serif;
   pointer-events: none;
 }
 .radar-open-hint {
@@ -240,7 +388,7 @@ input:not([type='range']):focus, select:focus, textarea:focus {
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(59, 47, 36, 0.24);
+  background: rgba(18, 63, 73, 0.28);
   color: #fff;
   opacity: 0;
   transition: opacity var(--dur-fast);
@@ -251,19 +399,20 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 .radar-size {
   position: absolute;
   left: -4px;
-  bottom: 4px;
-  width: 28px !important;
-  height: 28px !important;
+  bottom: 0;
+  width: 26px !important;
+  height: 26px !important;
   padding: 0 !important;
   border-radius: 50% !important;
   display: grid;
   place-items: center;
-  background: var(--rlm-cream-pure) !important;
-  color: var(--rlm-ink-2) !important;
+  background: #fff !important;
+  color: var(--rlm-ink) !important;
   box-shadow: var(--rlm-edge), var(--rlm-shadow-xs) !important;
+  z-index: 2;
 }
-.radar-size svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.radar-size:hover { background: var(--rlm-gold-soft) !important; color: var(--rlm-ink) !important; }
+.radar-size svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.radar-size:hover { background: var(--rlm-gold-soft) !important; }
 
 .radar-mini-pill {
   display: flex;
@@ -271,9 +420,7 @@ input:not([type='range']):focus, select:focus, textarea:focus {
   padding: 3px;
   gap: 2px;
   border-radius: 999px;
-  background: var(--rlm-glass);
-  backdrop-filter: var(--rlm-blur-sm);
-  -webkit-backdrop-filter: var(--rlm-blur-sm);
+  background: var(--rlm-glass-strong);
   box-shadow: var(--rlm-edge), var(--rlm-shadow-sm);
 }
 .radar-mini-open, .radar-mini-expand {
@@ -290,18 +437,16 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 .radar-mini-expand { padding: 0 7px; }
 .radar-mini-pill svg { width: 14px; height: 14px; fill: none; stroke: var(--rlm-gold-deep); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.hud:not(.mobile) .map .under { gap: 6px !important; }
+.hud:not(.mobile) .map .under { gap: 4px !important; }
 .hud:not(.mobile) .map .lens-open,
 .hud:not(.mobile) .map small {
-  background: var(--rlm-glass) !important;
-  backdrop-filter: var(--rlm-blur-sm);
-  -webkit-backdrop-filter: var(--rlm-blur-sm);
+  background: var(--rlm-glass-strong) !important;
   color: var(--rlm-ink) !important;
   box-shadow: var(--rlm-edge), var(--rlm-shadow-xs) !important;
   border-radius: 999px !important;
-  font-size: 11.5px !important;
-  padding: 5px 10px !important;
-  min-height: 28px !important;
+  font-size: 10.5px !important;
+  padding: 3px 8px !important;
+  min-height: 24px !important;
 }
 .hud:not(.mobile) .map .lens-open[aria-expanded='true'] {
   background: var(--rlm-ink) !important;
@@ -319,66 +464,65 @@ input:not([type='range']):focus, select:focus, textarea:focus {
   padding: 6px 8px !important;
 }
 
-/* Mobile Minimap — noticeably smaller than PC */
-.hud.mobile .map { top: var(--head) !important; right: var(--r) !important; }
-.hud.mobile .radar { width: 82px !important; height: 82px !important; box-shadow: 0 0 0 2.5px var(--rlm-cream), 0 0 0 3.5px var(--rlm-gold-ring), var(--rlm-shadow-sm) !important; }
-.hud.mobile .radar-north { font-size: 8px; top: 3px; padding: 0 4px; }
+/* Mobile-specific sizing — same exact layout as PC, tuned for 320px–768px */
+.hud.mobile .av-btn { width: 46px; height: 46px; left: var(--l); top: calc(var(--t) + 8px); }
+.hud.mobile .av-ring img { width: 40px; height: 40px; }
+.hud.mobile .av-lvl { min-width: 18px; height: 18px; font-size: 10px; line-height: 14px; }
+.hud.mobile .av-pop { left: var(--l); top: calc(var(--t) + 62px); }
+.hud.mobile .quest-pin { left: var(--l); top: calc(var(--t) + 60px); max-width: calc(100vw - 140px); }
+.hud.mobile .qnote-svg { width: 42px; height: 42px; }
+.hud.mobile .qnote-words { display: none; }
+.hud.mobile .tr-bar { right: var(--r); top: calc(var(--t) + 8px); gap: 6px; }
+.hud.mobile .curr-pill { min-height: 29px; padding: 2px 9px 2px 3px !important; font-size: 0.8rem !important; gap: 4px; }
+.hud.mobile .curr-ic { width: 20px; height: 20px; }
+.hud.mobile .qicons { gap: 6px; }
+.hud.mobile .qicon { width: 40px; height: 40px; }
+.hud.mobile .qicon svg { width: 38px; height: 38px; }
+.hud.mobile .map { top: calc(var(--t) + 98px) !important; right: var(--r) !important; }
+.hud.mobile .radar { width: 70px !important; height: 70px !important; box-shadow: 0 0 0 2.5px #fff, 0 0 0 3.5px rgba(18, 63, 73, 0.28), var(--rlm-shadow-sm) !important; }
+.hud.mobile .radar-north { font-size: 7.5px; top: 3px; padding: 0 4px; }
 .hud.mobile .radar-open-hint { display: none; }
-.hud.mobile .radar-size { width: 22px !important; height: 22px !important; left: -3px; bottom: 0; }
+.hud.mobile .radar-size { width: 22px !important; height: 22px !important; left: -4px; bottom: -2px; }
 .hud.mobile .radar-size svg { width: 11px; height: 11px; }
 .hud.mobile .map .under { display: none !important; }
-@media (orientation: landscape) {
-  .hud.mobile .radar { width: 70px !important; height: 70px !important; }
+.hud.mobile .lens { right: calc(var(--r) + 12px); top: calc(var(--t) + 172px); }
+.hud.mobile .say-near { bottom: calc(var(--b) + 148px); }
+.hud.mobile .whisper { bottom: calc(var(--b) + 152px); }
+.hud.mobile .stick:not(.on) { bottom: calc(var(--b) + 18px); }
+.hud.mobile .acts-right { bottom: calc(var(--b) + 18px); }
+@media (max-width: 360px) {
+  .hud.mobile .curr-pill { font-size: 0.74rem !important; padding: 2px 7px 2px 3px !important; }
+  .hud.mobile .radar { width: 62px !important; height: 62px !important; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .hud.mobile .map { top: calc(var(--t) + 86px) !important; }
+  .hud.mobile .radar { width: 60px !important; height: 60px !important; }
+  .hud.mobile .lens { right: calc(var(--r) + 74px); top: calc(var(--t) + 88px); }
 }
 
-/* ==========================================================================
-   Interaction Prompt & Separate Collapsible Emotes Palette
-   ========================================================================== */
-.hud:not(.mobile) .greet {
-  bottom: 24px !important;
-  background: var(--rlm-glass-strong) !important;
-  backdrop-filter: var(--rlm-blur-sm);
-  -webkit-backdrop-filter: var(--rlm-blur-sm);
-  border-radius: 999px !important;
-  box-shadow: var(--rlm-edge), var(--rlm-shadow-md) !important;
-  padding: 9px 18px !important;
-  font-size: 13.5px;
-  font-weight: 600;
-}
-.hud:not(.mobile) .greet:hover { background: var(--rlm-gold-soft) !important; }
-.hud:not(.mobile) .prompt {
-  bottom: 78px !important;
-  background: linear-gradient(135deg, #f1dbb0, #d8b36d) !important;
-  color: var(--rlm-ink) !important;
-  border-radius: 999px !important;
-  box-shadow: var(--rlm-edge), var(--rlm-shadow-md) !important;
-}
-
-.emotes-dock {
-  right: 16px;
-  bottom: 14px;
+/* ---- Single Floating Emote / Action Icon Button (PC & Mobile) ---- */
+.emote-fab {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: 5;
   display: grid;
   justify-items: end;
   gap: 8px;
 }
-.emotes-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 14px 0 11px;
-  border-radius: 999px;
-  background: var(--rlm-glass);
-  backdrop-filter: var(--rlm-blur);
-  -webkit-backdrop-filter: var(--rlm-blur);
-  box-shadow: var(--rlm-edge), var(--rlm-shadow-sm);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--rlm-ink);
+.emote-fab-btn {
+  width: 48px;
+  height: 48px;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  display: grid;
+  place-items: center;
+  background: var(--rlm-glass-strong) !important;
+  color: var(--rlm-ink) !important;
+  box-shadow: 0 0 0 2px #fff, var(--rlm-shadow-md) !important;
 }
-.emotes-toggle:hover, .emotes-toggle.on { background: var(--rlm-gold-soft); }
-.emotes-toggle .ic { width: 18px; height: 18px; color: var(--rlm-gold-deep); }
+.emote-fab-btn svg { width: 26px; height: 26px; }
+.emote-fab-btn:hover, .emote-fab-btn.on { background: var(--rlm-gold-soft) !important; transform: scale(1.06); }
 .emotes-pop {
   display: grid;
   grid-template-columns: repeat(3, minmax(84px, 1fr));
@@ -403,7 +547,41 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 }
 .emotes-pop button:hover { background: var(--rlm-gold-soft); }
 .emotes-pop kbd { font-size: 9.5px; padding: 1px 5px; background: rgba(59, 47, 36, 0.08); }
-.hud.driving .emotes-dock, .hud.playing .emotes-dock, .hud.racing .emotes-dock { display: none; }
+.hud.mobile .emote-fab {
+  right: calc(var(--r) + 12px);
+  bottom: calc(var(--b) + 150px);
+}
+.hud.mobile .emote-fab-btn { width: 42px; height: 42px; }
+.hud.mobile .emote-fab-btn svg { width: 22px; height: 22px; }
+.hud.mobile.covered :is(.emote-fab, .quest-pin, .av-pop) { visibility: hidden; }
+.hud.building :is(.av-btn, .av-pop, .quest-pin, .tr-bar, .emote-fab),
+.hud.driving :is(.quest-pin, .emote-fab),
+.hud.playing :is(.emote-fab),
+.hud.racing :is(.emote-fab) { display: none !important; }
+
+/* Bag internal tabs (Vật phẩm | Tủ đồ) */
+.bag-tabs { margin: -4px 0 4px; }
+
+/* Interaction Prompt */
+.hud:not(.mobile) .greet {
+  bottom: 24px !important;
+  background: var(--rlm-glass-strong) !important;
+  backdrop-filter: var(--rlm-blur-sm);
+  -webkit-backdrop-filter: var(--rlm-blur-sm);
+  border-radius: 999px !important;
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-md) !important;
+  padding: 9px 18px !important;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.hud:not(.mobile) .greet:hover { background: var(--rlm-gold-soft) !important; }
+.hud:not(.mobile) .prompt {
+  bottom: 78px !important;
+  background: linear-gradient(135deg, #f1dbb0, #d8b36d) !important;
+  color: var(--rlm-ink) !important;
+  border-radius: 999px !important;
+  box-shadow: var(--rlm-edge), var(--rlm-shadow-md) !important;
+}
 
 /* Refined Chat Input Pill on Desktop */
 .hud:not(.mobile) .chat {
@@ -519,37 +697,6 @@ input:not([type='range']):focus, select:focus, textarea:focus {
   padding-bottom: 4px;
   border-bottom: 1px solid var(--rlm-border);
 }
-
-/* Mobile TopBar & Dock Polish */
-.hud.mobile .topbar button,
-.hud.mobile .topbar .hour {
-  background: var(--rlm-glass-strong) !important;
-  backdrop-filter: var(--rlm-blur-sm);
-  -webkit-backdrop-filter: var(--rlm-blur-sm);
-  box-shadow: var(--rlm-edge), var(--rlm-shadow-xs) !important;
-  border-radius: 999px !important;
-}
-.hud.mobile .topbar .who { border-radius: 999px !important; }
-.hud.mobile .dock {
-  background: var(--rlm-glass-strong) !important;
-  backdrop-filter: var(--rlm-blur);
-  -webkit-backdrop-filter: var(--rlm-blur);
-  box-shadow: var(--rlm-edge), var(--rlm-shadow-md) !important;
-  border-radius: 24px !important;
-}
-.hud.mobile .dock button[aria-expanded='true'] {
-  background: var(--rlm-gold-soft) !important;
-  color: var(--rlm-ink) !important;
-}
-.hud.mobile .quest {
-  background: var(--rlm-glass) !important;
-  backdrop-filter: var(--rlm-blur-sm);
-  -webkit-backdrop-filter: var(--rlm-blur-sm);
-  box-shadow: var(--rlm-edge), var(--rlm-shadow-sm) !important;
-  border-radius: 14px !important;
-  padding: 6px 28px 6px 10px !important;
-}
-.hud.mobile .quest .chapter { color: var(--rlm-gold-deep) !important; }
 
 /* ==========================================================================
    Auth, Character Select, Welcome & Legal Compliance Polish (Mobile-First)

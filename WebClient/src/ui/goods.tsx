@@ -28,9 +28,14 @@ function useBag(game: Game, api: Api, id: string) {
 export function Feel({ game }: { game: Game }) {
   const v = useNeeds(game); return <dl class="feel">{NEEDS.map((n, i) => <div key={n.name} class={v[i] < LOW ? 'low' : ''}><dt><svg viewBox="0 0 24 24"><path d={n.icon} /></svg>{n.name}</dt><dd>{Math.round(v[i])}</dd><i class="meter"><i style={{ transform: `scaleX(${v[i] / 100})` }} /></i>{v[i] < LOW && <small>{n.low}</small>}</div>)}</dl>;
 }
-export function Bag({ game, api, id, onShop }: { game: Game; api: Api; id: string; onShop: () => void }) {
+export function Bag({ game, api, id, onShop, onWardrobe }: { game: Game; api: Api; id: string; onShop: () => void; onWardrobe?: () => void }) {
   const { goods, error } = useBag(game, api, id), mine = goods?.filter(g => g.quantity) ?? [];
-  return <><HealthLine game={game} /><Feel game={game} />
+  return <>
+    {onWardrobe && <div class="tabs bag-tabs" role="tablist" aria-label="Túi đồ và tủ đồ">
+      <button type="button" role="tab" aria-selected="true">Vật phẩm</button>
+      <button type="button" role="tab" aria-selected="false" onClick={onWardrobe}>Tủ đồ</button>
+    </div>}
+    <HealthLine game={game} /><Feel game={game} />
     {error && <p class="error">{error}</p>}{goods && (mine.length ? <ul class="rows">{mine.map(g => <li key={g.code}><span>{g.name} <b>× {g.quantity}</b><small>{gains(g)}</small></span>{!g.raw && <button class="use" onClick={() => game.take(g.code)}>{g.kind === 'food' ? 'Ăn' : g.kind === 'drink' ? 'Uống' : 'Dùng'}</button>}</li>)}</ul> : <Empty>Túi đang trống.</Empty>)}
     <button class="primary" onClick={onShop}>Mua thêm đồ</button><small>Các chỉ số này chỉ giảm khi bạn đang chơi. Ở nhà có thể tắm, uống nước, nấu ăn, xem tivi và đọc sách.</small></>;
 }

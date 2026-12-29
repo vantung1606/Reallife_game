@@ -3,6 +3,7 @@ import type { Game } from '../game/game';
 import type { Quest } from '../net/socket';
 import { money, type Api, type Go, type JourneyView } from '../net/api';
 import { Gem } from './gems';
+import { QuestNoteIcon } from './game-hud';
 import { Icon, type IconName } from './mobile/icons';
 import { Quests } from './quest';
 import { Loading } from './window/states';
@@ -37,7 +38,18 @@ export function NextGoal({ journey, onOpen }: { journey: JourneyState; onOpen: (
   const waiting = rewards(j), goal = c?.goals.find(g => g.value < g.need), task = j.tasks.find(t => t.value < t.goal);
   const title = waiting ? 'Có thưởng đang chờ' : goal ? `Chương ${j.at + 1}: ${c!.name}` : 'Việc hôm nay', text = waiting ? 'Chạm để nhận' : goal?.text ?? task?.about; if (!text) return null;
   const n = waiting ? null : goal ?? { value: task!.value, need: task!.goal, inMoney: IN_MONEY.has(task!.code) }, inMoney = n && ('inMoney' in n ? n.inMoney : cents(n.need));
-  return <aside class={waiting ? 'quest small next won' : 'quest small next'} aria-label="Việc nên làm tiếp"><button class="fold" aria-label="Mở nhiệm vụ và lộ trình" onClick={onOpen} /><p class="chapter">{title}</p><p class="task"><b>{touch ? text : text.replace('Chạm', 'Bấm')}</b>{n && n.need > 1 && <span> {amount(n.value, !!inMoney)}/{amount(n.need, !!inMoney)}</span>}</p></aside>;
+  return <aside class={`quest-pin${waiting ? ' won' : ''}`} aria-label="Việc nên làm tiếp">
+    <button type="button" class="qnote-btn" aria-label="Mở nhiệm vụ và lộ trình" title="Mở nhiệm vụ (J)" onClick={onOpen}>
+      <span class="qnote-ic-wrap">
+        <QuestNoteIcon />
+        {waiting > 0 && <b class="badge">{waiting}</b>}
+      </span>
+      <span class="qnote-words">
+        <b>{title}</b>
+        <small>{touch ? text : text.replace('Chạm', 'Bấm')}{n && n.need > 1 ? ` ${amount(n.value, !!inMoney)}/${amount(n.need, !!inMoney)}` : ''}</small>
+      </span>
+    </button>
+  </aside>;
 }
 /** Goals in money are far larger than anything that is counted. */
 const cents = (need: number) => need >= 10_000;
