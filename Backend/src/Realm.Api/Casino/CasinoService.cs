@@ -40,14 +40,14 @@ public sealed class CasinoService(NpgsqlDataSource source, WorldServer world, IL
         if (await db.ExecuteAsync($"INSERT INTO casino_chips(character_id, balance, gifted_on) VALUES (@me, @Gift, {Today}) ON CONFLICT (character_id) DO UPDATE SET balance = casino_chips.balance + @Gift, gifted_on = {Today} WHERE casino_chips.gifted_on IS DISTINCT FROM {Today}", new { me, Rules.Gift }) == 0) throw AppException.Conflict("gifted", "Hôm nay bạn đã nhận chip rồi. Mai quay lại nhé.");
     }
     /// <summary>Takes the chips and opens a round, or returns null when this key has played already. Everything about chips happens under the lock on the player's row.</summary>
-    private static async Task<Guid?> StakeAsync(NpgsqlConnection db, Guid me, string game, long bet, string key)
+    internal static async Task<Guid?> StakeAsync(NpgsqlConnection db, Guid me, string game, long bet, string key)
     {
         await db.ExecuteAsync("INSERT INTO casino_chips(character_id) VALUES (@me) ON CONFLICT DO NOTHING; SELECT 1 FROM casino_chips WHERE character_id = @me FOR UPDATE", new { me }); if (await db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM casino_rounds WHERE character_id = @me AND key = @key)", new { me, key })) return null; var a = await AccountAsync(db, me);
         if (a.Played >= Rules.RoundsADay) throw AppException.Conflict("day_limit", $"Bạn đã chơi đủ {Rules.RoundsADay} ván hôm nay. Nghỉ một chút, mai chơi tiếp nhé."); if (a.Balance < bet) throw AppException.Conflict("no_chips", $"Cần {bet} chip, bạn còn {a.Balance}.");
         await db.ExecuteAsync("UPDATE casino_chips SET balance = balance - @bet WHERE character_id = @me", new { me, bet }); return await db.ExecuteScalarAsync<Guid>("INSERT INTO casino_rounds(character_id, key, game, bet) VALUES (@me, @key, @game, @bet) RETURNING id", new { me, key, game, bet });
     }
     /// <summary>Closes a round once: writes down what happened and hands out the chips.</summary>
-    private static async Task CloseAsync(NpgsqlConnection db, Guid round, long bet, long payout, object detail) => await db.ExecuteAsync("WITH r AS (UPDATE casino_rounds SET bet = @bet, payout = @payout, detail = @detail::jsonb, finished_at = now() WHERE id = @round AND payout IS NULL RETURNING character_id) UPDATE casino_chips c SET balance = balance + @payout FROM r WHERE c.character_id = r.character_id", new { round, bet, payout, detail = JsonSerializer.Serialize(detail, web) });
+    internal static async Task CloseAsync(NpgsqlConnection db, Guid round, long bet, long payout, object detail) => await db.ExecuteAsync("WITH r AS (UPDATE casino_rounds SET bet = @bet, payout = @payout, detail = @detail::jsonb, finished_at = now() WHERE id = @round AND payout IS NULL RETURNING character_id) UPDATE casino_chips c SET balance = balance + @payout FROM r WHERE c.character_id = r.character_id", new { round, bet, payout, detail = JsonSerializer.Serialize(detail, web) });
     private static void Key(string key) { if (key.Length is < 8 or > 90) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-90 characters."); }
     private static void Fits(long bet) { if (bet is < Rules.Least or > Rules.Most) throw AppException.Invalid($"Đặt từ {Rules.Least} đến {Rules.Most} chip."); }
 

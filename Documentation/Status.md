@@ -57,7 +57,7 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Người dạo phố quanh người chơi | có; đông hay vắng theo giờ và trời mưa |
 | Phòng chat cả thành phố, hội nhóm có quỹ và phòng chat riêng | có; chưa có trụ sở |
 | Tặng quà, chợ người chơi | có; đồ dùng, cá, nông sản. Chưa bán được nội thất, quần áo |
-| Đánh bài Tiến lên 2 đến 4 người trong điện thoại, mời bạn bè, máy đánh cùng | có; chỉ tính điểm trong bàn |
+| Đánh bài Tiến lên 2 đến 4 người trong điện thoại, mời bạn bè, máy đánh cùng | có; tính điểm hoặc cược chip miễn phí, không cược RC |
 | Bảng xếp hạng tuần: đua xe, bóng đá, cầu lông, câu cá, chăm chỉ | có; thưởng 300, 200, 100 RC |
 | Tiết kiệm, vay ngân hàng | có |
 | Người ngoài phố trò chuyện, nhớ mặt, tặng quà khi thân | có |

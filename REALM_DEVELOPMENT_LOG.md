@@ -6,7 +6,8 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 
 - Mục "Đánh bài" trong điện thoại: đánh với máy (chia bài ngay) hoặc mở bàn mời bạn bè, 2 đến 4 người, đang ở đâu trong thành phố cũng vào được. Máy ngồi chỗ trống, đánh thay khi có người mất mạng, bỏ đi hay để quá giờ hai lượt.
 - Luật ở `Realm.Domain/Cards/TienLen.cs`: đủ bộ, chặt heo, chặt chồng, bốn đôi thông chặt ngoài lượt, tới trắng, cóng, thối heo. Trình duyệt có cùng luật (`cards/rules.ts`), đối chiếu bằng `tests/tienlen.json`.
-- Máy chủ giữ mọi lá bài và chỉ gửi bài của ai cho người đó. **Chỉ tính điểm trong bàn, không dùng tiền, chip hay kim cương.** Điểm không lưu sau khi rời bàn.
+- Máy chủ giữ mọi lá bài và chỉ gửi bài của ai cho người đó. Điểm không lưu sau khi rời bàn.
+- **Cược bằng chip miễn phí của casino** (0, 5, 10, 20 chip mỗi điểm; quà 1.000 chip mỗi ngày). `CardStakes` giữ trước 10 điểm của mỗi người lúc chia bài, trả lại theo kết quả, mỗi ván đúng một lần; máy chủ tắt giữa ván thì trả lại hết. Không cược RC: RC mua được bằng tiền thật qua kim cương. Migration 0056.
 - Bàn che cả màn hình nên cảnh 3D phía sau chỉ vẽ khoảng 5 hình/giây cho đỡ nóng máy.
 - Kiểm thử: 1.200 ván máy tự đánh đúng luật; `CardTests` ở máy chủ; `Tools/tests/cards.mjs` hai điện thoại chỉ chạm, nằm ngang và đứng.
 
