@@ -33,12 +33,15 @@ export type ShopState = [lot: number, name: string, style: 'cafe' | 'shop'];
 export interface LevelInfo { level: number; xp: number; from: number; next: number | null }
 export interface Achieved { name: string; about: string; xp: number; title: string | null; gifts: string[] }
 export type ActorState = [id: number, x: number, z: number, yaw: number, motion: string];
+/** Taking passengers, and the passenger or parcel that is under way. x, z: where to go now. */
+export interface Trips { duty: boolean; trip: { kind: 'ride' | 'parcel'; aboard: boolean; who: string | null; label: string; fare: number; seconds: number; x: number; z: number } | null }
 export type ServerMessage = BadmintonMessage | { t: 'lap'; s: number | null; done?: number; time?: number; best?: number; record?: boolean } | FootballMessage | StreetMessage
   | { t: 'hello'; id: number; x: number; z: number; step: number; speeds: number[]; minute: number; energy: number; needs: number[]; health: number; tired: number; vehicles: [number, number][]; homes: HomeState[]; shops: ShopState[]; weather: WeatherKind; festival: FestivalState; now: number; lots: LotState[]; crops: CropInfo[]; beds: BedState[]; dents?: { id: number; d: number[] }[]; farms: FarmState[]; farmcrops: FarmCropInfo[]; farmland: LandPrice[] }
   | { t: 'farms'; farms: FarmState[] } | { t: 'farmcrops'; crops: FarmCropInfo[]; land: LandPrice[] } | { t: 'plot'; id: number; all: boolean; cells: CellState[] } | { t: 'farmed'; what: string; plot: number; cells: number[]; crop: string | null; picked: number; quality: number; xp: number; total: number }
   | { t: 'farmlevel'; level: number; title: string; money: number; crops: string[] } | { t: 'farmgift'; name: string; size: number; x: number; z: number }
   | ({ t: 'festival' } & FestivalState) | { t: 'litter'; id: number; left: number; name: string } | { t: 'cleaned'; people: number }
   | { t: 'weather'; kind: WeatherKind } | { t: 'shops'; list: ShopState[] } | { t: 'business' } | { t: 'lots'; now: number; lots: LotState[] } | { t: 'city'; news?: CityNews }
+  | ({ t: 'trip' } & Trips)
   | ({ t: 'quest' } & Quest) | { t: 'step'; amount: number } | { t: 'reward'; amount: number; title: string; /** Who gives it, if not the neighbourhood. */ from?: string } | ({ t: 'level' } & LevelInfo) | ({ t: 'feat' } & Achieved) | { t: 'title'; id: number; title: string | null }
   | ({ t: 'line' } & LineNews) | ({ t: 'pull' } & PullNews) | ({ t: 'catch' } & CatchNews) | { t: 'tackle' }
   | ({ t: 'talk' } & Talk) | { t: 'horn'; x: number; z: number } | { t: 'bell'; x: number; z: number } | { t: 'jump'; id: number } | ({ t: 'incident' } & Incident) | { t: 'say'; id: number; text: string }
@@ -46,7 +49,7 @@ export type ServerMessage = BadmintonMessage | { t: 'lap'; s: number | null; don
   | { t: 'home'; home: HomeState } | { t: 'light'; on: boolean } | { t: 'open'; panel: string; /** Football: which page, and which pitch it is about. */ tab?: string; pitch?: number; /** Farms: the plot it is about. */ plot?: number } | { t: 'beds'; beds: BedState[] } | { t: 'picked'; code: string; name: string; quantity: number; xp: number; total: number; level: number; up: boolean } | { t: 'seat'; x: number; z: number; yaw: number; rise: [number, number] }
   | ({ t: 'shift' } & Shift) | { t: 'paid'; gross: number; tax: number; level: number; done: number; total: number; good: number; extra: number } | ({ t: 'task' } & Task) | { t: 'answer'; done: boolean; right: number[] } | { t: 'needs'; v: number[]; h: number } | ({ t: 'clinic' } & ExamState) | { t: 'bag' } | { t: 'energy'; value: number } | { t: 'money' } | { t: 's'; q: number; x: number; z: number; n: number; a: ActorState[]; v: VehicleState[]; o: OwnedState[]; bk?: BikeNetState[]; pt?: PetState[]; myb?: [number, number, number, number, number] | null; /** The car the player sits in: x, z, yaw, speed, steer. */ c: [number, number, number, number, number] | null }
   | { t: 'car'; id: number; x: number; z: number; yaw: number; seat?: 'driver' | 'passenger'; model?: number; top?: number; pull?: number; drift?: number; d?: number[]; speed?: number; steer?: number }
-  | { t: 'bike'; id: number; /** Its place in BIKE_MODELS. */ model?: number; x: number; z: number; yaw: number; speed?: number; steer?: number }
+  | { t: 'bike'; id: number; /** Its place in BIKE_MODELS. */ model?: number; /** Behind the rider, along for the ride. */ back?: boolean; x: number; z: number; yaw: number; speed?: number; steer?: number }
   | { t: 'fuel'; /** Percent of the tank. */ left: number; range: number; filling: boolean } | { t: 'bus'; state: 'wait' | 'ride' | 'there' | 'missed' | 'off'; to?: string; left?: number }
   | { t: 'poker'; table: import('./api').PokerView }
   | { t: 'said'; room: string; id: number; who: string; name: string; text: string; at: string }

@@ -91,7 +91,7 @@ public static class WorldSocket
                 case "floor" when c.Commands.Count < 4 && Number(m, "n") is >= 0 and < 100 and var floor: c.Commands.Enqueue("floor:" + (int)floor); break;
                 case "take" when c.Commands.Count < 4 && m.TryGetProperty("code", out var good) && good.ValueKind == JsonValueKind.String && good.GetString()!.Length <= 40: c.Commands.Enqueue("take:" + good.GetString()); break;
                 case "bench" when c.Commands.Count < 4 && Number(m, "x") is { } bx && Number(m, "z") is { } bz && Number(m, "yaw") is { } turn: c.Commands.Enqueue(FormattableString.Invariant($"bench:{bx}:{bz}:{turn}")); break;
-                case "v" when c.Commands.Count < 4 && m.TryGetProperty("a", out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is "lock" or "horn" or "bell": c.Commands.Enqueue(v.GetString()!); break;
+                case "v" when c.Commands.Count < 4 && m.TryGetProperty("a", out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is "lock" or "horn" or "bell" or "fares" or "drop": c.Commands.Enqueue(v.GetString()!); break;
                 case "t" when c.Talks.Count < 4 && Number(m, "id") is { } who && m.TryGetProperty("topic", out var topic) && topic.ValueKind == JsonValueKind.String: c.Talks.Enqueue(((int)Math.Clamp(who, 0, int.MaxValue), topic.GetString()!)); break;
                 case "e" when m.TryGetProperty("name", out var e) && e.ValueKind == JsonValueKind.String: if (c.Activity is null && c.Actor.Line is null) c.Emote = WorldServer.Emotes.Contains(e.GetString()!) ? e.GetString() : null; if (c.Emote == "wave") tutorial.Note(c, "wave"); break;
                 case "sow" when c.Seeds.Count < 2 && Text(m, "crop") is { } seed: c.Seeds.Enqueue(seed); break;

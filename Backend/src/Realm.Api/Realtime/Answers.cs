@@ -18,7 +18,7 @@ public sealed partial class Conversations
 
     private async Task<Answer> AnswerAsync(Ask q, string topic) => topic switch
     {
-        TalkRoles.Hello => await GreetAsync(q), TalkRoles.More => new("Ừ, bạn hỏi đi. Biết gì tôi nói nấy."), "who" => Introduce(q.R), "work" => await WorkAsync(q.R, q.X, q.Z), "land" => await LandAsync(q.X, q.Z), "food" => Food(q.R, q.X, q.Z), "tips" => await TipsAsync(q),
+        TalkRoles.Hello => await GreetAsync(q), TalkRoles.More => new("Ừ, bạn hỏi đi. Biết gì tôi nói nấy."), "who" => Introduce(q.R), "favour" => await FavourAsync(q), "work" => await WorkAsync(q.R, q.X, q.Z), "land" => await LandAsync(q.X, q.Z), "food" => Food(q.R, q.X, q.Z), "tips" => await TipsAsync(q),
         "area" => Area(q), "news" => await NewsAsync(), "fair" => Fair(null), "sale" => Fair(Festival.Market), "goods" => await GoodsAsync(q, false), "filling" => await GoodsAsync(q, true), "crowd" => Crowd(q),
         "money" => await MoneyAsync(q), "rich" => await RichAsync(q), "transfer" => new("Bạn mở Ngân hàng, chọn chuyển khoản rồi nhập số tài khoản của người nhận. Tiền tới ngay, không mất phí.", Open: "bank"),
         "checkup" => Checkup(q.C), "tired" => new("Ngủ ở nhà là khỏe nhất. Gấp quá thì ăn một suất ở quán, hoặc uống cà phê. Dưới 20 thể lực là làm chậm, chạy cũng không nổi đâu.", Open: "bag"), "ambulance" => new("Bạn mở Điện thoại, vào Khẩn cấp rồi gọi 115. Đứng gần người bệnh để xe tìm được chỗ.", Open: "sos"),

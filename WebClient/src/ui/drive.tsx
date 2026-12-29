@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CarInfo, Game } from '../game/game';
+import { Fares } from './bike';
 
 const touch = matchMedia('(pointer: coarse)').matches, Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 const ICONS = { camera: 'M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8', horn: 'M4 10v4h3l6 4V6l-6 4zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', locked: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3', open: 'M6 11h12v9H6zM9 11V7a3 3 0 0 1 5.800-1', exit: 'M10 4h9v16h-9M14 12H4M8 8l-4 4 4 4' };
@@ -17,6 +18,7 @@ export function Dashboard({ game }: { game: Game }) {
       <button aria-label="Đổi góc máy" title="Đổi góc máy (V)" onClick={() => game.nextCarView()}><Icon d={ICONS.camera} /></button>
       {driver && <button aria-label="Bấm còi" title="Còi (H)" onClick={() => game.honk()}><Icon d={ICONS.horn} /></button>}
       {driver && <button aria-label={car.locked ? 'Mở khóa xe' : 'Khóa xe'} aria-pressed={car.locked} title="Khóa (L)" onClick={() => game.toggleLock()}><Icon d={car.locked ? ICONS.locked : ICONS.open} /></button>}
+      {driver && <Fares game={game} />}
       <button class="exit" aria-label="Xuống xe" title="Xuống xe (E)" onClick={() => game.use()}><Icon d={ICONS.exit} /><span>Xuống</span></button>
     </div>
     {driver && touch && <><Wheel game={game} /><div class="pedals"><Pedal name="Phanh" class="brake" set={v => game.press('brake', v)} /><Pedal name="Ga" class="gas" set={v => game.press('gas', v)} /></div><Pedal name="P" class="hand" label="Phanh tay" set={v => game.press('hand', v)} /></>}

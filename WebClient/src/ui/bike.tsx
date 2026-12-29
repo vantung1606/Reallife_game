@@ -19,6 +19,12 @@ function compassLabel(yaw: number): string {
 }
 
 /** Riding HUD for the Urban Sport Bicycle: speed, heading, bell, camera, and adaptive PC/touch controls. */
+/** Takes passengers, or stops. */
+export function Fares({ game }: { game: Game }) {
+  const [on, setOn] = useState(game.trips.duty); useEffect(() => game.on('trips', t => setOn(t.duty)), []);
+  return <button class={on ? 'fares on' : 'fares'} aria-pressed={on} aria-label={on ? 'Thôi chở khách' : 'Chở khách'} title={on ? 'Thôi chở khách' : 'Chở khách'} onClick={() => game.takeFares()}><Icon d="M4 16v-4l2-5h12l2 5v4zM9 7V4h6v3M7 19v-3M17 19v-3" /></button>;
+}
+
 export function BikeDashboard({ game }: { game: Game }) {
   const [bikeId, setBikeId] = useState(0);
   const [speed, setSpeed] = useState(0);
@@ -52,12 +58,13 @@ export function BikeDashboard({ game }: { game: Game }) {
         <button aria-label={moto ? 'Bấm còi' : 'Rung chuông'} title={moto ? 'Còi xe (H)' : 'Chuông xe đạp (H)'} onClick={() => game.ringBell()}>
           <Icon d={ICONS.bell} />
         </button>
+        {moto && game.riding && <Fares game={game} />}
         <button class="exit" aria-label="Xuống xe" title="Xuống xe (E)" onClick={() => game.use()}>
           <Icon d={ICONS.exit} />
           <span>Xuống</span>
         </button>
       </div>
-      {touch && (
+      {touch && game.riding && (
         <>
           <div class="bike-steer" role="group" aria-label="Điều hướng tay lái">
             <PadBtn class="steer-btn" label="Rẽ trái" onChange={v => game.press('steer', v ? -1 : 0)}>

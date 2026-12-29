@@ -19,6 +19,9 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
         public Lot? Home { get; } = home;
         public Bicycle State { get; } = state;
         public Client? Rider;
+        /// <summary>Who sits behind the rider of a motorbike: a player, or somebody of the city.</summary>
+        public Client? Pillion;
+        public Actor? Guest;
         public long LastBell;
         public bool Unsaved;
     }
@@ -30,6 +33,8 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
     public IEnumerable<Bicycle> All => bikes.Values.Select(b => b.State);
     public IEnumerable<OwnedBike> Snapshot() => bikes.Values;
     public OwnedBike? Of(Guid owner, bool moto) => bikes.GetValueOrDefault((owner, moto));
+
+    public OwnedBike? Entry(Bicycle state) => bikes.Values.FirstOrDefault(b => b.State == state);
 
     private sealed record Row
     {
@@ -69,12 +74,14 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
     public void Remove(Guid owner, bool moto)
     {
         if (Of(owner, moto) is not { } e) return;
+        if (e.Pillion is { } p) StepOff(p, e.State);
         if (e.Rider is { } r) StepOff(r, e.State);
         bikes.Remove((owner, moto));
     }
 
     public void PutDown(OwnedBike e, Spot at)
     {
+        if (e.Pillion is { } p) StepOff(p, e.State);
         if (e.Rider is { } r) StepOff(r, e.State);
         e.State.X = at.X;
         e.State.Z = at.Z;
@@ -134,6 +141,7 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
         foreach (var e in bikes.Values)
         {
             if (e.Rider is { Gone: true }) e.Rider = null;
+            if (e.Pillion is { Gone: true }) e.Pillion = null;
             if (e.Rider is null && Math.Abs(e.State.Speed) > 0.01)
                 Advance(e, 0, 0, true);
             else if (e.Rider is null)
@@ -141,6 +149,8 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
 
             if (e.Rider is { } r)
                 (r.Actor.X, r.Actor.Z, r.Actor.Yaw, r.Actor.Motion) = (e.State.X, e.State.Z, e.State.Yaw, "bike");
+            if (e.Pillion is { } friend)
+                (friend.Actor.X, friend.Actor.Z, friend.Actor.Yaw, friend.Actor.Motion) = (e.State.X, e.State.Z, e.State.Yaw, "bike");
         }
         if ((sinceSave += dt) > 10)
         {
@@ -170,15 +180,19 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
             .Where(e => e.Owner == c.CharacterId && e.Rider is null && e.State.Near(a.X, a.Z, MountReach))
             .OrderBy(e => Math.Pow(e.State.X - a.X, 2) + Math.Pow(e.State.Z - a.Z, 2))
             .FirstOrDefault();
+        // Behind somebody who stands still on a motorbike there is room for one more.
+        var back = entry is null;
+        entry ??= bikes.Values.FirstOrDefault(e => e.State.Model.Moto && e.Rider is { } r && !r.Muted.Contains(c.CharacterId) && e.Pillion is null && e.Guest is null && Math.Abs(e.State.Speed) < StopToLeave && e.State.Near(a.X, a.Z, MountReach));
         if (entry is null) return false;
 
-        entry.Rider = c;
+        if (back) entry.Pillion = c; else entry.Rider = c;
         c.Bike = entry.State;
         c.Emote = null; c.Rise = null; c.Inputs.Clear();
         c.Send(new
         {
             t = "bike",
             id = entry.State.Id,
+            back,
             x = entry.State.X,
             z = entry.State.Z,
             yaw = entry.State.Yaw,
@@ -203,7 +217,8 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
     public void StepOff(Client c, Bicycle b)
     {
         var entry = bikes.Values.FirstOrDefault(e => e.State == b);
-        if (entry is not null) { entry.Rider = null; entry.State.Speed = 0; entry.State.Braking = false; entry.Unsaved = true; }
+        if (entry?.Pillion == c) entry.Pillion = null;
+        else if (entry is not null) { entry.Rider = null; entry.State.Speed = 0; entry.State.Braking = false; entry.Unsaved = true; }
         var at = Beside(b);
         c.Bike = null; c.Inputs.Clear();
         (c.Actor.X, c.Actor.Z, c.Actor.Yaw, c.Actor.Motion) = (at.X, at.Z, b.Yaw, "idle");
@@ -225,6 +240,7 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
     public void Ride(Client c, Bicycle b, double elapsed)
     {
         var entry = bikes.Values.FirstOrDefault(e => e.State == b);
+        if (entry?.Pillion == c) { c.Inputs.Clear(); return; }
         if (entry is null || entry.Rider != c) { c.Bike = null; return; }
         if (c.Inputs.IsEmpty)
         {
@@ -243,7 +259,7 @@ public sealed class BicycleFleet(WorldMap map, Garage garage, NpgsqlDataSource s
     {
         if (c.Bike is not { } b) return;
         var entry = bikes.Values.FirstOrDefault(e => e.State == b);
-        if (entry is null || Environment.TickCount64 - entry.LastBell < 500) return;
+        if (entry is null || entry.Rider != c || Environment.TickCount64 - entry.LastBell < 500) return;
         entry.LastBell = Environment.TickCount64;
         Bell?.Invoke(b.X, b.Z, b.Model.Moto);
     }

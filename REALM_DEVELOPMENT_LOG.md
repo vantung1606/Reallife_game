@@ -2,6 +2,19 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 29/12/2026: Chở khách, ngồi sau xe máy, giúp hàng xóm, mục tiêu tuần của hội
+
+**Đã làm**
+
+- Ngồi trên ô tô hoặc xe máy của mình, bấm nút "Chở khách": có cư dân gọi ở gần, đón, chở tới nơi, nhận tiền. Khách ngồi thật trên xe.
+- Bạn bè ngồi sau xe máy được khi xe đang dừng.
+- Người ngoài phố nhờ mang đồ tới nhà khác; giúp xong thì thân hơn.
+- Mục tiêu tuần của hội: ca làm, trận đấu, cá, chuyến chở đều tính điểm, đủ thì quỹ hội được thưởng.
+
+**Tệp chính.** `Realm.Api/Realtime/Trips.cs`, `Vehicles/BicycleFleet.cs`, `Community/ClubService.cs`; `Database/Migrations/0052_trips.sql`; `WebClient/src/ui/work.tsx`, `people/bicycle-rider.ts`; `Tools/tests/rides.mjs`.
+
+**Kiểm thử.** Với cơ sở dữ liệu: gọi khách, đón, trả, trả tiền đúng một lần, thưởng hội đúng một lần. Trong Chrome cỡ điện thoại: gọi, đón, ngồi sau xe, trả khách và nhận tiền đều chạy; máy lái tự động của bài thử hay kẹt vào tường nên tới trễ. Chưa thử hai người thật ngồi chung xe máy.
+
 ## 29/12/2026: Hội, chợ người chơi, giải tuần, xe máy, bảo mật
 
 **Đã làm**
@@ -18,7 +31,7 @@ Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Docume
 
 **Kiểm thử.** Với cơ sở dữ liệu: 212/213 khi chạy toàn bộ; bài còn lại đặt giới hạn số người xem nhạc quá chặt, đã sửa và chạy lại riêng. Cỡ điện thoại trong Chrome: `community.mjs` 14/14, `motorbike.mjs` 8/8.
 
-**Còn thiếu.** Xe máy chưa có xăng, hư hỏng, chưa chở được bạn. Hội chưa có trụ sở và nhiệm vụ. Chưa xác minh email, chưa có TLS. Chưa thử trên điện thoại thật.
+**Còn thiếu.** Xe máy chưa có xăng, hư hỏng. Hội chưa có trụ sở. Chưa xác minh email, chưa có TLS. Chưa thử trên điện thoại thật.
 
 ## 29/12/2026: Phố đông người, tự kê đồ căn hộ, tiệc, chỗ đỗ xe
 

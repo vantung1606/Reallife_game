@@ -12,7 +12,7 @@ public static class TalkRoles
     /// <summary>Every question there is, with the words the player says.</summary>
     public static readonly IReadOnlyDictionary<string, string> Questions = new Dictionary<string, string>
     {
-        ["who"] = "Bạn làm gì ở đây?", ["work"] = "Ở đâu đang tuyển người?", ["land"] = "Gần đây có đất bán không?", ["food"] = "Ăn ở đâu được?", ["city"] = "Thành phố có gì hay?",
+        ["who"] = "Bạn làm gì ở đây?", ["favour"] = "Bạn cần giúp gì không?", ["work"] = "Ở đâu đang tuyển người?", ["land"] = "Gần đây có đất bán không?", ["food"] = "Ăn ở đâu được?", ["city"] = "Thành phố có gì hay?",
         ["tips"] = "Tôi mới tới, nên làm gì trước?", ["area"] = "Sống ở khu này thế nào?", ["news"] = "Dạo này có tin gì mới?", ["fair"] = "Khi nào có hội?",
         ["goods"] = "Hôm nay có gì ngon?", ["filling"] = "Món nào rẻ mà no lâu?", ["sale"] = "Bao giờ có phiên chợ giảm giá?", ["crowd"] = "Hôm nay đông khách không?",
         ["money"] = "Tôi nên gửi tiền không?", ["rich"] = "Làm sao để khá lên?", ["transfer"] = "Muốn chuyển tiền cho bạn thì sao?",
@@ -26,7 +26,7 @@ public static class TalkRoles
         [More] = "Tôi hỏi chuyện khác nhé", [Bye] = "Tạm biệt"
     };
     /// <summary>What anybody can be asked.</summary>
-    public static readonly string[] Common = ["who", "tips", "work", "food", "land", "city"];
+    public static readonly string[] Common = ["who", "favour", "tips", "work", "food", "land", "city"];
 
     public static readonly TalkRole[] All =
     [
@@ -70,9 +70,11 @@ public static class TalkRoles
         "patrol" => "patrol", _ when countryside && errand is not ("eat" or "shop") => "farmer", _ when !works => "retired", "work" => "commuter", "eat" => "diner", "shop" => "shopper", "park" or "show" => "stroller", "yard" => "neighbour", _ => "walker"
     };
     /// <summary>What can be asked next: first what this person knows best; the common questions after "something else".</summary>
+    /// <summary>People in the street, who may have something to bring to somebody.</summary>
+    private static readonly HashSet<string> Helped = ["walker", "stroller", "neighbour", "retired", "commuter", "farmer"];
     public static IEnumerable<string> Next(TalkRole role, string asked)
     {
-        var common = asked == More || (Common.Contains(asked) && !role.Topics.Contains(asked)); var list = common ? Common.Concat(role.Topics.Take(2)) : role.Topics.Append(More); return list.Where(t => t != asked).Distinct().Append(Bye);
+        var common = asked == More || (Common.Contains(asked) && !role.Topics.Contains(asked)); var list = common ? Common.Concat(role.Topics.Take(2)) : asked == Hello && Helped.Contains(role.Code) ? role.Topics.Take(1).Append("favour").Concat(role.Topics.Skip(1).Take(3)).Append(More) : role.Topics.Append(More); return list.Where(t => t != asked).Distinct().Append(Bye);
     }
     public static bool MayAsk(string topic) => Questions.ContainsKey(topic);
 

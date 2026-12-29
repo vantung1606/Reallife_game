@@ -8,7 +8,7 @@ using Realm.Domain;
 namespace Realm.Api.Realtime;
 
 /// <summary>Talks with residents. Every answer is built from the real state of the city: open jobs, land for sale, places, time.</summary>
-public sealed partial class Conversations(Realm.Api.Tutorials.TutorialService tutorial, WorldMap map, CityState city, NpgsqlDataSource source, ILogger<Conversations> logger)
+public sealed partial class Conversations(Realm.Api.Tutorials.TutorialService tutorial, Trips trips, WorldMap map, CityState city, NpgsqlDataSource source, ILogger<Conversations> logger)
 {
     public const double Reach = 3.2;
     private const double Attention = 25;
@@ -60,6 +60,15 @@ public sealed partial class Conversations(Realm.Api.Tutorials.TutorialService tu
         var sky = Weather.At(DateTimeOffset.UtcNow) is { Rains: true } ? " Mưa thế này, bạn nhớ cầm ô nhé." : Weather.At(DateTimeOffset.UtcNow) == Weather.Fog ? " Sương dày quá, qua đường nhớ nhìn kỹ." : ""; var says = q.Role.Hello[(r.Number + meetings) % q.Role.Hello.Length];
         return new((meetings switch { 1 => $"{time}! Tôi là {r.Actor.Name}, hình như mình chưa gặp nhau bao giờ.", < 5 => $"{time}, {name}! Lại gặp bạn rồi.", < 15 => $"{time}, {name}! Gặp hoài thành quen rồi nhỉ, lần thứ {meetings} rồi đó.", >= 30 => $"{name} ơi, bạn thân của tôi đây rồi! {time} nhé.", _ => $"{time}, {name}! Người quen cả, đây là lần thứ {meetings} mình nói chuyện rồi đấy." }) + " " + says + sky);
     }
+
+    /// <summary>Something small to bring to another house, on foot or however one likes.</summary>
+    private async Task<Answer> FavourAsync(Ask q)
+    {
+        if (q.C.Trip is not null) return new("Bạn đang bận mang đồ cho người khác mà. Xong rồi quay lại tôi nhé."); if (await trips.TodayAsync(q.C.CharacterId, "parcel") >= Trips.ParcelsADay) return new("Hôm nay bạn giúp cả phố rồi, nghỉ đi thôi. Mai gặp lại!");
+        if (trips.Errand(q.X, q.Z) is not { } lot) return new("Quý hóa quá, nhưng giờ tôi không có việc gì."); string[] things = ["hộp bánh nhà làm", "cuốn sách mượn đã lâu", "túi trái cây trong vườn", "tấm thiệp mừng", "chùm chìa khóa để quên", "bình hoa mới cắm"]; var c = q.C; var from = q.R.Id; c.Results.Enqueue(() => trips.Carry(c, from, lot));
+        return new($"May quá! Bạn mang giúp tôi {things[(q.R.Number + CityClockDay()) % things.Length]} tới {trips.Name(lot)} được không? Đi đúng giờ tôi gửi thêm chút tiền nước.", Target(map.Lots[lot]));
+    }
+    private static int CityClockDay() => (int)(Festival.Total(DateTimeOffset.UtcNow) / 1440 % 1000);
 
     private Answer Introduce(Resident r)
     {

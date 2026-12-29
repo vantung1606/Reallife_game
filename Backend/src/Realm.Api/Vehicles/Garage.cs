@@ -29,6 +29,8 @@ public sealed class OwnedCar(int id, Guid key, Guid owner, Lot? home, CarModel m
     /// <summary>For the database: petrol that is paid for is in the tank.</summary>
     public double Owned => Math.Max(Fuel, Filling ?? 0);
     public Client? Driver, Passenger;
+    /// <summary>Somebody of the city whom the driver takes along.</summary>
+    public Actor? Guest;
     /// <summary>Seconds without moving or being steered.</summary>
     public double Idle;
     public bool Braking, Unsaved;
@@ -140,7 +142,7 @@ public sealed class Garage(WorldMap map, NpgsqlDataSource source, ILogger<Garage
         if (!mine && car.Locked) return false;   // somebody else's locked car is only an object in the street
         if (Math.Abs(car.Body.Speed) > StopToLeave) return true;
         if (car.RepairUntil is not null) { c.Send(new { t = "notice", text = "Thợ đang sửa xe, đợi xong rồi hãy lên." }); return true; }
-        if (mine && car.Driver is null) car.Driver = c; else if (!mine && car.Passenger is null) car.Passenger = c; else { c.Send(new { t = "notice", text = "Xe đã đủ người." }); return true; }
+        if (mine && car.Driver is null) car.Driver = c; else if (!mine && car.Passenger is null && car.Guest is null) car.Passenger = c; else { c.Send(new { t = "notice", text = "Xe đã đủ người." }); return true; }
         c.Car = car; c.Emote = null; c.Rise = null; c.Inputs.Clear(); car.Idle = 0; var m = car.Body.Model;
         c.Send(new { t = "car", id = car.Id, seat = mine ? "driver" : "passenger", model = Array.IndexOf(CarModel.All, m), top = m.Top * car.Body.TopLeft, pull = m.Pull * car.Body.PullLeft, drift = car.Body.Drift, d = car.Damage.Parts, x = car.Body.X, z = car.Body.Z, yaw = car.Body.Yaw, speed = car.Body.Speed, steer = car.Body.Steer }); car.Told = -1; Gauge(car); return true;
     }

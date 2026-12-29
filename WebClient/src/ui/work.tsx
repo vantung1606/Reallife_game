@@ -15,15 +15,21 @@ export function Activity({ game, api, id, onShop, onCover }: { game: Game; api: 
   useEffect(() => { let n = 0; void refresh(); const off = [game.on('prompt', setPrompt), game.on('room', r => { setRoom(r); setJobs(false); if (r) setPaid(null); }), game.on('shift', setShift), game.on('exam', setExam), game.on('act', a => setAct({ ...a, key: ++n })), game.on('paid', p => { setPaid(p); void refresh(); })]; return () => off.forEach(f => f()); }, []);
   useEffect(() => { if (!paid) return; const t = setTimeout(() => setPaid(null), 7000); return () => clearTimeout(t); }, [paid]);
   useEffect(() => { if (!act.seconds) return; const t = setTimeout(() => setAct(a => ({ ...a, seconds: 0 })), act.seconds * 1000 + 300); return () => clearTimeout(t); }, [act.key]);
+  const [trips, setTrips] = useState(game.trips); useEffect(() => game.on('trips', setTrips), []);
   const job = room?.job ? work?.jobs.find(j => j.code === room.job) : undefined, courier = room && ['cafe', 'mall', 'post'].includes(room.style) ? work?.jobs.find(j => j.code === 'courier') : undefined, sells = room && ['cafe', 'mall', 'bar'].includes(room.style);
   return <>
     {act.sleep && act.seconds > 0 && <div class="sleep" />}
     {act.seconds > 0 ? <div class="doing" role="status"><span>{act.sleep ? 'Đang ngủ…' : act.label}</span><i key={act.key} style={{ animationDuration: `${act.seconds}s` }} /></div> : prompt && <button class="prompt" onClick={() => game.use()}><kbd>E</kbd><Icon name={/^Vào|Ra ngoài/.test(prompt) ? 'door' : /Ngồi|Ngủ/.test(prompt) ? 'chair' : 'hand'} />{prompt}</button>}
-    {shift ? <Shifting key="shift" game={game} shift={shift} />
+    {trips.trip && !shift && !paid ? <TripCard game={game} trip={trips.trip} /> : null}{shift ? <Shifting key="shift" game={game} shift={shift} />
       : paid ? <aside key="paid" class="job" aria-live="polite"><button class="shut" aria-label="Đóng" title="Đóng" onClick={() => setPaid(null)}><Icon name="close" /></button><h3>{paid.gross ? `+${money(paid.gross - paid.tax)}` : 'Ca làm kết thúc'}</h3><p>{paid.gross ? `Xong ${paid.done} trên ${paid.total} việc. Lương ${money(paid.gross)}, thuế ${money(paid.tax)}.${paid.good ? ` ${paid.good} việc làm tốt.` : ''}${paid.extra ? ` ${paid.extra > 0 ? 'Thưởng' : 'Bị trừ'} ${Math.abs(paid.extra)}%.` : ''} Bậc nghề ${paid.level}.` : 'Bạn chưa làm xong việc nào nên không có lương.'}</p></aside>
       : exam && (exam.result || !jobs) ? <ExamCard game={game} exam={exam} work={job && work ? () => setJobs(true) : undefined} onCover={onCover} />
       : room && job && work && <Workplace key={`${room.name} ${room.doorX}`} game={game} api={api} id={id} room={room} work={work} job={job} courier={courier} sells={!!sells} onShop={onShop} onExam={exam ? () => setJobs(false) : undefined} onCover={onCover} />}
   </>;
+}
+/** A passenger to fetch and bring, or a parcel to carry. */
+function TripCard({ game, trip }: { game: Game; trip: NonNullable<Game['trips']['trip']> }) {
+  const ride = trip.kind === 'ride', fetch = ride && !trip.aboard, [sure, setSure] = useState(false); useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 3000); return () => clearTimeout(t); }, [sure]);
+  return <aside class="job trip" aria-label={ride ? 'Chuyến chở khách' : 'Giao giúp'}><h3>{fetch ? `Đón ${trip.who}` : trip.label}</h3><p>{fetch ? 'Dừng hẳn cạnh khách.' : ride ? `Chở ${trip.who}, dừng trước cửa.` : 'Mang món đồ tới trước cửa.'} <b>{money(trip.fare)}</b></p>{!fetch && <Clock key={trip.label} seconds={trip.seconds} />}<button class="shut" aria-label={ride ? 'Hủy chuyến' : 'Trả lại món đồ'} title={ride ? 'Hủy chuyến' : 'Trả lại món đồ'} onClick={() => (sure ? game.dropTrip() : setSure(true))}><Icon name="close" /></button>{sure && <p role="status">{ride ? 'Chạm lần nữa để hủy chuyến.' : 'Chạm lần nữa để trả lại món đồ.'}</p>}</aside>;
 }
 /** How far the shift has come. It covers little and folds to one line. */
 function Shifting({ game, shift }: { game: Game; shift: Shift }) {
@@ -33,7 +39,7 @@ function Shifting({ game, shift }: { game: Game; shift: Shift }) {
 /** What is left of the time a parcel should take. Late is still paid, only without the bonus. */
 function Clock({ seconds }: { seconds: number }) {
   const [end] = useState(() => performance.now() + seconds * 1000), [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 500); return () => clearInterval(t); }, []); const left = Math.ceil((end - performance.now()) / 1000);
-  return <p class={left > 0 ? 'timer' : 'timer late'}>{left > 0 ? `Còn ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} để được thưởng` : 'Đã trễ giờ, vẫn được trả lương'}</p>;
+  return <p class={left > 0 ? 'timer' : 'timer late'}>{left > 0 ? `Còn ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} để được thưởng` : 'Đã trễ giờ, vẫn được trả tiền'}</p>;
 }
 export function Energy({ game }: { game: Game }) {
   const [value, setValue] = useState(100); useEffect(() => game.on('energy', setValue), []);

@@ -93,6 +93,8 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
     public OwnedCar? Car;
     /// <summary>The public bicycle this player rides.</summary>
     public Bicycle? Bike;
+    /// <summary>A passenger or a parcel that is under way with this player.</summary>
+    public Trip? Trip;
     public Activity? Activity;
     public Guide? Guide;
     public ConcurrentQueue<string> Commands { get; } = new();
@@ -133,7 +135,7 @@ public sealed class Client(Actor actor, Guid userId, Guid characterId, WebSocket
 }
 
 /// <summary>Authoritative simulation: clients send intentions; positions, speed and collision are decided here.</summary>
-public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Conversations conversations, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Festivals festivals, Incidents incidents, Clinic clinic, Party party, Police police, Brawls brawls, Crashes crashes, Walks walks, ParkLife park, Rallies rallies, Realm.Api.Travel.Buses buses, Realm.Api.Homes.SuiteBook suites, Indoors indoors, Passers passers, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
+public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, Activities activities, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Conversations conversations, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Trips trips, Festivals festivals, Incidents incidents, Clinic clinic, Party party, Police police, Brawls brawls, Crashes crashes, Walks walks, ParkLife park, Rallies rallies, Realm.Api.Travel.Buses buses, Realm.Api.Homes.SuiteBook suites, Indoors indoors, Passers passers, NpgsqlDataSource source, IConfiguration settings, ILogger<WorldServer> logger) : BackgroundService
 {
     public const double Step = 0.05;
     public const double TopSpeed = 5.8; public static readonly double[] Speeds = [0, 1.5, 3.4, TopSpeed], CourtSpeeds = [0, 3.2, 6, 7.4];   // m/s: stand, walk, jog, sprint
@@ -238,13 +240,13 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
                 if (!clients.IsEmpty)
                 {
                     var minute = CityClock.Minute(DateTimeOffset.UtcNow); var onFoot = clients.Values.Where(c => c.Car is null).Select(c => c.Actor).ToArray();
-                    residents.Tick(dt, minute, onFoot.Concat(passers.People)); passers.Tick(dt, minute, garage.Weather.Rains, clients.Values.ToArray(), residents, traffic, Double); Mark("residents"); incidents.Tick(dt, minute, clients.Values.ToArray(), residents.Population, traffic, Cast);
+                    residents.Tick(dt, minute, onFoot.Concat(passers.People)); passers.Tick(dt, minute, garage.Weather.Rains, clients.Values.ToArray(), residents, traffic, Double); trips.Tick(dt, clients.Values.ToArray(), Double); Mark("residents"); incidents.Tick(dt, minute, clients.Values.ToArray(), residents.Population, traffic, Cast);
                     garage.People = onFoot.Where(a => a.Space == 0).Concat(residents.Outdoors).Concat(passers.People).Concat(incidents.People).Concat(police.People.Where(a => a.Space == 0)).Select(OnFoot).ToArray();
                     traffic.Step(dt, minute, garage.People); crashes.Tick(dt, clients.Values.ToArray()); garage.Flow.Watch(dt); Mark("traffic");
                     foreach (var v in traffic.Horns) Honk(v.X, v.Z);
                 }
                 else residents.Sleep(dt);
-                if (tick % 2 == 0) { var visible = clients.Values.Select(c => c.Actor).Concat(residents.All.Select(r => r.Actor).Where(a => a.Space != Neighbours.Away)).Concat(festivals.Performers).Concat(rallies.Performers).Concat(incidents.People).Concat(clinic.People).Concat(indoors.People).Concat(passers.People).Concat(police.People).Concat(party.People).ToArray(); foreach (var c in clients.Values) Snapshot(c, visible); }
+                if (tick % 2 == 0) { var visible = clients.Values.Select(c => c.Actor).Concat(residents.All.Select(r => r.Actor).Where(a => a.Space != Neighbours.Away)).Concat(festivals.Performers).Concat(rallies.Performers).Concat(incidents.People).Concat(clinic.People).Concat(indoors.People).Concat(passers.People).Concat(trips.People).Concat(police.People).Concat(party.People).ToArray(); foreach (var c in clients.Values) Snapshot(c, visible); }
                 var spent = clock.Elapsed.TotalMilliseconds; if (spent > Slow) logger.LogWarning("Step {Tick} took {Spent:0} ms: {Parts}", tick, spent, string.Join(", ", marks.Select(m => $"{m.What} {m.At:0}"))); Load = (Load.Usual * 0.98 + spent * 0.02, Math.Max(Load.Worst, spent));
                 if (tick % 600 == 0) _ = SaveAsync(clients.Values.ToArray());
             }
@@ -295,7 +297,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     /// <summary>A resident who is at home or away just now, seen in a street or a hall near a player: the same face, name and memory of the player. role: a code of TalkRoles, or null for somebody who is busy.</summary>
     private Resident Double(string title, string gender, string[]? clothes, string? role)
     {
-        if (doubles.Count > 400) { var here = passers.People.Concat(indoors.People).Select(a => a.Id).ToHashSet(); foreach (var id in doubles.Keys) if (!here.Contains(id)) doubles.TryRemove(id, out _); }
+        if (doubles.Count > 400) { var here = passers.People.Concat(trips.People).Concat(indoors.People).Select(a => a.Id).ToHashSet(); foreach (var id in doubles.Keys) if (!here.Contains(id)) doubles.TryRemove(id, out _); }
         var lent = doubles.Values.Select(d => d.Number).ToHashSet(); var free = residents.All.Where(r => r.Actor.Look.Gender == gender && r.Post is null && !r.Patrols && !lent.Contains(r.Number) && (r.Actor.Space != 0 || !r.AtPlace && !clients.Values.Any(c => Distance(c.Actor, r.Actor) < 150))).ToArray(); if (free.Length == 0) free = [.. residents.All];
         var of = free[Random.Shared.Next(free.Length)]; var look = of.Actor.Look with { Items = clothes ?? of.Own ?? of.Actor.Look.Items }; var made = new Resident(of.Number, of.Id, new(Interlocked.Increment(ref nextId), title.StartsWith('=') ? title[1..] : title + of.Actor.Name, look, true) { Performs = role is null }, of.Life) { Role = role }; if (role is not null) doubles[made.Actor.Id] = made; return made;
     }
@@ -390,8 +392,8 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             seen.Add(new object[] { a.Id, Math.Round(a.X, 2), Math.Round(a.Z, 2), Math.Round(a.Yaw, 2), a.Motion });
         }
         c.Send(new { t = "s", q = c.LastSeq, x = Math.Round(c.Actor.X, 3), z = Math.Round(c.Actor.Z, 3), n = clients.Count, a = seen,
-            o = garage.Cars.Where(o => Math.Abs(o.Body.X - c.Actor.X) < VehicleView && Math.Abs(o.Body.Z - c.Actor.Z) < VehicleView).Select(o => new[] { o.Id, Array.IndexOf(CarModel.All, o.Body.Model), o.Color, Math.Round(o.Body.X, 2), Math.Round(o.Body.Z, 2), Math.Round(o.Body.Yaw, 3), o.Braking ? 4 : 0, o.Driver?.Actor.Id ?? 0, o.Passenger?.Actor.Id ?? 0, (o.Locked ? 1 : 0) + (o.Owner == c.CharacterId ? 2 : 0) + (o.RepairUntil is null ? 0 : 4), o.Damage.Any ? o.Damage.Parts.Aggregate(0d, (n, p) => n * 101 + p) : 0 }),
-            bk = bicycles.Snapshot().Where(p => Math.Abs(p.State.X - c.Actor.X) < VehicleView && Math.Abs(p.State.Z - c.Actor.Z) < VehicleView).Select(p => new[] { p.State.Id, p.State.Color, Math.Round(p.State.X, 2), Math.Round(p.State.Z, 2), Math.Round(p.State.Yaw, 3), Math.Round(p.State.Speed, 2), Math.Round(p.State.Steer, 3), p.State.Braking ? 1 : 0, p.Rider?.Actor.Id ?? 0, (p.Owner == c.CharacterId ? 2 : 0) + 4 * Array.IndexOf(BikeModel.All, p.State.Model) }),
+            o = garage.Cars.Where(o => Math.Abs(o.Body.X - c.Actor.X) < VehicleView && Math.Abs(o.Body.Z - c.Actor.Z) < VehicleView).Select(o => new[] { o.Id, Array.IndexOf(CarModel.All, o.Body.Model), o.Color, Math.Round(o.Body.X, 2), Math.Round(o.Body.Z, 2), Math.Round(o.Body.Yaw, 3), o.Braking ? 4 : 0, o.Driver?.Actor.Id ?? 0, o.Passenger?.Actor.Id ?? o.Guest?.Id ?? 0, (o.Locked ? 1 : 0) + (o.Owner == c.CharacterId ? 2 : 0) + (o.RepairUntil is null ? 0 : 4), o.Damage.Any ? o.Damage.Parts.Aggregate(0d, (n, p) => n * 101 + p) : 0 }),
+            bk = bicycles.Snapshot().Where(p => Math.Abs(p.State.X - c.Actor.X) < VehicleView && Math.Abs(p.State.Z - c.Actor.Z) < VehicleView).Select(p => new[] { p.State.Id, p.State.Color, Math.Round(p.State.X, 2), Math.Round(p.State.Z, 2), Math.Round(p.State.Yaw, 3), Math.Round(p.State.Speed, 2), Math.Round(p.State.Steer, 3), p.State.Braking ? 1 : 0, p.Rider?.Actor.Id ?? 0, (p.Owner == c.CharacterId ? 2 : 0) + 4 * Array.IndexOf(BikeModel.All, p.State.Model), p.Pillion?.Actor.Id ?? p.Guest?.Id ?? 0 }),
             myb = c.Bike is { } mb ? new[] { mb.X, mb.Z, mb.Yaw, mb.Speed, mb.Steer }.Select(n => Math.Round(n, 4)) : null,
             c = c.Car is { } mine ? new[] { mine.Body.X, mine.Body.Z, mine.Body.Yaw, mine.Body.Speed, mine.Body.Steer }.Select(n => Math.Round(n, 4)) : null,
             pt = walks.Around(c, ViewDistance), v = traffic.Vehicles.Where(v => !v.Off && Math.Abs(v.X - c.Actor.X) < VehicleView && Math.Abs(v.Z - c.Actor.Z) < VehicleView).Select(v => new[] { v.Id, Math.Round(v.X, 2), Math.Round(v.Z, 2), Math.Round(v.Yaw, 3), v.Lamps + (v.Siren ? 8 : 0) }) });

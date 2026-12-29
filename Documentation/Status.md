@@ -55,12 +55,15 @@ Game chơi được trong Chrome và Edge: đăng ký, tạo nhân vật, đi l�
 | Casino: năm trò, chip miễn phí không đổi ra gì | có; poker chơi chung bàn |
 | Người trong nhà: lễ tân, bảo vệ, khách hàng, nhân viên, học sinh, bệnh nhân, người bị tạm giữ | có; chỉ ở tầng có người chơi |
 | Người dạo phố quanh người chơi | có; đông hay vắng theo giờ và trời mưa |
-| Phòng chat cả thành phố, hội nhóm có quỹ và phòng chat riêng | có; chưa có trụ sở và nhiệm vụ hội |
+| Phòng chat cả thành phố, hội nhóm có quỹ và phòng chat riêng | có; chưa có trụ sở |
 | Tặng quà, chợ người chơi | có; đồ dùng, cá, nông sản. Chưa bán được nội thất, quần áo |
 | Bảng xếp hạng tuần: đua xe, bóng đá, cầu lông, câu cá, chăm chỉ | có; thưởng 300, 200, 100 RC |
 | Tiết kiệm, vay ngân hàng | có |
 | Người ngoài phố trò chuyện, nhớ mặt, tặng quà khi thân | có |
-| Xe máy: ba mẫu, tám màu | có; chưa có xăng, hư hỏng, chưa chở được bạn |
+| Xe máy: ba mẫu, tám màu | có; chở được một người ngồi sau; chưa có xăng, hư hỏng |
+| Chở khách bằng ô tô hoặc xe máy của mình | có; 25 chuyến một ngày, 5–40 RC mỗi chuyến, đúng giờ thêm 20% |
+| Giúp hàng xóm mang đồ | có; hỏi người ngoài phố "Bạn cần giúp gì không?", 8 món một ngày |
+| Mục tiêu tuần của hội | có; thưởng vào quỹ hội |
 | Xe buýt: năm tuyến từ Bến xe Nova | có; 40 giây một chuyến, xe chạy mới trừ tiền | có; bảng giờ đếm ngược, biển trạm ở hai đầu, màn hình trên đường |
 | Bảng giao thông | có; đo tốc độ thật của từng đoạn phố | có; tô màu đoạn kẹt và liệt kê năm đoạn chậm nhất |
 | Kinh doanh: mở quán hoặc cửa hàng ở nhà phố của mình hay mặt bằng thuê của thành phố, tối đa 2 nơi mỗi người | có; giấy phép 150 RC, nhập hàng bằng 55% giá thường, tự đặt giá, tối đa 4 nhân viên. Mỗi giờ trong game cư dân ghé mua theo dân số, chất lượng khu, giờ, số đối thủ, số món và giá. Thiếu tiền lương thì nhân viên nghỉ, thiếu tiền thuê thì mất chỗ. Mọi khoản qua sổ cái | có; kho, giá, sổ sách 7 ngày, biển tên trước cửa. Người chơi khác vào mua trực tiếp theo giá của chủ. Cư dân mua hàng được tính bằng số, chưa thấy họ xếp hàng mua; người đứng quầy là cư dân có sẵn. Ca làm trong quán vẫn do thành phố trả lương, chưa tuyển người chơi khác |

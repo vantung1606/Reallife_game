@@ -12,6 +12,8 @@ export interface RiderInput {
   braking: boolean;
   /** 0..1 blend when mounting/dismounting; 1 = fully seated. */
   blend?: number;
+  /** Behind the rider, as a passenger. */
+  back?: boolean;
 }
 
 const REST_HIP = { y: 0.58, z: 0.008 };
@@ -27,6 +29,7 @@ const PEDAL = new Vector3();
  * the road when stopped.
  */
 export function poseBicycleRider(body: Character, p: Puppet, input: RiderInput) {
+  if (input.back) return posePillion(body, p, input);
   const { rig, speed, steer, crank, braking } = input;
   const sc = body.size;
   const sx = sc.x || 1, sy = sc.y || 1, sz = sc.z || 1;
@@ -101,6 +104,12 @@ export function poseBicycleRider(body: Character, p: Puppet, input: RiderInput) 
       toes: Math.max(-0.06, -footPitch * 0.35),
     });
   }
+}
+
+/** On the back seat of a motorbike: upright, hands at the rider's waist, feet on the pegs. */
+function posePillion(body: Character, p: Puppet, { steer, braking }: RiderInput) {
+  const s = body.size, sx = s.x || 1, sy = s.y || 1, sz = s.z || 1; p.hips(0, 0.6 / sy - REST_HIP.y, -0.42 / sz - REST_HIP.z, 0.06, 0, 0); p.spine(braking ? 0.2 : 0.1, -steer * 0.1, 0); p.head(-0.08, -steer * 0.3, 0);
+  for (const side of [1, -1] as const) { p.hand(side, 0.125 / sx, 0.68 / sy, -0.2 / sz, { on: 'ground', elbow: [0.7, -0.4, -0.6], fingers: [-0.3, -0.3, 0.9], palm: [-1, 0, 0.1], curl: 0.5 }); p.foot(side, 0.17 / sx - REST_FOOT.x, 0.2 / sy - REST_FOOT.y, -0.24 / sz - REST_FOOT.z, { pitch: 0.1, yaw: 0.25, knee: 0.45, toes: 0 }); }
 }
 
 /** Places a Character object squarely aligned with the bicycle frame group (so it leans & pitches together). */

@@ -17,7 +17,7 @@ namespace Realm.Api.Realtime;
 public sealed record Activity(double Seconds, Action Finish);
 
 /// <summary>Doors, workplaces, food and rest. Commands and results run on the simulation loop; only database work happens elsewhere.</summary>
-public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Guests guests, Shops shops, Festivals festivals, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Clinic clinic, Safety.Police police, Crashes crashes, Pets.Walks walks, ParkLife park, Realm.Api.Vehicles.Fuel fuel, Realm.Api.Travel.Buses buses, SuiteBook suites, ILogger<Activities> logger)
+public sealed class Activities(WorldMap map, HomeService homes, JobService jobs, GoodsService goods, TutorialService tutorial, Garage garage, BicycleFleet bicycles, Trips trips, Guests guests, Shops shops, Festivals festivals, Angling angling, Gardens gardens, Farms farms, Matches matches, Races races, Clinic clinic, Safety.Police police, Crashes crashes, Pets.Walks walks, ParkLife park, Realm.Api.Vehicles.Fuel fuel, Realm.Api.Travel.Buses buses, SuiteBook suites, ILogger<Activities> logger)
 {
     private const double EatSeconds = 3, RestSeconds = 15;
     /// <summary>The space of a building is its lot's number plus one; each floor above adds this much.</summary>
@@ -66,7 +66,7 @@ public sealed class Activities(WorldMap map, HomeService homes, JobService jobs,
             case "lock": garage.ToggleLock(c); break;
             case "jump": c.Hops = true; break;
             case "horn": garage.SoundHorn(c); break;
-            case "bell": bicycles.RingBell(c); break;
+            case "bell": bicycles.RingBell(c); break; case "fares": trips.Toggle(c); break; case "drop": trips.Drop(c); break;
             case "start" when c.Room?.Job is { } job && c.Shift is null:
                 Run(c, async () => { var shift = await jobs.StartAsync(c.CharacterId, job); return () => { if (c.Gone) return; c.Shift = shift; NextTask(c, shift); tutorial.Note(c, "shift"); }; }); break;
             case "courier" when c.Room is { Style: "cafe" or "mall" or "post" } && c.Shift is null:

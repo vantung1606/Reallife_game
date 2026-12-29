@@ -3,8 +3,8 @@ import { BIKE_PAINTS, buildBicycle } from './bicycle';
 import { buildMoto, MOTOS, type RideRig } from './moto';
 import type { BikeState } from '../game/bicycle';
 
-/** [id, color, x, z, yaw, speed, steer, braking(0/1), riderActorId(0=parked), flags(2=mine, from 4 on: number of the model)] */
-export type BikeNetState = [number, number, number, number, number, number, number, number, number, number?];
+/** [id, color, x, z, yaw, speed, steer, braking(0/1), riderActorId(0=parked), flags(2=mine, from 4 on: number of the model), who sits behind the rider] */
+export type BikeNetState = [number, number, number, number, number, number, number, number, number, number?, number?];
 
 interface ShownBike {
   id: number;
@@ -22,6 +22,7 @@ interface ShownBike {
   crank: number;
   braking: boolean;
   rider: number;
+  back: number;
   mine: boolean;
   target: { x: number; z: number; yaw: number; speed: number; steer: number; braking: boolean; rider: number; mine: boolean };
 }
@@ -37,7 +38,7 @@ export class BicycleView {
   receive(list: BikeNetState[] | undefined) {
     if (!list) return;
     const seen = new Set<number>();
-    for (const [id, color, x, z, yaw, speed, steer, braking, rider, flags = 0] of list) {
+    for (const [id, color, x, z, yaw, speed, steer, braking, rider, flags = 0, back = 0] of list) {
       const mine = !!(flags & 2), model = flags >> 2;
       seen.add(id);
       let b = this.bikes.get(id);
@@ -46,11 +47,12 @@ export class BicycleView {
         this.object.add(rig.root);
         b = {
           id, color, rig, moto: model > 1, x, z, yaw, speed, steer, lean: 0, pitch: 0, wheel: 0, crank: 0,
-          braking: !!braking, rider, mine,
+          braking: !!braking, rider, back, mine,
           target: { x, z, yaw, speed, steer, braking: !!braking, rider, mine },
         };
         this.bikes.set(id, b);
       }
+      b.back = back;
       b.target = { x, z, yaw, speed, steer, braking: !!braking, rider, mine };
     }
     for (const [id, b] of this.bikes) {
@@ -64,7 +66,7 @@ export class BicycleView {
 
   getRig(id: number): RideRig | null { return this.bikes.get(id)?.rig ?? null; }
 
-  riderInfo(actorId: number): { rig: RideRig; speed: number; steer: number; crank: number; braking: boolean } | null {
+  riderInfo(actorId: number): { rig: RideRig; speed: number; steer: number; crank: number; braking: boolean; back?: boolean } | null {
     if (this.own && this.own.rider === actorId) {
       const b = this.bikes.get(this.own.id);
       if (!b) return null;
@@ -74,9 +76,13 @@ export class BicycleView {
       if (b.rider === actorId) {
         return { rig: b.rig, speed: b.speed, steer: b.steer, crank: b.crank, braking: b.braking };
       }
+      if (b.back === actorId) return { rig: b.rig, speed: b.speed, steer: b.steer, crank: 0, braking: b.braking, back: true };
     }
     return null;
   }
+
+  /** Behind somebody who waits on a motorbike there is room for one more. */
+  seat(x: number, z: number, reach = 1.65): boolean { for (const b of this.bikes.values()) if (b.moto && b.rider && !b.back && Math.abs(b.speed) < 1 && Math.hypot(b.x - x, b.z - z) < reach) return true; return false; }
 
   /** Finds the closest unmounted bicycle owned by the player within reach to show "Lên xe đạp". */
   near(x: number, z: number, reach = 1.65): { id: number; x: number; z: number; yaw: number; moto: boolean } | null {
