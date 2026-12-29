@@ -5,8 +5,11 @@
 
 .club-goal { display: flex; align-items: center; gap: 10px; } .club-goal span { flex: 1; height: 10px; border-radius: 5px; background: var(--paper-2); overflow: hidden; } .club-goal i { display: block; height: 100%; border-radius: 5px; background: var(--leaf); transform-origin: left; }
 .drive .tools .fares.on { background: var(--leaf); color: #fff; }
-/* On the road the card goes under the buttons of the car, and news waits under it. */
-.hud.mobile.driving .job.trip { top: calc(var(--head) + 50px); width: min(15rem, calc(100vw - 116px)); padding: 8px 10px; } .job.trip h3 { font-size: 1rem; padding-right: 40px; } .hud.mobile.driving:has(.trip) .news { top: calc(var(--head) + 146px); } .hud.mobile.driving:has(.trip) .news:not(.alarm) { display: none; }
+/* On the road the trip card sits above the vehicle buttons on desktop and below them on phones. */
+.hud:not(.mobile).driving .job.trip { bottom: 5.2rem; right: 1rem; z-index: 5; }
+.hud:not(.mobile) .job.trip.stacked { bottom: 11.5rem; }
+.hud:not(.mobile).driving .job.trip.stacked { bottom: 15.5rem; }
+.hud.mobile.driving .job.trip { top: calc(var(--head) + 50px); width: min(15rem, calc(100vw - 116px)); padding: 8px 10px; } .hud.mobile .job.trip.stacked { top: calc(var(--head) + 148px); } .job.trip h3 { font-size: 1rem; padding-right: 40px; } .hud.mobile.driving:has(.trip) .news { top: calc(var(--head) + 146px); } .hud.mobile.driving:has(.trip) .news:not(.alarm) { display: none; }
 @media (orientation: landscape) { .hud.mobile.driving .job.trip { top: var(--head); } .hud.mobile.driving:has(.trip) .news { top: calc(var(--head) + 100px); } }
 
 .feast-news { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 76px); translate: -50% 0; z-index: 6; width: min(22rem, calc(100vw - 24px)); pointer-events: auto; } .feast-news .tonight { box-shadow: var(--shade); }

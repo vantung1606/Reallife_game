@@ -196,7 +196,7 @@ public sealed class SuiteService(NpgsqlDataSource source, WorldMap map, SuiteBoo
     public async Task ParkAsync(Guid userId, Guid me, Guid parcel, int code)
     {
         await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, me); var (lot, _, _) = Find(parcel, code); if (!book.Lives(userId, lot, code)) throw new AppException(403, "not_resident", "Chỗ đỗ chỉ dành cho người đang ở đây.");
-        await garage.Ask(() => { var car = garage.Of(me) ?? throw AppException.Conflict("no_car", "Bạn chưa có ô tô."); if (car.Driver is not null || car.Passenger is not null) throw AppException.Conflict("in_use", "Trong xe đang có người."); if (car.RepairUntil is not null) throw AppException.Conflict("repairing", "Xe đang được sửa ở gara."); garage.PutDown(car, garage.BlockBay(map.Lots[lot], car.Body.Model, car.Id) ?? throw AppException.Conflict("no_place", "Chỗ đỗ trước tòa nhà đã đầy.")); return true; });
+        await garage.Ask(() => { var car = garage.Of(me) ?? throw AppException.Conflict("no_car", "Bạn chưa có ô tô."); if (car.Driver is not null || car.Passenger is not null || car.Guest is not null) throw AppException.Conflict("in_use", "Trong xe đang có người hoặc khách."); if (car.RepairUntil is not null) throw AppException.Conflict("repairing", "Xe đang được sửa ở gara."); garage.PutDown(car, garage.BlockBay(map.Lots[lot], car.Body.Model, car.Id) ?? throw AppException.Conflict("no_place", "Chỗ đỗ trước tòa nhà đã đầy.")); return true; });
     }
     /// <summary>Opens the door and tells every friend who is playing. Neighbours come by themselves (Realtime/Indoors).</summary>
     public async Task<object> PartyAsync(Guid userId, Guid me, Guid parcel, int code)

@@ -30,3 +30,9 @@ it('stops a car at full throttle before the trunk, dry and wet, forwards and bac
     expect(least, `${grip} ${back} ${from}`).toBeGreaterThan(0.1); expect(least).toBeLessThan(6);
   }
 });
+it('lets a car overlapping a tree back away instead of getting permanently wedged', () => {
+  // Bumper slightly overlapping the tree trunk at z=5 (tree radius 0.3, front at z=4.9).
+  const stuck = { x: 0, z: 2.9, yaw: 0, steer: 0 };
+  expect(s.room(stuck, 4, 1.8, false)).toBe(0);
+  expect(s.room(stuck, 4, 1.8, true)).toBe(1000);
+});

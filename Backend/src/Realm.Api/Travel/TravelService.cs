@@ -59,7 +59,10 @@ public sealed class TravelService(NpgsqlDataSource source, WorldMap map, PlaceRe
                 if (await JobService.TransferAsync(db, userId, characterId, -fare, "purchase", $"taxi:{key}", $"Taxi {away / 1000:0.0} km") is null) return new(fare, stop.X, stop.Z);
                 await Audit.WriteAsync(db, userId, "travel.taxi", "character", characterId.ToString(), ip, new { place = place.Id, x = stop.X, z = stop.Z, fare }); await tx.CommitAsync();
             }
-            if (await world.BringAsync(characterId, [stop, .. stops.Where(s => s != stop)], place.YawFrom) is { } at) { arrived = true; return new(fare, at.X, at.Z); }
+            Stop? brought = null;
+            try { brought = await world.BringAsync(characterId, [stop, .. stops.Where(s => s != stop)], place.YawFrom); }
+            catch (TimeoutException) { }
+            if (brought is { } at) { arrived = true; return new(fare, at.X, at.Z); }
             // The player left the city in between, or every stop is blocked: no ride, no fare.
             await using (var tx = await db.BeginTransactionAsync()) { await JobService.TransferAsync(db, userId, characterId, fare, "transfer", $"taxi-back:{key}", "Hoàn tiền taxi"); await tx.CommitAsync(); }
             throw AppException.Conflict("no_stop", "Taxi không trả khách được ở đó lúc này. Tiền đã được hoàn lại.");
