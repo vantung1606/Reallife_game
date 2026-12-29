@@ -124,7 +124,7 @@ public sealed class Rallies(BadmintonService badminton, WorldMap map, ILogger<Ra
         {
             object message = e.What switch
             {
-                "hit" when m.Flight is { } f => new { t = "bh", c = q.Id, p = new[] { R(f.From.X), R(f.From.Y), R(f.From.Z) }, v = new[] { R(f.Speed.X), R(f.Speed.Y), R(f.Speed.Z) }, s = e.Side, k = (int)e.Stroke, back = e.Back, low = e.Low, serve = e.Why == "serve", id = q.Sides[e.Side]?.Actor?.Id ?? 0 },
+                "hit" when m.Flight is { } f => new { t = "bh", c = q.Id, p = new[] { R(f.From.X), R(f.From.Y), R(f.From.Z) }, v = new[] { R(f.Speed.X), R(f.Speed.Y), R(f.Speed.Z) }, s = e.Side, k = (int)e.Stroke, back = e.Back, low = e.Low, serve = e.Why == "serve", id = q.Sides[e.Side]?.Actor?.Id ?? 0, pace = Realm.Domain.Badminton.Match.PaceScale },
                 "swing" => new { t = "bs", c = q.Id, s = e.Side, k = (int)e.Stroke, id = q.Sides[e.Side]?.Actor?.Id ?? 0 }, _ => new { t = "be", c = q.Id, e = e.What, s = e.Side, why = e.Why }
             }; foreach (var c in around) if (Watches(c, q)) c.Send(message); if (e.What is not ("hit" or "swing")) told = true;
         }
