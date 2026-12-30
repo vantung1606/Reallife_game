@@ -1,3 +1,4 @@
+import { lampBall } from './cozy';
 import { between, holds, middle, regions, size, type Region, type Span } from '../build/rooms';
 import { mapExtToIntInterval, playerHomeBlueprint, type Aperture, type BalconyView, type ChimneyBreast, type WallSide } from './blueprint';
 import { Builder, Frame } from './builder';
@@ -43,6 +44,8 @@ export function roomBlueprint(room: Room) {
   });
 }
 
+/** The owner's wood or stone in the light of a picture book. */
+export const softer = (c: Rgb) => mix(c, rgb(0xfff0dc), 0.32);
 /** A floor of a player's house: its rooms follow the owner's walls, while outer openings, trim, chimney, skylight and balcony match the exterior 3D model. */
 export function homeShell(room: Room, b: Builder, kit: Kit, Y: number, top: number) {
   const all: Span = [room.x0, room.z0, room.x1, room.z1], s = room.front, cx = (room.x0 + room.x1) / 2, cz = (s > 0 ? room.z1 : room.z0) - s * 3.7, floor = room.floor ?? 0, up = floor + 1 < (room.floors ?? 1), down = floor > 0, walls = [...(room.partitions ?? []), ...(room.doorways ?? [])];
@@ -50,7 +53,7 @@ export function homeShell(room: Room, b: Builder, kit: Kit, Y: number, top: numb
   const bp = roomBlueprint(room), midZ = (room.z0 + room.z1) / 2;
   const worldSpan = (x0: number, z0: number, x1: number, z1: number): Span => (s > 0 ? [cx + x0, midZ + z0, cx + x1, midZ + z1] : [cx - x1, midZ - z1, cx - x0, midZ - z0]);
   const ground = ([x0, z0, x1, z1]: Span, y: number, surface: Surface, c: Rgb) => b.face([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], surface, c);
-  for (const part of down ? around(all, stairs) : [all]) ground(part, Y, look.surface, rgb(look.color));
+  for (const part of down ? around(all, stairs) : [all]) ground(part, Y, look.surface, softer(rgb(look.color)));
 
   const ceilingHoles: Span[] = [];
   if (up) ceilingHoles.push(stairs);
@@ -109,7 +112,7 @@ export function homeShell(room: Room, b: Builder, kit: Kit, Y: number, top: numb
   for (const r of wet) for (const part of r) tileWalls(room, b, part, Y);
   for (const [kind, x, z, turn] of room.items) if (kind === 'kitchen') { const a = turn * Math.PI / 2, f = new Frame(x, z, Math.round(Math.cos(a)), -Math.round(Math.sin(a))), [px, , pz] = f.at(0, 0, -0.42); if (px < room.x0 + 0.05 || px > room.x1 - 0.05 || pz < room.z0 + 0.05 || pz > room.z1 - 0.05 || (room.partitions ?? []).some(p => px > p[0] && px < p[2] && pz > p[1] && pz < p[3])) { const [ox, , oz] = f.at(0, 0, -0.34); tiled(b, new Frame(ox, oz, f.ux, f.uz), -1.3, 1.3, Y + 0.9, 0.6, rgb(0xf0e6d0)); } }
   // On the drawing board there is no ceiling for lamps to hang from.
-  if (showCeilingDetails) for (const r of found) for (const [x, z] of [middle(r), ...r.filter(q => size(q) > 9).map(q => middle([q]))].filter(([x, z], k, l) => l.findIndex(q => Math.hypot(q[0] - x, q[1] - z) < 1) === k)) if (!(up && x > stairs[0] - 0.3 && x < stairs[2] + 0.3 && z > stairs[1] - 0.3 && z < stairs[3] + 0.3) && !skylightSpans.some(([a, c, d, e]) => x > a - 0.25 && x < d + 0.25 && z > c - 0.25 && z < e + 0.25)) { b.lathe(x, z, [[0.05, top - 0.09], [0.15, top - 0.075], [0.2, top - 0.035], [0.2, top - 0.02]], 24, SURFACE.lamp, WHITE); b.lathe(x, z, [[0.215, top - 0.035], [0.215, top]], 24, SURFACE.plain, WHITE); }
+  if (showCeilingDetails) for (const r of found) for (const [x, z] of [middle(r), ...r.filter(q => size(q) > 9).map(q => middle([q]))].filter(([x, z], k, l) => l.findIndex(q => Math.hypot(q[0] - x, q[1] - z) < 1) === k)) if (!(up && x > stairs[0] - 0.3 && x < stairs[2] + 0.3 && z > stairs[1] - 0.3 && z < stairs[3] + 0.3) && !skylightSpans.some(([a, c, d, e]) => x > a - 0.25 && x < d + 0.25 && z > c - 0.25 && z < e + 0.25)) lampBall(b, x, z, top, rgb(0xffc3b4), false);
 
   const useExact = room.build !== undefined || room.house !== undefined || (room.level ?? 0) >= 3;
   outerWalls(room, kit, wet, walls, useExact ? bp.openings : null, bp.xExt, bp.zExt, Y, top, b, bp.doorShape === 'square');

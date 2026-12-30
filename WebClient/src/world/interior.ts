@@ -1,6 +1,7 @@
 import { Group, Mesh, type Material, type MeshStandardMaterial } from 'three';
 import { nameBoard } from './signs';
 import { mapExtToIntInterval, type Aperture, type WallSide } from './blueprint';
+import { cornice, dress, flags, lampBall, mobiles, pattern, roundRug, scallops, skirting, sweetOf } from './cozy';
 import { cityBlueprint, type BuildingInteriorSpec } from './city-blueprint';
 import { Builder, Frame } from './builder';
 import { DOORWAY, passage } from './cottage';
@@ -8,7 +9,7 @@ import { DARK, WHITE } from './facade';
 import { DEEP, NEON, PLUM } from './nightbar';
 import { PartyLights } from './party';
 import { archCorners, archFrame, ball, CREAM } from './story';
-import { HOME_FLOORS, HOME_PAINTS, homeShell, roomBlueprint, STOREY } from './home-interior';
+import { HOME_FLOORS, HOME_PAINTS, homeShell, roomBlueprint, softer, STOREY } from './home-interior';
 import { addFurniture } from './furniture';
 /** What stands on the shelves, where it is not books. */
 const SHELVES: Record<string, string> = { hospital: 'medicine', cafe: 'medicine', canteen: 'medicine', ward: 'medicine', mall: 'stock', factory: 'stock' };
@@ -38,11 +39,15 @@ const citySpecOf = (r: Room): BuildingInteriorSpec | null =>
   r.extStyle && r.extSeed !== undefined && r.extW && r.extD
     ? cityBlueprint(r.extStyle, r.style, r.extSeed, r.extW, r.extD, r.extFloors ?? Math.max(1, (r.floor ?? 0) + 1), r.floor ?? 0, r.height)
     : null;
+/** The wainscot under a wall the owner has painted. */
+const warmer = (wall: Rgb) => mix(wall, rgb(0xffa996), 0.38);
+/** Everything but bars and clubs, which keep their dark walls, and the houses of players, which show what their owner chose. */
+const cozyOf = (r: Room) => r.style === 'cottage' ? sweetOf('home') : LOOKS[r.style] ? sweetOf(r.style) : sweetOf('hall');
 const lookOf = (r: Room): Look => {
-  const look = LOOKS[r.style] ?? LOOKS.hall;
+  const sweet = r.style === 'cottage' ? null : cozyOf(r), plain = LOOKS[r.style] ?? LOOKS.hall, look = sweet ? { ...plain, surface: SURFACE.plain, floor: sweet.floor, floorColor: sweet.floorColor, wall: sweet.wall, lower: sweet.lower, trim: CREAM, sill: plain.sill > 2 ? plain.sill : 0.85, head: 0.72 } : plain;
   if (r.style === 'flat') {
     const spec = citySpecOf(r);
-    return { ...look, wall: rgb(HOME_PAINTS[r.roomColor ?? 0].color), floor: HOME_FLOORS[r.floorStyle ?? 0].surface, floorColor: rgb(HOME_FLOORS[r.floorStyle ?? 0].color), trim: spec?.trimColor ?? look.trim, reveal: spec?.revealDepth };
+    return { ...look, wall: rgb(HOME_PAINTS[r.roomColor ?? 0].color), lower: warmer(rgb(HOME_PAINTS[r.roomColor ?? 0].color)), floor: HOME_FLOORS[r.floorStyle ?? 0].surface, floorColor: softer(rgb(HOME_FLOORS[r.floorStyle ?? 0].color)), trim: spec?.trimColor ?? look.trim, reveal: spec?.revealDepth };
   }
   if (r.style === 'cottage') {
     const hasExt = r.build !== undefined || r.house !== undefined;
@@ -51,18 +56,18 @@ const lookOf = (r: Room): Look => {
       const customPaint = (r.roomColor ?? 0) > 0;
       return {
         ...look,
-        surface: bp.theme.wallSurface,
+        surface: bp.theme.wallSurface === SURFACE.plaster || bp.theme.wallSurface === SURFACE.painted ? SURFACE.plain : bp.theme.wallSurface,
         wall: customPaint ? rgb(HOME_PAINTS[r.roomColor!].color) : (bp.theme.wallColor ?? rgb(HOME_PAINTS[0].color)),
-        lower: bp.theme.lowerColor,
+        lower: bp.theme.lowerColor ?? (bp.theme.wallSurface === SURFACE.plaster || bp.theme.wallSurface === SURFACE.painted ? warmer(customPaint ? rgb(HOME_PAINTS[r.roomColor!].color) : (bp.theme.wallColor ?? rgb(HOME_PAINTS[0].color))) : undefined),
         trim: bp.theme.trimColor,
         frameW: bp.theme.frameWidth,
         reveal: bp.theme.revealDepth,
       };
     }
-    return { ...look, wall: rgb(HOME_PAINTS[r.roomColor ?? 0].color) };
+    return { ...look, surface: SURFACE.plain, wall: rgb(HOME_PAINTS[r.roomColor ?? 0].color), lower: warmer(rgb(HOME_PAINTS[r.roomColor ?? 0].color)) };
   }
   const spec = citySpecOf(r);
-  if (spec) {
+  if (spec && !(sweet && r.extStyle !== 'house')) {
     return {
       ...look,
       surface: spec.wallSurface,
@@ -98,11 +103,12 @@ const BAY_OF: Record<string, number> = {
 /** Walls, floor, ceiling with lamps, windows to the street and the door. */
 function shell(room: Room, b: Builder) {
   const { x0, z0, x1, z1, height: h } = room, look = lookOf(room), w = x1 - x0, d = z1 - z0, Y = floorOf(room), top = Y + h, paint = look.surface ?? SURFACE.painted, lower = look.lower, rail = 1.05, trim = look.trim ?? CREAM;
-  const small = room.style === 'cottage', open = holes(room, 1), citySpec = small ? null : citySpecOf(room);
+  const small = room.style === 'cottage', open = holes(room, 1), citySpec = small ? null : citySpecOf(room), exact = !!citySpec && (room.extStyle === 'house' || !cozyOf(room)), cozy = cozyOf(room);
   const glassCol = citySpec?.glassTint ?? SKY_GLASS;
   if (!small) {
     for (const [p, q, r, s] of without([x0, z0, x1, z1], holes(room, -1))) b.face([[p, Y, s], [r, Y, s], [r, Y, q], [p, Y, q]], look.floor, look.floorColor);
-    for (const [p, q, r, s] of without([x0, z0, x1, z1], open)) b.face([[p, top, q], [r, top, q], [r, top, s], [p, top, s]], SURFACE.plain, room.style === 'bar' ? DEEP : rgb(0xfffaf0));
+    for (const [p, q, r, s] of without([x0, z0, x1, z1], open)) b.face([[p, top, q], [r, top, q], [r, top, s], [p, top, s]], SURFACE.plain, room.style === 'bar' ? DEEP : cozy?.ceiling ?? rgb(0xfffaf0));
+    if (cozy?.check) pattern(b, without([x0, z0, x1, z1], holes(room, -1)), Y + 0.004, mix(cozy.check, cozy.floorColor, 0.3), 1.3);
     // Tiled balcony floor strip for apartments & hotel suites (`Suites.cs` places the balcony partition at g = Z - 1.7).
     if (room.suite) {
       const bz0 = room.front > 0 ? z1 - 1.64 : z0, bz1 = room.front > 0 ? z1 : z0 + 1.64;
@@ -114,9 +120,9 @@ function shell(room: Room, b: Builder) {
     if (u1 - u0 < 0.01 || y1 - y0 < 0.01) return;
     if (lower && y0 < Y + rail) {
       b.panel(f, u0, u1, y0, Math.min(y1, Y + rail), 0, paint, lower);
-      if (y1 > Y + rail) { b.panel(f, u0, u1, Y + rail, y1, 0, paint, look.wall); b.block(f, u0, u1, Y + rail - 0.045, Y + rail + 0.045, 0, 0.035, SURFACE.plain, trim, 'ftb'); }
+      if (y1 > Y + rail) { b.panel(f, u0, u1, Y + rail, y1, 0, paint, look.wall); if (cozy) { if (y1 > Y + rail + 0.4 && u1 - u0 > 0.2) scallops(b, f, u0, u1, Y + rail, lower); } else b.block(f, u0, u1, Y + rail - 0.045, Y + rail + 0.045, 0, 0.035, SURFACE.plain, trim, 'ftb'); }
     } else b.panel(f, u0, u1, y0, y1, 0, paint, look.wall);
-    if (y0 <= Y) b.block(f, u0, u1, Y, Y + 0.14, 0, 0.03, SURFACE.plain, trim, 'ft');
+    if (y0 <= Y) { if (cozy) skirting(b, f, u0, u1, Y, trim); else b.block(f, u0, u1, Y, Y + 0.14, 0, 0.03, SURFACE.plain, trim, 'ft'); }
   };
   const back = new Frame(x0, z0, 1, 0), far = new Frame(x1, z1, -1, 0), left = new Frame(x0, z1, 0, -1), right = new Frame(x1, z0, 0, 1), front = room.front > 0 ? far : back;
   const T = look.reveal ?? 0.22, fw = look.frameW ?? 0.07;
@@ -176,6 +182,7 @@ function shell(room: Room, b: Builder) {
       b.block(f, l, r, y, y + 0.065, -T, -T + 0.055, SURFACE.plain, trim, 'ftb');
     }
     if (arch) archCorners(b, f, l, r, head, Math.min(0.42, (r - l) * 0.3), 0, paint, look.wall);
+    if (cozy && ap?.kind !== 'balconyDoor' && ap?.kind !== 'glassWall' && r - l > 0.7 && head - sill > 0.8) dress(b, f, l, r, sill, head, arch ? Math.min(0.42, (r - l) * 0.3) : 0, room.style === 'cottage' && look.lower ? look.lower : cozy.curtain, trim, Math.round(Math.abs(f.x * 3 + f.z * 5 + l * 7)));
   };
 
   const pierced = (f: Frame, length: number, windows: readonly (readonly [number, number, number, number])[], meta?: readonly Aperture[]) => {
@@ -193,9 +200,10 @@ function shell(room: Room, b: Builder) {
   };
 
   if (small) {
+    if (room.base === undefined) for (const [f, l] of [[back, w], [far, w], [left, d], [right, d]] as const) cornice(b, f, l, top, trim, false);
     homeShell(room, b, { back, far, left, right, pierced, trimColor: trim }, Y, top);
     if (room.floor || room.build !== undefined || room.house !== undefined || (room.level ?? 0) >= 3) return;
-  } else if (citySpec && !room.suite) {
+  } else if (exact && citySpec && !room.suite) {
     // Phase 2 exact exterior-matched apertures for villas (`houses.ts`) and city buildings (`buildings.ts`).
     const sideFrame = (side: WallSide): Frame => {
       if (side === 'front') return room.front > 0 ? far : back;
@@ -271,8 +279,8 @@ function shell(room: Room, b: Builder) {
     }
   } else {
     // Daylight from every side; bay pitch and glazing proportions mirror the exterior facade style.
-    const pitch = BAY_OF[room.style] ?? 3.6;
-    const isGlazed = room.style === 'office' || room.style === 'mall' || room.style === 'casino';
+    const pitch = cozy ? 3.9 : BAY_OF[room.style] ?? 3.6;
+    const isGlazed = !cozy && room.style === 'office';
     const row = (l: number) => {
       if (room.style === 'bar') return [];
       const n = Math.max(1, Math.round(l / pitch)), half = Math.min(isGlazed ? 1.05 : 1.15, l / n / 2 - (isGlazed ? 0.22 : 0.4)), s = look.sill > 2 ? look.sill : (isGlazed ? 0.45 : 0.95);
@@ -294,10 +302,10 @@ function shell(room: Room, b: Builder) {
   // Street side: the door in the middle, windows on both sides, open to the real street outside.
   const c = room.front > 0 ? x1 - room.doorX : room.doorX - x0, half = small ? DOORWAY.half + 0.06 : 0.85, doorTop = small ? KERB + DOORWAY.top : Y + 2.35, sill = Y + look.sill, head = top - look.head;
   wall(front, c - half - 0.08, c + half + 0.08, doorTop, top); b.block(front, c - half - 0.1, c - half, Y, doorTop + 0.1, -0.02, 0.06, SURFACE.plain, trim, 'flr'); b.block(front, c + half, c + half + 0.1, Y, doorTop + 0.1, -0.02, 0.06, SURFACE.plain, trim, 'flr'); b.block(front, c - half, c + half, doorTop, doorTop + 0.1, -0.02, 0.06, SURFACE.plain, trim, 'ftb');
-  if (small) passage(b, front, c, 0, -DOORWAY.wall, KERB); else for (const s of [-1, 1]) { const a = s < 0 ? c - half : c + 0.01, e = s < 0 ? c - 0.01 : c + half, wood = small || room.style === 'home' ? rgb(0xc58a5c) : mix(look.lower ?? rgb(0xc58a5c), rgb(0xb57a50), 0.35); b.block(front, a, e, Y, doorTop, -0.05, 0, SURFACE.oak, wood); b.block(front, a + 0.14, e - 0.14, Y + 0.2, Y + 0.95, 0, 0.025, SURFACE.oak, mix(wood, WHITE, 0.25), 'ftblr'); b.block(front, a + 0.14, e - 0.14, Y + 1.2, Y + 2.12, 0, 0.012, SURFACE.plain, rgb(0xbfe3ef), 'f'); archCorners(b, front, a + 0.14, e - 0.14, Y + 2.12, 0.26, 0.014, SURFACE.oak, wood); archFrame(b, front, a + 0.14, e - 0.14, Y + 1.2, Y + 2.12, 0.26, 0.05, 0.035, 0, trim); b.block(front, a + 0.09, e - 0.09, Y + 1.15, Y + 1.21, 0, 0.035, SURFACE.plain, trim, 'ftblr'); const q = front.at(s < 0 ? e - 0.08 : a + 0.08, Y + 1.05, 0.05); ball(b, q[0], q[1], q[2], 0.045, rgb(0xf0bd55)); }
+  if (small) passage(b, front, c, 0, -DOORWAY.wall, KERB); else for (const s of [-1, 1]) { const a = s < 0 ? c - half : c + 0.01, e = s < 0 ? c - 0.01 : c + half, wood = small || room.style === 'home' ? rgb(0xc58a5c) : cozy ? cozy.accent : mix(look.lower ?? rgb(0xc58a5c), rgb(0xb57a50), 0.35); b.block(front, a, e, Y, doorTop, -0.05, 0, SURFACE.oak, wood); b.block(front, a + 0.14, e - 0.14, Y + 0.2, Y + 0.95, 0, 0.025, SURFACE.oak, mix(wood, WHITE, 0.25), 'ftblr'); b.block(front, a + 0.14, e - 0.14, Y + 1.2, Y + 2.12, 0, 0.012, SURFACE.plain, rgb(0xbfe3ef), 'f'); archCorners(b, front, a + 0.14, e - 0.14, Y + 2.12, 0.26, 0.014, SURFACE.oak, wood); archFrame(b, front, a + 0.14, e - 0.14, Y + 1.2, Y + 2.12, 0.26, 0.05, 0.035, 0, trim); b.block(front, a + 0.09, e - 0.09, Y + 1.15, Y + 1.21, 0, 0.035, SURFACE.plain, trim, 'ftblr'); const q = front.at(s < 0 ? e - 0.08 : a + 0.08, Y + 1.05, 0.05); ball(b, q[0], q[1], q[2], 0.045, rgb(0xf0bd55)); }
   // Inner walls that meet the front must not run into a window.
   const meets = small ? [...(room.partitions ?? []), ...(room.doorways ?? [])].filter(q => q[2] - q[0] < q[3] - q[1] && (room.front > 0 ? q[3] > z1 - 0.1 : q[1] < z0 + 0.1)).map(q => (room.front > 0 ? x1 - (q[0] + q[2]) / 2 : (q[0] + q[2]) / 2 - x0)) : [];
-  if (citySpec && !room.suite) {
+  if (exact && citySpec && !room.suite) {
     const extLen = citySpec.extW, inset = Math.max(0.15, (extLen - w) / 2), maxH = Math.max(0.4, h - 0.16);
     const tPad = citySpec.turret ? Math.min(1.05, citySpec.turret.radius * 0.72) + 0.18 : 0;
     const tHigh = citySpec.turret ? citySpec.turret.side !== 'right' : false;
@@ -335,11 +343,16 @@ function shell(room: Room, b: Builder) {
     }
   } else for (const [a, e] of ([[0, c - half - 0.08], [c + half + 0.08, w]] as const).flatMap(([a, e]) => between(e - a, meets.map(m => m - a)).map(([p, q]) => [a + p, a + q]))) {
     if (e - a < 0.9) { wall(front, a, e, Y, top); continue; }
-    const n = Math.max(1, Math.round((e - a) / 2.6)), bay = (e - a) / n, pier = 0.22; wall(front, a, e, Y, sill); wall(front, a, e, head, top);
+    const n = Math.max(1, Math.round((e - a) / (cozy ? 3.6 : 2.6))), bay = (e - a) / n, pier = cozy ? Math.max(0.3, (bay - 2.1) / 2) : 0.22; wall(front, a, e, Y, sill); wall(front, a, e, head, top);
     for (let k = 0; k < n; k++) { const l = a + k * bay + pier, r = a + (k + 1) * bay - pier; wall(front, a + k * bay, l, sill, head); wall(front, r, a + (k + 1) * bay, sill, head); opening(front, l, r, sill, head); }
   }
   if (room.style === 'bar') for (const [f, l] of [[back, w], [far, w], [left, d], [right, d]] as const) { b.block(f, 0, l, top - 0.42, top - 0.34, 0, 0.05, SURFACE.screen, NEON[0], 'ftb'); if (f !== front) b.block(f, 0, l, Y + 1.16, Y + 1.2, 0, 0.04, SURFACE.screen, NEON[1], 'ftb'); }
   if (!small) lamps();
+  /** Icing, small flags, paper clouds and a round rug: what makes a hall friendly. */
+  function trimmings() {
+    if (!cozy) return; for (const [f, l] of [[back, w], [far, w], [left, d], [right, d]] as const) if (!(room.suite && f === front)) { cornice(b, f, l, top, trim, h > 2.75 && w * d < 900); if (h > 3 && !room.suite && room.style !== 'corridor' && f !== front) flags(b, f, l, top - 0.34); }
+    if (room.suite || room.style === 'corridor') return; mobiles(b, room, top, cozy, (x, z) => open.some(o => x > o[0] - 0.7 && x < o[2] + 0.7 && z > o[1] - 0.7 && z < o[3] + 0.7)); const r = Math.min(2.9, w * 0.13, d * 0.16), z = (z0 + z1) / 2 + room.front * d * 0.2, x = room.doorX; if (r > 1 && !holes(room, -1).some(o => x > o[0] - r && x < o[2] + r && z > o[1] - r && z < o[3] + r) && !room.items.some(i => (i[0] === 'rug' || i[0] === 'carpet') && Math.hypot(i[1] - x, i[2] - z) < r + 1)) roundRug(b, x, z, Y + 0.008, r, cozy);
+  }
   // The balcony of a flat/hotel suite: glass rail for hotel rooms, cream/accent balusters for apartments matched to exterior.
   function balcony() {
     const railH = 1.02, hotel = room.style === 'hotelroom', railCol = citySpec?.balcony?.railColor ?? (hotel ? SLATE_TRIM : CREAM);
@@ -355,7 +368,8 @@ function shell(room: Room, b: Builder) {
     }
   }
   // Ceiling lamps, but not where the stairs go up.
-  function lamps() { const far = w * d > 260 ? 4.6 : 3.4, nx = Math.max(1, Math.round(w / far)), nz = Math.max(1, Math.round(d / far)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = x0 + (i + 0.5) * w / nx, z = z0 + (j + 0.5) * d / nz; if (open.some(o => x > o[0] - 0.5 && x < o[2] + 0.5 && z > o[1] - 0.5 && z < o[3] + 0.5)) continue;
+  function lamps() { if (cozy) trimmings(); const far = w * d > 260 ? 4.6 : 3.4, nx = Math.max(1, Math.round(w / far)), nz = Math.max(1, Math.round(d / far)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = x0 + (i + 0.5) * w / nx, z = z0 + (j + 0.5) * d / nz; if (open.some(o => x > o[0] - 0.5 && x < o[2] + 0.5 && z > o[1] - 0.5 && z < o[3] + 0.5)) continue;
+    if (cozy) { /* In small rooms a hanging lamp would fill the picture. */ const hang = h > 2.75 && w * d > 150 && !room.suite && room.style !== 'corridor'; if ((i + j) % 2 && (hang || h > 2.75)) continue; lampBall(b, x, z, top, (i + j) % 4 ? mix(cozy.accent, WHITE, 0.35) : cozy.curtain, hang); continue; }
     if (['cafe', 'bar', 'home', 'flat', 'hotelroom', 'lobby', 'hotel', 'casino', 'seats', 'library', 'lounge', 'bedrooms', 'canteen'].includes(room.style)) { if ((i + j) % 2) continue; const isLuxe = room.style === 'hotel' || room.style === 'hotelroom'; b.tube([[x, top, z], [x, top - 0.5, z]], [0.014, 0.014], 6, isLuxe ? SURFACE.metal : SURFACE.plain, isLuxe ? rgb(0xd8b164) : DARK); b.lathe(x, z, [[0.29, top - 0.86], [0.28, top - 0.76], [0.2, top - 0.62], [0.08, top - 0.53], [0.03, top - 0.47]], 20, isLuxe ? SURFACE.metal : SURFACE.plain, room.style === 'bar' ? NEON[(i + j) % 4] : room.style === 'cafe' ? rgb(0xf3a07a) : room.style === 'casino' ? rgb(0xf0bd55) : isLuxe ? rgb(0xd8b164) : rgb(0xffe2ae)); b.lathe(x, z, [[0.03, top - 0.93], [0.1, top - 0.88], [0.09, top - 0.78]], 12, SURFACE.lamp, isLuxe ? rgb(0xfff4d6) : WHITE); }
     else { b.lathe(x, z, [[0.06, top - 0.13], [0.26, top - 0.11], [0.35, top - 0.05], [0.35, top - 0.02]], 20, SURFACE.lamp, WHITE); b.lathe(x, z, [[0.39, top - 0.05], [0.39, top]], 20, SURFACE.plain, rgb(0xf7d9a0)); } }
   if (room.style === 'factory') for (let x = x0 + 2.5; x < x1; x += 5) { b.box(x - 0.08, x + 0.08, top - 0.45, top, z0, z1, SURFACE.plain, rgb(0x9cc2d4), 'ftblrk'); for (const z of [z0 + 0.1, z1 - 0.1]) b.box(x - 0.1, x + 0.1, Y, top - 0.45, z - 0.1, z + 0.1, SURFACE.plain, rgb(0x9cc2d4), 'flrk'); } }
@@ -372,6 +386,8 @@ export function buildPartition([x0, z0, x1, z1]: Area, room: Room, opening: bool
   b.box(x0, x1, opening ? head : Y, top, z0, z1, look.surface ?? SURFACE.painted, color, 'ftblrk');
   // Subtle crown shadow-line & baseboard molding unifying partitions with exterior walls.
   if (!opening) {
+    // The same scalloped wainscot as on the outer walls, on both sides.
+    if (look.lower && cozyOf(room)) { const l = along ? x1 - x0 : z1 - z0; for (const f of along ? [new Frame(x0, z1, 1, 0), new Frame(x1, z0, -1, 0)] : [new Frame(x1, z1, 0, -1), new Frame(x0, z0, 0, 1)]) { b.panel(f, 0, l, Y, Y + 1.05, 0.003, SURFACE.plain, look.lower); if (l > 0.3 && top - Y > 1.6) scallops(b, f, 0, l, Y + 1.05, look.lower); } }
     b.box(x0 - 0.018, x1 + 0.018, Y, Y + 0.12, z0 - 0.018, z1 + 0.018, SURFACE.plain, trim, 'ftblrk');
     b.box(x0 - 0.012, x1 + 0.012, Y + 0.12, Y + 0.135, z0 - 0.012, z1 + 0.012, SURFACE.plain, stopCol, 't');
     b.box(x0 - 0.014, x1 + 0.014, top - 0.075, top, z0 - 0.014, z1 + 0.014, SURFACE.plain, trim, 'fblrk');

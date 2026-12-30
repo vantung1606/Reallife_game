@@ -2,6 +2,12 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Bên trong nhà cũng dễ thương
+
+- `world/cozy.ts`, `world/cozy-looks.ts`: tường pastel với chân tường lượn sóng, cửa sổ tròn có rèm và bồn hoa, viền kem dưới trần, cờ dây, mây sao tim treo trần, sàn ô kẹo hoặc gỗ sáng, thảm tròn. Mỗi loại phòng một bộ màu (khách sạn bạc hà, chung cư hồng, bệnh viện trắng xanh, casino tím...).
+- Đồ đạc tròn mập hơn, màu vải và gỗ nhạt hơn, cây cảnh có thêm bụi tròn nở hoa. Vị trí đồ, va chạm và chức năng không đổi.
+- Nhà riêng và căn hộ giữ màu tường, sàn chủ nhà đã chọn, chỉ thêm chân tường lượn sóng và rèm. Bar và CLB bi-a giữ tông tối neon.
+
 ## 30/12/2026: Mọi tòa nhà lớn đều phồng tròn
 
 - `world/sweets.ts`: cao ốc là cuộn kẹo có kem, bánh, gấu ngủ hoặc macaron trên đỉnh; nhà phố là dãy bánh mì nhiều màu; trung tâm thương mại là hộp quà thắt nơ; bệnh viện có trái tim chữ thập; trường học giữa hai bút sáp; tòa thị chính, tòa án, công an có mái thạch và cột nến; casino mũ kem với đèn; xưởng là ổ bánh có ống khói bông. Bến xe và trạm xăng có mái pastel với mây.

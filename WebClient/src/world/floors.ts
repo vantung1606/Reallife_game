@@ -1,4 +1,5 @@
 import { Builder, Frame } from './builder';
+import { SWEETS } from './cozy-looks';
 import { WHITE } from './facade';
 import { floorOf, type Room } from './interior';
 import { SURFACE } from './material';
@@ -27,6 +28,7 @@ const BRASS = rgb(0xd9b366), BRONZE = rgb(0x7c6852), GLASS_RAIL = rgb(0xc2e2ec);
 function stairPalette(style: string): StairPalette {
   if (style === 'billiards_vip') return { tread: rgb(0x52362d), stringer: rgb(0x321f1c), runner: rgb(0x7c2939), riser: rgb(0x3b222a), metal: rgb(0xe3bd6f), railPost: rgb(0x321f1c) };
   if (style === 'billiards' || style === 'bar') return { tread: rgb(0x634433), stringer: rgb(0x362a24), runner: rgb(0x1f624c), riser: rgb(0x213b37), metal: rgb(0xd8b164), railPost: rgb(0x2f2520) };
+  if (SWEETS[style]) { const c = SWEETS[style]; return { tread: rgb(0xf3d3a6), stringer: mix(c.accent, WHITE, 0.35), runner: c.accent, riser: CREAM, metal: rgb(0xffd98a), railPost: CREAM }; }
   if (style === 'hotel' || style === 'casino') return { tread: rgb(0x765139), stringer: rgb(0x4b352a), runner: rgb(0x883842), riser: rgb(0xf4ebdc), metal: rgb(0xe0be73), railPost: rgb(0xf3ebde) };
   if (['office', 'open', 'meeting', 'mall', 'lobby', 'corridor'].includes(style)) return { tread: rgb(0xc8a47c), stringer: rgb(0x8c8276), runner: rgb(0x6f7b7a), riser: rgb(0xf5efe3), metal: rgb(0xb8a381), railPost: rgb(0x8c8276), glass: true };
   return { tread: rgb(0xc48e60), stringer: rgb(0x8c6747), runner: rgb(0x75907d), riser: rgb(0xfff5e6), metal: BRASS, railPost: CREAM };
@@ -119,8 +121,8 @@ export function stairs(b: Builder, room: Room, Y: number, top: number, wallColor
 export function lift(b: Builder, room: Room, Y: number, trimColor?: Rgb) {
   const s = room.stations.find(q => q.action === 'lift'); if (!s) return;
   const right = Math.abs(room.x1 - s.x) < Math.abs(s.x - room.x0), f = right ? new Frame(room.x1, room.z0, 0, 1) : new Frame(room.x0, room.z1, 0, -1), u = right ? s.z - room.z0 : room.z1 - s.z;
-  const steel = ['billiards', 'billiards_vip', 'bar', 'hotel', 'casino'].includes(room.style) ? rgb(0xd9b879) : rgb(0xe6dfd2);
-  const trim = ['billiards', 'billiards_vip', 'bar', 'hotel', 'casino'].includes(room.style) ? rgb(0x4a342a) : (trimColor ?? BRONZE);
+  const steel = ['billiards', 'billiards_vip', 'bar'].includes(room.style) ? rgb(0xd9b879) : rgb(0xe6dfd2);
+  const trim = ['billiards', 'billiards_vip', 'bar'].includes(room.style) ? rgb(0x4a342a) : (trimColor ?? BRONZE);
   if (room.style === 'roof') { const x0 = right ? room.x1 : room.x0 - 1.8, z0 = s.z - 1.3; b.box(x0, x0 + 1.8, Y, Y + 2.9, z0, z0 + 2.6, SURFACE.painted, CREAM); hatRoof(b, x0 - 0.3, x0 + 2.1, z0 - 0.3, z0 + 2.9, Y + 2.9, 1.3, trim); }
   b.block(f, u - 0.98, u + 0.98, Y, Y + 2.54, 0, 0.08, SURFACE.oak, trim, 'ftlr');
   for (const k of [-1, 1]) {

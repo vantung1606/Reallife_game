@@ -198,3 +198,4 @@ HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): tha
 - Màu trời và ánh sáng ở `daylight.ts`, mây ở `sky.ts`, màu đường và vỉa hè ở `material.ts`, tán cây tròn và cây hoa hồng ở `trees.ts`, đèn và bồn hoa gốc cây ở `props.ts`.
 - Trang `city.html` nhận thêm `rain=0.7` để xem trời mưa.
 - `world/sweets.ts`: các tòa lớn còn lại, dùng chung khối của `puffy.ts`. `pile` chồng các tầng phồng và cửa sổ, `loaf` là mái bánh mì, `softRoof` là mái bến xe và trạm xăng. Lá cờ ở `world/flag.ts`.
+- Bên trong: `world/cozy.ts` vẽ chi tiết trang trí, `world/cozy-looks.ts` giữ bảng màu theo loại phòng (`SWEETS`). Phòng không có trong bảng (bar, bi-a) dùng kiểu cũ trong `LOOKS`. Mọi trang trí nằm sát tường, sát sàn hoặc trên đầu nên không cần va chạm.
