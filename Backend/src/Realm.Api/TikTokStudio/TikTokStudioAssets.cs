@@ -410,7 +410,7 @@ internal static class TikTokStudioAssets
       try {
         const res = await fetch(`/api/tiktok-studio/status/${encodeURIComponent(publishId)}`, { cache: 'no-store' });
         const json = await res.json();
-        if (!res.ok || !json.ok) {
+        if (!res.ok || !json.success) {
           showStatus('Status Check Error', json.error?.message || `HTTP ${res.status}`);
           clearInterval(pollTimer);
           return;
@@ -514,7 +514,7 @@ internal static class TikTokStudioAssets
 
       const res = await fetch('/api/tiktok-studio/publish', { method: 'POST', body: fd });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.ok) {
+      if (!res.ok || !json.success) {
         const msg = json.error?.message || `Upload failed (HTTP ${res.status})`;
         showStatus('Upload Error', msg);
         showBanner(msg, 'err');
