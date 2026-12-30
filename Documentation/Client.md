@@ -211,3 +211,4 @@ HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): tha
 ## Bơi, nhảy, đứng yên
 
 - `world/swim.ts` biết chỗ nước sâu (`Shallows`), cùng luật với `WorldMap.Deep` ở máy chủ. Bơi chậm bằng 0,55 lần đi. `game/actors.ts` giữ kiểu nhảy (`LEAPS`) và cử động lúc rảnh (`fidget`); động tác ở `people/motions.ts`, phải lặp khép kín theo `u`.
+- Mặt đất ngoài trời: `sweetGround` và `pavers` trong `world/material.ts` tính màu theo tọa độ thành phố, màu đỉnh vẫn nhân vào. Đổi màu cỏ thì đổi cả `LAWN.color` trong `grass.ts`. Chi tiết nhỏ (hoa, khe gạch) tự tắt khi nhìn xa để không nhấp nháy; bản nhẹ (`PLAIN`) bỏ bớt mảng cỏ.

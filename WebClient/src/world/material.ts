@@ -38,23 +38,56 @@ export async function cityMaterial(anisotropy = 4, plain = false): Promise<MeshS
       float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y); }
       float band(float x, float lo, float hi, float w) { return smoothstep(lo - w, lo + w, x) - smoothstep(hi - w, hi + w, x); }
+      /** Soft hills between 0 and 1, without the squares that noise from a grid shows when seen from above. */
+      float hills(vec2 p) { return 0.5 + 0.26 * sin(p.x * 0.115 + 1.8 * sin(p.y * 0.071 + 0.6)) + 0.24 * sin(p.y * 0.133 + 1.6 * sin(p.x * 0.087 + 2.1)); }
+      /** Plump paving stones in rows: their colour, and the seams between them while they are close enough to be seen. */
+      vec3 pavers(vec2 p, float size, float px) {
+        vec2 q = p / size; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 id = floor(q), f = abs(fract(q) - 0.5); float pick = hash21(id + 3.1), near = 1.0 - smoothstep(0.12, 0.42, px / size);
+        vec3 stone = pick < 0.42 ? vec3(0.93, 0.80, 0.64) : pick < 0.70 ? vec3(0.95, 0.74, 0.60) : pick < 0.90 ? vec3(0.93, 0.71, 0.70) : vec3(0.76, 0.84, 0.72);
+        vec2 e = max(f - 0.30, 0.0); float d = length(e) - 0.155, w = max(px / size, 0.012); float seam = smoothstep(-w, w, d); stone *= 1.03 - 0.10 * smoothstep(-0.10, 0.0, d);
+        return 0.84 * mix(vec3(0.90, 0.745, 0.635), mix(stone, vec3(0.74, 0.58, 0.50), seam), near); }
+      /** The ground in the open: lawn, street, pavement, earth. */
+      vec3 sweetGround(int layer, vec2 p, float grain, float px, float dark) {
+        float h = hills(p);
+        if (layer == 3) {
+          float calm = 1.0 - 0.75 * smoothstep(0.08, 0.5, px); vec3 lawn = mix(vec3(0.245, 0.435, 0.185), vec3(0.355, 0.52, 0.215), 0.5 + (smoothstep(0.30, 0.70, h) - 0.5) * calm);
+          #ifndef PLAIN
+          lawn = mix(lawn, vec3(0.42, 0.575, 0.28), 0.38 * calm * smoothstep(0.62, 0.74, hills(p * 2.3 + 31.0)));
+          #endif
+          lawn *= 0.90 + 0.22 * grain; lawn *= mix(vec3(1.0), vec3(0.98, 1.16, 1.42), dark);   // mint after sunset, not olive
+          float near = 1.0 - smoothstep(0.018, 0.075, px); if (near > 0.0) {
+            // Small flowers with five petals, a few in every handful of metres.
+            vec2 q = p / 1.35, id = floor(q); float pick = hash21(id + 7.7); if (pick < 0.30) { vec2 at = (fract(q) - 0.5 - (vec2(hash21(id + 1.3), hash21(id + 5.9)) - 0.5) * 0.55) * 1.35; float r = length(at), a = atan(at.y, at.x) + pick * 40.0, edge = 0.10 + 0.04 * cos(a * 5.0), w = max(px, 0.004);
+              vec3 petal = pick < 0.13 ? vec3(1.0, 0.95, 0.90) : pick < 0.22 ? vec3(1.0, 0.55, 0.66) : vec3(1.0, 0.80, 0.30); lawn = mix(lawn, petal, near * (1.0 - smoothstep(edge - w, edge + w, r))); lawn = mix(lawn, vec3(1.0, 0.66, 0.16), near * (1.0 - smoothstep(0.042 - w, 0.042 + w, r))); } }
+          return lawn; }
+        if (layer == 0) {
+          vec3 street = mix(vec3(0.335, 0.285, 0.345), vec3(0.375, 0.32, 0.375), h) * (0.93 + 0.14 * grain) * (1.0 + 0.22 * dark); float near = 1.0 - smoothstep(0.012, 0.05, px);
+          if (near > 0.0) { vec2 q = p / 0.55, id = floor(q); float pick = hash21(id + 2.9); vec2 at = fract(q) - 0.5 - (vec2(hash21(id + 8.1), hash21(id + 4.7)) - 0.5) * 0.6; if (pick < 0.3) street = mix(street, vec3(0.52, 0.45, 0.52), near * 0.55 * (1.0 - smoothstep(0.05, 0.08, length(at)))); }
+          return street; }
+        if (layer == 11) { vec3 earth = mix(vec3(0.66, 0.47, 0.29), vec3(0.75, 0.57, 0.37), h) * (0.90 + 0.2 * grain); return earth; }
+        return pavers(p, layer == 1 ? 0.95 : 1.7, px); }
       vec4 packed4 = vec4(0.5, 0.5, 0.8, 1.0); float glassy = 0.0; vec3 glow = vec3(0.0);
       vec3 lampTint(float id) { return id > 0.86 ? vec3(1.0, 0.80, 0.78) : id > 0.3 ? vec3(1.0, 0.68, 0.32) : vec3(1.0, 0.56, 0.24); }`)
       .replace('#include <map_fragment>', `
-      int layer = int(vSurface + 0.5); bool pale = layer == 22; if (pale) layer = 9;   // painted timber: the planks without their own brown
+      int layer = int(vSurface + 0.5); bool pale = layer == 22, open = false; if (pale) layer = 9;   // painted timber: the planks without their own brown
       vec2 dx = dFdx(vMetres), dy = dFdy(vMetres);
       if (layer < ${LAYERS}) {
         float s = 1.0 / TILE[layer]; vec3 at = vec3(vMetres * s, float(layer));
         vec3 texel = textureGrad(surfaceColor, at, dx * s, dy * s).rgb;
         if (pale) texel = mix(vec3(dot(texel, vec3(0.3, 0.6, 0.1))), texel, 0.25) * 2.35 + 0.08;
-        diffuseColor.rgb *= texel; 
+        vec3 corner = diffuseColor.rgb; diffuseColor.rgb *= texel;
         // Streets like biscuit and pavements like cream: only a little of the grain is left. Rooms keep their own floors.
         if (indoors < 0.5 && (layer < 3 || layer == 6)) { float grain = dot(texel, vec3(0.3, 0.6, 0.1)); vec3 tint = diffuseColor.rgb / max(texel, vec3(0.02)); diffuseColor.rgb = tint * (layer == 0 ? vec3(0.43, 0.36, 0.32) * (0.62 + 1.25 * grain) : mix(texel, vec3(0.96, 0.80, 0.62) * (0.62 + 0.62 * grain), 0.85)); }
+        if (indoors < 0.5 && (layer < 4 || layer == 11) && abs((vec4(normalize(vNormal), 0.0) * viewMatrix).y) > 0.85) {
+          // Lying flat under the sky. The colour of the corner still counts, only the photograph of the stone is gone.
+          open = true; vec3 here = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz; vec2 stepx = vec2(dFdx(here.x), dFdx(here.z)), stepy = vec2(dFdy(here.x), dFdy(here.z)); float grain = clamp(dot(texel, vec3(0.3, 0.6, 0.1)) * 1.6, 0.0, 1.0);
+          diffuseColor.rgb = corner * sweetGround(layer, here.xz, grain, sqrt(length(stepx) * length(stepy)), night);
+        }
         #ifndef PLAIN
         packed4 = textureGrad(surfaceNormal, at, dx * s, dy * s);
         #endif
         #ifndef PLAIN
-        if (indoors < 0.5) {
+        if (indoors < 0.5 && !open) {
           // Broad washes of colour, as if the ground had been painted with a big brush, and walls that darken softly towards the earth.
           vec3 here = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz; float wide = soft(here.xz * 0.13) * 0.65 + soft(here.zx * 0.41 + 9.0) * 0.35;
           if (layer == 3) diffuseColor.rgb *= mix(vec3(0.88, 1.0, 0.92), vec3(1.2, 1.12, 0.96), smoothstep(0.2, 0.8, wide));
@@ -65,8 +98,8 @@ export async function cityMaterial(anisotropy = 4, plain = false): Promise<MeshS
         if (wet > 0.0 && indoors < 0.5 && layer != 3) {
           // Rain darkens stone, stands in shallow hollows and draws rings on them.
           vec3 here = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz; float flatness = smoothstep(0.75, 0.97, abs((vec4(normalize(vNormal), 0.0) * viewMatrix).y)); damp = wet * mix(0.35, 1.0, flatness);
-          if (flatness > 0.5 && layer != 7) puddle = smoothstep(0.70 - 0.22 * wet, 0.80 - 0.2 * wet, soft(here.xz * 0.33) * 0.65 + soft(here.zx * 1.1 + 4.0) * 0.35) * wet * step(here.y, 1.0);
-          diffuseColor.rgb *= 1.0 - (layer == 0 ? 0.42 : 0.34) * damp - 0.16 * puddle;
+          if (flatness > 0.5 && layer != 7) puddle = smoothstep(0.70 - 0.22 * wet, 0.80 - 0.2 * wet, soft(here.xz * 0.33) * 0.65 + soft(here.zx * 1.1 + 4.0) * 0.35) * wet * step(here.y, 1.0) * (1.0 - smoothstep(18.0, 50.0, length(vViewPosition)));   // from afar they were only stains
+          diffuseColor.rgb *= 1.0 - (open ? 0.16 : layer == 0 ? 0.42 : 0.34) * damp - 0.16 * puddle;
           float close = 1.0 - smoothstep(6.0, 22.0, length(vViewPosition)); if (rainfall > 0.02 && close > 0.0 && flatness > 0.5) for (int k = 0; k < 2; k++) {
             vec2 cell = here.xz * (k == 0 ? 2.1 : 3.3) + float(k) * 7.3, id = floor(cell), f = fract(cell) - 0.5; float start = hash21(id + float(k)), age = fract(rainTime * (0.9 + 0.5 * start) + start * 7.0), turn = hash21(id + floor(rainTime * (0.9 + 0.5 * start) + start * 7.0) * 0.37); if (turn > rainfall * 0.8) continue;
             vec2 at = f - (vec2(hash21(id + turn), hash21(id + turn + 2.0)) - 0.5) * 0.5; float d = length(at), ring = 1.0 - smoothstep(0.0, 0.05, abs(d - age * 0.42)); ripple += at / max(d, 0.01) * ring * (1.0 - age) * close * (0.25 + 0.75 * puddle);
@@ -118,7 +151,7 @@ export async function cityMaterial(anisotropy = 4, plain = false): Promise<MeshS
       if (layer < 14) {
         vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), q1p = cross(q1, normal), q0p = cross(normal, q0);
         vec3 T = q1p * dx.x + q0p * dy.x, B = q1p * dx.y + q0p * dy.y; float det = max(dot(T, T), dot(B, B)), k = det == 0.0 ? 0.0 : inversesqrt(det);
-        vec2 bump = (packed4.rg * 2.0 - 1.0) * 0.8 * (1.0 - 0.94 * puddle) * (1.0 - 0.3 * damp) + ripple * 0.55;
+        vec2 bump = (packed4.rg * 2.0 - 1.0) * (open ? 0.28 : 0.8) * (1.0 - 0.94 * puddle) * (1.0 - 0.3 * damp) + ripple * 0.55;
         normal = normalize(T * bump.x * k + B * bump.y * k + normal * sqrt(max(0.05, 1.0 - dot(bump, bump))));
       }
       #endif`);

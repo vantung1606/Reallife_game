@@ -8,7 +8,7 @@ import { randomFrom } from './types';
 const CELL = 0.3, REACH = 10, MOST = 1.4;
 /** How the blades of one kind of plant look. */
 export interface Blades { cell: number; reach: number; /** Factors of width and height of a tuft of lawn. */ wide: number; tall: number; color: string }
-const LAWN: Blades = { cell: CELL, reach: REACH, wide: 1, tall: 1, color: '#b4cb74' };
+const LAWN: Blades = { cell: CELL, reach: REACH, wide: 1, tall: 1, color: '#9fd07c' };
 /** Blades of grass around the viewer. Farther away the painted ground takes over. */
 export class Grass {
   readonly object: InstancedMesh; private readonly time = { value: 0 }; private readonly focus = { value: new Vector3(1e9, 0, 0) }; private readonly reach = { value: 0 }; private x = 1e9; private z = 1e9;

@@ -2,6 +2,12 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Đường, cỏ, vỉa hè dễ thương
+
+- Mặt đất ngoài trời không còn dùng ảnh chụp mà vẽ trong shader (`sweetGround` ở `world/material.ts`): cỏ xanh mềm có mảng đậm nhạt và hoa năm cánh, đường tím nhạt, vỉa hè gạch bo tròn màu kẹo, đường làng màu bánh quy. Áp dụng cho mặt nằm phẳng dưới trời, tường và phòng bên trong giữ nguyên.
+- Buổi tối cỏ ngả xanh bạc hà thay vì rêu. Mưa làm đường tối ít hơn, vũng nước chỉ thấy khi ở gần nên nhìn xa hết loang lổ.
+- Ruộng ngập nước màu xanh trời có hàng mạ, hết sọc nhấp nháy. Không thêm lệnh vẽ; chưa đo trên điện thoại thật.
+
 ## 30/12/2026: Tiền tới là màn hình đổi ngay, bot có doanh thu và lịch sử mua
 
 - Ngân hàng báo (SePay) hoặc chủ game duyệt thì máy chủ gửi `order` tới mọi nhân vật đang chơi của tài khoản: quà hiện ngay, dù đang ở trang nào. Người vừa ở ứng dụng ngân hàng quay lại cũng thấy (`ui/stage/receipts.ts`). Mỗi đơn chỉ mừng một lần trên một máy.
