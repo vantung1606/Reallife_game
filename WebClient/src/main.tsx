@@ -19,6 +19,7 @@ import { Cloud } from './ui/stage/art';
 import { newsAtDoor, WhatsNew, type Item } from './ui/whatsnew';
 import { Choose, SignIn, Welcome } from './ui/start';
 import './ui/cute.css'; // last: dresses everything above
+import './ui/map.css';
 
 let game: Game | null = null, loading: Promise<void> = Promise.resolve(), glError = '';
 const api = new Api();
