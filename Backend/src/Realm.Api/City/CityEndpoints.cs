@@ -50,6 +50,19 @@ public static class CityEndpoints
             return Reply.Ok(map.Lots.Select(l => { var r = rows[l.ParcelId]; return new object?[] { r.Mine ? 2 : r.OwnerType != "government" ? 1 : l.Starter ? 3 : 0, city.LandValue(r.Reference, l, r.FoundedAs, reports[l.Ward]), r.Price }; }));
         });
         // What the simulation measured on every road between two junctions: [x0, z0, x1, z1, vehicles, metres per second].
+        api.MapGet("/city/events", async (NpgsqlDataSource source) =>
+        {
+            await using var db = await source.OpenConnectionAsync();
+            var rows = await db.QueryAsync("""
+                SELECT id, kind, title, coalesce(config->>'description', '') AS description,
+                  starts_at AS "startsAt", ends_at AS "endsAt", (starts_at <= now() AND ends_at > now()) AS live
+                FROM city_events
+                WHERE ends_at > now()
+                ORDER BY (starts_at <= now()) DESC, starts_at ASC
+                LIMIT 20
+                """);
+            return Reply.Ok(rows);
+        });
         api.MapGet("/city/traffic", async (Vehicles.Garage garage) => Reply.Ok(await garage.Ask(() => garage.Flow.Report().Select(s => new[] { s.X0, s.Z0, s.X1, s.Z1, Math.Round(s.Vehicles, 2), Math.Round(s.Speed, 2) }).ToArray())));
         api.MapGet("/characters/{id:guid}/estate/{parcel:guid}", async (Guid id, Guid parcel, CityState city, CityOffice office, WorldMap map, NpgsqlDataSource source, HttpContext h) => { await office.Ready; await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, h.User.UserId(), id); return Reply.Ok((await EstateAsync(db, city, map, id, parcel)).View); });
         api.MapPost("/characters/{id:guid}/estate/{parcel:guid}/build", async (Guid id, Guid parcel, BuildRequest r, Developments works, CityState city, CityOffice office, HttpContext h) => { await office.Ready; await works.BuildAsync(h.User.UserId(), id, parcel, r, h.Request.Headers["Idempotency-Key"].ToString(), city.Shortage, h.Ip()); return Reply.Ok(null); });

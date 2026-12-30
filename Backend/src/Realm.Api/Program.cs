@@ -131,6 +131,7 @@ api.MapWorld();
 api.MapJobs(); api.MapGet("/characters/{id:guid}/health", async (Guid id, Clinic clinic, WorldServer world, HttpContext h) => Reply.Ok(await clinic.PageAsync(h.User.UserId(), id, world.Playing(id)))); api.MapGoods(); api.MapGardens(); api.MapFarms(); api.MapShops(); api.MapSocial(); api.MapGrowth(); api.MapJourney(); api.MapGems(); api.MapFashion(); Realm.Api.Events.SeasonEndpoints.MapSeasons(api); api.MapFavourites(); api.MapEmergency(); api.MapPolice(); api.MapRepairs(); api.MapPets(); api.MapFishing(); api.MapFootball(); Realm.Api.Badminton.BadmintonEndpoints.MapBadminton(api); api.MapRacing();
 api.MapHomes(); Realm.Api.Homes.SuiteEndpoints.MapSuites(api); Realm.Api.Casino.CasinoEndpoints.MapCasino(api); Realm.Api.Community.CommunityEndpoints.MapCommunity(api); api.MapSpeedUps(); Realm.Api.Tutorials.GuideEndpoints.MapGuides(api);
 api.MapBank();
+api.MapNotices();
 api.MapVehicles(); api.MapFuel(); api.MapTravel(); api.MapBuses();
 api.MapCity();
 api.MapCityAdmin();

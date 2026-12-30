@@ -425,6 +425,9 @@ export class Api {
   async invite(id: string, characterId: string) { await this.call('POST', `/characters/${id}/invitations`, { characterId }); }
   async sendGuestsHome(id: string) { await this.call('DELETE', `/characters/${id}/invitations`); }
   async work(id: string) { return (await this.call<Work>('GET', `/characters/${id}/work`)).data; }
+  async notices(id: string) { return (await this.call<{ items: StoredNotice[]; unread: number }>('GET', `/characters/${id}/notices`)).data; }
+  async readNotices(id: string) { await this.call('POST', `/characters/${id}/notices/read`, {}); }
+  async cityEvents() { return (await this.call<CityEventView[]>('GET', '/city/events')).data; }
   async ticket(characterId: string) { return (await this.call<{ ticket: string }>('POST', '/realtime/tickets', { characterId })).data.ticket; }
 }
 export const money = (cents: number) => `${(cents / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} RC`;
@@ -438,3 +441,5 @@ export interface Voucher { id: string; code: string; name: string; category: Veh
 export interface SeasonsView { dayEnds: string; login: { taken: boolean; step: number; days: number; gifts: { cash: number; gems: number }[] }; seasons: SeasonView[]; vouchers: Voucher[] }
 /** Things for one transfer. worth: what they cost one by one. */
 export interface BundleView { code: string; name: string; wear: { code: string; name: string }[]; car: { code: string; name: string } | null; gems: number; price: number; worth: number }
+export interface StoredNotice { id: number; text: string; app: 'friends' | 'messages' | 'feats' | 'bank' | 'events' | 'quests' | 'city' | 'market' | 'business' | null; read: boolean; createdAt: string }
+export interface CityEventView { id: string; kind: string; title: string; description: string; startsAt: string; endsAt: string; live: boolean }

@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { reopen, takeBack } from './game/recover';
-import '@fontsource/be-vietnam-pro/latin-400.css'; import '@fontsource/be-vietnam-pro/vietnamese-400.css'; import '@fontsource/be-vietnam-pro/latin-600.css'; import '@fontsource/be-vietnam-pro/vietnamese-600.css'; import '@fontsource-variable/baloo-2';
+import '@fontsource/be-vietnam-pro/latin-400.css'; import '@fontsource/be-vietnam-pro/vietnamese-400.css'; import '@fontsource/be-vietnam-pro/latin-600.css'; import '@fontsource/be-vietnam-pro/vietnamese-600.css'; import './ui/baloo2.css';
 import './ui/tokens.css';
 import './ui/style.css';
 import './ui/mobile/mobile.css';

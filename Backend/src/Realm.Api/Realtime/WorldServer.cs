@@ -192,7 +192,12 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     public void Tell(object message) { foreach (var c in clients.Values) c.Send(message); }
     /// <summary>To every character of an account that is playing now.</summary>
     public void TellAccount(Guid userId, object message) { foreach (var c in clients.Values) if (c.UserId == userId) c.Send(message); }
-    public void Tell(Guid characterId, object message) { foreach (var c in clients.Values) if (c.CharacterId == characterId) c.Send(message); }
+    public void Tell(Guid characterId, object message)
+    {
+        foreach (var c in clients.Values) if (c.CharacterId == characterId) c.Send(message);
+        if (NoticeStore.Extract(message) is { } entry)
+            _ = Task.Run(async () => { try { await NoticeStore.SaveAsync(source, characterId, entry); } catch (Exception e) { logger.LogWarning(e, "Notification for {Character} could not be saved", characterId); } });
+    }
     /// <summary>The building is about to be cleared: whoever is inside goes out.</summary>
     /// <summary>The rooms on a plot get other furniture: whoever is inside steps out first.</summary>
     public Task RefitAsync(int lot) => garage.Ask(() => { TurnOut(lot, "Nơi này đang được sắp xếp lại, mời bạn ra ngoài một chút."); activities.Forget(lot); residents.Adopt(residents.Population, new Dictionary<int, Residents.Life>(), lot, CityClock.Minute(DateTimeOffset.UtcNow)); return true; });

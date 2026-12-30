@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CityNews } from '../net/socket';
 import type { Game } from '../game/game';
-import { money, type Api } from '../net/api';
+import { money, type Api, type CityEventView } from '../net/api';
 import type { FestivalInfo } from '../world/festival';
 import type { Target } from './map';
 import { Icon } from './mobile/icons';
@@ -13,10 +13,14 @@ function useFestival(game: Game) { const [f, setF] = useState(game.festival), [,
 const way = (e: FestivalInfo): Target => ({ label: e.title, position: { x: e.place!.gx, z: e.place!.gz }, exact: true });
 
 /** What the city has on, now and next. */
-export function Festivals({ game, onGuide, onClose }: { game: Game; onGuide: (t: Target) => void; onClose: () => void }) {
-  const { f, passed } = useFestival(game); if (!f) return <Loading />;
+export function Festivals({ game, api, onGuide, onClose }: { game: Game; api?: Api; onGuide: (t: Target) => void; onClose: () => void }) {
+  const { f, passed } = useFestival(game);
+  const [cityEvents, setCityEvents] = useState<CityEventView[]>([]);
+  useEffect(() => { if (!api) return; let gone = false; api.cityEvents().then(rows => { if (!gone) setCityEvents(rows); }, () => {}); return () => { gone = true; }; }, [api]);
+  if (!f) return <Loading />;
   const go = (e: FestivalInfo) => { onGuide(way(e)); onClose(); };
   return <>{f.now ? <section class="tonight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[f.now.kind]} /></svg><div><h3>{f.now.title}</h3><p>{f.now.about}</p>{f.now.place && <p>{f.now.place.address}</p>}<p><b>{f.paused ? 'Trời mưa, tạm nghỉ tới khi tạnh.' : `Còn ${wait(f.now.seconds - passed)}`}</b>{f.now.kind === 'cleanup' && !f.paused && `, còn ${game.litterLeft} món rác`}</p>{f.now.place && <button class="primary" onClick={() => go(f.now!)}>Chỉ đường</button>}</div></section> : <p>Lúc này chưa có sự kiện nào.</p>}
+    {cityEvents.length > 0 && <><h3>Thông báo từ thành phố</h3><ul class="rows coming">{cityEvents.map(ev => <li key={ev.id}><span>{ev.title}{ev.description && <small>{ev.description}</small>}</span><b>{ev.live ? 'Đang diễn ra' : new Date(ev.startsAt).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b></li>)}</ul></>}
     <h3>Sắp tới</h3><ul class="rows coming">{f.next.map(e => <li key={e.kind + e.seconds}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[e.kind]} /></svg><span>{e.title}<small>{e.place?.address ?? 'Mọi cửa hàng của thành phố'}</small></span><b>{wait(e.seconds - passed)}</b></li>)}</ul></>;
 }
 
