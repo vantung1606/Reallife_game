@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { Api, CharacterSummary } from '../net/api';
 import { outer } from './mobile/outer';
-import { Age } from './stage/art';
+import { Art, Age, Cloud } from './stage/art';
 import { fullScreen, installAndroid } from './mobile/screen';
 
 type View = 'login' | 'register' | 'forgot' | 'reset';
@@ -38,6 +38,26 @@ function PasswordInput({ name, autoComplete, minLength, placeholder }: { name: s
   return <div class="pass-wrap">{show ? <input type="text" {...common} /> : <input type="password" {...common} />}<button type="button" class="pass-toggle" aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={show} onClick={() => setShow(s => !s)}>{show ? 'Ẩn' : 'Hiện'}</button></div>;
 }
 
+function HeroShowcase() {
+  return <aside class="sign-hero" aria-label="Giới thiệu REALM">
+    <div class="sign-hero-top">
+      <Cloud size={72} />
+      <div class="sign-hero-copy">
+        <p class="sign-kicker">Game đời sống 3D tiếng Việt · Miễn phí trên web</p>
+        <h2>Sống, xây nhà &amp; vui chơi cùng bạn bè</h2>
+      </div>
+    </div>
+    <figure class="sign-shot">
+      <img src="/share.jpg" width={1200} height={630} alt="Thành phố NOVA với những tòa nhà kẹo pastel tươi sáng" decoding="async" />
+    </figure>
+    <ul class="sign-features">
+      <li><Art name="house" size={30} /><span><b>Xây nhà 3D</b><small>Thiết kế 4 tầng</small></span></li>
+      <li><Art name="car" size={30} /><span><b>Đua xe &amp; Bi-a</b><small>Chơi online ngay</small></span></li>
+      <li><Art name="music" size={30} /><span><b>Kết bạn &amp; Sự kiện</b><small>Lễ hội, nông trại</small></span></li>
+    </ul>
+  </aside>;
+}
+
 export function SignIn({ api, onDone, notice = '' }: { api: Api; onDone: () => void; notice?: string }) {
   const [view, setView] = useState<View>('login'), [error, setError] = useState(''), [note, setNote] = useState(notice), [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false), [ageOk, setAgeOk] = useState(false);
@@ -56,34 +76,38 @@ export function SignIn({ api, onDone, notice = '' }: { api: Api; onDone: () => v
       else { await api.resetPassword(v('token'), password); go('login'); setNote('Đã đổi mật khẩu. Hãy đăng nhập lại.'); }
     } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
-  return <main class="sign-shell">
-    <section class="sign sign-card" aria-label="Đăng nhập REALM">
-      <BrandHead subtitle="Thành phố NOVA" />
-      {(view === 'login' || view === 'register') && <div class="sign-tabs" role="tablist" aria-label="Chế độ tài khoản">
-        <button type="button" role="tab" aria-selected={view === 'login'} onClick={() => go('login')}>Đăng nhập</button>
-        <button type="button" role="tab" aria-selected={view === 'register'} onClick={() => go('register')}>Đăng ký</button>
-      </div>}
-      <form onSubmit={submit} key={view}>
-        {view === 'login' && <><label>Tài khoản hoặc email<input name="identifier" autocomplete="username" placeholder="Tên đăng nhập hoặc email" required /></label><label>Mật khẩu<PasswordInput name="password" autoComplete="current-password" placeholder="Nhập mật khẩu" /></label></>}
-        {view === 'register' && <><label>Tên đăng nhập<input name="username" autocomplete="username" placeholder="minh_nova" pattern="[A-Za-z0-9_]{3,24}" title="3-24 chữ không dấu, số hoặc gạch dưới" required /></label><label>Email<input name="email" type="email" autocomplete="email" placeholder="ban@email.com" required /></label></>}
-        {view === 'forgot' && <><p class="sign-desc">Nhập email đã đăng ký để nhận mã đặt lại mật khẩu.</p><label>Email của tài khoản<input name="email" type="email" autocomplete="email" placeholder="ban@email.com" required /></label></>}
-        {view === 'reset' && <label>Mã trong email<input name="token" autocomplete="one-time-code" placeholder="Nhập mã đặt lại" required /></label>}
-        {(view === 'register' || view === 'reset') && <><label>Mật khẩu (≥10 ký tự)<PasswordInput name="password" autoComplete="new-password" minLength={10} placeholder="Ít nhất 10 ký tự" /></label><label>Nhập lại mật khẩu<PasswordInput name="repeat" autoComplete="new-password" placeholder="Nhập lại mật khẩu" /></label></>}
-        {view === 'register' && <div class="sign-consent">
-          <label class="consent-row"><input type="checkbox" checked={ageOk} onChange={e => setAgeOk(e.currentTarget.checked)} /><span>Tôi xác nhận đủ <strong>13 tuổi trở lên</strong> (dưới 18 tuổi có sự đồng ý của phụ huynh/người giám hộ).</span></label>
-          <label class="consent-row"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.currentTarget.checked)} /><span>Tôi đồng ý với <a href="/terms.html" target="_blank" rel="noopener noreferrer">Điều khoản &amp; Quy tắc cộng đồng</a> và <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Chính sách quyền riêng tư</a>.</span></label>
+  return <main class="sign-shell has-hero">
+    <div class="sign-layout">
+      <section class="sign sign-card" aria-label="Đăng nhập REALM">
+        <BrandHead subtitle="Thành phố NOVA" />
+        <p class="sign-mobile-pitch">Game đời sống 3D tiếng Việt · Xây nhà, đua xe, bi-a &amp; kết bạn miễn phí ngay trên web.</p>
+        {(view === 'login' || view === 'register') && <div class="sign-tabs" role="tablist" aria-label="Chế độ tài khoản">
+          <button type="button" role="tab" aria-selected={view === 'login'} onClick={() => go('login')}>Đăng nhập</button>
+          <button type="button" role="tab" aria-selected={view === 'register'} onClick={() => go('register')}>Đăng ký</button>
         </div>}
-        {note && <p class="note sign-alert" role="status">{note}</p>}
-        {error && <p class="error sign-alert" role="alert">{error}</p>}
-        <button class="primary sign-submit" disabled={busy || (view === 'register' && (!agreed || !ageOk))}>{{ login: 'Vào thành phố', register: 'Tạo tài khoản', forgot: 'Gửi mã đặt lại', reset: 'Đổi mật khẩu' }[view]}</button>
-      </form>
-      <nav class="sign-aux" aria-label="Tác vụ tài khoản">
-        {view === 'login' && <button type="button" onClick={() => go('forgot')}>Quên mật khẩu?</button>}
-        {(view === 'forgot' || view === 'reset') && <button type="button" onClick={() => go('login')}>Quay lại đăng nhập</button>}
-      </nav>
-      {!fullScreen.installed && <div class="install" data-screen><button type="button" onClick={() => outer.location.assign('/iphone')}>Tải về iPhone</button><button type="button" onClick={() => void installAndroid()}>Tải về Android</button></div>}
-      <LegalFooter />
-    </section>
+        <form onSubmit={submit} key={view}>
+          {view === 'login' && <><label>Tài khoản hoặc email<input name="identifier" autocomplete="username" placeholder="Tên đăng nhập hoặc email" required /></label><label>Mật khẩu<PasswordInput name="password" autoComplete="current-password" placeholder="Nhập mật khẩu" /></label></>}
+          {view === 'register' && <><label>Tên đăng nhập<input name="username" autocomplete="username" placeholder="minh_nova" pattern="[A-Za-z0-9_]{3,24}" title="3-24 chữ không dấu, số hoặc gạch dưới" required /></label><label>Email<input name="email" type="email" autocomplete="email" placeholder="ban@email.com" required /></label></>}
+          {view === 'forgot' && <><p class="sign-desc">Nhập email đã đăng ký để nhận mã đặt lại mật khẩu.</p><label>Email của tài khoản<input name="email" type="email" autocomplete="email" placeholder="ban@email.com" required /></label></>}
+          {view === 'reset' && <label>Mã trong email<input name="token" autocomplete="one-time-code" placeholder="Nhập mã đặt lại" required /></label>}
+          {(view === 'register' || view === 'reset') && <><label>Mật khẩu (≥10 ký tự)<PasswordInput name="password" autoComplete="new-password" minLength={10} placeholder="Ít nhất 10 ký tự" /></label><label>Nhập lại mật khẩu<PasswordInput name="repeat" autoComplete="new-password" placeholder="Nhập lại mật khẩu" /></label></>}
+          {view === 'register' && <div class="sign-consent">
+            <label class="consent-row"><input type="checkbox" checked={ageOk} onChange={e => setAgeOk(e.currentTarget.checked)} /><span>Tôi xác nhận đủ <strong>13 tuổi trở lên</strong> (dưới 18 tuổi có sự đồng ý của phụ huynh/người giám hộ).</span></label>
+            <label class="consent-row"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.currentTarget.checked)} /><span>Tôi đồng ý với <a href="/terms.html" target="_blank" rel="noopener noreferrer">Điều khoản &amp; Quy tắc cộng đồng</a> và <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Chính sách quyền riêng tư</a>.</span></label>
+          </div>}
+          {note && <p class="note sign-alert" role="status">{note}</p>}
+          {error && <p class="error sign-alert" role="alert">{error}</p>}
+          <button class="primary sign-submit" disabled={busy || (view === 'register' && (!agreed || !ageOk))}>{{ login: 'Vào thành phố', register: 'Tạo tài khoản', forgot: 'Gửi mã đặt lại', reset: 'Đổi mật khẩu' }[view]}</button>
+        </form>
+        <nav class="sign-aux" aria-label="Tác vụ tài khoản">
+          {view === 'login' && <button type="button" onClick={() => go('forgot')}>Quên mật khẩu?</button>}
+          {(view === 'forgot' || view === 'reset') && <button type="button" onClick={() => go('login')}>Quay lại đăng nhập</button>}
+        </nav>
+        {!fullScreen.installed && <div class="install" data-screen><button type="button" onClick={() => outer.location.assign('/iphone')}>Tải về iPhone</button><button type="button" onClick={() => void installAndroid()}>Tải về Android</button></div>}
+        <LegalFooter />
+      </section>
+      <HeroShowcase />
+    </div>
   </main>;
 }
 

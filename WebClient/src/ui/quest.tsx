@@ -14,21 +14,25 @@ const forTouch = (s: string) => s.replace(/nhấn E\b/g, 'chạm nút vàng').re
 
 /** The guide's card: transparent text + pinned notepad when folded; cream card background only when opened. */
 export function QuestCard({ game, quest, brief = false }: { /** On a small screen only the task itself is shown until it is touched. */ brief?: boolean; game: Game; quest: Quest }) {
-  const [amount, setAmount] = useState(quest.amount), [small, setSmall] = useState(true), [asking, setAsking] = useState(false); useEffect(() => { setAmount(quest.amount); setAsking(false); }, [quest]); useEffect(() => game.on('step', setAmount), []);
-  useEffect(() => { if (quest.step === 0) setSmall(true); }, [quest.mission]);
+  const [amount, setAmount] = useState(quest.amount), [small, setSmall] = useState(() => brief || (quest.mission ?? 1) > 1), [asking, setAsking] = useState(false); useEffect(() => { setAmount(quest.amount); setAsking(false); }, [quest]); useEffect(() => game.on('step', setAmount), []);
+  useEffect(() => { if (quest.step === 0) setSmall(brief || (quest.mission ?? 1) > 1); }, [quest.mission, brief]);
   // On a small screen the open card would hide the street, so it folds again by itself.
   useEffect(() => { if (!brief || small || asking) return; const t = setTimeout(() => setSmall(true), 12000); return () => clearTimeout(t); }, [brief, small, asking, quest]);
   if (quest.status !== 'active') return null;
   const line = [quest.praise, quest.say].filter(Boolean).join(' '), count = quest.count ?? 1, here = quest.missions.find(m => m.id === quest.mission), prize = here && !here.done ? here.reward : 0;
+  const walk = quest.target ? () => { const t = quest.target!; game.guide({ x: t.x, z: t.z, label: t.label, place: null }); game.walkTo({ x: t.x, z: t.z }, t.label); if (brief) setSmall(true); } : null;
   if (small) {
     return <aside class="quest-pin" aria-label="Nhiệm vụ hướng dẫn">
-      <button type="button" class="qnote-btn" aria-label="Mở rộng nhiệm vụ" aria-expanded={false} title="Mở nhiệm vụ" onClick={() => setSmall(false)}>
-        <QuestNoteIcon />
-        <span class="qnote-words">
-          <b>{quest.title}</b>
-          <small>{quest.text}{count > 1 ? ` ${Math.min(amount, count)}/${count} m` : ` ${quest.step + 1}/${quest.steps}`}</small>
-        </span>
-      </button>
+      <div class="qnote-row">
+        <button type="button" class="qnote-btn" aria-label="Mở rộng nhiệm vụ" aria-expanded={false} title="Mở nhiệm vụ" onClick={() => setSmall(false)}>
+          <QuestNoteIcon />
+          <span class="qnote-words">
+            <b>{quest.title}</b>
+            <small>{quest.text}{count > 1 ? ` ${Math.min(amount, count)}/${count} m` : ` ${quest.step + 1}/${quest.steps}`}</small>
+          </span>
+        </button>
+        {walk && <button type="button" class="qnote-auto" aria-label={`Tự đi tới ${quest.target!.label}`} title={`Tự đi tới ${quest.target!.label}`} onClick={walk}>Tự đi</button>}
+      </div>
     </aside>;
   }
   return <aside class="quest is-open" aria-label="Nhiệm vụ hướng dẫn">
@@ -39,7 +43,10 @@ export function QuestCard({ game, quest, brief = false }: { /** On a small scree
     <p class="task" aria-live="polite"><b>{quest.text}</b>{count > 1 && <span> {Math.min(amount, count)}/{count} m</span>}</p>
     {prize > 0 && <p class="prize"><Icon name="gift" />Xong bài này nhận {money(prize)}</p>}
     <p class="hint">{touch ? forTouch(quest.touch ?? '') : (quest.hint ?? '').replace(/\bMenu\b/g, 'Quản lý')}</p>
-    {asking ? <div class="row"><button onClick={() => game.quest('skip')}>Bỏ nhiệm vụ này</button><button onClick={() => game.quest('stop')}>Bỏ hết</button><button onClick={() => setAsking(false)}>Thôi</button></div> : <button class="skip" onClick={() => setAsking(true)}>Bỏ qua</button>}
+    <div class="quest-acts">
+      {walk && <button type="button" class="primary quest-auto" onClick={walk}><Icon name="pin" />Tự đi tới {quest.target!.label}</button>}
+      {asking ? <div class="row"><button onClick={() => game.quest('skip')}>Bỏ nhiệm vụ này</button><button onClick={() => game.quest('stop')}>Bỏ hết</button><button onClick={() => setAsking(false)}>Thôi</button></div> : <button class="skip" onClick={() => setAsking(true)}>Bỏ qua</button>}
+    </div>
   </aside>;
 }
 

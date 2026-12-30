@@ -59,3 +59,7 @@
 .creator > .coach { position: fixed; inset: 0; pointer-events: none; z-index: 6; } .creator .coach .lesson button { min-height: 2.75rem; }
 .tall .cc-cards.cc-sets { grid-template-columns: none; grid-template-rows: auto; grid-auto-columns: 6.4rem; } .tall .cc-set img { height: 4.3rem; } .tall .cc-vip { gap: .3rem; padding-top: .4rem; } .tall .cc-vip p { font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tall .cc-vip li { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: .2rem; padding: .1rem .35rem; } .tall .cc-vip li img { width: 30px; height: 30px; } .tall .cc-vip li span { position: absolute; clip-path: inset(50%); } .tall .cc-vip .cc-big { min-height: 2.75rem; }
 .low .cc-cards.cc-sets { grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); }
+.cc-gender { flex: none; }
+.cc-gender button { min-height: 2.4rem; font-size: .92rem; }
+.tall .cc-gender { margin: 0 .7rem; }
+.tall .cc-gender button { min-height: 2.2rem; font-size: .86rem; }

@@ -9,7 +9,7 @@ import { USUAL_TURN, type Stage } from '../../studio/stage';
 import { Gem } from '../gems';
 import { useLandscape, useMobile } from '../mobile/layout';
 import { CATEGORIES, FEELINGS, MOTIONS, ONCE, VIP, type CategoryId } from './choices';
-import { begin, choose, type Draft, kindOf, redo, sameLook, start, surprise, tidy, undo, type History } from './draft';
+import { begin, choose, type Draft, kindOf, redo, sameLook, start, surprise, tidy, turnInto, undo, type History } from './draft';
 import { Choice, type Closet, type Tag } from './fields';
 import { Pic, type IconName } from './icons';
 import { useLayer } from '../window/window';
@@ -73,7 +73,13 @@ export function Creator({ game, api, purpose }: { game: Game; api: Api; purpose:
     <nav class="cc-rail" role="tablist" aria-label="Nhóm">{rail.map(c => <button type="button" role="tab" key={c.id} data-coach={c.id === 'vip' ? 'vip-tab' : undefined} class={c.id === 'vip' ? 'vip' : ''} aria-selected={c.id === category} onClick={() => setCategory(c.id)}><Pic name={c.icon} /><span>{c.name}</span></button>)}</nav>
     <div class="cc-view" role="group" aria-label="Góc nhìn"><Round icon="whole" name="Xem toàn thân" pressed={!close} onClick={() => zoom(false)} /><Round icon="near" name="Xem gần khuôn mặt" pressed={close} onClick={() => zoom(true)} />{!mobile && <><hr /><Round icon="turnL" name="Xoay trái" onClick={() => stage?.rotate(-75, 0)} /><Round icon="turnR" name="Xoay phải" onClick={() => stage?.rotate(75, 0)} /><Round icon="plus" name="Phóng to" onClick={() => stage?.zoom(-2)} /><Round icon="minus" name="Thu nhỏ" onClick={() => stage?.zoom(2)} /></>}{!fresh && <button type="button" class="cc-round" data-coach="vip-compare" aria-label="So với bộ đang mặc" title="Giữ để xem bộ đang mặc" disabled={!changed} aria-pressed={before} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); setBefore(true); }} onPointerUp={() => setBefore(false)} onPointerCancel={() => setBefore(false)} onKeyDown={e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); setBefore(true); } }} onKeyUp={() => setBefore(false)} onBlur={() => setBefore(false)} onContextMenu={e => e.preventDefault()}><Pic name="compare" /></button>}<hr /><Round icon="move" name="Động tác" pressed={open === 'move'} onClick={() => setOpen(open === 'move' ? '' : 'move')} /><Round icon="mood" name="Nét mặt" pressed={open === 'mood'} onClick={() => setOpen(open === 'mood' ? '' : 'mood')} />
       {open === 'move' && <div class="cc-pop" role="group" aria-label="Động tác">{MOTIONS.map(([m, n]) => <button type="button" key={m} aria-pressed={motion === m} onClick={() => move(m)}>{n}</button>)}</div>}{open === 'mood' && <div class="cc-pop" role="group" aria-label="Nét mặt">{FEELINGS.map(([m, n, face]) => <button type="button" key={m} aria-pressed={mood === m} onClick={() => feel(m)}><i aria-hidden="true">{face}</i>{n}</button>)}</div>}</div>
-    <div class="cc-shelf" ref={panel}>{group.sections.length > 1 ? <div class="cc-tabs" role="tablist" aria-label={group.name}>{group.sections.map(s => <button type="button" role="tab" key={s.id} aria-selected={s === section} onClick={() => setParts({ ...parts, [category]: s.id })}>{s.name}</button>)}</div> : !portrait && <h3 class="cc-only">{group.name}</h3>}
+    <div class="cc-shelf" ref={panel}>
+      {fresh && <div class="cc-pick3 cc-gender" role="radiogroup" aria-label="Giới tính nhân vật">
+        {([['female', 'Nữ'], ['male', 'Nam'], ['unspecified', 'Không nêu']] as const).map(([g, label]) => (
+          <button type="button" key={g} role="radio" aria-checked={draft.gender === g} onClick={() => set(turnInto(draft, g))}>{label}</button>
+        ))}
+      </div>}
+      {group.sections.length > 1 ? <div class="cc-tabs" role="tablist" aria-label={group.name}>{group.sections.map(s => <button type="button" role="tab" key={s.id} aria-selected={s === section} onClick={() => setParts({ ...parts, [category]: s.id })}>{s.name}</button>)}</div> : !portrait && <h3 class="cc-only">{group.name}</h3>}
       <div class="cc-fields" ref={list} key={`${category} ${section.id}`}>{category === 'vip' && (shop ? <VipSets shop={shop} draft={draft} busy={busy} onChange={set} onBuy={buySet} onHistory={() => setOpen('past')} /> : <p>Đang tải bộ sưu tập…</p>)}{section.fields.map((f, i) => <Choice key={i} field={f} draft={draft} closet={closet} onChange={set} />)}</div>
       {error && !open && <p class="error" role="alert">{error}</p>}
       {note && !open && <p class="cc-note" role="status">{note}</p>}

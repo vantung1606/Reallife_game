@@ -81,11 +81,17 @@ public static class TikTokStudioEndpoints
             return Reply.Ok(new { disconnected = true });
         }).AllowAnonymous();
 
-        app.MapPost("/api/tiktok-studio/publish", async (HttpContext ctx, TikTokStudioService studio, CancellationToken ct) =>
+        app.MapPost("/api/tiktok-studio/publish", async (HttpContext ctx, TikTokStudioService studio, RateLimiter limiter, CancellationToken ct) =>
         {
+            await limiter.EnsureAsync("tiktok-upload", ctx.RateLimitSubject(), 5);
+
+            var maxRequestBytes = TikTokStudioService.MaxUploadBytes + 5L * 1024 * 1024;
+            if (ctx.Request.ContentLength is long len && len > maxRequestBytes)
+                return Reply.Fail(413, "file_too_large", "Video file must be 50 MB or smaller.");
+
             var sizeFeature = ctx.Features.Get<IHttpMaxRequestBodySizeFeature>();
             if (sizeFeature is { IsReadOnly: false })
-                sizeFeature.MaxRequestBodySize = TikTokStudioService.MaxUploadBytes + 5L * 1024 * 1024;
+                sizeFeature.MaxRequestBodySize = maxRequestBytes;
 
             if (!ctx.Request.HasFormContentType)
                 return Reply.Fail(400, "invalid_request", "Expected multipart/form-data upload.");
@@ -94,6 +100,10 @@ public static class TikTokStudioEndpoints
             try
             {
                 form = await ctx.Request.ReadFormAsync(ct);
+            }
+            catch (BadHttpRequestException)
+            {
+                return Reply.Fail(413, "file_too_large", "Video file must be 50 MB or smaller.");
             }
             catch (Exception ex)
             {

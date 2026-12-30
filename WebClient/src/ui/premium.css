@@ -469,9 +469,11 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 .hud.mobile .av-ring img { width: 40px; height: 40px; }
 .hud.mobile .av-lvl { min-width: 18px; height: 18px; font-size: 10px; line-height: 14px; }
 .hud.mobile .av-pop { left: var(--l); top: calc(var(--t) + 62px); }
-.hud.mobile .quest-pin { left: var(--l); top: calc(var(--t) + 60px); max-width: calc(100vw - 140px); }
-.hud.mobile .qnote-svg { width: 42px; height: 42px; }
-.hud.mobile .qnote-words { display: none; }
+.hud.mobile .quest-pin { left: var(--l); top: calc(var(--t) + 60px); max-width: min(14.5rem, calc(100vw - 148px)); }
+.hud.mobile .qnote-svg { width: 38px; height: 38px; }
+.hud.mobile .qnote-words { display: grid; max-width: 10.5rem; }
+.hud.mobile .qnote-words b { font-size: 0.72rem; }
+.hud.mobile .qnote-words small { font-size: 0.68rem; -webkit-line-clamp: 1; }
 .hud.mobile .tr-bar { right: var(--r); top: calc(var(--t) + 8px); gap: 6px; }
 .hud.mobile .curr-pill { min-height: 29px; padding: 2px 9px 2px 3px !important; font-size: 0.8rem !important; gap: 4px; }
 .hud.mobile .curr-ic { width: 20px; height: 20px; }

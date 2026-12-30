@@ -19,11 +19,23 @@ export interface AdminMe {
 const MESSAGES: Record<string, string> = {
   invalid_credentials: 'Sai tên đăng nhập hoặc mật khẩu.',
   unauthorized: 'Phiên đăng nhập đã hết hạn.',
+  invalid_session: 'Phiên đăng nhập không còn hợp lệ. Hãy đăng nhập lại.',
   forbidden: 'Bạn không có quyền thực hiện thao tác này.',
   account_disabled: 'Tài khoản này đã bị tạm ngưng hoặc khóa.',
   rate_limited: 'Thao tác quá nhanh. Chờ một phút rồi thử lại.',
   offline: 'Không kết nối được máy chủ API.'
 };
+
+let lockTail: Promise<unknown> = Promise.resolve();
+/** Falls back to an in-memory promise queue when navigator.locks is unavailable (in-app WebViews, HTTP LAN). */
+function withSessionLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request('realm-session', fn) as Promise<T>;
+  }
+  const next = lockTail.then(fn, fn);
+  lockTail = next.catch(() => {});
+  return next;
+}
 
 export class AdminApi {
   private access = '';
@@ -76,7 +88,7 @@ export class AdminApi {
   }
 
   private renew(): Promise<boolean> {
-    return this.renewing ??= navigator.locks.request('realm-session', async () => {
+    return this.renewing ??= withSessionLock(async () => {
       const refreshToken = localStorage.getItem(KEY);
       if (!refreshToken) return false;
       const r = await this.send('POST', '/auth/refresh', { refreshToken });
@@ -86,7 +98,7 @@ export class AdminApi {
       }
       this.accept(r.json.data as Tokens);
       return true;
-    }).finally(() => { this.renewing = null; }) as Promise<boolean>;
+    }).finally(() => { this.renewing = null; });
   }
 
   async resume(): Promise<boolean> {

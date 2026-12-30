@@ -140,6 +140,61 @@ const MESSAGES: Record<string, string> = {
 };
 const KEY = 'realm.session';
 
+let lockTail: Promise<unknown> = Promise.resolve();
+/** Uses Web Locks when supported, falling back to an in-memory promise queue for WebViews and HTTP LAN. */
+export function withSessionLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request('realm-session', fn) as Promise<T>;
+  }
+  const next = lockTail.then(fn, fn);
+  lockTail = next.catch(() => {});
+  return next;
+}
+
+const EXACT_ERROR_VI: Record<string, string> = {
+  'Username must be 3-24 letters, digits or underscores.': 'Tên đăng nhập gồm 3–24 chữ cái không dấu, số hoặc dấu gạch dưới.',
+  'Email address is not valid.': 'Địa chỉ email chưa hợp lệ.',
+  'Email is already registered.': 'Email này đã được đăng ký.',
+  'Username is already taken.': 'Tên đăng nhập này đã có người dùng.',
+  'Password must not contain the username.': 'Mật khẩu không được chứa tên đăng nhập.',
+  'Password is too repetitive.': 'Mật khẩu quá đơn giản hoặc lặp ký tự. Hãy chọn mật khẩu đa dạng hơn.',
+  'Username/email or password is incorrect.': 'Sai tên đăng nhập/email hoặc mật khẩu.',
+  'Current password is incorrect.': 'Mật khẩu hiện tại chưa đúng.',
+  'The session is no longer valid. Sign in again.': 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
+  'The reset code is invalid or has expired.': 'Mã đặt lại không hợp lệ hoặc đã hết hạn.',
+  'The password was changed by another request. Sign in again.': 'Mật khẩu vừa thay đổi ở nơi khác. Hãy đăng nhập lại.',
+  'This account cannot sign in.': 'Tài khoản này không thể đăng nhập.',
+  'Name must be 2-40 letters.': 'Tên nhân vật gồm 2–40 chữ cái.',
+  'Age must be between 18 and 100.': 'Tuổi nhân vật phải từ 18 đến 100.',
+  'Display gender must be female, male or unspecified.': 'Giới tính hiển thị chưa hợp lệ.',
+  'This character name is already taken.': 'Tên nhân vật này đã có người dùng.',
+  'Appearance is not valid.': 'Thông số ngoại hình chưa hợp lệ.',
+  'The character does not own every item.': 'Nhân vật chưa sở hữu tất cả món đồ đã chọn.',
+  'Two items use the same body slot.': 'Có hai món đồ đang trùng vị trí mặc.',
+  'Something for the upper and the lower body is missing.': 'Vui lòng chọn đủ áo và quần/váy (hoặc một bộ nguyên).',
+  'Too many requests. Try again in a minute.': 'Bạn thao tác quá nhanh. Chờ một phút rồi thử lại.'
+};
+
+/** Translates known server error codes and raw English validation messages into Vietnamese. */
+export function localizeError(code: string, message: string): string {
+  if (MESSAGES[code]) return MESSAGES[code];
+  if (EXACT_ERROR_VI[message]) return EXACT_ERROR_VI[message];
+  const minPw = /^Password must have at least (\d+) characters\.$/i.exec(message);
+  if (minPw) return `Mật khẩu phải có ít nhất ${minPw[1]} ký tự.`;
+  const maxPw = /^Password must have at most (\d+) characters\.$/i.exec(message);
+  if (maxPw) return `Mật khẩu tối đa ${maxPw[1]} ký tự.`;
+  const maxChars = /^An account can have at most (\d+) characters\.$/i.exec(message);
+  if (maxChars) return `Mỗi tài khoản tối đa ${maxChars[1]} nhân vật.`;
+  const wearCount = /^Between 1 and (\d+) things can be worn\.$/i.exec(message);
+  if (wearCount) return `Chỉ có thể mặc từ 1 đến ${wearCount[1]} món cùng lúc.`;
+  if (/^Height and weight give a body mass index/i.test(message)) return 'Chiều cao và cân nặng chưa cân đối. Hãy chỉnh lại vóc dáng.';
+  if (/body slot|own every item/i.test(message)) return 'Trang phục chọn chưa hợp lệ. Hãy kiểm tra lại tủ đồ.';
+  if (code === 'invalid_session') return 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.';
+  if (code === 'password_changed') return 'Mật khẩu vừa thay đổi ở nơi khác. Hãy đăng nhập lại.';
+  if (code === 'not_found') return 'Không tìm thấy dữ liệu yêu cầu.';
+  return message;
+}
+
 /** How many orders (anything but a question) wait for their answer. */
 let underway = 0;
 export const sending = () => underway > 0;
@@ -164,7 +219,7 @@ export class Api {
   private async call<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<{ data: T; total: number }> {
     let r = await this.send(method, path, body, headers);
     if (r.status === 401 && !Api.free(path) && await this.renew()) r = await this.send(method, path, body, headers);
-    if (!r.json.success) { const e = r.json.error!; if (r.status === 401 && !Api.free(path)) { if (localStorage.getItem(KEY)) throw new ApiError(0, 'offline', MESSAGES.offline); this.forget(); this.onSignedOut(); } throw new ApiError(r.status, e.code, MESSAGES[e.code] ?? e.message); }
+    if (!r.json.success) { const e = r.json.error!; if (r.status === 401 && !Api.free(path)) { if (localStorage.getItem(KEY)) throw new ApiError(0, 'offline', MESSAGES.offline); this.forget(); this.onSignedOut(); } throw new ApiError(r.status, e.code, localizeError(e.code, e.message)); }
     return { data: r.json.data as T, total: r.json.meta?.total ?? 0 };
   }
   private accept(t: Tokens) { this.access = t.accessToken; localStorage.setItem(KEY, t.refreshToken); }
@@ -172,12 +227,12 @@ export class Api {
 
   /** One renewal at a time: a refresh token works once, and using it twice signs the account out. Other tabs are kept out by a lock. */
   private renew(): Promise<boolean> {
-    return this.renewing ??= navigator.locks.request('realm-session', async () => {
+    return this.renewing ??= withSessionLock(async () => {
       const refreshToken = localStorage.getItem(KEY); if (!refreshToken) return false;
       const r = await this.send('POST', '/auth/refresh', { refreshToken });
       if (!r.json.success) { if (r.status === 401 || r.status === 403) this.forget(); return false; }
       this.accept(r.json.data as Tokens); return true;
-    }).finally(() => { this.renewing = null; }) as Promise<boolean>;
+    }).finally(() => { this.renewing = null; });
   }
   /** False when somebody has to sign in; an error when the server cannot be asked now, for then the session is still good. */
   async resume(): Promise<boolean> { if (!localStorage.getItem(KEY)) return false; if (await this.renew()) return true; if (localStorage.getItem(KEY)) throw new ApiError(0, 'offline', MESSAGES.offline); return false; }

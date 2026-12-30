@@ -131,11 +131,12 @@ export function AvatarButton({ game, name, clock, place, online, state, wallet, 
 }
 
 /** Top-right cluster matching Image 4: Gem & RC pills above clean game icon buttons (no text navbar). */
-export function TopRightBar({ wallet, gems, app, menuBadge, freshNotices, mobile, events, newcomer, onApp }: {
+export function TopRightBar({ wallet, gems, app, menuBadge, freshNotices, mobile, events, newcomer, onApp, onHelp }: {
   /** Presents and badges that can be taken. */ events: number; /** Shows the cloud with the book. */ newcomer: boolean;
   wallet: Wallet | null; gems: number | null; app: AppName | null;
   menuBadge: number; freshNotices: number; mobile: boolean;
   onApp: (a: AppName) => void;
+  onHelp?: () => void;
 }) {
   return <div class="tr-bar">
     <div class="curr-row">
@@ -180,6 +181,7 @@ export function TopRightBar({ wallet, gems, app, menuBadge, freshNotices, mobile
         </svg>
         {menuBadge + freshNotices > 0 && <b class="badge">{Math.min(99, menuBadge + freshNotices)}</b>}
       </button>
+      {!mobile && onHelp && <button type="button" class="qicon qicon-help" title="Cách điều khiển (?)" aria-label="Cách điều khiển" onClick={onHelp}>?</button>}
       {mobile && <FillButton><Icon name="full" /></FillButton>}
     </div>
   </div>;

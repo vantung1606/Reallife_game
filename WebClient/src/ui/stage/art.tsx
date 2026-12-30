@@ -32,4 +32,4 @@ export const Cloud = ({ size = 72, book = false }: { size?: number; book?: boole
   {book && <g transform="translate(54 50) rotate(-8)"><path d="M0 4c6-3 10-2 13 0v18c-3-2-7-3-13 0zM26 4c-6-3-10-2-13 0v18c3-2 7-3 13 0z" fill="#ffd9a0" stroke="#a9763f" stroke-width="2" stroke-linejoin="round" /></g>}
 </svg>;
 /** The age mark: who the game is for. */
-export const Age = () => <span class="age-mark" role="img" aria-label="Dành cho người chơi từ 12 tuổi"><b>12+</b></span>;
+export const Age = () => <span class="age-mark" role="img" aria-label="Dành cho người chơi từ 13 tuổi"><b>13+</b></span>;
