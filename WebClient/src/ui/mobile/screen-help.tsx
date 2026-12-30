@@ -1,5 +1,4 @@
 import { useState } from 'preact/hooks';
-import { useLandscape } from './layout';
 import { fullScreen, useFullScreen } from './screen';
 
 const KEY = 'realm.screen.told', told = () => { try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; } };
@@ -11,11 +10,9 @@ export function ScreenHelp() {
 }
 /** The player's choices about the screen, in the settings. */
 export function ScreenChoices() {
-  const s = useFullScreen(), wide = useLandscape(), c = s.choice;
+  const s = useFullScreen(), c = s.choice;
   return <fieldset class="camera" data-screen><legend>Màn hình</legend>
-    {s.installed ? <p>REALM đang mở từ biểu tượng riêng nên không có thanh địa chỉ.</p> : s.able ? <label class="check"><input type="checkbox" checked={s.full} onChange={e => { const on = e.currentTarget.checked; s.choice = { ...c, full: on }; void (on ? s.enter() : s.leave()); }} />Toàn màn hình, ẩn thanh địa chỉ</label> : <p>{s.iphone ? <Steps /> : 'Trình duyệt này không cho ẩn thanh địa chỉ. Hãy mở trang bằng Chrome.'}</p>}
-    {(s.able || s.installed) && !s.iphone && <label class="check"><input type="checkbox" checked={c.lying} onChange={e => { s.choice = { ...c, lying: e.currentTarget.checked }; }} />Tự xoay ngang khi chơi</label>}
-    {!wide && (s.iphone || !c.lying) && <p>Xoay ngang điện thoại để nhìn thành phố rộng hơn.</p>}</fieldset>;
+    {s.installed ? <p>REALM đang mở từ biểu tượng riêng nên không có thanh địa chỉ.</p> : s.able ? <label class="check"><input type="checkbox" checked={s.full} onChange={e => { const on = e.currentTarget.checked; s.choice = { ...c, full: on }; void (on ? s.enter() : s.leave()); }} />Toàn màn hình, ẩn thanh địa chỉ</label> : <p>{s.iphone ? <Steps /> : 'Trình duyệt này không cho ẩn thanh địa chỉ. Hãy mở trang bằng Chrome.'}</p>}</fieldset>;
 }
 /** Brings the whole screen back after it was closed. */
 export function FillButton({ children }: { children: preact.ComponentChildren }) { const s = useFullScreen(); return s.touch && s.able && !s.installed && !s.full ? <button class="gear fill" data-screen aria-label="Toàn màn hình" onClick={() => void fullScreen.enter()}>{children}</button> : null; }

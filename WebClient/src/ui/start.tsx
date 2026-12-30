@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { Api, CharacterSummary } from '../net/api';
+import { outer } from './mobile/outer';
 import { Age } from './stage/art';
 import { fullScreen, installAndroid } from './mobile/screen';
 
@@ -80,7 +81,7 @@ export function SignIn({ api, onDone, notice = '' }: { api: Api; onDone: () => v
         {view === 'login' && <button type="button" onClick={() => go('forgot')}>Quên mật khẩu?</button>}
         {(view === 'forgot' || view === 'reset') && <button type="button" onClick={() => go('login')}>Quay lại đăng nhập</button>}
       </nav>
-      {!fullScreen.installed && <div class="install" data-screen><button type="button" onClick={() => location.assign('/iphone')}>Tải về iPhone</button><button type="button" onClick={() => void installAndroid()}>Tải về Android</button></div>}
+      {!fullScreen.installed && <div class="install" data-screen><button type="button" onClick={() => outer.location.assign('/iphone')}>Tải về iPhone</button><button type="button" onClick={() => void installAndroid()}>Tải về Android</button></div>}
       <LegalFooter />
     </section>
   </main>;

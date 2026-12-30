@@ -47,8 +47,8 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 /* ---- Top-Left: Circular Avatar + Popover ---- */
 .av-btn {
   position: fixed;
-  left: calc(12px + env(safe-area-inset-left, 0px));
-  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: calc(12px + var(--sa-left, 0px));
+  top: calc(10px + var(--sa-top, 0px));
   z-index: 5;
   width: 54px;
   height: 54px;
@@ -120,8 +120,8 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 }
 .av-pop {
   position: fixed;
-  left: calc(12px + env(safe-area-inset-left, 0px));
-  top: calc(74px + env(safe-area-inset-top, 0px));
+  left: calc(12px + var(--sa-left, 0px));
+  top: calc(74px + var(--sa-top, 0px));
   z-index: 7;
   width: min(19.5rem, calc(100vw - 24px));
   max-height: calc(100dvh - 100px);
@@ -195,8 +195,8 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 /* ---- Top-Left Under Avatar: Pinned Notepad Quest (NO background when folded!) ---- */
 .quest-pin {
   position: fixed;
-  left: calc(10px + env(safe-area-inset-left, 0px));
-  top: calc(74px + env(safe-area-inset-top, 0px));
+  left: calc(10px + var(--sa-left, 0px));
+  top: calc(74px + var(--sa-top, 0px));
   z-index: 4;
   max-width: min(17rem, calc(100vw - 140px));
   background: none !important;
@@ -248,8 +248,8 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 
 /* Expanded Quest Card — background appears ONLY when clicked open! */
 .hud .quest.is-open {
-  left: calc(12px + env(safe-area-inset-left, 0px)) !important;
-  top: calc(74px + env(safe-area-inset-top, 0px)) !important;
+  left: calc(12px + var(--sa-left, 0px)) !important;
+  top: calc(74px + var(--sa-top, 0px)) !important;
   width: min(19rem, calc(100vw - 24px)) !important;
   padding: 12px 42px 12px 14px !important;
   border-radius: 18px !important;
@@ -268,8 +268,8 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 /* ---- Top-Right: Currency Pills + Game Icon Buttons (Image 4!) ---- */
 .tr-bar {
   position: fixed;
-  right: calc(12px + env(safe-area-inset-right, 0px));
-  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: calc(12px + var(--sa-right, 0px));
+  top: calc(10px + var(--sa-top, 0px));
   z-index: 5;
   display: grid;
   justify-items: end;
@@ -336,8 +336,8 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 
 /* ---- Circular Clickable Minimap Right Below Top-Right Icons ---- */
 .map {
-  right: calc(12px + env(safe-area-inset-right, 0px)) !important;
-  top: calc(108px + env(safe-area-inset-top, 0px)) !important;
+  right: calc(12px + var(--sa-right, 0px)) !important;
+  top: calc(108px + var(--sa-top, 0px)) !important;
   z-index: 4 !important;
   width: auto !important;
   justify-items: end !important;
@@ -542,8 +542,8 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 /* Compact Top-Center Emergency Pill (never overlaps Avatar, Notepad, Chat, or Currency) */
 .alarm-pill {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 10px);
-  left: calc(env(safe-area-inset-left, 0px) + 64px);
+  top: calc(var(--sa-top, 0px) + 10px);
+  left: calc(var(--sa-left, 0px) + 64px);
   z-index: 6;
   display: inline-flex;
   align-items: center;
@@ -627,7 +627,7 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 }
 @media (max-width: 560px) {
   .alarm-pill {
-    top: calc(env(safe-area-inset-top, 0px) + 54px);
+    top: calc(var(--sa-top, 0px) + 54px);
     left: 50%;
     transform: translateX(-50%);
     max-width: calc(100vw - 16px);
@@ -649,8 +649,8 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 /* ---- Single Floating Emote / Action Icon Button (PC & Mobile) ---- */
 .emote-fab {
   position: fixed;
-  right: calc(16px + env(safe-area-inset-right, 0px));
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  right: calc(16px + var(--sa-right, 0px));
+  bottom: calc(16px + var(--sa-bottom, 0px));
   z-index: 5;
   display: grid;
   justify-items: end;
@@ -1043,10 +1043,10 @@ input:not([type='range']):focus, select:focus, textarea:focus {
   align-items: center;
   justify-content: center;
   padding:
-    max(14px, calc(env(safe-area-inset-top, 0px) + 10px))
-    max(14px, calc(env(safe-area-inset-right, 0px) + 10px))
-    max(14px, calc(env(safe-area-inset-bottom, 0px) + 10px + var(--kb, 0px)))
-    max(14px, calc(env(safe-area-inset-left, 0px) + 10px));
+    max(14px, calc(var(--sa-top, 0px) + 10px))
+    max(14px, calc(var(--sa-right, 0px) + 10px))
+    max(14px, calc(var(--sa-bottom, 0px) + 10px + var(--kb, 0px)))
+    max(14px, calc(var(--sa-left, 0px) + 10px));
   overflow-y: auto;
   overscroll-behavior: contain;
   background:
@@ -1383,7 +1383,7 @@ input:not([type='range']):focus, select:focus, textarea:focus {
   .sign.sign-card .install { grid-template-columns: 1fr; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .sign-shell { justify-content: center; padding-block: 8px; }
+  .sign-shell { justify-content: center; padding-block: 8px calc(8px + var(--kb, 0px)); }
   .sign.sign-card {
     max-width: 38rem !important;
     padding: 12px 16px !important;
@@ -1502,7 +1502,7 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 .hud .fix,
 .hud:has(.prompt, .doing, .talk) .fix {
   position: fixed;
-  top: calc(16px + env(safe-area-inset-top, 0px));
+  top: calc(16px + var(--sa-top, 0px));
   left: 50%;
   right: auto;
   bottom: auto;
@@ -1547,7 +1547,7 @@ input:not([type='range']):focus, select:focus, textarea:focus {
 .hud .fix .fix-garden .ic { color: #366f3f; }
 .hud .fix .fix-bye { background: rgba(249, 230, 226, 0.92); box-shadow: inset 0 0 0 1px rgba(196, 92, 77, 0.28); }
 .hud .fix .fix-bye .ic { color: #a33a2c; }
-.hud:has(.doing) .fix { top: calc(58px + env(safe-area-inset-top, 0px)); }
+.hud:has(.doing) .fix { top: calc(58px + var(--sa-top, 0px)); }
 .hud:has(.fix) .greet { bottom: 24px !important; }
 .hud.mobile:has(.doing) .fix { top: calc(var(--t) + 174px); }
 /* Explicit Open/Close door buttons paired cleanly when cottage front door is open */

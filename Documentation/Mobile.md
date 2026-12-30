@@ -55,3 +55,7 @@ Giao dịch tiền có khóa chống trùng, nên gửi lại không trả hai l
 - `/iphone` (`public/iphone.html`) cho tải `realm.mobileconfig`: hồ sơ cấu hình chỉ thêm biểu tượng REALM mở toàn màn hình tới `https://realm.uno/`. Đổi tên miền thì phải sửa địa chỉ trong tệp, và người đã cài phải cài lại. Tệp chưa ký nên iPhone ghi "Chưa được ký". Đây không phải ứng dụng .ipa.
 - Màn hình đăng nhập có nút `Tải về iPhone` (mở `/iphone`) và `Tải về Android` (Chrome trên Android hiện hộp cài đặt ngay nhờ `beforeinstallprompt`; trình duyệt khác mở trang hướng dẫn `/android`). Hai nút ẩn khi game đã mở từ biểu tượng. Không có tệp .apk.
 - Kiểm thử: `node Tools/tests/screen.mjs <tiền tố ảnh>`. Chrome giả lập điện thoại nên lệnh xoay chỉ được ghi lại, không xoay thật; máy Android và iPhone thật chưa được thử.
+
+## Luôn nằm ngang
+
+`src/entry.ts` hỏi `shell.ts` trước: máy cảm ứng thì trang ngoài chỉ giữ một `iframe` (`/?in=1`) và xoay nó, máy khác thì chạy thẳng `main.tsx`. Trong khung mọi kích thước, media query và tọa độ chạm đã là của màn hình ngang nên code game không phải biết gì. Những gì thuộc trang ngoài (toàn màn hình, khóa hướng, bàn phím, lời mời cài đặt) đi qua `outer` trong `ui/mobile/outer.ts`. Dùng `var(--sa-top)`... thay cho `env(safe-area-inset-*)`. Trang có `?stats` không dùng khung, để kiểm thử cũ vẫn chạy. CSP phải cho `frame-ancestors 'self'`. Kiểm thử: `Tools/tests/turn.mjs chrome` và `webkit`.

@@ -2,6 +2,14 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Game luôn nằm ngang trên Android và iPhone
+
+- Trên máy cảm ứng, trang ngoài (`src/shell.ts`) chứa game trong một khung và xoay khung 90 độ khi máy đang dựng đứng, kể cả khi điện thoại khóa xoay. Máy nằm ngang thật thì khung thẳng lại, game không tải lại.
+- Android: chạm lần đầu là toàn màn hình và khóa ngang. Ứng dụng cài ra màn hình chính cũng mở ngang (manifest).
+- Bàn phím không che ô đang nhập, tai thỏ được chừa đúng cạnh, lái nghiêng máy vẫn đúng chiều.
+- Màn hình chờ có nền trời hồng và mây Bông thay cho nền đen. Nút ở phần tạo nhân vật cùng kiểu với phần còn lại.
+- Đã thử bằng Chrome và nhân WebKit của Safari ở khung điện thoại; chưa thử trên iPhone thật.
+
 ## 30/12/2026: Đường, cỏ, vỉa hè dễ thương
 
 - Mặt đất ngoài trời không còn dùng ảnh chụp mà vẽ trong shader (`sweetGround` ở `world/material.ts`): cỏ xanh mềm có mảng đậm nhạt và hoa năm cánh, đường tím nhạt, vỉa hè gạch bo tròn màu kẹo, đường làng màu bánh quy. Áp dụng cho mặt nằm phẳng dưới trời, tường và phòng bên trong giữ nguyên.

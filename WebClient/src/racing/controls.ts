@@ -1,3 +1,4 @@
+import { outer, turned as lying } from '../ui/mobile/outer';
 import { InputManager, key, readPad } from './input';
 import { FLAG, type RaceInput } from './physics';
 
@@ -17,7 +18,7 @@ export class Cockpit {
   /** Phones of one maker ask before a page may feel how they are held. False when they say no. */
   async listen(): Promise<boolean> {
     if (this.listening) return true; const ask = (globalThis.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined); if (!ask) return false; if (ask.requestPermission) try { if (await ask.requestPermission() !== 'granted') return false; } catch { return false; }
-    this.listening = true; addEventListener('deviceorientation', e => { if (e.beta === null || e.gamma === null) return; const turned = screen.orientation?.angle ?? 0; this.lean = turned === 90 ? e.beta : turned === 270 || turned === -90 ? -e.beta : e.gamma; }); return true;
+    this.listening = true; addEventListener('deviceorientation', e => { if (e.beta === null || e.gamma === null) return; const turned = lying() ? 90 : outer.screen.orientation?.angle ?? 0; this.lean = turned === 90 ? e.beta : turned === 270 || turned === -90 ? -e.beta : e.gamma; }); return true;
   }
   key(code: string, down: boolean): boolean { return key(this.input, code, down); }
   /** Nothing is held any more. */

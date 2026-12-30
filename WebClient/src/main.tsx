@@ -7,6 +7,7 @@ import './ui/style.css';
 import './ui/mobile/mobile.css';
 import './ui/premium.css';
 import { followKeyboard } from './ui/mobile/layout';
+import { framed, outer } from './ui/mobile/outer';
 import { fullScreen } from './ui/mobile/screen';
 import { ScreenHelp } from './ui/mobile/screen-help';
 import { Game } from './game/game';
@@ -14,6 +15,7 @@ import { Api, type CharacterDetail, type CharacterSummary } from './net/api';
 import { STARTERS } from './people/wardrobe';
 import { Creator } from './ui/creator/creator';
 import { Hud } from './ui/hud';
+import { Cloud } from './ui/stage/art';
 import { newsAtDoor, WhatsNew, type Item } from './ui/whatsnew';
 import { Choose, SignIn, Welcome } from './ui/start';
 import './ui/cute.css'; // last: dresses everything above
@@ -29,24 +31,23 @@ function App() {
   /** Without a connection the session is kept, and the question is asked again. */
   const resume = async () => { try { if (await api.resume()) await list(true); else setScreen('sign'); setAway(false); } catch { setAway(true); setTimeout(() => void resume(), 4000); } };
   const play = async (id: string, first = false) => { setArrived(first); setBusy(true); setError(''); try { await loading; const [c, w] = await Promise.all([api.character(id), api.wardrobe(id)]), worn = w.outfits.find(o => o.isEquipped)?.items ?? []; await game.enter(api, id, { gender: c.character.displayGender, appearance: c.appearance, items: worn }); setItems(worn); setMe(c); setOpenNews(false); setScreen('play'); playing.current = id; } catch (e) { setError((e as Error).message); } setBusy(false); };
-  useEffect(() => { api.onSignedOut = () => { void game.leave(); setScreen('sign'); setNews(newsAtDoor()); setOpenNews(false); setWish(null); }; const off = [game.on('progress', setProgress), game.on('ready', () => setReady(true)), game.on('dark', () => setDark(reopen(playing.current) ? 'opening' : 'ask'))]; loading.catch(e => setBroken((e as Error).message)); void resume(); return () => off.forEach(f => f()); }, []);
-  useEffect(() => fullScreen.play(screen === 'play'), [screen]);
+  useEffect(() => { api.onSignedOut = () => { void game.leave(); setScreen('sign'); setNews(newsAtDoor()); setOpenNews(false); setWish(null); }; const off = [game.on('progress', setProgress), game.on('ready', () => { document.documentElement.classList.add('city'); setReady(true); }), game.on('dark', () => setDark(reopen(playing.current) ? 'opening' : 'ask'))]; loading.catch(e => setBroken((e as Error).message)); void resume(); return () => off.forEach(f => f()); }, []);
   return <>
-    {screen !== 'play' && screen !== 'create' && <ScreenHelp />}
+    {(screen === 'choose' || screen === 'welcome') && <ScreenHelp />}
     {error && <div class="banner error" role="alert">{error} <button onClick={() => setError('')}>Đóng</button></div>}
     {dark && <div class="banner" role="alert">{dark === 'opening' ? 'Thiết bị vừa ngắt phần đồ họa. Đang mở lại thành phố…' : <>Thiết bị vừa ngắt phần đồ họa. Hãy đóng bớt ứng dụng hoặc giảm mức hình ảnh. <button onClick={() => location.reload()}>Mở lại</button></>}</div>}
     {broken ? <div class="banner error" role="alert">Không tải được thành phố. {broken} <button onClick={() => location.reload()}>Tải lại</button></div> : away && <div class="banner" role="status">Không kết nối được máy chủ. Đang thử lại…</div>}
     {!ready && !broken && <div class="progress" role="progressbar" aria-label="Đang dựng thành phố" aria-valuenow={Math.round(progress * 100)}><i style={{ transform: `scaleX(${progress})` }} /></div>}
-    {screen === 'wait' && <main class="sign-shell"><section class="sign sign-card"><h1>REALM</h1><p class="city">{away ? 'Thành phố đang ở ngoài tầm với' : 'Đang mở thành phố NOVA…'}</p><p class="wait-note">{away ? 'Kiểm tra mạng của máy. Phiên đăng nhập vẫn được giữ và trang tự vào lại khi có mạng.' : 'Vui lòng chờ trong giây lát khi kết nối máy chủ.'}</p></section></main>}
+    {screen === 'wait' && <main class="sign-shell"><section class="sign sign-card sign-wait"><Cloud size={104} /><h1>REALM</h1><p class="city">{away ? 'Thành phố đang ở ngoài tầm với' : 'Đang mở thành phố NOVA…'}</p><p class="wait-note">{away ? 'Kiểm tra mạng của máy. Phiên đăng nhập vẫn được giữ và trang tự vào lại khi có mạng.' : 'Vui lòng chờ trong giây lát khi kết nối máy chủ.'}</p></section></main>}
     {screen === 'sign' && <SignIn api={api} notice={signNote} onDone={() => { setSignNote(''); setNews(newsAtDoor()); setOpenNews(false); void list(); }} />}
     {screen === 'choose' && <Choose list={people} max={3} busy={busy || !ready} hasNews={news} onOpenNews={() => setOpenNews(true)} onPick={c => play(c.id)} onNew={() => setScreen('create')} onLogout={() => api.logout().catch(() => {}).then(() => { setSignNote(''); setOpenNews(false); setScreen('sign'); })} />}
     {screen === 'choose' && openNews && !busy && <WhatsNew onClose={() => { setOpenNews(false); setNews(newsAtDoor()); }} onTry={n => { setOpenNews(false); setNews(false); setWish(n); if (people.length === 1) void play(people[0].id); }} />}
     {(screen === 'choose' || screen === 'welcome') && wish && !openNews && !busy && <div class="banner" role="status">{screen === 'choose' ? 'Chọn' : 'Tạo'} nhân vật để thử: {wish.title}. <button onClick={() => setWish(null)}>Thôi</button></div>}
     {screen === 'welcome' && <Welcome ready={ready} onStart={() => setScreen('create')} />}
-    {screen === 'create' && (ready ? <Creator game={game} api={api} purpose={{ kind: 'new', owned: STARTERS, onDone: id => void play(id, true), onCancel: people.length ? () => setScreen('choose') : undefined }} /> : <main class="sign-shell"><section class="sign sign-card"><h1>REALM</h1><p class="city">Đang dựng thành phố…</p></section></main>)}
+    {screen === 'create' && (ready ? <Creator game={game} api={api} purpose={{ kind: 'new', owned: STARTERS, onDone: id => void play(id, true), onCancel: people.length ? () => setScreen('choose') : undefined }} /> : <main class="sign-shell"><section class="sign sign-card sign-wait"><Cloud size={104} /><h1>REALM</h1><p class="city">Đang dựng thành phố…</p></section></main>)}
     {screen === 'play' && me && <Hud wish={wish} onWished={() => setWish(null)} autoNews={news} onNewsSeen={() => setNews(false)} game={game} api={api} me={me} arrived={arrived} items={items} onLook={(c, i) => { setMe(c); setItems(i); }} onLeave={async () => { playing.current = ''; await game.leave(); await list(); }} onDeleted={() => { playing.current = ''; void game.leave(); setMe(null); setPeople([]); setWish(null); setOpenNews(false); setNews(newsAtDoor()); setSignNote('Tài khoản của bạn đã được xóa vĩnh viễn.'); setScreen('sign'); }} />}
   </>;
 }
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('stats')) Object.assign(window, { realm: game });
-followKeyboard(); fullScreen.listen();
+followKeyboard(); fullScreen.listen(); if (framed) outer.dispatchEvent(new Event('resize'));
 render(<App />, document.getElementById('app')!);

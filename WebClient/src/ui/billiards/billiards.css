@@ -54,7 +54,7 @@
   display: grid; grid-template-rows: auto 1fr auto;
   background: radial-gradient(circle at 50% 42%, #294642 0%, #162926 70%, #0d1a18 100%);
   color: #fff8e9; overflow: hidden;
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  padding: var(--sa-top, 0px) var(--sa-right, 0px) var(--sa-bottom, 0px) var(--sa-left, 0px);
   -webkit-user-select: none; user-select: none;
 }
 .pool-hud-top {
@@ -131,7 +131,7 @@
 }
 .pool-chat-btn .ic { width: 20px; height: 20px; }
 .pool-chat-pop {
-  position: fixed; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); right: 10px; z-index: 12;
+  position: fixed; bottom: calc(64px + var(--sa-bottom, 0px)); right: 10px; z-index: 12;
   display: grid; grid-template-columns: repeat(2, minmax(110px, 1fr)); gap: 5px;
   padding: 8px; border-radius: 16px; background: #fff8e9; color: #3b2f24;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);

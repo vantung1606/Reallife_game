@@ -4,7 +4,7 @@
   z-index: 60;
   display: grid;
   place-items: center;
-  padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  padding: calc(var(--sa-top, 0px) + 14px) 16px calc(var(--sa-bottom, 0px) + 14px);
   background: rgba(36, 26, 17, 0.44);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);

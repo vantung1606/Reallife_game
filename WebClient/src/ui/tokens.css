@@ -4,6 +4,8 @@
    ========================================================================== */
 
 :root {
+  /* Room for notches; the page around the game sets them on phones (shell.ts). */
+  --sa-top: env(safe-area-inset-top, 0px); --sa-right: env(safe-area-inset-right, 0px); --sa-bottom: env(safe-area-inset-bottom, 0px); --sa-left: env(safe-area-inset-left, 0px);
   --rlm-cream: #fcf9f2;
   --rlm-cream-pure: #fffdf9;
   --rlm-surface: #f4eee3;
