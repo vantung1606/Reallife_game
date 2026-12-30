@@ -2,6 +2,10 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Tắt nạp tiền
+
+- Nạp kim cương và gói quà bằng tiền thật mặc định tắt, chặn ở máy chủ. Mở lại bằng `Realm__TopUp__Open=true`. Đơn đã tạo từ trước vẫn được cộng khi tiền tới. Kim cương từ nhiệm vụ và bộ VIP mua bằng kim cương giữ nguyên.
+
 ## 30/12/2026: Gõ chữ thì đứng thẳng
 
 - Giao diện bỏ tông hồng: khung, nút, trang đăng nhập, cửa hàng, sự kiện chuyển sang xanh trời và vàng bơ (`cute.css`, `stage.css`, `shell.ts`). Màu nhà trong thành phố giữ nguyên.

@@ -47,10 +47,11 @@ Quản lý thấy nút "Báo cáo của người chơi" trong Cài đặt. Cấp
 
 ## Nạp kim cương bằng chuyển khoản
 
-Mục Nạp và gói quà đóng cho tới khi có đủ bốn biến đầu của dịch vụ Reallife_game. Biến thứ năm không bắt buộc:
+**Mặc định tắt.** Chỉ mở khi đặt `Realm__TopUp__Open` là `true` và có đủ bốn biến ngân hàng của dịch vụ Reallife_game. Khi tắt, người chơi không thấy nút nạp, gói quà hay số tài khoản, máy chủ từ chối mọi đơn mới; tiền chuyển cho đơn đã tạo từ trước vẫn được cộng. `Realm__TopUp__Secret` không bắt buộc:
 
 | Biến | Nội dung |
 |---|---|
+| `Realm__TopUp__Open` | `true` để mở bán; bỏ trống hoặc giá trị khác là tắt |
 | `Realm__TopUp__BankNumber` | mã BIN sáu số của ngân hàng, ví dụ 970436 cho Vietcombank |
 | `Realm__TopUp__BankName` | tên ngân hàng để hiện cho người chơi |
 | `Realm__TopUp__Account` | số tài khoản nhận tiền |

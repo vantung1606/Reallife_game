@@ -13,7 +13,8 @@ namespace Realm.Api.Diamonds;
 
 public sealed record OrderRequest(string Pack);
 /// <summary>The owner's bank account. Topping up is only open when all of it is set: Realm__TopUp__BankNumber (six digits), Realm__TopUp__BankName, Realm__TopUp__Account, Realm__TopUp__Holder. With Realm__TopUp__Secret SePay reports the transfers; without it the owner looks at the account and confirms each order with /duyet in the admin bot.</summary>
-public sealed record TopUpAccount(string BankNumber, string BankName, string Account, string Holder, string Secret)
+/// <param name="Open">Realm__TopUp__Open: only "true" lets anybody order. While it is off no screen shows the account, but a transfer for an order from before is still booked, so nobody loses money.</param>
+public sealed record TopUpAccount(string BankNumber, string BankName, string Account, string Holder, string Secret, bool Open)
 {
     public static TopUpAccount? From(IConfiguration c)
     {
@@ -21,7 +22,7 @@ public sealed record TopUpAccount(string BankNumber, string BankName, string Acc
         if (v.All(x => x.Length == 0)) return null;
         for (var i = 0; i < v.Length - 1; i++) if (v[i].Length == 0) throw new InvalidOperationException($"Configuration 'Realm:TopUp:{names[i]}' is required once topping up is configured.");
         if (v[0].Length != 6 || !v[0].All(char.IsAsciiDigit)) throw new InvalidOperationException("'Realm:TopUp:BankNumber' must be the six digits of the bank.");
-        return v[4].Length == 0 || Encoding.UTF8.GetByteCount(v[4]) >= 16 ? new(v[0], v[1], v[2], v[3], v[4]) : throw new InvalidOperationException("'Realm:TopUp:Secret' must be at least 16 bytes.");
+        return v[4].Length == 0 || Encoding.UTF8.GetByteCount(v[4]) >= 16 ? new(v[0], v[1], v[2], v[3], v[4], string.Equals(c["Realm:TopUp:Open"]?.Trim(), "true", StringComparison.OrdinalIgnoreCase)) : throw new InvalidOperationException("'Realm:TopUp:Secret' must be at least 16 bytes.");
     }
 }
 
@@ -40,7 +41,7 @@ public sealed partial class TopUps(NpgsqlDataSource source, TimeProvider time, I
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>What can be bought and the orders of the last day, or nothing while topping up is closed.</summary>
-    public async Task<object?> ViewAsync(NpgsqlConnection db, Guid userId) => account is null ? null : new
+    public async Task<object?> ViewAsync(NpgsqlConnection db, Guid userId) => account is not { Open: true } ? null : new
     {
         packs = Gems.Packs, bundles = await BundlesAsync(db), byHand = account.Secret.Length == 0,
         orders = (await db.QueryAsync<Order>("SELECT code, user_id, character_id, pack, gems, price_vnd, created_at, paid_at FROM gem_orders WHERE user_id = @userId AND created_at > now() - make_interval(hours => @OpenHours) ORDER BY created_at DESC LIMIT @MostOpen", new { userId, OpenHours, MostOpen })).Select(View)
@@ -55,7 +56,7 @@ public sealed partial class TopUps(NpgsqlDataSource source, TimeProvider time, I
 
     public async Task<object> OrderAsync(Guid userId, Guid characterId, string pack)
     {
-        if (account is null) throw AppException.Conflict("top_up_closed", "Nạp tiền chưa mở.");
+        if (account is not { Open: true }) throw AppException.Conflict("top_up_closed", "Nạp tiền đang tắt.");
         var bundle = Bundle.All.FirstOrDefault(b => b.Code == pack); var p = bundle is not null ? new GemPack(bundle.Code, bundle.Gems, bundle.Price) : Gems.Packs.FirstOrDefault(x => x.Code == pack) ?? throw AppException.NotFound("Pack"); Guid? receiver = bundle is null ? null : characterId;
         await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId);
         // Nobody pays for clothes that hang in the wardrobe already.

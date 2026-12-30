@@ -49,7 +49,7 @@ public sealed partial class WorkTests
     [Fact]
     public async Task A_bundle_is_worth_what_it_says_and_arrives_once_when_the_owner_confirms_the_transfer()
     {
-        var (p, c) = await CitizenAsync(); await using var open = realm.CreateApp(100_000).WithWebHostBuilder(b => { foreach (var (k, v) in new[] { ("BankNumber", "970416"), ("BankName", "Ngân hàng thử"), ("Account", "257678859"), ("Holder", "NGUYEN VAN THU") }) b.UseSetting("Realm:TopUp:" + k, v); });
+        var (p, c) = await CitizenAsync(); await using var open = realm.CreateApp(100_000).WithWebHostBuilder(b => { foreach (var (k, v) in new[] { ("Open", "true"), ("BankNumber", "970416"), ("BankName", "Ngân hàng thử"), ("Account", "257678859"), ("Holder", "NGUYEN VAN THU") }) b.UseSetting("Realm:TopUp:" + k, v); });
         using var http = open.CreateClient(); http.DefaultRequestHeaders.Authorization = p.Http.DefaultRequestHeaders.Authorization; var desk = open.Services.GetRequiredService<TopUps>();
         var view = (await http.GetAsync($"/api/v1/characters/{c}/gems").DataAsync()).GetProperty("topUp"); Assert.True(view.GetProperty("byHand").GetBoolean()); var star = view.GetProperty("bundles")[0]; Assert.Equal(99_000, star.GetProperty("price").GetInt32()); Assert.Equal(300_000, star.GetProperty("worth").GetInt32());
         // The crossed-out price is the sum of what the VIP shop and the car dealer ask for the same things.
@@ -64,7 +64,7 @@ public sealed partial class WorkTests
     [Fact]
     public async Task The_owner_reads_what_was_sold_and_hears_of_every_transfer_at_once()
     {
-        var (p, c) = await CitizenAsync(); await using var open = realm.CreateApp(100_000).WithWebHostBuilder(b => { foreach (var (k, v) in new[] { ("BankNumber", "970416"), ("BankName", "Ngân hàng thử"), ("Account", "257678859"), ("Holder", "NGUYEN VAN THU") }) b.UseSetting("Realm:TopUp:" + k, v); });
+        var (p, c) = await CitizenAsync(); await using var open = realm.CreateApp(100_000).WithWebHostBuilder(b => { foreach (var (k, v) in new[] { ("Open", "true"), ("BankNumber", "970416"), ("BankName", "Ngân hàng thử"), ("Account", "257678859"), ("Holder", "NGUYEN VAN THU") }) b.UseSetting("Realm:TopUp:" + k, v); });
         using var http = open.CreateClient(); http.DefaultRequestHeaders.Authorization = p.Http.DefaultRequestHeaders.Authorization; var desk = open.Services.GetRequiredService<TopUps>(); var sales = open.Services.GetRequiredService<Realm.Api.Admin.SalesReport>(); var heard = new List<Receipt>(); desk.Settled += heard.Add;
         var before = await RealmFixture.ScalarAsync<long>("SELECT coalesce(sum(amount_vnd), 0)::bigint FROM gem_payments WHERE outcome = 'paid'"); Assert.Contains("chưa mua gì", (await sales.HistoryAsync(0, p.Username)).Text);
         var code = (await http.PostAsJsonAsync($"/api/v1/characters/{c}/gems/orders", new { pack = "b_star" }).DataAsync(201)).GetProperty("code").GetString()!; Assert.Null(await desk.ConfirmAsync(code)); await Task.Delay(5); Assert.NotNull(await desk.ConfirmAsync(code));

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Realm.Domain;
 
 namespace Realm.IntegrationTests;
@@ -65,7 +66,7 @@ public sealed partial class WorldTests
     public async Task A_bank_transfer_brings_diamonds_once_and_only_with_the_right_signature()
     {
         var p = await realm.RegisterAsync(); var c = await RealmFixture.CreateCharacterAsync(p); await p.Http.PostAsJsonAsync($"/api/v1/characters/{c}/gems/orders", new { pack = "g50" }).FailsAsync(409, "top_up_closed"); Assert.Equal(HttpStatusCode.NotFound, (await p.Http.PostAsJsonAsync("/api/v1/payments/sepay", new { })).StatusCode);
-        await using var open = realm.CreateApp(100_000).WithWebHostBuilder(b => { foreach (var (k, v) in new[] { ("BankNumber", "970416"), ("BankName", "Ngân hàng thử"), ("Account", "257678859"), ("Holder", "NGUYEN VAN THU"), ("Secret", BankSecret) }) b.UseSetting("Realm:TopUp:" + k, v); });
+        await using var open = realm.CreateApp(100_000).WithWebHostBuilder(b => { foreach (var (k, v) in new[] { ("Open", "true"), ("BankNumber", "970416"), ("BankName", "Ngân hàng thử"), ("Account", "257678859"), ("Holder", "NGUYEN VAN THU"), ("Secret", BankSecret) }) b.UseSetting("Realm:TopUp:" + k, v); });
         using var http = open.CreateClient(); http.DefaultRequestHeaders.Authorization = p.Http.DefaultRequestHeaders.Authorization; using var bank = open.CreateClient();
         async Task<JsonElement> OrderAsync(string pack) => await http.PostAsJsonAsync($"/api/v1/characters/{c}/gems/orders", new { pack }).DataAsync(201);
         async Task<HttpStatusCode> PaidAsync(long id, string content, long amount, string? secret = null, int late = 0, string account = "257678859", string type = "in")
@@ -82,5 +83,13 @@ public sealed partial class WorldTests
         Assert.Equal(HttpStatusCode.OK, await PaidAsync(id + 3, code, 10_000)); Assert.Equal(HttpStatusCode.OK, await PaidAsync(id + 4, "chuyen tien an trua", 10_000)); Assert.Equal(50, await GemsAsync(p, c));
         Assert.Equal(["already_paid", "no_order", "paid", "too_little"], (await Task.WhenAll(new[] { id, id + 2, id + 3, id + 4 }.Select(x => RealmFixture.ScalarAsync<string>("SELECT outcome FROM gem_payments WHERE provider_id = $1", x)))).Order());
         Assert.NotEqual(code, (await OrderAsync("g50")).GetProperty("code").GetString());   // a paid order is not used again
+
+        // The switch is off: nothing is sold or shown, though the bank account is still set. Money for the order from before arrives all the same.
+        var before = (await OrderAsync("g50")).GetProperty("code").GetString()!;
+        await using var shut = realm.CreateApp(100_000).WithWebHostBuilder(b => { foreach (var (k, v) in new[] { ("BankNumber", "970416"), ("BankName", "Ngân hàng thử"), ("Account", "257678859"), ("Holder", "NGUYEN VAN THU"), ("Secret", BankSecret) }) b.UseSetting("Realm:TopUp:" + k, v); });
+        using var late = shut.CreateClient(); late.DefaultRequestHeaders.Authorization = p.Http.DefaultRequestHeaders.Authorization;
+        foreach (var pack in new[] { "g50", Bundle.All[0].Code }) await late.PostAsJsonAsync($"/api/v1/characters/{c}/gems/orders", new { pack }).FailsAsync(409, "top_up_closed");
+        Assert.Equal(JsonValueKind.Null, (await late.GetAsync($"/api/v1/characters/{c}/gems").DataAsync()).GetProperty("topUp").ValueKind);
+        Assert.Null(await shut.Services.GetRequiredService<Realm.Api.Diamonds.TopUps>().ConfirmAsync(before)); Assert.Equal(100, await GemsAsync(p, c));
     }
 }
