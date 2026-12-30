@@ -32,6 +32,7 @@ function App() {
   const resume = async () => { try { if (await api.resume()) await list(true); else setScreen('sign'); setAway(false); } catch { setAway(true); setTimeout(() => void resume(), 4000); } };
   const play = async (id: string, first = false) => { setArrived(first); setBusy(true); setError(''); try { await loading; const [c, w] = await Promise.all([api.character(id), api.wardrobe(id)]), worn = w.outfits.find(o => o.isEquipped)?.items ?? []; await game.enter(api, id, { gender: c.character.displayGender, appearance: c.appearance, items: worn }); setItems(worn); setMe(c); setOpenNews(false); setScreen('play'); playing.current = id; } catch (e) { setError((e as Error).message); } setBusy(false); };
   useEffect(() => { api.onSignedOut = () => { void game.leave(); setScreen('sign'); setNews(newsAtDoor()); setOpenNews(false); setWish(null); }; const off = [game.on('progress', setProgress), game.on('ready', () => { document.documentElement.classList.add('city'); setReady(true); }), game.on('dark', () => setDark(reopen(playing.current) ? 'opening' : 'ask'))]; loading.catch(e => setBroken((e as Error).message)); void resume(); return () => off.forEach(f => f()); }, []);
+  useEffect(() => { if (screen !== 'wait') fullScreen.play(screen !== 'sign'); }, [screen]);
   return <>
     {(screen === 'choose' || screen === 'welcome') && <ScreenHelp />}
     {error && <div class="banner error" role="alert">{error} <button onClick={() => setError('')}>Đóng</button></div>}

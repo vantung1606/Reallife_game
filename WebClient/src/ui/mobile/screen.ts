@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { outer } from './outer';
+import { lieDown, outer } from './outer';
 import { DEFAULT_SCREEN, readScreen, tapFills, type ScreenChoice } from '../../game/screen-choice';
 
 const KEY = 'realm.screen';
@@ -9,7 +9,7 @@ type OldPage = Document & { webkitFullscreenElement?: Element | null; webkitExit
 type Turn = ScreenOrientation & { lock?: (to: string) => Promise<void> };
 
 class FullScreen {
-  private page = outer.document as OldPage; private kept = DEFAULT_SCREEN; private left = false; private hiddenAt = -1e9; private ears = new Set<() => void>(); private finger = matchMedia('(pointer: coarse)');
+  private page = outer.document as OldPage; private kept = DEFAULT_SCREEN; private left = false; private lying = false; private hiddenAt = -1e9; private ears = new Set<() => void>(); private finger = matchMedia('(pointer: coarse)');
   /** Started from its own icon, the game has no address bar to begin with. */
   readonly installed = outer.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || !!(navigator as { standalone?: boolean }).standalone;
   /** iPhones only give the whole screen to videos and to pages kept on the home screen. */
@@ -27,6 +27,8 @@ class FullScreen {
     try { if (root.requestFullscreen) await root.requestFullscreen({ navigationUI: 'hide' }); else root.webkitRequestFullscreen?.(); } catch { /* refused: the page simply stays as it is */ }
   }
   async leave() { this.left = true; try { if (this.page.exitFullscreen) await this.page.exitFullscreen(); else this.page.webkitExitFullscreen?.(); } catch { /* already closed */ } }
+  /** On for everything but the forms at the door. */
+  play(on: boolean) { this.lying = on; lieDown(on); this.turn(); }
   listen() {
     const change = () => { if (!this.full && document.visibilityState === 'visible' && performance.now() - this.hiddenAt > 1500) this.left = true; this.turn(); this.tell(); };
     this.page.addEventListener('fullscreenchange', change); this.page.addEventListener('webkitfullscreenchange', change); this.turn();
@@ -39,6 +41,7 @@ class FullScreen {
   }
   private turn() {
     const o = outer.screen.orientation as Turn | undefined; if (!o || !this.touch || !(this.full || this.installed)) return;
+    if (!this.lying) { try { o.unlock(); } catch { /* never locked */ } return; }
     // Where the device refuses, the page around the game turns it instead (shell.ts).
     o.lock?.('landscape').catch(() => { /* it stays turned by the page */ });
   }

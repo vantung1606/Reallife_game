@@ -2,6 +2,11 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Gõ chữ thì đứng thẳng
+
+- Giao diện bỏ tông hồng: khung, nút, trang đăng nhập, cửa hàng, sự kiện chuyển sang xanh trời và vàng bơ (`cute.css`, `stage.css`, `shell.ts`). Màu nhà trong thành phố giữ nguyên.
+- Đăng nhập, đăng ký đứng thẳng như trang thường; vào game thì nằm ngang. Đang chơi mà mở bàn phím (đặt tên, trò chuyện) thì màn hình đứng thẳng theo bàn phím, đóng lại là nằm ngang, chữ đang gõ còn nguyên.
+
 ## 30/12/2026: Khu đua xe cùng kiểu kẹo với thành phố
 
 - Cổng là hai cây kẹo sọc và dải ruy băng hồng; showroom, garage, quán có mái phồng với màu riêng; khán đài mái hồng và xanh; Phố Đêm là các nhà gối bông có mây và sao. Đường đua tím nhạt, gờ cua hồng trắng, lốp chắn tím, cây kẹo và thông bạc hà.

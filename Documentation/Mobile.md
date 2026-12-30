@@ -59,3 +59,5 @@ Giao dịch tiền có khóa chống trùng, nên gửi lại không trả hai l
 ## Luôn nằm ngang
 
 `src/entry.ts` hỏi `shell.ts` trước: máy cảm ứng thì trang ngoài chỉ giữ một `iframe` (`/?in=1`) và xoay nó, máy khác thì chạy thẳng `main.tsx`. Trong khung mọi kích thước, media query và tọa độ chạm đã là của màn hình ngang nên code game không phải biết gì. Những gì thuộc trang ngoài (toàn màn hình, khóa hướng, bàn phím, lời mời cài đặt) đi qua `outer` trong `ui/mobile/outer.ts`. Dùng `var(--sa-top)`... thay cho `env(safe-area-inset-*)`. Trang có `?stats` không dùng khung, để kiểm thử cũ vẫn chạy. CSP phải cho `frame-ancestors 'self'`. Kiểm thử: `Tools/tests/turn.mjs chrome` và `webkit`.
+
+Trang đăng nhập và mọi lúc bàn phím đang mở thì đứng thẳng theo máy, vì bàn phím luôn theo chiều của máy; đóng bàn phím là nằm ngang lại (`lieDown` trong `outer.ts`, `keys` trong `shell.ts`). Ai còn phiên đăng nhập thì nằm ngang ngay từ hình đầu. Kiểm thử: `Tools/tests/typing.mjs`.
