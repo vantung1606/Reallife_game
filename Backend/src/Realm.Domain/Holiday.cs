@@ -5,7 +5,16 @@ namespace Realm.Domain;
 public sealed record Holiday(string Code, string Name, string Wish, DateOnly From, DateOnly To, long Gift)
 {
     /// <summary>First day of the year by the moon, and the full moon of the eighth month; both have to be looked up once for every year.</summary>
-    private static readonly DateOnly[] tet = [new(2027, 2, 6), new(2028, 1, 26), new(2029, 2, 13)], moon = [new(2027, 9, 15), new(2028, 10, 3), new(2029, 9, 22)];
+    private static readonly DateOnly[] tet =
+    [
+        new(2026, 2, 17), new(2027, 2, 6), new(2028, 1, 26), new(2029, 2, 13), new(2030, 2, 2),
+        new(2031, 1, 23), new(2032, 2, 11), new(2033, 1, 31), new(2034, 2, 19), new(2035, 2, 8)
+    ];
+    private static readonly DateOnly[] moon =
+    [
+        new(2026, 9, 25), new(2027, 9, 15), new(2028, 10, 3), new(2029, 9, 22), new(2030, 9, 12),
+        new(2031, 10, 1), new(2032, 9, 19), new(2033, 9, 8), new(2034, 9, 27), new(2035, 9, 16)
+    ];
     /// <summary>The feast of this code all the time, or null; to try something out while developing.</summary>
     public static string? Fixed { get; set; }
     public static DateOnly Today(DateTimeOffset now) => DateOnly.FromDateTime(now.UtcDateTime.AddHours(7));

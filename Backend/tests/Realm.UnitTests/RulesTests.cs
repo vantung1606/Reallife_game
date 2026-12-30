@@ -47,8 +47,11 @@ public class RulesTests
 
     [Theory]
     [InlineData("short", false)]
+    [InlineData("ababab", false)]
     [InlineData("aaaaaaaaaaaa", false)]
     [InlineData("my-Player1-pass", false)]
+    [InlineData("abc123", true)]
+    [InlineData("aabb11", true)]
     [InlineData("correct horse battery", true)]
     public void Password_policy(string value, bool valid) => Assert.Equal(valid, AccountRules.PasswordError(value, "player1") is null);
 

@@ -14,7 +14,7 @@ export function Password({ api }: { api: Api }) {
   if (!open) return <fieldset class="camera"><legend>Tài khoản</legend>{done && <p role="status">Đã đổi mật khẩu. Các máy khác phải đăng nhập lại.</p>}<button onClick={() => { setDone(false); setOpen(true); }}>Đổi mật khẩu</button></fieldset>;
   return <fieldset class="camera"><legend>Đổi mật khẩu</legend><form class="secret" onSubmit={save}>
     <label>Mật khẩu hiện tại<input name="current" type="password" autocomplete="current-password" required /></label>
-    <label>Mật khẩu mới (ít nhất 10 ký tự)<input name="next" type="password" autocomplete="new-password" minLength={10} required /></label>
+    <label>Mật khẩu mới (ít nhất 6 ký tự)<input name="next" type="password" autocomplete="new-password" minLength={6} required /></label>
     <label>Nhập lại mật khẩu mới<input name="repeat" type="password" autocomplete="new-password" required /></label>
     {error && <p class="error" role="alert">{error}</p>}
     <div class="row"><button class="primary" disabled={busy}>Lưu mật khẩu</button><button type="button" onClick={() => { setOpen(false); setError(''); }}>Thôi</button></div>

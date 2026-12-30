@@ -5,6 +5,7 @@ import { type Api, type BadmintonInfo, type Contact, money, type RacketInfo } fr
 import { Pick, useWork } from '../football/parts';
 import type { Target } from '../map';
 import { InviteList } from '../invite';
+import { Primer } from '../primer';
 import { Failed, Loading } from '../window/states';
 import '../football/football.css';
 import './court.css';
@@ -19,7 +20,7 @@ export function BadmintonPage(p: Props) {
   const { game, api, id } = p, b = useBadminton(game), [info, setInfo] = useState<BadmintonInfo | null>(null), [error, setError] = useState(''), [tab, setTab] = useState<CourtTab>(p.start ?? 'play'), [far, setFar] = useState(game.toPark);
   useEffect(() => { let live = true; api.badminton(id).then(i => live && setInfo(i), e => live && setError((e as Error).message)); const t = setInterval(() => setFar(game.toPark), 800); return () => { live = false; clearInterval(t); }; }, []); useEffect(() => { if (p.start) setTab(p.start); }, [p.start]);
   if (!b) return <p>Thành phố này chưa có sân cầu lông.</p>; if (!info) return error ? <Failed text={error} /> : <Loading />; const here = far === 0, park = game.map.park!, go = () => { const s = park.stations.find(q => q.action === 'gear')!; p.onGuide({ label: 'Sân cầu lông', position: { x: s.x, z: s.z }, exact: true }); p.onClose(); };
-  return <div class="football badminton"><div class="rank football-level"><b>Cấp cầu lông {info.level}</b><span>{info.next === null ? `${info.xp} điểm` : `${info.xp}/${info.next} điểm`}</span><div class="meter"><i style={{ transform: `scaleX(${info.next === null ? 1 : (info.xp - info.from) / (info.next - info.from)})` }} /></div></div>
+  return <div class="football badminton"><Primer code="badminton" api={api} id={id} /><div class="rank football-level"><b>Cấp cầu lông {info.level}</b><span>{info.next === null ? `${info.xp} điểm` : `${info.xp}/${info.next} điểm`}</span><div class="meter"><i style={{ transform: `scaleX(${info.next === null ? 1 : (info.xp - info.from) / (info.next - info.from)})` }} /></div></div>
     {!here && <div class="away-note"><p>Sân nằm trong {park.name}{Number.isFinite(far) ? `, cách bạn ${metres(far)}` : ''}. Tới nơi mới vào chơi được.</p><div class="row"><button class="primary" onClick={go}>Chỉ đường</button><button onClick={p.onTaxi}>Gọi taxi</button></div></div>}
     <div class="groups three" role="tablist" aria-label="Cầu lông">{([['play', 'Chơi'], ['gear', 'Vợt'], ['log', 'Lịch sử']] as const).map(([k, n]) => <button role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
     {tab === 'play' ? <Play {...p} info={info} here={here} onTab={setTab} onWay={go} /> : tab === 'gear' ? <Gear {...p} info={info} setInfo={setInfo} here={here} /> : <Log info={info} />}</div>;

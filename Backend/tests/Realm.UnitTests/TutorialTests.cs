@@ -38,6 +38,6 @@ public class TutorialTests
         Assert.Equal(Enumerable.Range(1, Tutorial.Missions.Length), Tutorial.Missions.Select(m => m.Id));
         string[] seen = ["walk", "run", "sit", "light", "rest", "talk", "task", "paid", "deposit", "meal", "wave", "furnish", "out", "shift", "in:home", "in:shop", "in:job", "in:food"];
         Assert.All(Tutorial.Missions.SelectMany(m => m.Steps), s => Assert.True(s.Count >= 1 && s.Text.Length > 0 && s.Hint.Length > 0 && (s.Fact.StartsWith("ui:") || seen.Contains(s.Fact)), s.Fact));
-        Assert.InRange(Tutorial.Missions.Sum(m => m.Reward), 0, 60000 / 5);   // a welcome present, not a way to get rich
+        Assert.InRange(Tutorial.Missions.Sum(m => m.Reward), 0, 60000 / 4);   // a welcome present (M7 covers the 35 RC starter plant), not a way to get rich
     }
 }

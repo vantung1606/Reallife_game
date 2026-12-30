@@ -35,7 +35,7 @@ public static class AppearanceRules
 
 public static partial class AccountRules
 {
-    public const int MinPasswordLength = 10, MaxPasswordLength = 128;
+    public const int MinPasswordLength = 6, MaxPasswordLength = 128;
     [GeneratedRegex("^[A-Za-z0-9_]{3,24}$")] private static partial Regex UsernamePattern();
     [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")] private static partial Regex EmailPattern();
 
@@ -48,7 +48,7 @@ public static partial class AccountRules
         if (password is null || password.Length < MinPasswordLength) return $"Password must have at least {MinPasswordLength} characters.";
         if (password.Length > MaxPasswordLength) return $"Password must have at most {MaxPasswordLength} characters.";
         if (password.Contains(username, StringComparison.OrdinalIgnoreCase)) return "Password must not contain the username.";
-        return password.Distinct().Count() < 5 ? "Password is too repetitive." : null;
+        return password.Distinct().Count() < 3 ? "Password is too repetitive." : null;
     }
 }
 

@@ -106,8 +106,9 @@ public sealed class GemService(NpgsqlDataSource source, TopUps topUps, TimeProvi
                  AND NOT EXISTS (SELECT 1 FROM character_achievements a WHERE a.gift_id = f.id)) AS pieces,
               (SELECT coalesce(sum(e.amount), 0) FROM bank_accounts b JOIN ledger_entries e ON e.account_id = b.ledger_account_id JOIN ledger_transactions t ON t.id = e.transaction_id
                  WHERE b.character_id = @id AND t.kind = 'deposit' AND e.amount > 0 AND t.created_at >= @from) AS saved,
-              (SELECT count(*) FROM ledger_transactions t JOIN ledger_entries e ON e.transaction_id = t.id JOIN wallets w ON w.ledger_account_id = e.account_id
-                 WHERE w.character_id = @id AND t.kind = 'purchase' AND t.idempotency_key LIKE 'meal:%' AND t.created_at >= @from) AS meals
+              ((SELECT count(*) FROM ledger_transactions t JOIN ledger_entries e ON e.transaction_id = t.id JOIN wallets w ON w.ledger_account_id = e.account_id
+                 WHERE w.character_id = @id AND t.kind = 'purchase' AND t.idempotency_key LIKE 'meal:%' AND t.created_at >= @from)
+               + (SELECT count(*) FROM audit_logs a WHERE a.action = 'goods.buy' AND a.data @> '{"meal": true}'::jsonb AND ((a.entity_type = 'character' AND a.entity_id = @id::text) OR (a.entity_type = 'business' AND a.data->>'buyer' = @id::text)) AND a.created_at >= @from)) AS meals
             FROM pay
             """, new { id, from = from.UtcDateTime });
         return row.ToDictionary(p => p.Key, p => Convert.ToInt64(p.Value));

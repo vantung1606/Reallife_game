@@ -32,7 +32,7 @@ public static class Tutorial
         new(3, "Quanh khu nhà mình", "Ra ngoài đi em, chị chỉ cho mấy chỗ hay lui tới. Gặp ai cứ hỏi chuyện, người ở đây dễ mến lắm.", "Vậy là biết chỗ mua đồ rồi. Tiệm đó cũng đang cần người làm.", 2000,
         [
             new("out", "Ra khỏi nhà", "Đi thẳng ra cửa trước."),
-            new("in:shop", "Ghé tiệm tạp hóa", "Đi theo cột sáng vàng. Tới cửa thì nhấn E.", Target: "shop"),
+            new("in:shop", "Ghé siêu thị hoặc tiệm tạp hóa", "Đi theo cột sáng vàng. Tới cửa thì nhấn E.", Target: "shop"),
             // Inside the shop, because there is always someone behind the counter; streets can be empty.
             new("talk", "Hỏi chuyện người trong tiệm", "Tới gần người bán hàng rồi nhấn T. Gặp ai ngoài đường cũng hỏi được như vậy.", "Tới gần người bán hàng rồi chạm nút hỏi chuyện.")
         ]),
@@ -56,9 +56,9 @@ public static class Tutorial
         [
             new("ui:profile", "Xem em đang có những gì", "Mở Menu, chọn Hồ sơ. Tổng tài sản nằm ở dòng cuối."),
             new("ui:parcel", "Xem giá một thửa đất", "Ở ngoài phố, bấm vào một tòa nhà hay lô đất bất kỳ, hoặc tìm trong Bản đồ."),
-            new("wave", "Vẫy tay chào thành phố", "Nhấn phím 1.", "Mở Nhiệm vụ trong Menu, chạm Vẫy tay.")
+            new("wave", "Vẫy tay chào thành phố", "Nhấn phím 1.", "Chạm nút mặt cười ở góc màn hình, chọn Vẫy tay (hoặc vào Nhiệm vụ chạm Vẫy tay chào).")
         ]),
-        new(7, "Nhà đẹp lên từng ngày", "Nhà nhỏ nhưng sửa kiểu gì là tùy em. Kê lại đồ, xây thêm phòng, sơn màu mới, có tiền thì gọi thợ xây to lên.", "Chị hết bài rồi. Chúc em sống vui ở NOVA. Muốn xem lại thì mở mục Nhiệm vụ trong Menu.", 2000,
+        new(7, "Nhà đẹp lên từng ngày", "Nhà nhỏ nhưng sửa kiểu gì là tùy em. Kê lại đồ, xây thêm phòng, sơn màu mới, có tiền thì gọi thợ xây to lên.", "Chị hết bài rồi. Chúc em sống vui ở NOVA. Muốn xem lại thì mở mục Nhiệm vụ trong Menu.", 5000,
         [
             new("ui:build", "Mở bản vẽ nhà mình", "Mở Menu, chọn Sửa nhà (hoặc nhấn B khi ở trong nhà).", "Mở Menu, chọn Sửa nhà."),
             new("furnish", "Sắm thêm một món đồ", "Chọn một món, kéo tới chỗ ưng ý rồi bấm Làm luôn. Cây cảnh trong nhóm Trang trí là rẻ nhất."),

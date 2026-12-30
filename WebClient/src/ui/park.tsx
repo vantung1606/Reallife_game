@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Game } from '../game/game';
+import type { Api } from '../net/api';
 import { drawPark } from '../park/place';
+import { Primer } from './primer';
 import './badminton/court.css';
 import type { Target } from './map';
 
@@ -12,9 +14,9 @@ const PLACES: [string, string, string, (g: Game) => { x: number; z: number } | u
 const at = (g: Game, action: string) => g.map.park?.stations.find(s => s.action === action);
 
 /** What there is in the park, on a map and in words, each with the way to it. */
-export function ParkPage({ game, onGuide, onCourts, onClose }: { game: Game; onGuide: (t: Target) => void; onCourts: () => void; onClose: () => void }) {
+export function ParkPage({ game, api, id, onGuide, onCourts, onClose }: { game: Game; api?: Api; id?: string; onGuide: (t: Target) => void; onCourts: () => void; onClose: () => void }) {
   const c = useRef<HTMLCanvasElement>(null), p = game.map.park; useEffect(() => { const e = c.current; if (!e || !p) return; const draw = () => { const w = e.clientWidth, r = Math.min(2, devicePixelRatio), h = Math.round(w * 1.05); e.width = w * r; e.height = h * r; const g = e.getContext('2d')!; g.scale(r, r); const { X, Y } = drawPark(g, p, 0, 0, w, h), me = game.player; if (game.toPark === 0) { g.fillStyle = '#c9341f'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(X(me.x), Y(me.z), 7, 0, 7); g.fill(); g.stroke(); } }; draw(); const t = setInterval(draw, 700); return () => clearInterval(t); }, []);
-  if (!p) return <p>Thành phố này chưa có công viên.</p>; return <div class="park-page"><p>{p.name} mở cửa cả ngày. Buổi tối 18:30 có nhạc ở sân khấu phía nam.</p><canvas ref={c} role="img" aria-label={`Bản đồ ${p.name}`} /><ul class="rows">{PLACES.map(([name, about, color, where]) => { const w = where(game); return <li key={name}><span><b><i class="dot" style={{ background: color }} />{name}</b><small>{about}</small></span>{w && <button onClick={() => { onGuide({ label: name, position: { x: w.x, z: w.z }, exact: true }); onClose(); }}>Chỉ đường</button>}</li>; })}</ul><button class="primary" onClick={onCourts}>Chơi cầu lông</button></div>;
+  if (!p) return <p>Thành phố này chưa có công viên.</p>; return <div class="park-page">{api && id && <Primer code="park" api={api} id={id} />}<p>{p.name} mở cửa cả ngày. Buổi tối 18:30 có nhạc ở sân khấu phía nam.</p><canvas ref={c} role="img" aria-label={`Bản đồ ${p.name}`} /><ul class="rows">{PLACES.map(([name, about, color, where]) => { const w = where(game); return <li key={name}><span><b><i class="dot" style={{ background: color }} />{name}</b><small>{about}</small></span>{w && <button onClick={() => { onGuide({ label: name, position: { x: w.x, z: w.z }, exact: true }); onClose(); }}>Chỉ đường</button>}</li>; })}</ul><button class="primary" onClick={onCourts}>Chơi cầu lông</button></div>;
 }
 /** A short welcome for whoever comes to the park for the first time. */
 export function ParkWelcome({ game, onOpen }: { game: Game; onOpen: () => void }) {

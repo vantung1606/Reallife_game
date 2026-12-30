@@ -67,7 +67,16 @@ public sealed class Buses(NpgsqlDataSource source, Garage garage, ILogger<Buses>
             var stops = w.Back ? Enumerable.Range(0, 5).Select(i => new Stop(BusGround.Bay(w.Line) + (i - 2) * 0.9, 154.6)).ToArray() : new[] { (1.3, 0d), (-1.3, 0d), (0, 1.4), (0, -1.4), (0.9, 2.2) }.Select(d => new Stop(line.X + d.Item1, line.Z + d.Item2)).ToArray();
             var there = await bring(c.CharacterId, stops, _ => w.Back ? Math.PI : 0);
             // Taken away in between, or the pavement is full: no ride, no fare.
-            if (there is null) { await using var tx = await db.BeginTransactionAsync(); await JobService.TransferAsync(db, c.UserId, c.CharacterId, line.Fare, "transfer", key + ":back", "Hoàn tiền vé xe buýt"); await tx.CommitAsync(); c.Send(new { t = "money" }); }
+            if (there is null)
+            {
+                await using var tx = await db.BeginTransactionAsync();
+                await JobService.TransferAsync(db, c.UserId, c.CharacterId, line.Fare, "transfer", key + ":back", "Hoàn tiền vé xe buýt");
+                await tx.CommitAsync();
+                c.Send(new { t = "money" });
+                c.Send(new { t = "bus", state = "off" });
+                c.Send(new { t = "notice", text = $"Không xuống xe tại {Goal(w)} được, tiền vé đã được hoàn lại." });
+                return;
+            }
             c.Send(new { t = "bus", state = "there", to = Goal(w) });
         }
         catch (AppException e) { c.Send(new { t = "bus", state = "off" }); c.Send(new { t = "notice", text = e.Message }); }

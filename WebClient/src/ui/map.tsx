@@ -331,11 +331,17 @@ export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** 
     if (mini) return;
     const S = 1, { base, px, pz } = drawCity(game, S);
     const home = game.map.lots.find(l => l.parcelId === game.home);
-    const landmarks = game.map.lots.filter(l => ['hospital', 'park', 'mall', 'school'].includes(l.kind) && l.building).map(l => ({
-      x: (l.building!.footprint.x0 + l.building!.footprint.x1) / 2,
-      z: (l.building!.footprint.z0 + l.building!.footprint.z1) / 2,
-      c: l.kind === 'hospital' ? '#c45c4d' : l.kind === 'park' ? '#588c62' : '#c9a15a'
-    }));
+    const LM_COLORS: Record<string, string> = { hospital: '#c45c4d', park: '#588c62', mall: '#c9a15a', school: '#e6b84c', restaurant: '#e07b42', hotel: '#b56c8e', police: '#2d539e', casino: '#8f3f63', bank: '#3b5b8c', garage: '#1f5c66', pet_center: '#c2703a', bar: '#1f7a5c' };
+    const landmarks = [
+      ...game.map.lots.filter(l => l.kind in LM_COLORS && (l.building || l.kind === 'park')).map(l => {
+        const b = l.building?.footprint ?? l.bounds;
+        return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, c: LM_COLORS[l.kind] };
+      }),
+      ...(game.map.racing ? [{ x: (game.map.racing.bounds.x0 + game.map.racing.bounds.x1) / 2, z: (game.map.racing.bounds.z0 + game.map.racing.bounds.z1) / 2, c: '#c0392b' }] : []),
+      ...(game.map.sports ? [{ x: (game.map.sports.bounds.x0 + game.map.sports.bounds.x1) / 2, z: (game.map.sports.bounds.z0 + game.map.sports.bounds.z1) / 2, c: '#3f8f3a' }] : []),
+      ...(game.map.petrol ? [{ x: (game.map.petrol.bounds.x0 + game.map.petrol.bounds.x1) / 2, z: (game.map.petrol.bounds.z0 + game.map.petrol.bounds.z1) / 2, c: '#d06a2a' }] : []),
+      ...(game.map.bus ? [{ x: (game.map.bus.hall.x0 + game.map.bus.hall.x1) / 2, z: (game.map.bus.hall.z0 + game.map.bus.hall.z1) / 2, c: '#1c8a56' }] : [])
+    ];
     const draw = () => {
       const c = canvas.current; if (!c) return;
       const o = c.getContext('2d')!, W = c.width, p = game.player, zoom = big ? 0.68 : 0.88, k = zoom / S;

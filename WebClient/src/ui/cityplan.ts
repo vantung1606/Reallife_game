@@ -12,8 +12,11 @@ const ground = (l: Lot) => l.kind === 'park' ? '#94cf6e' : l.kind === 'farm' ? F
 /** Metres of land and sea around the city that are painted, too. */
 const MARGIN = 130;
 
-/** As far as the map reaches: the city and the farm land west of it. */
-export const mapped = (map: Game['map']): Rect => ({ ...map.limits, x0: Math.min(map.limits.x0, map.farm?.bounds.x0 ?? 0) });
+/** As far as the map reaches: the city, farm land, racing world, sports ground, petrol & bus stations. */
+export const mapped = (map: Game['map']): Rect => {
+  const extras = [map.farm?.bounds, map.racing?.bounds, map.sports?.bounds, map.petrol?.bounds, map.bus?.hall].filter((r): r is Rect => !!r);
+  return extras.reduce((acc, r) => ({ x0: Math.min(acc.x0, r.x0), z0: Math.min(acc.z0, r.z0), x1: Math.max(acc.x1, r.x1), z1: Math.max(acc.z1, r.z1) }), { ...map.limits });
+};
 /** The whole city as a picture, S pixels to the metre. */
 export function drawCity(game: Game, S: number) {
   const { map } = game, { x0, z0, x1, z1 } = mapped(map), base = document.createElement('canvas'), g = base.getContext('2d')!, px = (x: number) => (x - x0 + MARGIN) * S, pz = (z: number) => (z - z0 + MARGIN) * S;
@@ -28,6 +31,11 @@ export function drawCity(game: Game, S: number) {
   for (const l of map.lots) if (l.grounds?.style === 'lane') box(laneArea(l, l.grounds), ROAD); for (const l of map.lots) if (l.building) box(l.building.footprint, HOUSES[l.building.style] ?? '#c9bda8');
   for (const p of map.piers ?? []) for (const d of p.decks) box(d, WOOD);
   if (map.farm) { const { farm } = map; for (const e of farm.estates) box(e.area, '#a9cb80'); for (const l of farm.lanes) box(l, ROAD); for (const p of farm.plots) box(p.area, game.farm?.ownerOf(p.id)?.key === game.farm?.me && game.farm?.me ? '#6fae45' : '#d9bd8c'); for (const h of farm.houses) box(h.area, '#e98a66'); for (const r of farm.reserves) box(r.area, '#cfe3a5'); }
+  if (map.racing) { box(map.racing.bounds, '#c7d2dc'); box({ x0: map.racing.bounds.x0 + 8, z0: map.racing.bounds.z0 + 8, x1: map.racing.bounds.x1 - 8, z1: map.racing.bounds.z1 - 8 }, '#6b7a8c'); }
+  if (map.sports) { box(map.sports.bounds, '#78b865'); }
+  if (map.petrol) { box(map.petrol.bounds, '#e2d7c3'); box(map.petrol.roof, '#d9783f'); }
+  if (map.bus) { box(map.bus.hall, '#5aa9a0'); }
+  if (map.park) { const pk = map.park; box(pk.track, '#f0b88f'); box(pk.courtGround, '#5fae82'); g.fillStyle = WATER; g.beginPath(); g.ellipse(px(pk.pond[0]), pz(pk.pond[1]), pk.pond[2] * S, pk.pond[3] * S, 0, 0, Math.PI * 2); g.fill(); }
   return { base, px, pz };
 }
 /** Sand from the edge of the town down to the sea, which is lighter where it is shallow. */

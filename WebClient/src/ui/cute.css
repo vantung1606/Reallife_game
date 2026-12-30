@@ -249,3 +249,95 @@
   box-shadow: 0 0 0 2px #9bd5f9, 0 3px 0 1px #75b0d555 !important;
 }
 .qicon-help:hover { background: #fff !important; }
+
+/* Phase 2: Searchable Phone Launcher */
+.phone-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0 0 10px;
+}
+.phone-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 42px 8px 16px;
+  font-size: 0.92rem;
+}
+.phone-search button {
+  position: absolute;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  background: #e1f1fb;
+  color: #4f7e9b;
+  font-size: 1.15rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+.phone-empty {
+  padding: 18px 12px;
+  text-align: center;
+  color: #64879c;
+  font-weight: 600;
+}
+
+/* Compact work/shift card so it never overlaps Avatar, Quest notepad, or the center of the screen */
+.hud.mobile .job:not(.win) {
+  left: var(--l) !important;
+  right: auto !important;
+  top: calc(var(--t) + 60px) !important;
+  bottom: auto !important;
+  width: min(16.5rem, calc(100vw - 140px)) !important;
+  padding: 7px 10px !important;
+  gap: 5px !important;
+  font-size: 0.78rem !important;
+  line-height: 1.28 !important;
+  border-width: 2.5px !important;
+  border-radius: 18px !important;
+  box-shadow: 0 0 0 2px #90d0f8, 0 4px 0 1px #75b0d545 !important;
+  z-index: 4;
+}
+.hud.mobile .job:not(.win) h3 {
+  font-size: 0.9rem !important;
+  padding-right: 34px !important;
+  margin: 0 !important;
+}
+.hud.mobile .job:not(.win) p { margin: 0 !important; padding-right: 34px; }
+.hud.mobile .job:not(.win) > .shut {
+  width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  right: 4px !important;
+  top: 4px !important;
+}
+.hud.mobile .job:not(.win) .steps { gap: 3px; }
+.hud.mobile .job:not(.win) .steps li { height: 4px; }
+.hud.mobile .job:not(.win) > button:not(.shut) {
+  min-height: 34px !important;
+  padding: 4px 10px !important;
+  font-size: 0.76rem !important;
+}
+.hud.mobile .job.small:not(.win) {
+  width: auto !important;
+  max-width: min(16rem, calc(100vw - 140px)) !important;
+  padding: 6px 42px 6px 10px !important;
+}
+.hud.mobile .job.small:not(.win) > .shut { top: 50% !important; transform: translateY(-50%); }
+.hud.mobile .job.small:not(.win) p { padding-right: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (orientation: portrait) {
+  .hud.mobile:has(.job:not(.win, .small)) .say-near { top: calc(var(--t) + 194px) !important; }
+}
+@media (orientation: landscape) {
+  .hud.mobile .job:not(.win) {
+    left: calc(var(--l) + 56px) !important;
+    top: calc(var(--t) + 8px) !important;
+    width: min(16.5rem, calc(50vw - var(--l) - 86px)) !important;
+  }
+  .hud.mobile .job.small:not(.win) {
+    max-width: min(16.5rem, calc(50vw - var(--l) - 86px)) !important;
+  }
+}

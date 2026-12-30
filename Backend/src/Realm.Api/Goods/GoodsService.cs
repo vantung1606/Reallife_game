@@ -50,7 +50,8 @@ public sealed class GoodsService(NpgsqlDataSource source)
         if (await JobService.TransferAsync(db, userId, characterId, -total, "purchase", key, goods.Length == 1 ? $"{goods[0].Good.Name} × {goods[0].Quantity}" : $"Mua {goods.Length} món") is null) return;
         foreach (var (good, quantity) in goods) await PutAsync(db, characterId, good, quantity);
         if (festival is { Kind: Festival.Market }) await Festivals.VisitAsync(db, characterId, festival);
-        await Audit.WriteAsync(db, userId, "goods.buy", "character", characterId.ToString(), ip, new { total }); await tx.CommitAsync();
+        var hasMeal = goods.Any(g => g.Good.Kind is "food" or "drink");
+        await Audit.WriteAsync(db, userId, "goods.buy", "character", characterId.ToString(), ip, new { total, meal = hasMeal }); await tx.CommitAsync();
     }
 
     internal static BasketLine[] Check(BasketRequest r)

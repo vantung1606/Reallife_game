@@ -36,7 +36,7 @@ public static class Journey
             [new("Làm xong 5 ca", "shifts", 5, "work"), new("Mua 2 món nội thất", "pieces", 2, "home"), new("Có 500 RC trong ngân hàng", "bank", 50_000, "bank")]),
         new("house", "Căn nhà của mình", "Nới rộng căn nhà, trang trí theo ý bạn. Hàng xóm bắt đầu nhớ mặt nhau.", "Nhà rộng hơn, xây được nhiều phòng hơn", 50_000,
             [new("Nâng nhà lên cấp 2", "home", 2, "home"), new("Trò chuyện với 6 người", "neighbours", 6, "talk")]),
-        new("craft", "Vững tay nghề", "Thử nhiều nghề để biết mình hợp việc gì. Bậc nghề càng cao, lương càng khá.", "Nhận được những việc lương cao", 80_000,
+        new("craft", "Vững tay nghề", "Thử nhiều nghề để biết mình hợp việc gì. Bậc nghề càng cao, lương càng khá.", "Mở thêm thành tựu và tăng lương mỗi ca", 80_000,
             [new("Lên bậc nghề 5", "career", 5, "work"), new("Làm 3 nghề khác nhau", "trades", 3, "work"), new("Giao 3 chuyến hàng", "deliveries", 3, "work")]),
         new("wheels", "Đi xa hơn", "Mua chiếc xe đầu tiên, chạy khắp Nova City, ra tận sông và vùng quê, ghé một buổi hội.", "Đi đâu cũng nhanh, giao hàng khỏe hơn", 100_000,
             [new("Mua 1 chiếc xe", "cars", 1, "cars"), new("Dự 1 sự kiện", "events", 1, "events")]),

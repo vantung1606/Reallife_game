@@ -154,15 +154,17 @@ public sealed partial class ShopService(NpgsqlDataSource source, WorldMap map, C
         Key(key); var lines = GoodsService.Check(r); var all = await goods.CatalogueAsync(); await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId); await using var tx = await db.BeginTransactionAsync();
         var b = await db.QuerySingleOrDefaultAsync<Row>($"{Select} AND b.id = @id FOR UPDATE OF b", new { id }) ?? throw AppException.Conflict("not_here", "Cửa hàng này đã đóng cửa."); if (await UsedAsync(db, userId, key)) return;
         await db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @characterId FOR UPDATE", new { characterId }); long total = 0, cost = 0;
+        var hasMeal = false;
         foreach (var l in lines)
         {
             var good = all.GetValueOrDefault(l.Code ?? "") ?? throw AppException.NotFound("Good");
+            if (good.Kind is "food" or "drink") hasMeal = true;
             var price = await db.ExecuteScalarAsync<long?>("UPDATE business_goods SET stock = stock - @Quantity WHERE business_id = @id AND good_code = @Code AND stock >= @Quantity RETURNING price", new { id, good.Code, l.Quantity }) ?? throw AppException.Conflict("sold_out", $"Cửa hàng không còn đủ {good.Name.ToLowerInvariant()}.");
             total += price * l.Quantity; cost += Trade.Wholesale(good.Price) * l.Quantity; await GoodsService.PutAsync(db, characterId, good, l.Quantity);
         }
         if (total != r.ExpectedTotal) throw AppException.Conflict("price_changed", "Giá vừa thay đổi. Hãy xem lại.");
         await PayAsync(db, $"user:{userId}", key, userId, "purchase", $"Mua tại {b.Name}", (await WalletAsync(db, characterId), -total), (b.Account, total)); await NoteAsync(db, id, revenue: total, goodsCost: cost, customers: 1);
-        await Audit.WriteAsync(db, userId, "goods.buy", "business", id.ToString(), ip, new { total }); await tx.CommitAsync();
+        await Audit.WriteAsync(db, userId, "goods.buy", "business", id.ToString(), ip, new { total, meal = hasMeal, buyer = characterId.ToString() }); await tx.CommitAsync();
     }
 
     /// <summary>What an owner should hear after an hour; Closed is true when the city took the premises back.</summary>
