@@ -18,6 +18,7 @@ public class GemsTests
         var seen = new HashSet<string>();
         for (var w = 0; w < 6; w++) { var quests = Gems.Quests(new DateTimeOffset(2026, 12, 21, 5, 0, 0, TimeSpan.Zero).AddDays(7 * w)); Assert.Equal(5, quests.Select(q => q.Code).Distinct().Count()); Assert.InRange(quests.Sum(q => q.Gems), 40, 60); seen.UnionWith(quests.Select(q => q.Code)); }
         Assert.Equal(Gems.All.Length, seen.Count); Assert.Equal(Gems.All.Length, Gems.All.Select(q => q.Code).Distinct().Count());
+        Assert.Contains("play_sport", seen); Assert.Contains("race", seen);
     }
 
     [Fact]

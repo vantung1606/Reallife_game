@@ -35,7 +35,8 @@ export function useNotices(game: Game, api: Api, id: string) {
   return { list, fresh, read, close };
 }
 export function Notices({ notices, onOpen }: { notices: ReturnType<typeof useNotices>; onOpen: (app: NonNullable<Notice['app']>) => void }) {
-  useEffect(() => { notices.read(); return () => notices.close(); }, [notices.list[0]?.id]);
+  useEffect(() => () => notices.close(), []);
+  useEffect(() => { notices.read(); }, [notices.list[0]?.id]);
   if (!notices.list.length) return <Empty>Chưa có thông báo nào.</Empty>;
   return <ul class="rows notices">{notices.list.map(n => <li key={n.id}><span>{n.text}<small>{n.at}</small></span>{n.app && <button onClick={() => onOpen(n.app!)}>Xem</button>}</li>)}</ul>;
 }
