@@ -2,6 +2,11 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Khu đua xe cùng kiểu kẹo với thành phố
+
+- Cổng là hai cây kẹo sọc và dải ruy băng hồng; showroom, garage, quán có mái phồng với màu riêng; khán đài mái hồng và xanh; Phố Đêm là các nhà gối bông có mây và sao. Đường đua tím nhạt, gờ cua hồng trắng, lốp chắn tím, cây kẹo và thông bạc hà.
+- Đường chạy, va chạm, giá và luật đua không đổi.
+
 ## 30/12/2026: Game luôn nằm ngang trên Android và iPhone
 
 - Trên máy cảm ứng, trang ngoài (`src/shell.ts`) chứa game trong một khung và xoay khung 90 độ khi máy đang dựng đứng, kể cả khi điện thoại khóa xoay. Máy nằm ngang thật thì khung thẳng lại, game không tải lại.

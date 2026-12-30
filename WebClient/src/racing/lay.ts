@@ -3,7 +3,7 @@ import { type Rect, type Rgb, randomFrom, rgb } from '../world/types';
 import { BASE } from './ground';
 import type { Track } from './track';
 
-const DARK = rgb(0x6c6f73), OLD = rgb(0x8a8d90), WHITE = rgb(0xf4f3ee), RED = rgb(0xd2342c), BLUE = rgb(0x2a62b8), YELLOW = rgb(0xf0b429), EARTH = rgb(0xc79f74), STEEL = rgb(0xb7bec4), CONCRETE = rgb(0xc9c7c1), RUBBER = rgb(0x2b2c2e);
+const DARK = rgb(0xe0d6ea), OLD = rgb(0xece4f0), WHITE = rgb(0xfffaf3), RED = rgb(0xff8098), BLUE = rgb(0x86bff0), YELLOW = rgb(0xffcd66), EARTH = rgb(0xf0cfa4), STEEL = rgb(0xfff0df), CONCRETE = rgb(0xf8ecdf), RUBBER = rgb(0xa593cf);
 /** A point of the track: so far along, so far to the right, so high above the road. */
 export const on = (t: Track, i: number, off: number, up = 0): V3 => { const n = t.count, k = t.of.open ? Math.min(n - 1, Math.max(0, i)) : (i % n + n) % n, along = k * t.of.step; return [t.of.x[k] - t.tz[k] * off, BASE + t.height(along, Math.max(-t.of.half - 2, Math.min(t.of.half + 2, off))) + up, t.of.z[k] + t.tx[k] * off]; };
 /** How sharply the road bends here; positive to the right. */
@@ -27,7 +27,7 @@ export function layTrack(t: Track): Builder[] {
   const { half, wall, kind, code, line } = t.of, n = segments(t), out: Builder[] = [], random = randomFrom(code.length * 977 + n);
   for (let from = 0; from < n; from += PIECE) {
     const b = new Builder(), to = Math.min(n, from + PIECE); out.push(b);
-    if (kind === 'earth') { ribbon(b, t, from, to, -half, half, 0.02, SURFACE.ground, EARTH, 6); for (const s of [-1, 1]) ribbon(b, t, from, to, ...(s > 0 ? [half, wall + 0.6] : [-wall - 0.6, -half]) as [number, number], 0.005, SURFACE.ground, rgb(0xb99a78), 2); }
+    if (kind === 'earth') { ribbon(b, t, from, to, -half, half, 0.02, SURFACE.ground, EARTH, 6); for (const s of [-1, 1]) ribbon(b, t, from, to, ...(s > 0 ? [half, wall + 0.6] : [-wall - 0.6, -half]) as [number, number], 0.005, SURFACE.ground, rgb(0xe6c299), 2); }
     else ribbon(b, t, from, to, -half, half, 0.02, SURFACE.asphalt, kind === 'street' ? OLD : DARK, 4);
     if (kind !== 'earth') for (const s of [-1, 1]) {
       if (kind !== 'arena') ribbon(b, t, from, to, s * (half - 0.2) - 0.07, s * (half - 0.2) + 0.07, 0.028, SURFACE.plain, WHITE);
@@ -49,7 +49,7 @@ export function layTrack(t: Track): Builder[] {
   }
   const last = out[0]; if (kind === 'asphalt' || kind === 'earth') { let calm = 0; for (let i = 0; i < n; i++) { if (Math.abs(bend(t, i)) > 0.02) { if (calm > 60) { const s = bend(t, i) > 0 ? -1 : 1; for (const [m, stripes] of [[50, 1], [100, 2], [150, 3]] as const) { const at = i - Math.round(m / t.of.step), p = on(t, at, s * (wall - 0.7)), b = out[Math.floor(((at % n) + n) % n / PIECE)] ?? last; board(b, t, at, s * (wall - 0.7), 0.6, 1.1, 0.5, WHITE); for (let q = 0; q < stripes; q++) { const y = 0.75 + q * 0.27; board(b, t, at, s * (wall - 0.7), y, y + 0.14, 0.51, RED); } void p; } } calm = 0; } else calm++; } }
   // --- start and finish
-  const start = Math.round(line / t.of.step), marks = [start, ...(t.of.open ? [Math.round((line + t.of.goal) / t.of.step)] : [])]; for (const at of marks) { const b = out[Math.min(out.length - 1, Math.floor(at / PIECE))]; const q = 0.75, cols = Math.floor(half * 2 / q); for (let r = 0; r < 2; r++) for (let c = 0; c < cols; c++) { const o = -half + c * q, d = (r - 1) * q, P = (dd: number, oo: number): V3 => { const p = on(t, at, oo, 0.032), k = ((at % t.count) + t.count) % t.count; return [p[0] + t.tx[k] * dd, p[1], p[2] + t.tz[k] * dd]; }; b.face([P(d, o), P(d + q, o), P(d + q, o + q), P(d, o + q)].reverse(), SURFACE.plain, (r + c) % 2 ? WHITE : rgb(0x1a1b1d)); } gantry(b, t, at); }
+  const start = Math.round(line / t.of.step), marks = [start, ...(t.of.open ? [Math.round((line + t.of.goal) / t.of.step)] : [])]; for (const at of marks) { const b = out[Math.min(out.length - 1, Math.floor(at / PIECE))]; const q = 0.75, cols = Math.floor(half * 2 / q); for (let r = 0; r < 2; r++) for (let c = 0; c < cols; c++) { const o = -half + c * q, d = (r - 1) * q, P = (dd: number, oo: number): V3 => { const p = on(t, at, oo, 0.032), k = ((at % t.count) + t.count) % t.count; return [p[0] + t.tx[k] * dd, p[1], p[2] + t.tz[k] * dd]; }; b.face([P(d, o), P(d + q, o), P(d + q, o + q), P(d, o + q)].reverse(), SURFACE.plain, (r + c) % 2 ? WHITE : rgb(0x8a76bd)); } gantry(b, t, at); }
   if (!t.of.open) for (let k = 0; k < t.of.most; k++) { const along = -(7 + k * 5.5) + 2.6, off = (k % 2 ? 1 : -1) * half * 0.42, i = Math.round(along / t.of.step), b = last; for (const [o0, o1, d0, d1] of [[-1.2, 1.2, 0, 0.12], [-1.2, -1.08, -1.5, 0], [1.08, 1.2, -1.5, 0]]) { const p = on(t, i, 0, 0.03), j = ((i % t.count) + t.count) % t.count, P = (d: number, o: number): V3 => [p[0] + t.tx[j] * d - t.tz[j] * (off + o), p[1], p[2] + t.tz[j] * d + t.tx[j] * (off + o)]; b.face([P(d0, o0), P(d1, o0), P(d1, o1), P(d0, o1)].reverse(), SURFACE.plain, WHITE); } }
   void random; return out;
 }
@@ -58,8 +58,8 @@ function board(b: Builder, t: Track, i: number, off: number, y0: number, y1: num
 /** The bridge of lights over a line. */
 function gantry(b: Builder, t: Track, i: number) {
   const n = t.count, k = ((i % n) + n) % n, w = t.of.wall + 0.7, H = 6.2, P = (o: number, h: number, d: number): V3 => { const [x, y, z] = on(t, i, 0); return [x - t.tz[k] * o + t.tx[k] * d, y + h, z + t.tx[k] * o + t.tz[k] * d]; };
-  for (const s of [-1, 1]) for (const d of [-0.35, 0.35]) b.tube([P(s * w, 0, d), P(s * w, H + 0.9, d)], [0.09, 0.09], 8, SURFACE.metal, rgb(0x3b4046)); for (const h of [H, H + 0.9]) for (const d of [-0.35, 0.35]) b.tube([P(-w, h, d), P(w, h, d)], [0.07, 0.07], 8, SURFACE.metal, rgb(0x3b4046)); for (let q = 0; q < 14; q++) { const a = -w + q / 14 * 2 * w, c = -w + (q + 1) / 14 * 2 * w; for (const d of [-0.35, 0.35]) b.tube([P(a, q % 2 ? H : H + 0.9, d), P(c, q % 2 ? H + 0.9 : H, d)], [0.035, 0.035], 6, SURFACE.metal, rgb(0x3b4046)); }
-  for (const d of [-0.42, 0.42]) { const q = [P(-w * 0.72, H + 0.05, d), P(w * 0.72, H + 0.05, d), P(w * 0.72, H + 0.85, d), P(-w * 0.72, H + 0.85, d)]; b.face(d < 0 ? q : q.reverse(), SURFACE.plain, rgb(0x15171b)); }
+  for (const s of [-1, 1]) for (const d of [-0.35, 0.35]) b.tube([P(s * w, 0, d), P(s * w, H + 0.9, d)], [0.09, 0.09], 8, SURFACE.metal, rgb(0xffb6c8)); for (const h of [H, H + 0.9]) for (const d of [-0.35, 0.35]) b.tube([P(-w, h, d), P(w, h, d)], [0.07, 0.07], 8, SURFACE.metal, rgb(0xffb6c8)); for (let q = 0; q < 14; q++) { const a = -w + q / 14 * 2 * w, c = -w + (q + 1) / 14 * 2 * w; for (const d of [-0.35, 0.35]) b.tube([P(a, q % 2 ? H : H + 0.9, d), P(c, q % 2 ? H + 0.9 : H, d)], [0.035, 0.035], 6, SURFACE.metal, rgb(0xffb6c8)); }
+  for (const d of [-0.42, 0.42]) { const q = [P(-w * 0.72, H + 0.05, d), P(w * 0.72, H + 0.05, d), P(w * 0.72, H + 0.85, d), P(-w * 0.72, H + 0.85, d)]; b.face(d < 0 ? q : q.reverse(), SURFACE.plain, rgb(0xff8fa9)); }
 }
 /** The ground a set of tracks lies in, as squares that sink under the road and rise with its hills. */
 export function layGround(area: Rect, tracks: readonly Track[], size: number, surface: number, color: Rgb): Builder {
