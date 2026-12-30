@@ -68,7 +68,18 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
 
     public async Task BuyAsync(Guid userId, Guid characterId, BuyVehicleRequest request, string key, string? ip)
     {
-        CheckKey(key);
+        CheckKey(key); await AcquireAsync(userId, characterId, request, (db, text, price) => PayAsync(db, userId, characterId, "purchase", key, text, -price), ip);
+    }
+    /// <summary>A vehicle that was won or paid for with a bundle: the voucher takes the place of the money, and is used up only when the vehicle really stands there.</summary>
+    public async Task UnwrapAsync(Guid userId, Guid characterId, Guid voucher, int color, string? ip)
+    {
+        string? model; await using (var db = await source.OpenConnectionAsync()) { await CharacterService.EnsureOwnedAsync(db, userId, characterId); model = await db.ExecuteScalarAsync<string?>("SELECT model_code FROM vehicle_vouchers WHERE id = @voucher AND character_id = @characterId AND used_at IS NULL", new { voucher, characterId }); }
+        if (model is null) throw AppException.NotFound("Voucher");
+        await AcquireAsync(userId, characterId, new BuyVehicleRequest(model, color), async (db, _, _) => await db.ExecuteAsync("UPDATE vehicle_vouchers SET used_at = now() WHERE id = @voucher AND character_id = @characterId AND used_at IS NULL", new { voucher, characterId }) == 1, ip);
+    }
+    /// <param name="pay">Takes the price inside the transaction; false when this was done before, and then nothing happens.</param>
+    private async Task AcquireAsync(Guid userId, Guid characterId, BuyVehicleRequest request, Func<NpgsqlConnection, string, long, Task<bool>> pay, string? ip)
+    {
         if (request.Color is < 0 or >= Traffic.Colors) throw AppException.Invalid("Choose one of the eight colours.");
         await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId);
         var model = await db.QuerySingleOrDefaultAsync<ModelRow>("SELECT code, name, description, category, available, price FROM vehicle_models WHERE code = @code", new { code = request.Model ?? "" }) ?? throw AppException.NotFound("Vehicle model");
@@ -79,7 +90,7 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
         {
             var at = await garage.Ask(() => bicycles.HomeSpot(home));
             await using var tx = await db.BeginTransactionAsync();
-            if (!await PayAsync(db, userId, characterId, "purchase", key, $"Mua {Named(model.Category)} {model.Name}", -model.Price)) return;
+            if (!await pay(db, $"Mua {Named(model.Category)} {model.Name}", model.Price)) return;
             VehicleRow row;
             try { row = await db.QuerySingleAsync<VehicleRow>("INSERT INTO vehicles(character_id, model_code, category, color, x, z, yaw) VALUES (@characterId, @Code, @Category, @Color, @X, @Z, @Yaw) RETURNING id, number", new { characterId, model.Code, model.Category, request.Color, at.X, at.Z, at.Yaw }); }
             catch (PostgresException e) when (e.ConstraintName is "ux_vehicles_owner_category" or "ux_vehicles_owner") { throw AppException.Conflict("already_owned", $"Bạn đã có {Named(model.Category)}. Bán xe cũ trước khi mua xe mới."); }
@@ -92,7 +103,7 @@ public sealed class VehicleService(NpgsqlDataSource source, Garage garage, Bicyc
         var kind = CarModel.Of(model.Code);
         var carAt = await garage.Ask(() => garage.HomeSpot(home, kind, -1));
         await using var ctx = await db.BeginTransactionAsync();
-        if (!await PayAsync(db, userId, characterId, "purchase", key, "Mua xe " + model.Name, -model.Price)) return;
+        if (!await pay(db, "Mua xe " + model.Name, model.Price)) return;
         VehicleRow carRow;
         try { carRow = await db.QuerySingleAsync<VehicleRow>("INSERT INTO vehicles(character_id, model_code, category, color, x, z, yaw) VALUES (@characterId, @Code, 'car', @Color, @X, @Z, @Yaw) RETURNING id, number", new { characterId, model.Code, request.Color, carAt.X, carAt.Z, carAt.Yaw }); }
         catch (PostgresException e) when (e.ConstraintName is "ux_vehicles_owner_category" or "ux_vehicles_owner") { throw AppException.Conflict("already_owned", "Bạn đã có ô tô. Bán xe cũ trước khi mua xe mới."); }

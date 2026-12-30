@@ -80,3 +80,5 @@ Tài sản, nợ, tiền phạt là chỉ số *derived*: tính từ bảng gố
 0053: `holiday_gifts`, mỗi nhân vật mỗi ngày một dòng. Ngày lễ tính ở `Realm.Domain/Holiday.cs`; ngày Tết và Trung thu là bảng ghi tay tới năm 2029, phải bổ sung trước năm 2030.
 
 0054: `home_hearts` (chủ nhà, người thả, tuần); `realm_app` được sửa cột `vehicles.color`.
+
+0057: `season_wallets`, `season_entries` (sổ huy hiệu, không sửa được, số dư không âm), `login_gifts` (một dòng mỗi tài khoản mỗi ngày), `vehicle_vouchers` (xe đã có mà chưa nhận), `gem_orders.character_id` (đơn gói quà cho một nhân vật). Ngày Tết trong `Realm.Domain/Season.cs` là bảng ghi tay tới năm 2029.

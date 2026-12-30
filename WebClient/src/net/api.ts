@@ -45,8 +45,8 @@ export interface FishRank { place: number; name: string; value: number; species:
 /** What taxis cost, in cents, and where they wait. */
 export interface Travel { stands: { name: string; x: number; z: number }[]; start: number; perHundred: number; pickUp: number; atStand: number; shortest: number; homeRest: number }
 export interface Feat { code: string; group: string; name: string; about: string; goal: number; value: number; xp: number; title: string | null; gifts: string[]; earnedAt: string | null }
-export interface GemOrder { code: string; gems: number; price: number; paidAt: string | null; bank: string; account: string; holder: string; /** What the picture code says. */ qr: string }
-export interface Diamonds { balance: number; rate: number; most: number; weekEnds: string; quests: { code: string; name: string; about: string; goal: number; value: number; gems: number; claimed: boolean }[]; history: { amount: number; kind: string; createdAt: string }[]; /** Nothing while topping up is closed. */ topUp: { packs: { code: string; gems: number; price: number }[]; orders: GemOrder[] } | null }
+export interface GemOrder { code: string; /** What was ordered: diamonds or a bundle. */ pack: string; gems: number; price: number; paidAt: string | null; bank: string; account: string; holder: string; /** What the picture code says. */ qr: string }
+export interface Diamonds { balance: number; rate: number; most: number; weekEnds: string; quests: { code: string; name: string; about: string; goal: number; value: number; gems: number; claimed: boolean }[]; history: { amount: number; kind: string; createdAt: string }[]; /** Nothing while topping up is closed. */ topUp: { packs: { code: string; gems: number; price: number }[]; orders: GemOrder[]; bundles: BundleView[]; /** The owner looks at the account and confirms, instead of the bank. */ byHand: boolean } | null }
 /** A page of the phone, or a place, that helps with a goal. */
 export type Go = 'work' | 'talk' | 'food' | 'bank' | 'home' | 'guide' | 'cars' | 'events' | 'business' | 'city';
 /** The numbers 113, 114 and 115: what a right call earns, what a false one costs, and what happened today. */
@@ -272,7 +272,7 @@ export class Api {
   async sign(characterId: string, proposal: string) { await this.call('POST', `/city/proposals/${proposal}/sign`, { characterId }); }
   async veto(proposal: string) { await this.call('POST', `/city/proposals/${proposal}/veto`, {}); }
   async bag(id: string) { return (await this.call<Good[]>('GET', `/characters/${id}/bag`)).data; }
-  async buyGoods(id: string, items: { code: string; quantity: number }[], expectedTotal: number, key: string) { await this.call('POST', `/characters/${id}/bag`, { items, expectedTotal }, { 'Idempotency-Key': key }); }
+  async buyGoods(id: string, items: { code: string; quantity: number }[], expectedTotal: number, key: string, deliver = false) { await this.call('POST', `/characters/${id}/bag`, { items, expectedTotal, deliver }, { 'Idempotency-Key': key }); }
   async emergency(id: string) { return (await this.call<Emergency>('GET', `/characters/${id}/emergency`)).data; }
   /** Fines: open ones, those one is held for, and what is missing to pay them. */
   async police(id: string) { return (await this.call<PoliceView>('GET', `/characters/${id}/police`)).data; }
@@ -288,6 +288,11 @@ export class Api {
   async buyOffer(id: string, offer: string, expected: number, key: string) { return (await this.call<Market>('POST', `/characters/${id}/market/${offer}/buy`, { expected }, { 'Idempotency-Key': key })).data; }
   async takeBack(id: string, offer: string) { return (await this.call<Market>('DELETE', `/characters/${id}/market/${offer}`)).data; }
   /** The feast of the real calendar, if there is one, and its present of the day. */
+  async seasons(id: string) { return (await this.call<SeasonsView>('GET', `/characters/${id}/seasons`)).data; }
+  async takeLogin(id: string) { return (await this.call<{ cash: number; gems: number }>('POST', `/characters/${id}/seasons/login`, {})).data; }
+  async claimSeason(id: string, season: string, task: string) { return (await this.call<{ badges: number }>('POST', `/characters/${id}/seasons/${season}/tasks/${task}`, {})).data.badges; }
+  async tradeSeason(id: string, season: string, trade: string, expected: number) { await this.call('POST', `/characters/${id}/seasons/${season}/trades/${trade}`, { expected }); }
+  async fetchVoucher(id: string, voucher: string, color: number) { await this.call('POST', `/characters/${id}/seasons/vouchers/${voucher}`, { color }); }
   async holiday(id: string) { return (await this.call<Feast | null>('GET', `/characters/${id}/holiday`)).data; }
   async takeGift(id: string) { return (await this.call<Feast | null>('POST', `/characters/${id}/holiday`, {})).data; }
   async rankings(id: string) { return (await this.call<Rankings>('GET', `/characters/${id}/rankings`)).data; }
@@ -368,3 +373,13 @@ export class Api {
   async ticket(characterId: string) { return (await this.call<{ ticket: string }>('POST', '/realtime/tickets', { characterId })).data.ticket; }
 }
 export const money = (cents: number) => `${(cents / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} RC`;
+
+/** A season with its badges: what earns them and what they buy. value: how far this character has come. */
+export interface SeasonTaskView { code: string; name: string; goal: number; badges: number; daily: boolean; go: Go; value: number; claimed: boolean }
+export interface SeasonTradeView { code: string; name: string; kind: 'wear' | 'car' | 'gems' | 'cash'; codes: string[]; amount: number; badges: number; most: number; taken: number }
+export interface SeasonView { code: string; name: string; badge: string; from: string; last: string; open: boolean; balance: number; tasks: SeasonTaskView[]; trades: SeasonTradeView[] }
+/** A vehicle that was won and waits to be fetched. */
+export interface Voucher { id: string; code: string; name: string; category: VehicleCategory; createdAt: string }
+export interface SeasonsView { dayEnds: string; login: { taken: boolean; step: number; days: number; gifts: { cash: number; gems: number }[] }; seasons: SeasonView[]; vouchers: Voucher[] }
+/** Things for one transfer. worth: what they cost one by one. */
+export interface BundleView { code: string; name: string; wear: { code: string; name: string }[]; car: { code: string; name: string } | null; gems: number; price: number; worth: number }

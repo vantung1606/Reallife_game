@@ -1,10 +1,11 @@
 /** Everything there is to wear. The table is also the source of Database/Seeds/0018_chibi_people.sql and, for the VIP pieces, 0026_vip_fashion.sql (Tools/art/chibi/seed.mjs); a test compares both. */
 export type Slot = 'top' | 'bottom' | 'dress' | 'footwear' | 'hat' | 'glasses' | 'backpack' | 'accessory' | 'watch' | 'jewelry';
 /** free: everybody has it from the first day; shop: for sale; work: worn at work and given as a reward; vip: part of a collection, sold for diamonds only. */
-export type Way = 'free' | 'shop' | 'work' | 'vip';
+export type Way = 'free' | 'shop' | 'work' | 'vip' | 'event';
+/** event: only the badges of a season bring it. */
 /** One color for each colored part of a thing. A second color and the number of a pattern may follow: 'ffffff+d94f45+1'. */
 export type Hue = readonly [name: string, ...colors: string[]];
-export interface Garment { code: string; slot: Slot; name: string; way: Way; /** In hundredths of a Realm Coin. */ price: number; /** Whom the dice dress in it. */ of: 'all' | 'girl' | 'boy'; hues: readonly Hue[] }
+export interface Garment { code: string; slot: Slot; name: string; way: Way; /** In hundredths of a Realm Coin. */ price: number; /** Whom the dice dress in it. */ of: 'all' | 'girl' | 'boy'; hues: readonly Hue[]; /** The model it is made from, where that is another garment in other colors. */ mesh?: string; /** The seed that brought it, where that is not one of the first two. */ later?: true }
 
 const W = 'fffaf0', INK = '2f3340', GOLD = 'f2c14e';
 const g = (code: string, slot: Slot, name: string, way: Way, price: number, of: Garment['of'], ...hues: Hue[]): Garment => ({ code, slot, name, way, price, of, hues });
@@ -52,6 +53,19 @@ const LUXE: readonly Garment[] = [
   v('dong_ho', 'watch', 'Đồng hồ thép', 110, 'all', ['thép', SILVER, '1d2740', 'f4f6fa'], ['vàng', BRASS, '16171d', 'f7ecd0']),
   v('day_chuyen', 'jewelry', 'Dây chuyền mặt đá', 80, 'all', ['bạc', SILVER, '6fa8e0'], ['vàng', BRASS, 'c23a4b']),
   v('trang_suc', 'accessory', 'Vòng tay và nhẫn', 80, 'all', ['bạc', SILVER, 'a9d5ee'], ['vàng', BRASS, 'e0525a'])
+];
+
+/** Pieces of the seasons and the set Ngân Hà: known cuts in colors of their own, with something in the air around whoever wears them (effects.ts). Also in Database/Seeds/0032_season_wear.sql. */
+const n = (code: string, mesh: string, slot: Slot, name: string, way: Way, price: number, of: Garment['of'], ...hues: Hue[]): Garment => ({ code, slot, name, way, price, of, hues, mesh, later: true });
+const FESTIVE: readonly Garment[] = [
+  n('le_noel_ao', 'ao_phao', 'top', 'Áo phao Noel', 'event', 480000, 'all', ['đỏ tuyết', 'e0484f', 'ffffff']), n('le_noel_quan', 'quan_jogger', 'bottom', 'Quần Noel', 'event', 240000, 'all', ['trắng', 'fbfbff', 'e0484f']),
+  n('le_noel_giay', 'bot_da', 'footwear', 'Bốt tuyết', 'event', 200000, 'all', ['ánh băng', 'eef6ff', 'bcd9f0', '8fc3ea']), n('le_noel_mu', 'mu_len', 'hat', 'Mũ Noel', 'event', 120000, 'all', ['đỏ tuyết', 'e0484f', 'ffffff']),
+  n('le_noel_dam', 'dam_cong_chua', 'dress', 'Đầm Băng Tuyết', 'event', 640000, 'girl', ['xanh băng', 'a9dcff', 'ffffff', 'e6f4ff']), n('le_noel_canh', 'canh_tien', 'backpack', 'Cánh Băng', 'event', 600000, 'all', ['pha lê', 'c4ecff']),
+  n('le_tet_ao', 'vip_ngu_than', 'top', 'Ngũ thân Mai Vàng', 'event', 480000, 'all', ['đỏ mai', 'e2434c', 'ffd35c', 'ffd35c']), n('le_tet_quan', 'vip_quan_ong_rong', 'bottom', 'Quần lụa Tết', 'event', 240000, 'all', ['ngà vàng', 'fff6e4', 'ffd35c']),
+  n('le_tet_mu', 'vip_khan_dong', 'hat', 'Khăn đóng Tết', 'event', 120000, 'all', ['đỏ mai', 'e2434c', 'ffd35c']), n('le_tet_dai', 'ao_dai', 'dress', 'Áo dài Hoa Đào', 'event', 640000, 'girl', ['hồng đào', 'ff9ab5', 'fff8f0', 'ffd35c']),
+  n('le_tet_canh', 'canh_tien', 'backpack', 'Cánh Hoa Đào', 'event', 600000, 'all', ['hồng phấn', 'ffb3c8']),
+  n('vip_sao_ao', 'ao_bomber', 'top', 'Bomber Ngân Hà', 'vip', 840000, 'all', ['tím sao', '6d5ce0', 'fffaf0', 'ffd35c']), n('vip_sao_quan', 'quan_jogger', 'bottom', 'Quần Ngân Hà', 'vip', 420000, 'all', ['tím đêm', '4a3db2', 'ffd35c']),
+  n('vip_sao_giay', 'giay_the_thao', 'footwear', 'Giày Ngân Hà', 'vip', 360000, 'all', ['ánh sao', '9a86ff', 'fffaf0', 'ffd35c']), n('vip_sao_canh', 'canh_tien', 'backpack', 'Cánh Ngân Hà', 'vip', 630000, 'all', ['tím sáng', 'bda8ff'])
 ];
 
 export const GARMENTS: readonly Garment[] = [
@@ -148,7 +162,7 @@ export const GARMENTS: readonly Garment[] = [
   g('vong_co', 'jewelry', 'Vòng cổ', 'free', 30000, 'girl', ['vàng', GOLD, 'e0525a'], ['bạc', 'dfe6ee', '6fb0dd']),
   g('bong_tai', 'jewelry', 'Bông tai', 'free', 24000, 'girl', ['vàng', GOLD], ['bạc', 'e6ecf2'], ['hồng', 'f59cb2']),
   g('dong_ho', 'watch', 'Đồng hồ', 'free', 55000, 'all', ['nâu', '8a5a3a', GOLD, W], ['đen', '34353d', 'dfe6ee', W], ['xanh', '4a90cf', 'dfe6ee', 'fff0d2']),
-  ...LUXE
+  ...LUXE, ...FESTIVE
 ];
 export const garment: ReadonlyMap<string, Garment> = new Map(GARMENTS.map(q => [q.code, q]));
 

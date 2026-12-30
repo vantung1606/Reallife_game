@@ -2,6 +2,17 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Sự kiện, quà mỗi ngày, cửa hàng và túi đồ toàn màn hình, khung giao diện dễ thương
+
+- **Sự kiện** (biểu tượng hộp quà): điểm danh 7 bước, Lễ hội mùa đông (18/12 đến 17/1) và Tết sum vầy. Nhiệm vụ ngày và cả mùa cho huy hiệu (bông tuyết, hoa đào), đổi lấy đồ, cánh, xe máy, siêu xe, kim cương, RC. Migration 0057, seed 0032.
+- **Đồ có hiệu ứng**: bộ Noel, bộ Tết, bộ VIP Ngân Hà; tuyết, cánh hoa hoặc sao bay quanh người mặc, người khác cũng thấy (`people/effects.ts`).
+- **Cửa hàng** một chỗ: gói quà, quần áo, xe, đồ ăn giao tận nơi (phí 5 RC), nhà đất đang bán, thú cưng, kim cương. **Túi đồ** chia ngăn, chỉ dùng hình.
+- **Gói quà** trả bằng chuyển khoản QR. Giá gạch ngang là tổng giá mua lẻ, tính từ giá thật. Không có SePay thì chủ game duyệt bằng `/duyet` trong bot Telegram quản trị.
+- **Người mới**: bay giới thiệu 8 khu (chạm là qua), cẩm nang với nút Thử ngay và dấu x. Nhận quà có màn tung hoa.
+- **Di chuyển**: bơi ở sông và biển, nhảy cao hơn với nhiều kiểu, đứng yên có cử động, tiếng chân, tiếng nút, nước lấp lánh.
+- Khung cửa sổ, nút, ô nhập đổi sang kiểu nhãn dán bo tròn (`ui/cute.css`). Nhãn 12+ ở đầu màn hình. Thẻ mô tả, ảnh chia sẻ, robots.txt, sitemap.xml cho máy tìm kiếm.
+- Chưa thử trên điện thoại thật và chưa thử với ngân hàng thật.
+
 ## 30/12/2026: Bên trong nhà cũng dễ thương
 
 - `world/cozy.ts`, `world/cozy-looks.ts`: tường pastel với chân tường lượn sóng, cửa sổ tròn có rèm và bồn hoa, viền kem dưới trần, cờ dây, mây sao tim treo trần, sàn ô kẹo hoặc gỗ sáng, thảm tròn. Mỗi loại phòng một bộ màu (khách sạn bạc hà, chung cư hồng, bệnh viện trắng xanh, casino tím...).

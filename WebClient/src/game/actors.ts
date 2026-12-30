@@ -1,3 +1,4 @@
+import { type Aura, auraOf } from '../people/effects';
 import { Group, type PerspectiveCamera, Vector3 } from 'three';
 import { Character, type CharacterLook } from '../people/character';
 import type { Mood } from '../people/face';
@@ -103,6 +104,8 @@ export class Actors {
     try { if (this.all.get(a.id) === a) { await a.body.setLook(a.look); if (this.all.get(a.id) === a) { a.ready = true; this.object.add(a.body.object); } } } catch (e) { console.error('Could not show a character', e); setTimeout(() => { if (this.all.get(a.id) === a) this.waiting.push(a); }, 5000); }
     this.busy = false;
   }
+  /** Those in sight who wear something with an effect. */
+  dressedUp() { return [...this.all.values()].filter(a => a.body.object.visible && a.look.items).map(a => ({ id: a.id, body: a.body, aura: auraOf(a.look.items) })).filter((a): a is { id: number; body: Character; aura: Aura } => !!a.aura); }
   update(now: number, dt: number, camera: PerspectiveCamera, player: Vector3, wide: boolean, riders: ReadonlyMap<number, Rider>, bicycles?: BicycleView) {
     this.umbrellas.begin(); this.blankets.begin(); void this.prepare(player); if (++this.turn % 10 === 0) this.rank(camera.position); const p = new Vector3(), at = now - DELAY;
     for (const a of this.all.values()) {

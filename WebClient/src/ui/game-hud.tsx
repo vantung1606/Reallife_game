@@ -9,6 +9,7 @@ import { FillButton } from './mobile/screen-help';
 import type { AppName } from './phone';
 import { Sky } from './weather';
 import { useLayer } from './window/window';
+import { Art, Cloud } from './stage/art';
 
 /** Compact readable currency label for game pills (full exact number lives in tooltip & Bank). */
 export const shortCash = (cents: number) => {
@@ -130,7 +131,8 @@ export function AvatarButton({ game, name, clock, place, online, state, wallet, 
 }
 
 /** Top-right cluster matching Image 4: Gem & RC pills above clean game icon buttons (no text navbar). */
-export function TopRightBar({ wallet, gems, app, menuBadge, freshNotices, mobile, onApp }: {
+export function TopRightBar({ wallet, gems, app, menuBadge, freshNotices, mobile, events, newcomer, onApp }: {
+  /** Presents and badges that can be taken. */ events: number; /** Shows the cloud with the book. */ newcomer: boolean;
   wallet: Wallet | null; gems: number | null; app: AppName | null;
   menuBadge: number; freshNotices: number; mobile: boolean;
   onApp: (a: AppName) => void;
@@ -147,6 +149,8 @@ export function TopRightBar({ wallet, gems, app, menuBadge, freshNotices, mobile
       </button>
     </div>
     <div class="qicons" role="toolbar" aria-label="Lối tắt nhanh">
+      {newcomer && <button type="button" class={`qicon qicon-guide${app === 'guidebook' ? ' on' : ''}`} title="Cẩm nang người mới" aria-label="Cẩm nang người mới" onClick={() => onApp('guidebook')}><Cloud size={42} book /></button>}
+      <button type="button" class={`qicon qicon-event${app === 'events' ? ' on' : ''}${events ? ' call' : ''}`} title="Sự kiện và quà mỗi ngày" aria-label={events ? `Sự kiện, ${events} phần quà chờ nhận` : 'Sự kiện'} onClick={() => onApp('events')}><Art name="gift" size={42} />{events > 0 && <b class="badge">{Math.min(99, events)}</b>}</button>
       <button type="button" class={`qicon qicon-bag${app === 'bag' ? ' on' : ''}`} title="Túi đồ & Tủ đồ (I)" aria-label="Túi đồ và Tủ đồ" aria-expanded={app === 'bag'} onClick={() => onApp('bag')}>
         <svg viewBox="0 0 36 36" aria-hidden="true">
           <path d="M12 13V10a6 6 0 0 1 12 0v3" fill="none" stroke="#6c3e12" stroke-width="2.6" stroke-linecap="round" />

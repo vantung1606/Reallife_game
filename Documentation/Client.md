@@ -199,3 +199,15 @@ HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): tha
 - Trang `city.html` nhận thêm `rain=0.7` để xem trời mưa.
 - `world/sweets.ts`: các tòa lớn còn lại, dùng chung khối của `puffy.ts`. `pile` chồng các tầng phồng và cửa sổ, `loaf` là mái bánh mì, `softRoof` là mái bến xe và trạm xăng. Lá cờ ở `world/flag.ts`.
 - Bên trong: `world/cozy.ts` vẽ chi tiết trang trí, `world/cozy-looks.ts` giữ bảng màu theo loại phòng (`SWEETS`). Phòng không có trong bảng (bar, bi-a) dùng kiểu cũ trong `LOOKS`. Mọi trang trí nằm sát tường, sát sàn hoặc trên đầu nên không cần va chạm.
+
+## Trang toàn màn hình (`src/ui/stage`)
+
+- `stage.tsx`: khung chung (`Stage`), màn nhận quà (`celebrate`, `Party`). `art.tsx`: hình vẽ SVG cho ngăn, huy hiệu, mây Bông, nhãn 12+. Trang: `events.tsx`, `mall.tsx`, `bag.tsx`, `guide.tsx`, `tour.tsx`. `hud.tsx` mở chúng qua `AppName` như các trang khác, không đi qua `Phone`.
+- Chuyến bay giới thiệu: `game.flyTo(stop)` và `game.endTour()`; nhân vật đứng yên trong lúc bay. Bài kiểm thử đặt `realm.whatsnew=off` nên không thấy chuyến bay và tin mới.
+- `ui/cute.css` nạp sau cùng, chỉ đổi vẻ ngoài. Không đặt vị trí hay kích thước cửa sổ ở đó.
+- Đồ sự kiện là khuôn đồ có sẵn với màu riêng (`mesh` trong `wardrobe.ts`), phải khớp `Database/Seeds/0032_season_wear.sql` (có test). Hiệu ứng chọn theo món trong `BY` của `people/effects.ts`; tối đa 7 người, một lần vẽ.
+- Ảnh xe: `node Tools/art/chibi/pictures.mjs ride-`. Kiểm thử: `Tools/tests/season.mjs`.
+
+## Bơi, nhảy, đứng yên
+
+- `world/swim.ts` biết chỗ nước sâu (`Shallows`), cùng luật với `WorldMap.Deep` ở máy chủ. Bơi chậm bằng 0,55 lần đi. `game/actors.ts` giữ kiểu nhảy (`LEAPS`) và cử động lúc rảnh (`fidget`); động tác ở `people/motions.ts`, phải lặp khép kín theo `u`.

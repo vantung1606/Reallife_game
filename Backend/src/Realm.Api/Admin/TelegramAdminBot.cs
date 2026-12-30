@@ -32,6 +32,7 @@ public sealed class TelegramAdminBot(
     Garage garage,
     Festivals festivals,
     WorldMap map,
+    Realm.Api.Diamonds.TopUps topUps,
     ILogger<TelegramAdminBot> logger) : BackgroundService
 {
     private static readonly NumberFormatInfo Viet = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
@@ -305,6 +306,9 @@ public sealed class TelegramAdminBot(
                 case "/topup":
                 case "cb:topup":
                     await SendAsync(http, apiBase, chatId, await BuildTopUpsAsync(), MenuKeyboard(), stop);
+                    break;
+                case "/duyet":
+                    await SendAsync(http, apiBase, chatId, arg.Length == 0 ? await BuildWaitingAsync() : await topUps.ConfirmAsync(arg) is { } wrong ? $"⚠️ {Esc(wrong)}" : $"✅ Đã cộng đơn <code>{Esc(arg.ToUpperInvariant())}</code>.", MenuKeyboard(), stop);
                     break;
                 case "/incidents":
                 case "cb:incidents":
@@ -633,6 +637,12 @@ public sealed class TelegramAdminBot(
         sb.AppendLine($"• Tổng kim cương: <b>{Fmt(totalGems)}</b> 💎");
         sb.AppendLine($"• Doanh nghiệp hoạt động: {activeBiz}");
         return sb.ToString();
+    }
+
+    private async Task<string> BuildWaitingAsync()
+    {
+        var rows = await topUps.WaitingAsync(); if (rows.Length == 0) return "💎 Không có đơn nào đang chờ. Cách dùng: <code>/duyet RLMxxxxxxxx</code> sau khi thấy tiền trong tài khoản.";
+        return "💎 <b>Đơn đang chờ tiền</b>\nThấy tiền vào thì gửi <code>/duyet mã</code>\n" + string.Join("\n", rows.Select(r => $"• <code>{r.Code}</code> · {Fmt(r.Price)}đ · {Esc(r.Name)} · {r.At:dd/MM HH:mm}"));
     }
 
     private async Task<string> BuildTopUpsAsync()

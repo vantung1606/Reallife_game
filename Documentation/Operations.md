@@ -47,7 +47,7 @@ Quản lý thấy nút "Báo cáo của người chơi" trong Cài đặt. Cấp
 
 ## Nạp kim cương bằng chuyển khoản
 
-Mục Nạp trong game đóng cho tới khi có đủ năm biến của dịch vụ Reallife_game:
+Mục Nạp và gói quà đóng cho tới khi có đủ bốn biến đầu của dịch vụ Reallife_game. Biến thứ năm không bắt buộc:
 
 | Biến | Nội dung |
 |---|---|
@@ -55,7 +55,9 @@ Mục Nạp trong game đóng cho tới khi có đủ năm biến của dịch v
 | `Realm__TopUp__BankName` | tên ngân hàng để hiện cho người chơi |
 | `Realm__TopUp__Account` | số tài khoản nhận tiền |
 | `Realm__TopUp__Holder` | tên chủ tài khoản, viết hoa không dấu |
-| `Realm__TopUp__Secret` | khóa bí mật từ 16 ký tự, giống khóa đặt ở SePay |
+| `Realm__TopUp__Secret` | khóa bí mật từ 16 ký tự, giống khóa đặt ở SePay. Bỏ trống thì duyệt tay |
+
+Duyệt tay: khi thấy tiền vào tài khoản, gửi `/duyet` cho bot Telegram quản trị để xem đơn chờ, rồi `/duyet MÃĐƠN` để giao hàng. Hãy so đúng số tiền và mã đơn trước khi duyệt.
 
 Ở SePay, tạo webhook cho giao dịch tiền vào tới `https://<tên miền>/api/v1/payments/sepay`, chọn chứng thực HMAC-SHA256 và dán cùng khóa bí mật.
 

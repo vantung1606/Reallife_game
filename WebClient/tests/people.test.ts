@@ -21,14 +21,18 @@ const look = (more: Partial<CharacterLook> = {}): CharacterLook => ({ gender: 'f
 describe('the table of what can be chosen', () => {
   it('is the same in the database (node Tools/art/chibi/seed.mjs)', () => {
     const rows = [...seed.matchAll(/^\('([a-z_]+-\d+)','(\w+)','([^']+)',(\d+),(true|false),(true|false),'final'\)/gm)].map(r => ({ code: r[1], slot: r[2], name: r[3], price: +r[4], free: r[5] === 'true', sale: r[6] === 'true' }));
-    expect(rows).toEqual([...ITEMS.values()].filter(i => i.of.way !== 'vip').map(i => ({ code: i.code, slot: i.of.slot, name: i.name, price: i.price, free: i.of.way === 'free', sale: i.of.way === 'shop' })));
+    expect(rows).toEqual([...ITEMS.values()].filter(i => i.of.way !== 'vip' && !i.of.later).map(i => ({ code: i.code, slot: i.of.slot, name: i.name, price: i.price, free: i.of.way === 'free', sale: i.of.way === 'shop' })));
     const numbers = [...seed.matchAll(/^\('([a-z]+\.[a-z_]+)','(\w+)','(\w+)',(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),([\d.]+)\)/gm)].map(r => [r[1], r[2], r[3], ...r.slice(4, 8).map(Number)]);
     expect(numbers).toEqual(PARAMETERS.map(p => [p.key, p.category, p.unit, p.min, p.max, p.usual, p.step]));
   });
   it('has the same VIP pieces and collections as the database', () => {
-    const vip = readFileSync('../Database/Seeds/0026_vip_fashion.sql', 'utf8'), rows = [...vip.matchAll(/^\('(vip_[a-z_]+-\d+)','(\w+)','([^']+)',(\d+),true,(?:NULL|'([\d-]+)'),'final'\)/gm)].map(r => ({ code: r[1], slot: r[2], name: r[3], price: +r[4] })); expect(rows).toEqual([...ITEMS.values()].filter(i => i.of.way === 'vip').map(i => ({ code: i.code, slot: i.of.slot, name: i.name, price: i.price })));
-    const sets = [...vip.matchAll(/^\('(\w+)','([^']+)','([^']+)','(rare|epic|legendary|limited)','(\w+)','(\w+)',(?:NULL|'([\d-]+)'),(\d+)\)/gm)].map(r => [r[1], r[2], r[3], r[4], r[5], r[6], r[7]]); expect(sets).toEqual(COLLECTIONS.map(c => [c.code, c.name, c.about, c.rarity, c.style, c.of, c.until]));
-    const inside = [...vip.matchAll(/^\('(\w+)','(vip_[a-z_]+-\d+)',(\d+)\)/gm)].map(r => `${r[1]} ${r[2]}`); expect(inside).toEqual(COLLECTIONS.flatMap(c => c.items.map(i => `${c.code} ${i}`)));
+    const vip = readFileSync('../Database/Seeds/0026_vip_fashion.sql', 'utf8'), rows = [...vip.matchAll(/^\('(vip_[a-z_]+-\d+)','(\w+)','([^']+)',(\d+),true,(?:NULL|'([\d-]+)'),'final'\)/gm)].map(r => ({ code: r[1], slot: r[2], name: r[3], price: +r[4] })); expect(rows).toEqual([...ITEMS.values()].filter(i => i.of.way === 'vip' && !i.of.later).map(i => ({ code: i.code, slot: i.of.slot, name: i.name, price: i.price })));
+    const sets = [...vip.matchAll(/^\('(\w+)','([^']+)','([^']+)','(rare|epic|legendary|limited)','(\w+)','(\w+)',(?:NULL|'([\d-]+)'),(\d+)\)/gm)].map(r => [r[1], r[2], r[3], r[4], r[5], r[6], r[7]]); expect(sets).toEqual(COLLECTIONS.filter(c => c.code !== 'ngan_ha').map(c => [c.code, c.name, c.about, c.rarity, c.style, c.of, c.until]));
+    const inside = [...vip.matchAll(/^\('(\w+)','(vip_[a-z_]+-\d+)',(\d+)\)/gm)].map(r => `${r[1]} ${r[2]}`); expect(inside).toEqual(COLLECTIONS.filter(c => c.code !== 'ngan_ha').flatMap(c => c.items.map(i => `${c.code} ${i}`)));
+  });
+  it('has the same pieces of the seasons as the database', () => {
+    const later = readFileSync('../Database/Seeds/0032_season_wear.sql', 'utf8'), rows = [...later.matchAll(/^\('([a-z_]+-\d+)','(\w+)','([^']+)',(\d+),(true,NULL,)?'final'\)/gm)].map(r => ({ code: r[1], slot: r[2], name: r[3], price: +r[4], vip: !!r[5] })); expect(rows).toEqual([...ITEMS.values()].filter(i => i.of.later).map(i => ({ code: i.code, slot: i.of.slot, name: i.name, price: i.price, vip: i.of.way === 'vip' })));
+    expect([...later.matchAll(/^\('ngan_ha','(vip_[a-z_]+-\d+)',\d+\)/gm)].map(r => r[1])).toEqual(COLLECTIONS.find(c => c.code === 'ngan_ha')!.items);
   });
   it('has collections that can be worn: every place once, something above and below, and a main piece of their own', () => {
     expect(COLLECTIONS.length).toBeGreaterThanOrEqual(15); const main = COLLECTIONS.map(c => ITEMS.get(c.items.find(i => ['top', 'dress'].includes(ITEMS.get(i)!.of.slot))!)!.of.code); expect(new Set(main).size).toBe(COLLECTIONS.length);
@@ -36,7 +40,7 @@ describe('the table of what can be chosen', () => {
   });
   it('has plenty of hair and clothes, and a shape and a picture for each of them', () => {
     expect(HAIR.length).toBeGreaterThanOrEqual(20); expect(GARMENTS.filter(g => ['top', 'bottom', 'dress'].includes(g.slot)).length).toBeGreaterThanOrEqual(30); expect(new Set(GARMENTS.map(g => g.code)).size).toBe(GARMENTS.length); expect(new Set(HAIR.map(h => h.code)).size).toBe(HAIR.length);
-    for (const { code } of [...HAIR, ...GARMENTS]) for (const end of ['bin', 'near.bin']) expect(existsSync(`${folder}/${code}.${end}`), `${code}.${end}`).toBe(true);
+    for (const code of [...HAIR.map(h => h.code), ...GARMENTS.map(g => g.mesh ?? g.code)]) for (const end of ['bin', 'near.bin']) expect(existsSync(`${folder}/${code}.${end}`), `${code}.${end}`).toBe(true);
     const small = new Set(readdirSync(`${folder}/small`)), wanted = [...[...ITEMS.keys()], ...COLLECTIONS.map(c => `set-${c.code}`), ...HAIR.map((_, i) => `hair-${i}`), ...([['shape', FACE_SHAPES], ['eye', EYE_STYLES], ['lash', LASH_STYLES], ['brow', BROW_STYLES], ['mouth', MOUTH_STYLES]] as const).flatMap(([n, l]) => l.map((_, i) => `${n}-${i}`))].map(n => `${n}.webp`);
     expect(wanted.filter(f => !small.has(f))).toEqual([]);
   });
@@ -56,7 +60,7 @@ describe('shapes', () => {
   });
   it('every piece is sound: corners in reach, joints that exist, weights that add up', async () => {
     const bones = rig.names.length;
-    for (const { code } of [{ code: 'body' }, ...HAIR, ...GARMENTS]) {
+    for (const { code } of [{ code: 'body' }, ...HAIR, ...GARMENTS.filter(g => !g.mesh)]) {
       const p = await part(code, true); expect(p.levels.length).toBe(3); expect(p.levels[0].index.length, code).toBeGreaterThan(p.levels[1].index.length);
       for (const s of p.levels) {
         let worst = ''; for (let v = 0; v < s.points && !worst; v++) { let sum = 0; for (let j = 0; j < 4; j++) { const w = s.weights[v * 4 + j]; sum += w; if (w && s.joints[v * 4 + j] >= bones) worst = `joint ${s.joints[v * 4 + j]}`; } if (Math.abs(sum - 255) > 2) worst = `weights ${sum}`; const [x, y, z] = [0, 1, 2].map(k => s.position[v * 3 + k]); if (!(Math.abs(x) < 0.9 && y > -0.02 && y < 1.75 && Math.abs(z) < 0.7)) worst = `corner ${x} ${y} ${z}`; }

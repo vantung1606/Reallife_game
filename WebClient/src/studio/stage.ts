@@ -1,14 +1,15 @@
-import { PerspectiveCamera, Scene, type Texture, type WebGLRenderer } from 'three';
+import { PerspectiveCamera, Scene, type Texture, Vector3, type WebGLRenderer } from 'three';
 import type { Mood } from '../people/face';
 import { Character, type CharacterLook } from '../people/character';
 import type { People } from '../people/people';
 import { nightLight } from '../world/night';
+import { Auras, auraOf } from '../people/effects';
 import { Garden } from './garden';
 import { lightStudio } from './light';
 
 /** Edges of the screen that panels cover, in pixels. */
 export interface Cover { left: number; right: number; top: number; bottom: number }
-const LENS = 24, near = (from: number, to: number, dt: number, quick: number) => from + (to - from) * (1 - Math.exp(-dt * quick)), clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const FEET = new Vector3(), LENS = 24, near = (from: number, to: number, dt: number, quick: number) => from + (to - from) * (1 - Math.exp(-dt * quick)), clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 /** From the front a little to the side, where a face looks best. */
 export const USUAL_TURN = 0.46;
 /** What people do by themselves while somebody chooses their clothes. */
@@ -17,9 +18,9 @@ const FIDGETS = ['idle2', 'wave', 'idle2', 'nod'];
 /** The dressing room: one person on a turning floor in a garden, seen by a camera that keeps clear of the panels. */
 export class Stage {
   readonly scene = new Scene(); readonly camera = new PerspectiveCamera(LENS, 1, 0.1, 60); readonly person: Character; readonly cover: Cover = { left: 0, right: 0, top: 0, bottom: 0 };
-  private readonly garden: Garden; private turn = USUAL_TURN; private tilt = 0.07; private close = 0; private readonly shown = { turn: USUAL_TURN + 0.9, tilt: 0.07, close: 0, x: 0, y: 0, w: 1, h: 1, known: false };
+  private readonly garden: Garden; private readonly auras = new Auras(); private turn = USUAL_TURN; private tilt = 0.07; private close = 0; private readonly shown = { turn: USUAL_TURN + 0.9, tilt: 0.07, close: 0, x: 0, y: 0, w: 1, h: 1, known: false };
   private motion = 'idle'; private once = ''; private left = 6; private wanted: CharacterLook | null = null; private busy = false; private pointer = { x: 0, y: 0, at: -9 }; private time = 0;
-  constructor(people: People, around: Texture | null, rich: boolean) { this.garden = new Garden(this.scene, rich); lightStudio(this.scene, around, rich ? 2048 : 1024); this.person = new Character(people, 'high'); this.garden.floor.add(this.person.object); addEventListener('pointermove', this.follow); }
+  constructor(people: People, around: Texture | null, rich: boolean) { this.garden = new Garden(this.scene, rich); lightStudio(this.scene, around, rich ? 2048 : 1024); this.person = new Character(people, 'high'); this.garden.floor.add(this.person.object); this.scene.add(this.auras.object); addEventListener('pointermove', this.follow); }
   private readonly follow = (e: PointerEvent) => { if (e.pointerType !== 'touch') this.pointer = { x: e.clientX / innerWidth, y: e.clientY / innerHeight, at: this.time }; };
 
   /** What the person has on at this moment. */ look: CharacterLook | null = null;
@@ -38,7 +39,7 @@ export class Stage {
 
   draw(renderer: WebGLRenderer, dt: number) {
     this.time += dt; const { person, shown, cover } = this, W = innerWidth, H = innerHeight; if ((this.left -= dt) <= 0) { if (this.once) { this.once = ''; person.play(this.motion); this.left = 6; } else if (this.motion === 'idle') { const f = /* nobody turns away while their eyes are being chosen */ this.closeUp ? 'nod' : FIDGETS[Math.floor(this.time * 7) % FIDGETS.length]; this.once = f; this.left = person.duration(f); person.play(f); } else this.left = 7; }
-    shown.turn = near(shown.turn, this.turn, dt, 9); shown.tilt = near(shown.tilt, this.tilt, dt, 9); shown.close = near(shown.close, this.close, dt, 6); const f = this.garden.floor; f.rotation.y = shown.turn; person.look = this.gaze(); person.update(dt); this.garden.update(dt);
+    shown.turn = near(shown.turn, this.turn, dt, 9); shown.tilt = near(shown.tilt, this.tilt, dt, 9); shown.close = near(shown.close, this.close, dt, 6); const f = this.garden.floor; f.rotation.y = shown.turn; person.look = this.gaze(); person.update(dt); this.garden.update(dt); { const a = this.look && auraOf(this.look.items); this.auras.begin(); if (a) this.auras.add(a, FEET, person.height, this.time, 1); this.auras.end(); }
     // The middle of the free part of the screen, and the height of it that a person may fill.
     const w = Math.max(80, W - cover.left - cover.right), h = Math.max(80, H - cover.top - cover.bottom), x = cover.left + w / 2 - W / 2, y = cover.top + h / 2 - H / 2, quick = shown.known ? 8 : 1e3; shown.known = true; shown.x = near(shown.x, x, dt, quick); shown.y = near(shown.y, y, dt, quick); shown.w = near(shown.w, w, dt, quick); shown.h = near(shown.h, h, dt, quick);
     const t = shown.close, tall = person.height, high = tall * 1.3 + (0.74 - tall * 1.3) * t, wide = 1.12 + (0.68 - 1.12) * t, at = tall * 0.535 + (tall * 0.815 - tall * 0.535) * t, span = 2 * Math.tan(LENS * Math.PI / 360), away = Math.max(high * H / shown.h, wide * H / shown.w) / span, c = this.camera;

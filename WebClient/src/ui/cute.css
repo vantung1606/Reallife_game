@@ -1,0 +1,56 @@
+/* The dress of the whole interface: frames like puffy stickers instead of the straight boxes of a web page. Loaded last, so it only changes how things look, never where they stand. */
+:root { --win-r: 30px; --win-line: #f0b9c840; --cute: #ff8fa9; --cute-lip: #e07a95; --cute-soft: #fff1f4; }
+.hud > .win, .fresh, .hud > .plate.av-pop, .hud .quest.is-open, .feast-news, .fb-invite { border: 4px solid #fff !important; border-radius: 30px !important; box-shadow: 0 0 0 3px #ffb7c6, 0 8px 0 2px #e593a855, 0 18px 34px #4a2f3a38 !important; background: linear-gradient(180deg, #fffdfb, #fff5f1) !important; }
+.hud > .win { overflow: hidden; }
+.hud > .win > .win-body > header, .hud > .win header:first-child { border-bottom: 0; }
+.win-title h2 { font-weight: 800; font-size: 1.28rem; color: #7a4a5e; }
+.win-mark { border-radius: 50%; box-shadow: 0 0 0 3px #fff, 0 3px 0 3px #0000001a; }
+.win header .shut, .fresh > .shut { width: 40px; height: 40px; margin: 2px; border-radius: 50% !important; background: linear-gradient(#ff9c9c, #f2657c) !important; box-shadow: 0 0 0 3px #fff, 0 3px 0 3px #c9485f55; color: #fff !important; } .win header .shut svg, .fresh > .shut svg { stroke: #fff; stroke-width: 3; }
+.win-foot { border-top: 0; }
+
+/* Buttons are sweets: round, with a lip to press down. */
+.hud > .win button:not(:has(img, canvas, .good-art, .portrait), header button, .fold, .app, .tabs button, [role='tab'], .rows button:has(span), .good-act, .paints button, .hub button, .hire-card), .fresh button:not(.shut), .fb-invite button, .feast-news button, .sign button, .cc-pay button { border-radius: 99px; }
+.win .primary, .fresh .primary, .sign .primary, .hud .primary, .cc .primary, .good-act { border-radius: 99px !important; background: linear-gradient(#ffb0c1, #ff829e 60%) !important; color: #fff !important; box-shadow: inset 0 3px 0 #ffffff66, 0 4px 0 var(--cute-lip) !important; text-shadow: 0 1.5px 0 #00000033 !important; font-family: var(--title); font-weight: 700; }
+.win .primary:active, .fresh .primary:active, .sign .primary:active, .hud .primary:active { box-shadow: inset 0 3px 0 #ffffff66, 0 1px 0 var(--cute-lip) !important; }
+.win .primary:disabled, .sign .primary:disabled, .hud .primary:disabled { background: #ead9d8 !important; color: #8f7a7c !important; text-shadow: none !important; box-shadow: 0 3px 0 #d3bfc0 !important; }
+
+/* Boxes to write in: soft wells. */
+:is(.win, .sign, .fresh, .cc, .chat, .hud) :is(input:not([type='range'], [type='checkbox'], [type='radio']), textarea, select) { border: 3px solid #ffd3dc !important; border-radius: 22px !important; background: #fffafb !important; box-shadow: inset 0 3px 0 #f7dfe4 !important; padding-inline: 16px; color: #6b4152; font-family: 'Be Vietnam Pro', sans-serif; } :is(.win, .sign, .fresh, .cc, .chat, .hud) :is(input, textarea, select):focus { border-color: #ff8fa9 !important; outline: 3px solid #ffd3dc; }
+:is(.win, .sign, .fresh, .hud) input[type='checkbox'] { accent-color: #ff829e; } input[type='range'] { accent-color: #ff829e; }
+
+/* Rows, cards and tabs */
+.win .rows li { border: 0 !important; border-radius: 22px; background: #fff; box-shadow: 0 0 0 2px #ffe3e9, 0 3px 0 1px #f3cfd8; margin-bottom: 8px; padding: 9px 13px; }
+.tabs { border-bottom: 0; gap: 7px; padding: 3px 3px 7px; } .tabs button { border-radius: 99px !important; background: #ffecef; border: 0 !important; color: #8a5a6c; } .tabs [aria-selected='true'], .veh-tabs [aria-selected='true'] { background: linear-gradient(#ffb0c1, #ff829e) !important; color: #fff !important; box-shadow: 0 3px 0 var(--cute-lip) !important; border: 0 !important; } .tabs [aria-selected='true']::after { display: none; }
+.good-card, .hire-card, .hub button, .weekly li, .packs button, .gem-order, .tiles div, .tonight, .win .group { border-radius: 26px !important; } .good-card, .hire-card, .hub button, .weekly li, .packs button { border: 0 !important; background: #fff !important; box-shadow: 0 0 0 2px #ffe3e9, 0 4px 0 1px #f3cfd8 !important; }
+.win .app svg { border-radius: 38% !important; box-shadow: inset 0 3px 0 #ffffff4d, 0 3px 0 #0000001f; }
+.meter { border-radius: 99px; overflow: hidden; } .note, .win .error, .banner, .news, .reward, .toast { border-radius: 22px !important; }
+
+/* Pages inside the screens that are full of pictures keep their own frames. */
+.stage .st-body .shop-cats button { min-height: 38px !important; padding: 3px 15px 5px !important; border-radius: 99px; background: #fff !important; color: inherit !important; font-weight: 700; box-shadow: 0 2px 0 #00000014 !important; } .stage .st-body .shop-cats [aria-selected='true'] { background: linear-gradient(var(--key2), var(--key)) !important; color: #fff !important; box-shadow: 0 3px 0 var(--lip) !important; }
+.st-body .treasure { border-radius: 26px; background: linear-gradient(120deg, #b98cff, #ff9ccb); }
+
+/* What floats over the city */
+.job:not(.win), .talk, .plate, .prompt-card, .coach .lesson { border-radius: 28px !important; border: 4px solid #fff; box-shadow: 0 0 0 3px #ffb7c6, 0 7px 0 2px #e593a84d !important; }
+.reward { background: linear-gradient(#fff6cf, #ffe39a) !important; color: #7a4a10 !important; border: 4px solid #fff; box-shadow: 0 0 0 3px #ffc93c, 0 6px 0 2px #d79a22 !important; font-family: var(--title); }
+.quest-pin .qnote-words b { font-family: var(--title); }
+.curr-pill { background: #fff !important; color: #6b4152 !important; border: 0; box-shadow: 0 0 0 2.5px #ffc3cf, 0 3px 0 2px #e593a866 !important; }
+.qicon-guide svg { overflow: visible; } .qicon.call .st-art { animation: cute-call 1.5s ease-in-out infinite; transform-origin: 50% 90%; } @keyframes cute-call { 0%, 55%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-11deg) scale(1.06); } 20%, 40% { transform: rotate(11deg) scale(1.06); } }
+
+/* The way in */
+.sign-shell .sign.sign-card, .sign.sign-card.sign-card { border: 5px solid #fff !important; border-radius: 38px !important; box-shadow: 0 0 0 4px #ffb7c6, 0 10px 0 3px #e593a855, 0 22px 44px #4a2f3a40 !important; background: linear-gradient(180deg, #fffdfb, #fff3f0) !important; } .sign-shell .sign-card h1 { color: #ff7f9c !important; } .sign-shell .sign-card .city { color: #a0607a !important; } .sign-mark { border-radius: 38% !important; background: linear-gradient(#ffb0c1, #ff829e) !important; }
+@media (prefers-reduced-motion: reduce) { .qicon.call .st-art { animation: none; } }
+
+/* Lists of things to do, choices, and the telephone */
+.win .weekly li, .win .days li { padding: 11px 14px !important; margin-bottom: 8px; }
+.win .rows li > button:not(:has(span)), .win .weekly li button:not(.primary) { border-radius: 99px; background: #ffecef !important; color: #a04a66 !important; font-family: var(--title); font-weight: 700; box-shadow: 0 3px 0 #f3cfd8; }
+.hud > .win button:not(.primary, .app, .good-card, .hire-card, :has(img, canvas))[aria-pressed='true'], .hud > .win [role='radio'][aria-checked='true']:not(:has(img, canvas)), .hud > .win .tabs [aria-selected='true'], .hud > .win .chips [aria-selected='true'], .hud > .win .row [aria-selected='true'], .hud > .win .shop-cats [aria-selected='true'] { background: linear-gradient(#ffb0c1, #ff829e) !important; color: #fff !important; border-color: transparent !important; box-shadow: 0 3px 0 var(--cute-lip) !important; text-shadow: 0 1.5px 0 #00000026; }
+.hud > .win .paints button { background: var(--paint) !important; }
+.win.phone.home { background: linear-gradient(170deg, #ffdbe5, #d9ecff) !important; } .win.phone.home .win-body { border-color: #fff !important; background: linear-gradient(175deg, #fff8fa, #eef7ff) !important; } .win .group h3 { color: #a04a66; border: 0; font: 800 1.02rem/1.2 var(--title); text-transform: none; letter-spacing: 0; }
+.sign-shell .sign-card [role='tablist'] { border-radius: 99px !important; background: #ffe6ec !important; } .sign-shell .sign-card [role='tab'][aria-selected='true'] { background: linear-gradient(#ffb0c1, #ff829e) !important; color: #fff !important; box-shadow: 0 3px 0 var(--cute-lip) !important; text-shadow: 0 1.5px 0 #00000026; } .sign-shell .sign-card button:not(.primary, [role='tab'], .link):not(:has(img)) { border-radius: 99px !important; }
+.fresh.fresh .primary, .creator .primary.primary { border-radius: 99px !important; background: linear-gradient(#ffb0c1, #ff829e 60%) !important; color: #fff !important; box-shadow: inset 0 3px 0 #ffffff66, 0 4px 0 var(--cute-lip) !important; } .creator .primary.primary:disabled { background: #ead9d8 !important; color: #8f7a7c !important; box-shadow: 0 3px 0 #d3bfc0 !important; }
+.creator input:not([type='range'], [type='checkbox']) { border: 3px solid #ffd3dc !important; border-radius: 22px !important; background: #fffafb !important; box-shadow: inset 0 3px 0 #f7dfe4 !important; } .creator input:focus { outline: 3px solid #ffd3dc !important; }
+.fresh .steps .on { background: #ff829e !important; }
+:is(.win, .fresh, .sign, .creator, .hud, .stage) .primary.primary:hover:not(:disabled) { background: linear-gradient(#ffbccb, #ff8fa9 60%) !important; }
+.stage .primary.primary:hover:not(:disabled) { background: linear-gradient(var(--key2), var(--key) 55%) !important; }
+.stage .st-buy .primary.primary, .stage .st-buy .primary.primary:hover:not(:disabled) { background: linear-gradient(#ffe27a, #ffb52e) !important; color: #7a3d10 !important; box-shadow: inset 0 3px 0 #ffffff8c, 0 4px 0 #d07f10 !important; text-shadow: none !important; }
+.st-body .good-step button { width: 38px !important; height: 38px !important; min-height: 38px !important; border-radius: 50%; background: #ffecef; color: #a04a66; font-size: 1.2rem; }

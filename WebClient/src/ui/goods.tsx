@@ -77,6 +77,8 @@ export function Bag({ game, api, id, onShop, onWardrobe }: { game: Game; api: Ap
   </div>;
 }
 
+/** Cents for bringing one order; the same as in GoodsService. */
+const DELIVERY = 500;
 const SHOP_FILTERS = [['all', 'Tất cả'], ['food', 'Đồ ăn'], ['drink', 'Đồ uống'], ['care', 'Tiện ích']] as const;
 
 /** Visual product-card store outside or inside a counter. */
@@ -84,34 +86,11 @@ export function Shop({ game, api, id, wallet, onChange, onGuide, onClose }: { ga
   const { goods, error, load } = useBag(game, api, id), [room, setRoom] = useState(game.room), [basket, setBasket] = useState<Record<string, number>>({}), [filter, setFilter] = useState<(typeof SHOP_FILTERS)[number][0]>('all'), [busy, setBusy] = useState(false), [note, setNote] = useState(''), [key, setKey] = useState(crypto.randomUUID());
   useEffect(() => game.on('room', r => { setRoom(r); setBasket({}); }), []);
   if (!goods) return error ? <Failed text={error} /> : <Loading />;
-  const style = room?.style, isHotelShop = style === 'hotel' || style === 'hotelroom', owned = goods.some(g => g.stock !== null), here = goods.filter(g => g.stock !== 0 && ((style === 'cafe' && g.inCafe) || (style === 'mall' && g.inShop) || (style === 'bar' && g.inBar) || (isHotelShop && (g.inCafe || g.inShop || g.inBar)))), shownHere = isHotelShop && filter !== 'all' ? here.filter(g => g.kind === filter) : here, total = here.reduce((s, g) => s + g.price * (basket[g.code] ?? 0), 0);
+  const style = room?.style, isHotelShop = style === 'hotel' || style === 'hotelroom', owned = goods.some(g => g.stock !== null), here = goods.filter(g => g.stock !== 0 && ((style === 'cafe' && g.inCafe) || (style === 'mall' && g.inShop) || (style === 'bar' && g.inBar) || (isHotelShop && (g.inCafe || g.inShop || g.inBar)))), far = !here.length && !owned, stock = far ? goods.filter(g => g.inShop || g.inCafe || g.inBar) : here, shownHere = (isHotelShop || far) && filter !== 'all' ? stock.filter(g => g.kind === filter) : stock, sum = stock.reduce((s, g) => s + g.price * (basket[g.code] ?? 0), 0), total = sum && far ? sum + DELIVERY : sum;
   const go = (kinds: string[], label: string) => { const { x, z } = game.player, l = game.map.lots.filter(q => q.building && (q.shop ? kinds.includes(q.shop.style) : kinds.includes(q.kind))).map(q => { const f = q.building!.footprint, at = { x: (f.x0 + f.x1) / 2, z: q.building!.facing > 0 ? f.z1 + 1.5 : f.z0 - 1.5 }; return { at, name: placeName(q), d: Math.hypot(at.x - x, at.z - z) }; }).sort((a, b) => a.d - b.d)[0]; if (l) { onGuide({ label: l.name ?? label, position: l.at }); onClose(); } };
   if (!here.length && owned) return <><h3>{room?.name}</h3><Empty>Quầy đang hết hàng.</Empty></>;
-  if (!here.length) {
-    const shown = goods.filter(g => (g.inShop || g.inCafe || g.inBar) && (filter === 'all' || g.kind === filter));
-    return <div class="shop-view">
-      <div class="shop-nav" role="group" aria-label="Tìm nơi mua">
-        <button type="button" class="primary" onClick={() => go(['shop', 'mall'], 'Cửa hàng')}>Cửa hàng</button>
-        <button type="button" onClick={() => go(['cafe'], 'Quán cà phê')}>Cà phê</button>
-        <button type="button" onClick={() => go(['bar'], 'Quán bar')}>Quán bar</button>
-      </div>
-      <div class="shop-cats" role="tablist" aria-label="Danh mục">
-        {SHOP_FILTERS.map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={filter === k} onClick={() => setFilter(k)}>{n}</button>)}
-      </div>
-      <ul class="good-grid">
-        {shown.map(g => (
-          <li class="good-card" key={g.code}>
-            <div class="good-thumb"><GoodIcon code={g.code} kind={g.kind} size={62} /></div>
-            <b class="good-name">{g.name}</b>
-            <StatChips g={g} />
-            <span class="good-price"><Price g={g} /></span>
-          </li>
-        ))}
-      </ul>
-    </div>;
-  }
   const change = (code: string, by: number) => { setKey(crypto.randomUUID()); setNote(''); setBasket(b => ({ ...b, [code]: Math.max(0, Math.min(20, goods.find(g => g.code === code)?.stock ?? 20, (b[code] ?? 0) + by)) })); };
-  const pay = async () => { setBusy(true); setNote(''); try { await api.buyGoods(id, here.filter(g => basket[g.code]).map(g => ({ code: g.code, quantity: basket[g.code] })), total, key); setBasket({}); setKey(crypto.randomUUID()); setNote('Đã mua xong.'); game.sound.cash(); onChange(); void load(); } catch (e) { setNote((e as Error).message); } setBusy(false); };
+  const pay = async () => { setBusy(true); setNote(''); try { await api.buyGoods(id, stock.filter(g => basket[g.code]).map(g => ({ code: g.code, quantity: basket[g.code] })), total, key, far); setBasket({}); setKey(crypto.randomUUID()); setNote(far ? 'Đã giao vào túi của bạn.' : 'Đã mua xong.'); game.sound.cash(); onChange(); void load(); } catch (e) { setNote((e as Error).message); } setBusy(false); };
   return <div class={`shop-view${isHotelShop ? ' hotel-boutique' : ''}`}>
     {isHotelShop ? (
       <div class="boutique-head">
@@ -123,7 +102,7 @@ export function Shop({ game, api, id, wallet, onChange, onGuide, onClose }: { ga
           {SHOP_FILTERS.map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={filter === k} onClick={() => setFilter(k)}>{n}</button>)}
         </div>
       </div>
-    ) : <h3 class="shop-room">{room!.name}</h3>}
+    ) : far ? <div class="shop-cats" role="tablist" aria-label="Danh mục">{SHOP_FILTERS.map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={filter === k} onClick={() => setFilter(k)}>{n}</button>)}<button type="button" class="shop-near" onClick={() => go(filter === 'drink' ? ['cafe'] : ['shop', 'mall'], 'Cửa hàng')}>Quán gần nhất</button></div> : <h3 class="shop-room">{room!.name}</h3>}
     <ul class="good-grid">
       {shownHere.map(g => {
         const qty = basket[g.code] ?? 0;
@@ -147,7 +126,7 @@ export function Shop({ game, api, id, wallet, onChange, onGuide, onClose }: { ga
     </ul>
     {note && <p class="note" role="status">{note}</p>}
     <button type="button" class="primary paynow" disabled={!total || busy || (wallet?.balance ?? 0) < total} onClick={pay}>
-      {!total ? 'Chọn món' : (wallet?.balance ?? 0) < total ? `Cần ${money(total)}` : `Trả ${money(total)}`}
+      {!total ? 'Chọn món' : (wallet?.balance ?? 0) < total ? `Cần ${money(total)}` : far ? `Giao tận nơi, trả ${money(total)}` : `Trả ${money(total)}`}
     </button>
   </div>;
 }

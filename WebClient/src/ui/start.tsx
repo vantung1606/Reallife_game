@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { Api, CharacterSummary } from '../net/api';
+import { Age } from './stage/art';
 import { fullScreen, installAndroid } from './mobile/screen';
 
 type View = 'login' | 'register' | 'forgot' | 'reset';
@@ -13,6 +14,7 @@ function BrandHead({ subtitle }: { subtitle: string }) {
       <h1>REALM</h1>
       <p class="city">{subtitle}</p>
     </div>
+    <Age />
   </header>;
 }
 

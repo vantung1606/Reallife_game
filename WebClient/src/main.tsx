@@ -16,6 +16,7 @@ import { Creator } from './ui/creator/creator';
 import { Hud } from './ui/hud';
 import { newsAtDoor, WhatsNew, type Item } from './ui/whatsnew';
 import { Choose, SignIn, Welcome } from './ui/start';
+import './ui/cute.css'; // last: dresses everything above
 
 const api = new Api(), game = new Game(document.getElementById('view') as HTMLCanvasElement, document.getElementById('labels')!), loading = game.load();
 type Screen = 'wait' | 'sign' | 'welcome' | 'choose' | 'create' | 'play';

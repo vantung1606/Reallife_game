@@ -17,8 +17,6 @@ import { money, type Api, type CharacterDetail, type Home, type Parcel, type Wal
 import { Bank } from './bank';
 import { Business } from './business';
 import { Cars } from './cars';
-import { Bag, Shop } from './goods';
-import { FeastCard, Festivals } from './events';
 import { Diamonds } from './gems';
 import { EmergencyPage } from './safety';
 import { PetsMenu } from './pets';
@@ -49,7 +47,7 @@ import { FootballPage, type FootballTab } from './football/page';
 import { RacingPage, type RacingTab } from './racing/page';
 import { Failed, Loading } from './window/states';
 
-export type AppName = 'cards' | 'billiards' | 'whatsnew' | 'clubs' | 'market' | 'rankings' | 'suites' | 'casino' | 'petrol' | 'bus' | 'badminton' | 'park' | 'pets' | 'repair' | 'police' | 'farm' | 'handbook' | 'racing' | 'build' | 'health' | 'reports' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
+export type AppName = 'guidebook' | 'cards' | 'billiards' | 'whatsnew' | 'clubs' | 'market' | 'rankings' | 'suites' | 'casino' | 'petrol' | 'bus' | 'badminton' | 'park' | 'pets' | 'repair' | 'police' | 'farm' | 'handbook' | 'racing' | 'build' | 'health' | 'reports' | 'football' | 'garden' | 'fishing' | 'fun' | 'lift' | 'taxi' | 'sos' | 'notices' | 'events' | 'feats' | 'gems' | 'home' | 'friends' | 'messages' | 'bag' | 'shop' | 'quests' | 'bank' | 'business' | 'work' | 'map' | 'city' | 'property' | 'cars' | 'profile' | 'settings';
 /** Only apps that do something are in the menu, sorted by what a player wants to do. */
 const GROUPS: [string, { id: AppName | 'go-home' | 'vip' | 'clothes'; name: string; color: string; icon: string }[]][] = [
   ['Đi lại', [
@@ -107,6 +105,7 @@ const GROUPS: [string, { id: AppName | 'go-home' | 'vip' | 'clothes'; name: stri
   ['Khác', [
     { id: 'city', name: 'Thành phố', color: '#3d6b35', icon: 'M4 20V9l5-3v14M9 20V4l6 3v13M15 20v-9l5 2v7M3 20h18' },
     { id: 'whatsnew', name: 'Có gì mới', color: '#d9772e', icon: 'M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800zM18.500 16l.8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8z' },
+    { id: 'guidebook', name: 'Cẩm nang', color: '#e0708e', icon: 'M12 7c-2-1.700-4.500-2-8-1.700V18c3.500-.3 6 0 8 1.700M12 7c2-1.700 4.500-2 8-1.700V18c-3.500-.3-6 0-8 1.700M12 7v12.700' },
     { id: 'handbook', name: 'Sổ tay', color: '#7a5230', icon: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6' },
     { id: 'settings', name: 'Cài đặt', color: '#4b5b60', icon: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3M15 5v4M9 10v4M15 15v4' }
   ]]
@@ -126,8 +125,6 @@ export function Phone(p: Props) {
       {app === 'bank' && <Bank onCash={() => p.game.saw('ledger')} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} />}
       {app === 'friends' && <Friends {...social} onOpen={q => { p.onPerson(q); p.onClose(); }} />}
       {app === 'messages' && (chat ? <Letters {...social} key={chat.key} person={chat} /> : <Messages contacts={p.contacts} onOpen={p.onPerson} game={p.game} api={p.api} id={p.me.character.id} room={room} onRoom={setRoom} />)}
-      {app === 'bag' && <Bag game={p.game} api={p.api} id={p.me.character.id} onShop={() => onApp('shop')} onWardrobe={p.onWardrobe} />}
-      {app === 'shop' && <Shop game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'business' && <Business game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onChange={p.onChange} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'garden' && <GardenPage game={p.game} api={p.api} id={p.me.character.id} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'farm' && <FarmPage game={p.game} api={p.api} id={p.me.character.id} start={p.farm?.tab} plot={p.farm?.plot} onGuide={p.onGuide} onTaxi={() => onApp('fun')} onChange={p.onChange} onClose={p.onClose} />}
@@ -154,7 +151,6 @@ export function Phone(p: Props) {
       {app === 'property' && <Property {...p} />}
       {app === 'cars' && <Cars game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'notices' && <Notices notices={p.notices} onOpen={onApp} />}
-      {app === 'events' && <FeastCard game={p.game} api={p.api} id={p.me.character.id} onChange={p.onChange} />}{app === 'events' && <Festivals game={p.game} onGuide={p.onGuide} onClose={p.onClose} />}
       {app === 'gems' && <Diamonds onVip={p.onVip} api={p.api} id={p.me.character.id} onChange={p.onChange} onWardrobe={p.onWardrobe} />}
       {app === 'feats' && <Feats game={p.game} api={p.api} id={p.me.character.id} />}
       {app === 'profile' && <Profile {...p} />}

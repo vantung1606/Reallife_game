@@ -29,6 +29,7 @@ export const COLLECTIONS: readonly Collection[] = [
   c('moonlight', 'Moonlight', 'epic', 'night', 'girl', 'Đầm kim sa với hai tầng tua rua chuyển động theo bước nhảy.', 'dam_kim_sa-1 giay_cao_got-1 day_chuyen-1'),
   c('di_san', 'Di Sản', 'legendary', 'heritage', 'boy', 'Áo ngũ thân năm nút, hoa văn tròn trước ngực, khăn đóng.', 'ngu_than-2 quan_ong_rong-1 giay_loafer-3 khan_dong-2'),
   c('tet_2027', 'Gấm Xuân 2027', 'limited', 'heritage', 'girl', 'Áo dài gấm với yếm cườm và khăn đóng, chỉ bán dịp Tết.', 'ao_dai_gam-1 khan_dong-1 giay_cao_got-2', '2027-02-28'),
-  c('winter_2027', 'Winter 2027', 'limited', 'luxury', 'all', 'Áo phao dài cổ lông thắt đai, chỉ bán trong mùa đông.', 'phao_long-1 quan_slim-1 giay_chelsea-1 mu_beanie-2', '2027-03-31')
+  c('winter_2027', 'Winter 2027', 'limited', 'luxury', 'all', 'Áo phao dài cổ lông thắt đai, chỉ bán trong mùa đông.', 'phao_long-1 quan_slim-1 giay_chelsea-1 mu_beanie-2', '2027-03-31'),
+  c('ngan_ha', 'Ngân Hà', 'legendary', 'luxury', 'all', 'Bomber tím ánh sao với đôi cánh phát sáng, sao bay quanh người khi mặc.', 'sao_ao-1 sao_quan-1 sao_giay-1 sao_canh-1')
 ];
 for (const q of COLLECTIONS) for (const i of q.items) if (!ITEMS.has(i)) throw new Error(`${q.code}: ${i}`);

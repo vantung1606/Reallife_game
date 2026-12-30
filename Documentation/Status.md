@@ -387,3 +387,9 @@ Nông trại kín cây khoảng 250 đến 450 nghìn tam giác, 104 đến 214 
 Dựng lại cả 29 kiểu tóc: tấm tóc liền thay cho các lọn rời hình lá. Số thứ tự và mã kiểu giữ nguyên nên nhân vật cũ không đổi kiểu. Đã xem bằng mắt cả 29 kiểu từ bốn hướng; với ba loại mũ, ở hai mức xa và khi chạy, giơ tay, cúi, ngồi thì xem một số kiểu đại diện.
 
 **Gộp với `main` `41301d3`**: migration thời trang đổi số thành `0043`, seed thành `0026`. Unit test 241/241, client 300/300; `vip.mjs` 21/21, `creator.mjs` 22/22, `gems.mjs` 8/8 trên khung điện thoại.
+
+## Sự kiện, cửa hàng, bơi (30/12/2026)
+
+Client 343/343. `season.mjs` 22/22 ở khung điện thoại nằm ngang; đi hết đường của người mới ở khung ngang và đứng. Đã chơi thử đổi huy hiệu, trả tiền gói quà bằng thông báo ngân hàng tự ký, nhận siêu xe từ phiếu. Các bài cũ `gems.mjs`, `whatsnew.mjs`, `home.mjs` viết cho giao diện trước nên không còn chạy được, cần viết lại. Chưa thử trên điện thoại thật.
+
+Integration test đủ bộ: 218 đạt, 5 không đạt (`Every_room_fits…`, `The_regulars_come…`, `A_friend_comes_in…`, `Racing_cars_are_paid_once…`, `The_owner_walks…`). Cả 5 cũng không đạt ở bản `ef83f8b`, trước đợt này; chúng kiểm luật cũ của quán bar, cửa nhà và xe đua, cần viết lại theo luật mới.

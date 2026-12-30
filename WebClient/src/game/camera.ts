@@ -15,7 +15,7 @@ const SHOTS = [[0.5, 0.06, 2.1, 34, 0.86, 0.05], [2.6, 0.12, 5.5, 40, 0.6, -0.04
 export class FollowCamera {
   readonly camera = new PerspectiveCamera(52, 1, 0.1, 6000);
   yaw = Math.PI; pitch: number; distance: number; mode: CameraMode = 'follow'; readonly focus = new Vector3();
-  private shown: number; private reach: number; private readonly city: Vector3; private readonly over = new Vector3(); private untouched = 0; private step = 0; private shot = 0; private shotAge = 0; private shotYaw = 0; private readonly direction = new Vector3();
+  private shown: number; private reach: number; private readonly city: Vector3; readonly over = new Vector3(); private untouched = 0; private step = 0; private shot = 0; private shotAge = 0; private shotYaw = 0; private readonly direction = new Vector3();
   constructor(private readonly map: WorldMap, public settings: CameraSettings = DEFAULT_CAMERA) { const l = map.limits; this.city = new Vector3((l.x0 + l.x1) / 2, 0, (l.z0 + l.z1) / 2); this.pitch = settings.tilt; this.distance = this.shown = this.reach = settings.distance; }
 
   /** The player is being led somewhere, so the view comes along behind. */ led = false;

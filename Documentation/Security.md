@@ -27,6 +27,12 @@ Nguyên tắc: client chỉ gửi ý định; server quyết định số dư, s
 - Phòng chat chung: lọc từ tục (`Words`), 8 tin mỗi phút, không nghe và không thấy tin của người mình chặn, báo cáo từ trang của người đó.
 - Chợ và quà: máy chủ giữ món đồ ngay khi đăng, mỗi món bán đúng một lần; tối đa 20 món đang bán, 30 món quà một ngày.
 
+## Gói quà và huy hiệu (30/12/2026)
+
+- Client không bao giờ báo "đã trả tiền". Đồ chỉ vào nhân vật khi SePay báo với chữ ký đúng, hoặc khi chủ game bấm `/duyet` trong bot quản trị (chỉ các Telegram ID quản trị). Hai đường dùng chung một chỗ xử lý, một đơn chỉ trả một lần.
+- Huy hiệu không mua được bằng tiền thật hay RC. Chip casino không đổi được ra huy hiệu, kim cương hay RC.
+- Số tài khoản và tên chủ tài khoản chỉ nằm trong biến môi trường của máy chủ.
+
 ## Rủi ro đã biết, chưa xử lý
 
 | Rủi ro | Mức | Hướng xử lý |

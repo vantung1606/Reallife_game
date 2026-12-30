@@ -154,6 +154,17 @@ public sealed partial class WorkTests(RealmFixture realm, Xunit.Abstractions.ITe
     private static HttpRequestMessage Basket(Guid c, string code, int quantity, long total, string key) { var m = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/characters/{c}/bag") { Content = JsonContent.Create(new { items = new[] { new { code, quantity } }, expectedTotal = total }) }; m.Headers.Add("Idempotency-Key", key); return m; }
 
     [Fact]
+    public async Task Food_is_brought_to_the_player_for_a_fee()
+    {
+        var p = await realm.RegisterAsync(); var c = await RealmFixture.CreateCharacterAsync(p); var before = await CashAsync(c); var key = Guid.NewGuid().ToString();
+        HttpRequestMessage Order(string code, int quantity, long total, string k) { var m = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/characters/{c}/bag") { Content = JsonContent.Create(new { items = new[] { new { code, quantity } }, expectedTotal = total, deliver = true }) }; m.Headers.Add("Idempotency-Key", k); return m; }
+        var price = (await p.Http.GetAsync($"/api/v1/characters/{c}/bag").DataAsync(200)).EnumerateArray().Single(g => g.GetProperty("code").GetString() == "nuoc_suoi").GetProperty("price").GetInt64();
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, (await p.Http.SendAsync(Order("nuoc_suoi", 2, price * 2, key))).StatusCode); Assert.Equal(before, await CashAsync(c));   // the fee is missing
+        foreach (var r in await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => p.Http.SendAsync(Order("nuoc_suoi", 2, price * 2 + 500, key))))) r.EnsureSuccessStatusCode();
+        Assert.Equal(before - price * 2 - 500, await CashAsync(c)); Assert.Equal(2, (await p.Http.GetAsync($"/api/v1/characters/{c}/bag").DataAsync(200)).EnumerateArray().Single(g => g.GetProperty("code").GetString() == "nuoc_suoi").GetProperty("quantity").GetInt32());
+    }
+
+    [Fact]
     public async Task Food_is_bought_at_the_counter_carried_and_used_up()
     {
         var lot = Map.Lots.First(l => l.Kind == "shop" && l.Building is not null); var (bot, p, c) = await ArriveAsync(lot); using var _b = bot; var before = await CashAsync(c); var key = Guid.NewGuid().ToString();

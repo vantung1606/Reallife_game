@@ -139,6 +139,12 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `POST .../farm/works`, `.../works/{id}/upgrade`, `.../works/{id}/scrap` | Xây (`kind`, `plot`, `cell`), nâng cấp, tháo dỡ công trình |
 | `POST .../farm/quests/{code}/claim`, `PUT .../farm/name` | Nhận thưởng nhiệm vụ, đổi tên nông trại |
 | `GET /admin/farm`, `PATCH /admin/farm/crops/{code}`, `.../land/{kind}`, `.../works/{kind}/{level}` | Quản trị giá đất, hạt giống, nông sản, thời gian lớn, công trình; cần lý do, ghi nhật ký, có hiệu lực ngay |
+| `GET /characters/{id}/seasons` | Điểm danh, các mùa với nhiệm vụ, huy hiệu, quà đổi, và phiếu xe chưa nhận |
+| `POST .../seasons/login` | Quà của ngày, một lần cho mỗi tài khoản mỗi ngày |
+| `POST .../seasons/{mùa}/tasks/{mã}`, `.../trades/{mã}` | Nhận huy hiệu; đổi huy hiệu (`expected` là giá đang thấy) |
+| `POST .../seasons/vouchers/{id}` | Nhận xe từ phiếu với màu đã chọn (`color`) |
+| `POST /characters/{id}/bag` với `deliver: true` | Giao đồ tận nơi, cộng 500 xu vào `expectedTotal` |
+| `POST /characters/{id}/gems/orders` | `pack` nhận cả mã gói quà (`topUp.bundles`); đồ và phiếu xe thuộc về nhân vật đã đặt |
 | `GET /characters/{id}/racing` | Cấp tay đua, tám xe với giá, hư hỏng và nâng cấp, kỷ lục, các cuộc đua gần đây |
 | `POST .../racing/cars/{code}/...` | Mua, thuê, sửa, nâng cấp, đổi màu, mâm, cánh gió, tem (`decal`), phụ kiện (`charm`). Phải đứng ở Racing World và không ngồi trong xe; cần `Idempotency-Key` |
 | WebSocket `rc`, `rd` | `rc`: lập, vào, chỉnh phòng, sẵn sàng, bắt đầu, về giữa đường, rời. `rd`: vô lăng, ga, phanh, nút. Server trả `races`, `rroom`, `rinvite`, `rin`, `rl`, `rf`, `rm`, `re`, `rend`; `rf.n` là số bước mỗi xe đã đi |

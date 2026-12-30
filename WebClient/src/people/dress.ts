@@ -23,7 +23,7 @@ const below = (y: number) => (p: Vector3) => p.y < y;
 
 /** Fetches what a look needs. near: with the finest shapes. */
 export async function dress(look: CharacterLook, rig: Rig, near: boolean): Promise<Dressed> {
-  const worn = wornBy(look), hair = choiceIn(look.appearance, 'hair.style', HAIR), { root, tip } = hairOf(look.appearance), things = [...worn.values()], [body, locks, ...parts] = await Promise.all([part('body', near), part(hair.code, near), ...things.map(i => part(i.of.code, near))]), at = (slot: KitSlot) => { const i = things.findIndex(t => t.of.slot === slot); return i < 0 ? null : parts[i]; };
+  const worn = wornBy(look), hair = choiceIn(look.appearance, 'hair.style', HAIR), { root, tip } = hairOf(look.appearance), things = [...worn.values()], [body, locks, ...parts] = await Promise.all([part('body', near), part(hair.code, near), ...things.map(i => part((i.of as { mesh?: string }).mesh ?? i.of.code, near))]), at = (slot: KitSlot) => { const i = things.findIndex(t => t.of.slot === slot); return i < 0 ? null : parts[i]; };
   const hat = at('hat')?.hat, top = at('top'), legs = at('bottom') ?? at('dress'), bib = worn.get('bottom')?.of.code === 'quan_yem', fits = new Map<Part, Piece['fit']>(), shoes = at('footwear');
   // One thing over the other: a shirt hides the belt, dungarees hide the end of the shirt, trousers hide the shaft of a boot.
   if (top && legs) { if (bib) fits.set(top, p => p.y > 0.675); else fits.set(legs, below(edge(top) + 0.03)); } if (shoes && legs && edge(legs) < 0.2) fits.set(shoes, below(edge(legs) + 0.022));
