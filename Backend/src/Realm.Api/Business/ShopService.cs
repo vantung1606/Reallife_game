@@ -153,6 +153,7 @@ public sealed partial class ShopService(NpgsqlDataSource source, WorldMap map, C
     {
         Key(key); var lines = GoodsService.Check(r); var all = await goods.CatalogueAsync(); await using var db = await source.OpenConnectionAsync(); await CharacterService.EnsureOwnedAsync(db, userId, characterId); await using var tx = await db.BeginTransactionAsync();
         var b = await db.QuerySingleOrDefaultAsync<Row>($"{Select} AND b.id = @id FOR UPDATE OF b", new { id }) ?? throw AppException.Conflict("not_here", "Cửa hàng này đã đóng cửa."); if (await UsedAsync(db, userId, key)) return;
+        if (b.Founder == characterId || await db.ExecuteScalarAsync<bool>("SELECT user_id = @userId FROM characters WHERE id = @Founder", new { userId, b.Founder })) throw AppException.Conflict("own_shop", "Bạn không thể tự mua hàng tại cửa hàng của mình.");
         await db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @characterId FOR UPDATE", new { characterId }); long total = 0, cost = 0;
         var hasMeal = false;
         foreach (var l in lines)
@@ -163,7 +164,8 @@ public sealed partial class ShopService(NpgsqlDataSource source, WorldMap map, C
             total += price * l.Quantity; cost += Trade.Wholesale(good.Price) * l.Quantity; await GoodsService.PutAsync(db, characterId, good, l.Quantity);
         }
         if (total != r.ExpectedTotal) throw AppException.Conflict("price_changed", "Giá vừa thay đổi. Hãy xem lại.");
-        await PayAsync(db, $"user:{userId}", key, userId, "purchase", $"Mua tại {b.Name}", (await WalletAsync(db, characterId), -total), (b.Account, total)); await NoteAsync(db, id, revenue: total, goodsCost: cost, customers: 1);
+        var tax = SalesTax(total, await SalesTaxBpsAsync(db));
+        await PayAsync(db, $"user:{userId}", key, userId, "purchase", $"Mua tại {b.Name}", (await WalletAsync(db, characterId), -total), (b.Account, total - tax), (await TreasuryAsync(db), tax)); await NoteAsync(db, id, revenue: total, goodsCost: cost, customers: 1);
         await Audit.WriteAsync(db, userId, "goods.buy", "business", id.ToString(), ip, new { total, meal = hasMeal, buyer = characterId.ToString() }); await tx.CommitAsync();
     }
 
@@ -192,7 +194,11 @@ public sealed partial class ShopService(NpgsqlDataSource source, WorldMap map, C
         var staff = b.Staff; var wages = staff * Trade.StaffWage; if (left < wages) { staff = 0; wages = 0; text = $"Nhân viên của {b.Name} đã nghỉ vì quỹ không đủ trả lương."; await db.ExecuteAsync("UPDATE businesses SET staff = 0 WHERE id = @id", new { id }); }
         var all = await goods.CatalogueAsync(); var lines = (await db.QueryAsync<Line>("SELECT business_id, good_code, price, stock FROM business_goods WHERE business_id = @id ORDER BY good_code FOR UPDATE", new { id })).ToArray(); var offers = lines.Where(l => l.Stock > 0).Select(l => new Offer(l.GoodCode, l.Price, all[l.GoodCode].Price, l.Stock)).ToArray();
         var done = Trade.Hour(random, Expected(lot, b.Style, offers.Length, hour, r), Trade.Capacity(staff, whereIs(b.Founder) == lot), offers); var outside = await OutsideAsync(db); var stamp = Guid.NewGuid();
-        if (done.Revenue > 0) await PayAsync(db, scope, $"sales:{stamp}", null, "purchase", $"{done.Customers} khách mua hàng", (b.Account, done.Revenue), (outside, -done.Revenue));
+        if (done.Revenue > 0)
+        {
+            var tax = SalesTax(done.Revenue, await SalesTaxBpsAsync(db));
+            await PayAsync(db, scope, $"sales:{stamp}", null, "purchase", $"{done.Customers} khách mua hàng", (b.Account, done.Revenue - tax), (await TreasuryAsync(db), tax), (outside, -done.Revenue));
+        }
         if (wages > 0) await PayAsync(db, scope, $"wages:{stamp}", null, "salary", $"Lương {staff} nhân viên", (b.Account, -wages), (outside, wages));
         foreach (var (code, sold) in done.Sold) await db.ExecuteAsync("UPDATE business_goods SET stock = stock - @sold WHERE business_id = @id AND good_code = @code", new { id, code, sold });
         await NoteAsync(db, id, done.Revenue, done.Sold.Sum(s => Trade.Wholesale(all[s.Key].Price) * s.Value), wages, 0, done.Customers, done.Missed); await tx.CommitAsync();
@@ -209,6 +215,8 @@ public sealed partial class ShopService(NpgsqlDataSource source, WorldMap map, C
     private static void Key(string key) { if (key.Length is < 8 or > 100) throw AppException.Invalid("Header 'Idempotency-Key' must have 8-100 characters."); }
     private static Task<bool> UsedAsync(NpgsqlConnection db, Guid userId, string key) => db.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM ledger_transactions WHERE idempotency_scope = @scope AND idempotency_key = @key)", new { scope = $"user:{userId}", key });
     private static Task<Guid> WalletAsync(NpgsqlConnection db, Guid characterId) => db.ExecuteScalarAsync<Guid>("SELECT ledger_account_id FROM wallets WHERE character_id = @characterId", new { characterId });
+    public static long SalesTax(long total, int rateBps) => total > 0 ? total * Math.Clamp(rateBps, 0, 5_000) / 10_000 : 0;
+    private static Task<int> SalesTaxBpsAsync(NpgsqlConnection db) => db.ExecuteScalarAsync<int>("SELECT coalesce((SELECT rate_bps::int FROM taxes WHERE code = 'sales'), 0)");
     private static Task<Guid> TreasuryAsync(NpgsqlConnection db) => db.ExecuteScalarAsync<Guid>("SELECT id FROM ledger_accounts WHERE code = 'CITY_TREASURY'");
     /// <summary>Customers, wholesalers and staff who are not players live outside the ledger.</summary>
     private static Task<Guid> OutsideAsync(NpgsqlConnection db) => db.ExecuteScalarAsync<Guid>("SELECT id FROM ledger_accounts WHERE code = 'ISSUANCE'");

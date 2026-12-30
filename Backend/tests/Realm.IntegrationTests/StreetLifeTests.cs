@@ -73,7 +73,7 @@ public sealed partial class WorldTests
         {
             await LoopAsync(() => { var o = garage.Of(c)!; Array.Clear(o.Damage.Parts); var v = garage.Traffic.Vehicles[10 + k]; double sin = Math.Sin(v.Yaw), cos = Math.Cos(v.Yaw); o.Body.X = v.X + sin * 6; o.Body.Z = v.Z + cos * 6; o.Body.Yaw = v.Yaw; o.Body.Speed = 0; o.Idle = 0; garage.Traffic.Bumps.Add((v, new(o.Id, Traffic.Kinds[0], o.Body.X, o.Body.Z, o.Body.Yaw, 0, true), 11)); Service<Crashes>().Tick(0.01, []); garage.Traffic.Bumps.Clear(); return true; }); await Task.Delay(250);
         }
-        await Task.Delay(500); earned = await RealmFixture.ScalarAsync<long>("SELECT coalesce(sum(settled), 0)::bigint FROM vehicle_crashes WHERE character_id = $1", c); Assert.True(earned > 0); Assert.Equal(cash + earned, await CashAsync(c)); Assert.Equal((long)Crashes.PaidPerDay, await RealmFixture.ScalarAsync<long>("SELECT count(*) FROM vehicle_crashes WHERE character_id = $1 AND settled > 0", c)); Assert.True(await RealmFixture.ScalarAsync<bool>("SELECT bool_and(blame = 0) FROM vehicle_crashes WHERE character_id = $1", c)); me.Abort();
+        await Task.Delay(500); earned = await RealmFixture.ScalarAsync<long>("SELECT coalesce(sum(settled), 0)::bigint FROM vehicle_crashes WHERE character_id = $1", c); Assert.Equal(0L, earned); Assert.Equal(cash, await CashAsync(c)); Assert.Equal(0L, await RealmFixture.ScalarAsync<long>("SELECT count(*) FROM vehicle_crashes WHERE character_id = $1 AND settled > 0", c)); Assert.True(await RealmFixture.ScalarAsync<bool>("SELECT bool_and(blame = 0) FROM vehicle_crashes WHERE character_id = $1", c)); me.Abort();
     }
 
     [Fact]

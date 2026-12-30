@@ -14,7 +14,7 @@ public sealed class Crashes(Garage garage, NpgsqlDataSource source, ILogger<Cras
     /// <summary>What a car of the city traffic is worth when its damage is paid for.</summary>
     private const long TrafficPrice = 55_000, BusPrice = 120_000;
     private const double SamePlace = 3.5, Heard = 95, MendTraffic = 420;
-    /// <summary>Accidents within a day that the other side pays for. More than that is no bad luck any more.</summary>
+    /// <summary>Legacy daily cap kept for compatibility; compensation is disabled while repairs are free.</summary>
     public const int PaidPerDay = 6;
     private readonly Dictionary<(int, int), double> touching = []; private readonly Dictionary<int, (CarDamage Damage, double Until)> dents = []; private double clock, looked; private IReadOnlyCollection<Client> clients = [];
     public void Open() { garage.Struck += OnBlow; }
@@ -103,8 +103,9 @@ public sealed class Crashes(Garage garage, NpgsqlDataSource source, ILogger<Cras
         await db.ExecuteAsync("UPDATE vehicles SET damage = @Parts::smallint[] WHERE id = @Key AND sold_at IS NULL", new { c.Parts, c.Car.Key }); if (c.Other is { } o) await db.ExecuteAsync("UPDATE vehicles SET damage = @Parts::smallint[] WHERE id = @Key AND sold_at IS NULL", new { o.Damage.Parts, o.Key });
         // Accidents of one player are settled one after the other, so the count of a day holds.
         await db.ExecuteAsync("SELECT 1 FROM characters WHERE id = @owner FOR NO KEY UPDATE", new { owner });
-        long due = c.Against is "wall" or "post" ? 0 : (long)Math.Round(c.OtherCost * c.Blame), back = c.Against is "traffic" or "player" ? (long)Math.Round(own * (1 - c.Blame)) : 0; var refused = false;
-        if (c.Against == "traffic" && back > due && await db.ExecuteScalarAsync<int>("SELECT count(*)::int FROM vehicle_crashes WHERE character_id = @owner AND settled > 0 AND happened_at > now() - interval '1 day'", new { owner }) >= PaidPerDay) (back, refused) = (0, true);
+        // Repairs are free, so never mint cash compensation or move money between players for zero-cost repairs.
+        // Hitting city traffic still charges the driver for their share of city vehicle damage.
+        long due = c.Against == "traffic" ? (long)Math.Round(c.OtherCost * c.Blame) : 0, back = 0; var refused = false;
         var net = back - due; Guid? ledger = null, fine = null; long passed = 0;
         if (c.Other is { } hit && net != 0)
         {

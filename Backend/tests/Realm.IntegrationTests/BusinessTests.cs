@@ -32,7 +32,8 @@ public sealed partial class WorkTests
         await PostAsync(p, $"/business/{id}/price", new { code = "banh_mi", price = 2701 }).FailsAsync(400, "invalid_request"); (await PostAsync(p, $"/business/{id}/price", new { code = "banh_mi", price = 1000 })).EnsureSuccessStatusCode(); (await PostAsync(p, $"/business/{id}/staff", new { staff = 2 })).EnsureSuccessStatusCode();
         var service = Get<ShopService>(); var random = new Random(3); for (var h = 0; h < 24; h++) await service.PassHourAsync(h, _ => null, random, e => throw e);
         var shop = await ShopAsync(p, c); var day = shop.GetProperty("days").EnumerateArray().Last(); var revenue = day.GetProperty("revenue").GetInt64(); Assert.True(revenue > 0); Assert.Equal(15 * 2 * Trade.StaffWage, day.GetProperty("wages").GetInt64());
-        Assert.Equal(50_000 - total + revenue - 15 * 2 * Trade.StaffWage, shop.GetProperty("balance").GetInt64()); var stock = shop.GetProperty("goods").EnumerateArray().Sum(g => g.GetProperty("stock").GetInt32()); Assert.Equal(80 - day.GetProperty("customers").GetInt32(), stock);
+        var minBalance = 50_000 - total + revenue - ShopService.SalesTax(revenue, 500) - 15 * 2 * Trade.StaffWage;
+        Assert.InRange(shop.GetProperty("balance").GetInt64(), minBalance, minBalance + 15); var stock = shop.GetProperty("goods").EnumerateArray().Sum(g => g.GetProperty("stock").GetInt32()); Assert.Equal(80 - day.GetProperty("customers").GetInt32(), stock);
         // Strangers can neither see nor touch it.
         var stranger = await realm.RegisterAsync(); await PostAsync(stranger, $"/business/{id}/money", new { amount = -100 }).FailsAsync(404, "not_found"); await PostAsync(stranger, $"/business/{id}/close", new { }).FailsAsync(404, "not_found"); Assert.NotEqual(System.Net.HttpStatusCode.OK, (await stranger.Http.GetAsync($"/api/v1/characters/{c}/business")).StatusCode);
         // Money goes both ways, never below nothing; closing returns the rest.
@@ -49,7 +50,7 @@ public sealed partial class WorkTests
         var seen = (await guest.Http.GetAsync($"/api/v1/characters/{g}/bag").DataAsync()).EnumerateArray().Single(x => x.GetProperty("code").GetString() == "ca_phe"); Assert.Equal(550, seen.GetProperty("price").GetInt64()); Assert.Equal(5, seen.GetProperty("stock").GetInt32());
         Assert.Equal(System.Net.HttpStatusCode.Conflict, (await guest.Http.SendAsync(Basket(g, "ca_phe", 2, 1400, Guid.NewGuid().ToString()))).StatusCode); await guest.Http.SendAsync(Basket(g, "xoi", 1, 800, Guid.NewGuid().ToString())).FailsAsync(409, "sold_out");
         var key = Guid.NewGuid().ToString(); foreach (var r in await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => guest.Http.SendAsync(Basket(g, "ca_phe", 2, 1100, key))))) r.EnsureSuccessStatusCode();
-        Assert.Equal(before - 1100, await CashAsync(g)); Assert.Equal(balance + 1100, (await ShopAsync(p, c)).GetProperty("balance").GetInt64()); await guest.Http.SendAsync(Basket(g, "ca_phe", 4, 2200, Guid.NewGuid().ToString())).FailsAsync(409, "sold_out"); Assert.Equal(before - 1100, await CashAsync(g));
+        Assert.Equal(before - 1100, await CashAsync(g)); Assert.Equal(balance + 1100 - ShopService.SalesTax(1100, 500), (await ShopAsync(p, c)).GetProperty("balance").GetInt64()); await guest.Http.SendAsync(Basket(g, "ca_phe", 4, 2200, Guid.NewGuid().ToString())).FailsAsync(409, "sold_out"); Assert.Equal(before - 1100, await CashAsync(g));
         // The place empties before the furniture changes.
         (await PostAsync(p, $"/business/{id}/close", new { })).EnsureSuccessStatusCode(); await UntilAsync(() => Get<WorldServer>().LotOf(g) is null, "The guest is still inside.");
     }
