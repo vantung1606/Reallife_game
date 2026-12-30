@@ -191,3 +191,9 @@ HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): tha
 - `ui/community.tsx`: phòng chat, hội, chợ, bảng xếp hạng, tiết kiệm và vay. Sự kiện `app` của `Game` mở một ứng dụng trong điện thoại từ nơi khác.
 - `world/moto.ts`: ba mẫu xe máy dựng bằng khối tròn, cùng chỗ nắm tay và yên với xe đạp nên dùng chung `poseBicycleRider`. `BIKE_MODELS` trong `game/bicycle.ts` phải cùng thứ tự với `BikeModel.All` ở máy chủ; `tests/bicycle.test.ts` kiểm tra điều đó.
 - `ui/whatsnew.tsx`: bảng giới thiệu chức năng mới, hiện mỗi lần đăng nhập ở màn hình chọn nhân vật (`main.tsx`). Các bài thử khác đặt `localStorage` khóa `realm.whatsnew` là `off` để không bị bảng che.
+
+## Nhà bông và không khí thành phố
+
+- `world/puffy.ts`: `cottonHouse` (chung cư) và `cakeHotel` (khách sạn), dựng từ `pillow` (một tầng phồng), `cord`, `lid`, `dollop`. Trên 7 tầng thì hai tầng chung một gối. Nhìn xa dùng cùng khối với cửa sổ vẽ trong shader. `MARSHMALLOW` và `CAKE` là bảng màu, `city-blueprint.ts` lấy màu lan can từ đó. Tấm biển chỉ có khi tòa nhà có tên.
+- Màu trời và ánh sáng ở `daylight.ts`, mây ở `sky.ts`, màu đường và vỉa hè ở `material.ts`, tán cây tròn và cây hoa hồng ở `trees.ts`, đèn và bồn hoa gốc cây ở `props.ts`.
+- Trang `city.html` nhận thêm `rain=0.7` để xem trời mưa.

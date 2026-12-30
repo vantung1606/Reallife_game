@@ -8,7 +8,7 @@ import { SURFACE } from './material';
 import { nightLight, paintLamps, type Spill } from './night';
 import { KERB, parkGate, type StreetPlan } from './streets';
 import type { Planting } from './sites';
-import { ball, hatRoof } from './story';
+import { ball, bush, flower, hatRoof } from './story';
 import { inBay } from './taxis';
 import { inWater } from './water';
 import { beachThings } from './coast';
@@ -24,22 +24,22 @@ import { builtArea, MAIN_WIDTH, mix, randomFrom, rgb, type Rect, type BuildingIn
 const LAMP_OUT = 0.78, LAMP_HIGH = 4.05;
 /** A curled post with a lantern. */
 function lamp(): Builder {
-  const b = new Builder(), c = rgb(0x4f7f86), pale = rgb(0x7fb0b3), y = LAMP_HIGH, path: V3[] = [[0, 0.6, 0], [0, 4.2, 0]]; for (let k = 1; k <= 7; k++) { const q = k / 7 * 2.6; path.push([0, 4.2 + Math.sin(q) * 0.5, (1 - Math.cos(q)) * 0.42]); }
-  b.lathe(0, 0, [[0.3, 0], [0.32, 0.12], [0.2, 0.3], [0.17, 0.75], [0.22, 0.85], [0.1, 1]], 12, SURFACE.plain, c); b.tube(path, path.map((_, k) => k < 2 ? 0.085 : 0.075 - k * 0.004), 8, SURFACE.plain, c, true); b.lathe(0, 0, [[0.09, 3.3], [0.16, 3.38], [0.09, 3.46]], 10, SURFACE.plain, pale);
-  b.tube([[0, y + 0.52, LAMP_OUT], [0, y + 0.3, LAMP_OUT]], [0.03, 0.03], 6, SURFACE.plain, c); b.lathe(0, LAMP_OUT, [[0.34, y + 0.12], [0.3, y + 0.18], [0.12, y + 0.34], [0.03, y + 0.4]], 10, SURFACE.plain, c); b.lathe(0, LAMP_OUT, [[0.1, y - 0.26], [0.2, y - 0.18], [0.24, y], [0.2, y + 0.13]], 10, SURFACE.lamp, rgb(0xfff0c4)); b.lathe(0, LAMP_OUT, [[0.02, y - 0.38], [0.08, y - 0.32], [0.13, y - 0.25]], 8, SURFACE.plain, c);
+  const b = new Builder(), c = rgb(0xfff3e2), blush = rgb(0xffb9b4), y = LAMP_HIGH, path: V3[] = [[0, 0.6, 0], [0, 4.2, 0]]; for (let k = 1; k <= 7; k++) { const q = k / 7 * 2.6; path.push([0, 4.2 + Math.sin(q) * 0.5, (1 - Math.cos(q)) * 0.42]); }
+  b.lathe(0, 0, [[0.32, 0], [0.35, 0.12], [0.24, 0.34], [0.2, 0.7], [0.24, 0.84], [0.11, 1.02]], 12, SURFACE.plain, blush); b.tube(path, path.map((_, k) => k < 2 ? 0.1 : 0.09 - k * 0.004), 8, SURFACE.plain, c, true); b.lathe(0, 0, [[0.1, 3.28], [0.2, 3.4], [0.1, 3.52]], 10, SURFACE.plain, blush);
+  b.tube([[0, y + 0.52, LAMP_OUT], [0, y + 0.3, LAMP_OUT]], [0.04, 0.04], 6, SURFACE.plain, c); b.lathe(0, LAMP_OUT, [[0.36, y + 0.16], [0.35, y + 0.24], [0.22, y + 0.38], [0.04, y + 0.44]], 12, SURFACE.plain, blush); ball(b, 0, y - 0.04, LAMP_OUT, 0.29, rgb(0xfff0c4), SURFACE.lamp, 12);
   return b;
 }
 /** A bench of fat boards between two rounded ends. */
 function bench(): Builder {
-  const b = new Builder(), wood = rgb(0xdca06a), end = rgb(0xfff1d8);
+  const b = new Builder(), wood = rgb(0xffd58a), end = rgb(0xfff1d8);
   for (let k = 0; k < 3; k++) b.box(-0.84, 0.84, 0.4, 0.47, -0.2 + k * 0.155, -0.065 + k * 0.155, SURFACE.plain, k % 2 ? mix(wood, end, 0.12) : wood, 'ftblrk'); for (let k = 0; k < 2; k++) { const y = 0.6 + k * 0.17, z = -0.25 - k * 0.035; b.box(-0.84, 0.84, y, y + 0.13, z - 0.05, z, SURFACE.plain, k ? mix(wood, end, 0.12) : wood, 'ftblrk'); }
   for (const x of [-0.84, 0.84]) { b.tube([[x, 0, 0.2], [x, 0.4, 0.22], [x, 0.62, 0.18], [x, 0.64, -0.2]], [0.065, 0.06, 0.06, 0.06], 8, SURFACE.plain, end); b.tube([[x, 0, -0.24], [x, 0.45, -0.22], [x, 0.98, -0.34]], [0.065, 0.06, 0.055], 8, SURFACE.plain, end, true); ball(b, x, 1.02, -0.345, 0.085, end); }
   return b;
 }
 /** A round bin like a mushroom. */
 function bin(): Builder { const b = new Builder(); b.lathe(0, 0, [[0.22, 0], [0.29, 0.1], [0.27, 0.62], [0.25, 0.68]], 14, SURFACE.plain, rgb(0xfff1d8)); b.lathe(0, 0, [[0.285, 0.3], [0.285, 0.42]], 14, SURFACE.plain, rgb(0x7fb86a)); b.lathe(0, 0, [[0.36, 0.7], [0.36, 0.76], [0.29, 0.9], [0.14, 1.0], [0.02, 1.03]], 14, SURFACE.plain, rgb(0x64a65c)); b.lathe(0, 0, [[0.05, 1.02], [0.07, 1.08], [0.02, 1.13]], 8, SURFACE.plain, rgb(0xfff1d8)); return b; }
-/** A round bed of stones at the foot of a street tree. */
-function pit(): Builder { const b = new Builder(); b.lathe(0, 0, [[0.82, 0], [0.84, 0.08], [0.76, 0.14], [0.64, 0.14], [0.62, 0.09]], 16, SURFACE.sidewalk, rgb(0xfff6e4)); b.lathe(0, 0, [[0.63, 0.06], [0.62, 0.08]], 16, SURFACE.ground, rgb(0xd9b48c)); return b; }
+/** A round bed at the foot of a street tree, full of small cushions and flowers. */
+function pit(): Builder { const b = new Builder(); b.lathe(0, 0, [[0.82, 0], [0.84, 0.08], [0.76, 0.14], [0.64, 0.14], [0.62, 0.09]], 16, SURFACE.sidewalk, rgb(0xfff6e4)); b.lathe(0, 0, [[0.63, 0.06], [0.62, 0.08]], 16, SURFACE.ground, rgb(0xd9b48c)); const random = randomFrom(9); for (let k = 0; k < 7; k++) { const q = k / 7 * 6.283; bush(b, Math.sin(q) * 0.55, Math.cos(q) * 0.55, 0.08, 0.2 + (k % 3) * 0.03, random, 0.8, false); flower(b, Math.sin(q + 0.1) * 0.6, 0.38 + (k % 2) * 0.05, Math.cos(q + 0.1) * 0.6, 0.085, [rgb(0xffa3ba), rgb(0xffffff), rgb(0xffd257)][k % 3]); flower(b, Math.sin(q + 0.5) * 0.7, 0.26, Math.cos(q + 0.5) * 0.7, 0.07, [rgb(0xffffff), rgb(0xffb9d0), rgb(0xd9c1ff)][k % 3]); } return b; }
 /** Traffic lights on a round-shouldered post. SignalLights puts the burning lamp in front of these lenses. */
 function signal(): Builder {
   const b = new Builder(), c = rgb(0x4f7f86); b.lathe(0, 0, [[0.24, 0], [0.25, 0.14], [0.12, 0.34], [0.09, 5.5]], 12, SURFACE.plain, c); b.tube([[0, 5.3, 0], [0, 5.62, 0.7], [0, 5.72, 2.4], [0, 5.68, 4.5]], [0.09, 0.08, 0.07, 0.06], 8, SURFACE.plain, c, true); ball(b, 0, 5.6, 0, 0.14, c);

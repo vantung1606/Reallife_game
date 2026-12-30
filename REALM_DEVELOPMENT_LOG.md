@@ -2,6 +2,13 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Chung cư, khách sạn và cả thành phố dễ thương
+
+- Chung cư là chồng gối bông nhiều màu, mây ngủ trên mái, ban công tròn, bồn hoa; khách sạn là bánh kem ba tầng có hai tháp và ngôi sao (`world/puffy.ts`). Bốn bảng màu chung cư, ba bảng màu khách sạn. Lối vào, phòng và căn thuê giữ nguyên.
+- Không khí: trời xanh dịu, mây tròn hơn, bóng râm ngả hồng, hoàng hôn màu đào, đêm tím có cửa sổ vàng ấm. Đường màu bánh quy, vỉa hè màu kem, cây sáng mềm và khoảng một phần tư nở hoa hồng, gốc cây có hoa, đèn đường tròn.
+- Sửa thẻ khách sạn và thẻ phòng bị méo chữ ở màn hình ngang (`suites.css`).
+- Số tam giác nhìn gần: chung cư gần như cũ, khách sạn tăng 17 đến 26%; nhìn xa khoảng 1.600 đến 2.800 mỗi tòa (trước khoảng 850). Chưa đo trên điện thoại thật.
+
 ## 30/12/2026: Đánh bài: luồng phòng rõ ràng
 
 - Trang Đánh bài: Tạo phòng (chọn cược, chỗ trống, khóa hay không rồi mới tạo), Tìm phòng (mã, danh sách, vào nhanh), Đánh với máy. Ai đang có phòng thấy ngay phòng của mình với nút Vào lại và Rời phòng.

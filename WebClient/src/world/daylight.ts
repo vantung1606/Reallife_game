@@ -20,10 +20,10 @@ export function daylight(minute: number): Daylight {
   // Very low light would throw shadows across the whole city, so its angle stops a little above the horizon.
   const low = (v: Rgb): Rgb => unit([v[0], Math.max(0.16, v[1]), v[2]]), blend = (dark: Rgb, bright: Rgb, warm: Rgb, k: number) => mix(mix(dark, bright, day), warm, golden * k);
   return {
-    sun, light: low(up ? sun : [-sun[0], -sun[1], 0.55]), lightColor: up ? mix([1, 0.72, 0.58], [1, 0.96, 0.88], smooth(0.02, 0.4, y)) : [0.68, 0.78, 1], lightPower: up ? 3.1 * smooth(0, 0.22, y) : 0.65 * smooth(0, 0.25, -y),
-    // Natural warm Storybook 3D daylight: sunlit blue sky, golden sunset, cozy twilight night.
-    zenith: blend([0.06, 0.10, 0.24], [0.22, 0.54, 0.88], [0.34, 0.30, 0.58], 0.65), haze: blend([0.18, 0.18, 0.30], [0.72, 0.86, 0.98], [0.96, 0.64, 0.46], 0.78),
-    skyFill: blend([0.28, 0.36, 0.60], [0.74, 0.86, 0.98], [0.90, 0.70, 0.64], 0.55), groundFill: mix([0.18, 0.17, 0.24], [0.66, 0.60, 0.46], day), fillPower: 0.62 + 0.83 * day, night,
+    sun, light: low(up ? sun : [-sun[0], -sun[1], 0.55]), lightColor: up ? mix([1, 0.72, 0.58], [1, 0.95, 0.85], smooth(0.02, 0.4, y)) : [0.68, 0.78, 1], lightPower: up ? 3.1 * smooth(0, 0.22, y) : 0.65 * smooth(0, 0.25, -y),
+    // A picture-book day: a soft blue sky that turns cream at the horizon, shadows with a touch of pink instead of grey, a peach sunset and a violet night.
+    zenith: blend([0.09, 0.11, 0.28], [0.27, 0.60, 0.92], [0.46, 0.38, 0.68], 0.65), haze: blend([0.25, 0.21, 0.37], [0.86, 0.90, 0.95], [1.00, 0.68, 0.56], 0.78),
+    skyFill: blend([0.50, 0.44, 0.68], [0.95, 0.90, 0.97], [0.98, 0.76, 0.74], 0.55), groundFill: mix([0.24, 0.19, 0.28], [0.90, 0.68, 0.64], day), fillPower: 0.92 + 0.78 * day, night,
     lit: hour >= 12 ? 0.68 - 0.26 * smooth(21.5, 24, hour) : 0.38 - 0.18 * smooth(0, 2, hour) + 0.48 * smooth(4.5, 11.5, hour)
   };
 }

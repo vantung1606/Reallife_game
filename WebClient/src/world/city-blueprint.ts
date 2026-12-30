@@ -1,3 +1,4 @@
+import { CAKE, MARSHMALLOW } from './puffy';
 import { apertureRow, shiftApertures, wallBays, type Aperture, type BalconyView, type WallSide } from './blueprint';
 import { ACCENT, GROUND_STOREY, PAINT, ROOF } from './buildings';
 import { pick, STOREY as EXT_STOREY, WHITE } from './facade';
@@ -36,7 +37,6 @@ const TOWER_TINTS = [0x9fd3e2, 0xa6dccd, 0xa9c8ec].map(rgb);
 const CIVIC_STONES = [rgb(0xffefd0), rgb(0xffe6c8), rgb(0xfff6e4)];
 const IND_COLORS = [rgb(0xe58a6c), rgb(0x8fc3c4), rgb(0xf6d48f), rgb(0xb7d39a)];
 const HOTEL_BODIES = [0xfff0d6, 0xffe3d2, 0xe9f2ea].map(rgb);
-const HOTEL_ACCENTS = [0xc46a52, 0x3f8f92, 0xb0567a].map(rgb);
 
 /** Same bay generator as `shopfrontLobby` in `buildings.ts` (ground floor public/tower/apartment/hotel). */
 function lobbyBays(length: number, minBays: number, glassTint: Rgb): Aperture[] {
@@ -265,13 +265,13 @@ export function cityBlueprint(
         frameWidth: 0.09,
         revealDepth: 0.22,
         openings: roomStyle === 'flat' ? empty : { front: suiteFront, right: suiteSide, rear: suiteRear, left: suiteSide },
-        balcony: roomStyle === 'flat' ? { x0: -extW / 2, x1: extW / 2, depth: 1.05, rail: 'baluster', railColor: mix(tiles, WHITE, 0.4), deckSurface: SURFACE.tile, deckColor: rgb(0xe7dfd0), planters: true } : undefined,
+        balcony: roomStyle === 'flat' ? { x0: -extW / 2, x1: extW / 2, depth: 1.05, rail: 'baluster', railColor: mix(pick(MARSHMALLOW, randomFrom(seed)).accent, WHITE, 0.4), deckSurface: SURFACE.tile, deckColor: rgb(0xe7dfd0), planters: true } : undefined,
       };
     }
 
     case 'hotel': {
       const body = pick(HOTEL_BODIES, random);
-      const accent = pick(HOTEL_ACCENTS, random);
+      const accent = pick(CAKE, randomFrom(seed)).accent;
       const front = roomStyle === 'hotelroom' ? [] : floor === 0 ? lobbyBays(extW, 2, GLASS) : wallBays(extW, 3, 1.8, 0.9, Math.min(height - 0.2, 2.65), true);
       const side = roomStyle === 'hotelroom' ? [] : floor === 0 ? lobbyBays(extD, 2, GLASS) : wallBays(extD, 3, 1.8, 0.9, Math.min(height - 0.2, 2.65), true);
       return {

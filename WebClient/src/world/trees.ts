@@ -11,14 +11,14 @@ const SCALE = 4;
 const BARK = 1, BLOSSOM = 2;
 /** Colours in the shade and in the light. Blossom is white here: each tree picks its own colour. */
 const PAINT: Readonly<Record<(typeof TREES)[number], readonly [shade: string, light: string][]>> = {
-  cay_xanh: [['#68a95c', '#bfe07c'], ['#8d6444', '#c99a6d']],
-  cay_cao: [['#58a078', '#a4d98a'], ['#8a6147', '#c2956e']],
-  cay_phuong: [['#64a85a', '#aeda76'], ['#93684a', '#cb9f77'], ['#e2c8c4', '#ffffff']],
+  cay_xanh: [['#7dbd74', '#c4e694'], ['#a87a58', '#d8ad84']],
+  cay_cao: [['#6cb58c', '#b4e3a2'], ['#a3775a', '#d2a883']],
+  cay_phuong: [['#7bbd72', '#bde48c'], ['#a87a5a', '#d8ae88'], ['#ecd4d0', '#ffffff']],
   cay_dua: [['#62a957', '#bfe07a'], ['#a08261', '#d9be96'], ['#ffffff', '#ffffff'], ['#6d8f3a', '#b7c95a']]
 };
 
 /** One tree as one mesh, in metres: colour with the light that reaches each corner, and how much it moves with the wind. */
-export function treeShape(shape: Shape, paint: readonly (readonly [string, string])[]): BufferGeometry {
+export function treeShape(shape: Shape, paint: readonly (readonly [string, string])[], round = false): BufferGeometry {
   const n = shape.points, position = new Float32Array(n * 3), normal = new Int8Array(n * 4), color = new Float32Array(n * 3), kind = new Float32Array(n); let low = Infinity, high = -Infinity;
   for (let i = 0; i < n; i++) if (shape.what[i * 2 + 1] !== BARK) { const y = shape.position[i * 3 + 1]; low = Math.min(low, y); high = Math.max(high, y); }
   const both = paint.map(([a, b]) => [new Color(a), new Color(b)] as const), c = new Color();
@@ -27,6 +27,9 @@ export function treeShape(shape: Shape, paint: readonly (readonly [string, strin
     c.copy(both[slot][0]).lerp(both[slot][1], t).multiplyScalar(0.62 + 0.38 * open).toArray(color, i * 3); kind[i] = slot === BARK ? 0 : slot === BLOSSOM ? 2 : 1;
     for (let k = 0; k < 3; k++) { position[i * 3 + k] = shape.position[i * 3 + k] * SCALE; normal[i * 4 + k] = shape.normal[i * 4 + k]; }
   }
+  // Leaves are lit like one soft ball, not like the cut stones they are made of.
+  let cx = 0, cy = 0, cz = 0, m = 0; for (let i = 0; i < n; i++) if (kind[i]) { cx += position[i * 3]; cy += position[i * 3 + 1]; cz += position[i * 3 + 2]; m++; } cx /= m || 1; cy /= m || 1; cz /= m || 1;
+  if (round) for (let i = 0; i < n; i++) if (kind[i]) { const v = [position[i * 3] - cx, position[i * 3 + 1] - cy, position[i * 3 + 2] - cz], l = Math.hypot(...v) || 1, w = v.map((q, k) => q / l * 0.68 + normal[i * 4 + k] / 127 * 0.32), k = Math.hypot(...w) || 1; for (let a = 0; a < 3; a++) normal[i * 4 + a] = Math.round(w[a] / k * 127); }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(position, 3)); g.setAttribute('normal', new BufferAttribute(normal, 4, true)); g.setAttribute('color', new BufferAttribute(color, 3)); g.setAttribute('leafy', new BufferAttribute(kind, 1)); g.setIndex(new BufferAttribute(shape.index, 1)); g.computeBoundingBox(); return g;
 }
 
@@ -40,8 +43,9 @@ function treeMaterial(time: IUniform<number>, thin: boolean): MeshStandardMateri
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float time, force; attribute float leafy; varying float vLeafy;')
       .replace('#include <color_vertex>', `#include <color_vertex>
 { vLeafy = leafy; float k = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453), j = fract(k * 57.31);
-  if (leafy > 1.5) vColor.rgb *= k < 0.45 ? vec3(1.0, 0.16, 0.10) : k < 0.8 ? vec3(1.0, 0.34, 0.47) : vec3(1.0, 0.62, 0.10);
-  else if (leafy > 0.5) vColor.rgb *= mix(vec3(0.84, 0.97, 0.94), vec3(1.22, 1.05, 0.78), k) * (0.93 + 0.12 * j);
+  if (leafy > 1.5) vColor.rgb *= k < 0.3 ? vec3(1.0, 0.30, 0.26) : k < 0.8 ? vec3(1.0, 0.45, 0.58) : vec3(1.0, 0.70, 0.30);
+  // One tree in four stands in blossom, pale or deep pink.
+  else if (leafy > 0.5) { if (${thin ? 'false' : 'j < 0.26'}) { float bright = dot(vColor.rgb, vec3(0.25, 0.6, 0.15)); vColor.rgb = mix(vec3(1.0, 0.42, 0.55), vec3(1.0, 0.62, 0.70), fract(k * 7.0)) * (0.42 + 0.95 * bright); } else vColor.rgb *= mix(vec3(0.90, 1.0, 0.98), vec3(1.16, 1.05, 0.84), k) * (0.95 + 0.1 * j); }
   else vColor.rgb *= 0.88 + 0.22 * j; }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 { float k = instanceMatrix[3].x + instanceMatrix[3].z, high = max(0.0, position.y - 1.6);
@@ -63,5 +67,5 @@ export interface TreeModel { /** Near, middle and far. */ levels: [BufferGeometr
 /** Every kind of tree in the city. The last one is the palm. */
 export async function treeModels(time: IUniform<number>): Promise<TreeModel[]> {
   const solid = treeMaterial(time, false), thin = treeMaterial(time, true);
-  return Promise.all(TREES.map(async name => { const p = await part(`trees/${name}`, true), [near, middle, far] = p.levels.map(l => treeShape(l, PAINT[name])); return { levels: [near, middle, far], material: name === 'cay_dua' ? thin : solid } as TreeModel; }));
+  return Promise.all(TREES.map(async name => { const p = await part(`trees/${name}`, true), [near, middle, far] = p.levels.map(l => treeShape(l, PAINT[name], name !== 'cay_dua')); return { levels: [near, middle, far], material: name === 'cay_dua' ? thin : solid } as TreeModel; }));
 }

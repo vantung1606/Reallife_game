@@ -39,7 +39,7 @@ export async function cityMaterial(anisotropy = 4, plain = false): Promise<MeshS
       float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y); }
       float band(float x, float lo, float hi, float w) { return smoothstep(lo - w, lo + w, x) - smoothstep(hi - w, hi + w, x); }
       vec4 packed4 = vec4(0.5, 0.5, 0.8, 1.0); float glassy = 0.0; vec3 glow = vec3(0.0);
-      vec3 lampTint(float id) { return id > 0.72 ? vec3(0.78, 0.90, 1.0) : id > 0.3 ? vec3(1.0, 0.74, 0.42) : vec3(1.0, 0.60, 0.28); }`)
+      vec3 lampTint(float id) { return id > 0.86 ? vec3(1.0, 0.80, 0.78) : id > 0.3 ? vec3(1.0, 0.68, 0.32) : vec3(1.0, 0.56, 0.24); }`)
       .replace('#include <map_fragment>', `
       int layer = int(vSurface + 0.5); bool pale = layer == 22; if (pale) layer = 9;   // painted timber: the planks without their own brown
       vec2 dx = dFdx(vMetres), dy = dFdy(vMetres);
@@ -48,6 +48,8 @@ export async function cityMaterial(anisotropy = 4, plain = false): Promise<MeshS
         vec3 texel = textureGrad(surfaceColor, at, dx * s, dy * s).rgb;
         if (pale) texel = mix(vec3(dot(texel, vec3(0.3, 0.6, 0.1))), texel, 0.25) * 2.35 + 0.08;
         diffuseColor.rgb *= texel; 
+        // Streets like biscuit and pavements like cream: only a little of the grain is left. Rooms keep their own floors.
+        if (indoors < 0.5 && (layer < 3 || layer == 6)) { float grain = dot(texel, vec3(0.3, 0.6, 0.1)); vec3 tint = diffuseColor.rgb / max(texel, vec3(0.02)); diffuseColor.rgb = tint * (layer == 0 ? vec3(0.43, 0.36, 0.32) * (0.62 + 1.25 * grain) : mix(texel, vec3(0.96, 0.80, 0.62) * (0.62 + 0.62 * grain), 0.85)); }
         #ifndef PLAIN
         packed4 = textureGrad(surfaceNormal, at, dx * s, dy * s);
         #endif
@@ -55,9 +57,9 @@ export async function cityMaterial(anisotropy = 4, plain = false): Promise<MeshS
         if (indoors < 0.5) {
           // Broad washes of colour, as if the ground had been painted with a big brush, and walls that darken softly towards the earth.
           vec3 here = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz; float wide = soft(here.xz * 0.13) * 0.65 + soft(here.zx * 0.41 + 9.0) * 0.35;
-          if (layer == 3) diffuseColor.rgb *= mix(vec3(0.80, 0.90, 0.86), vec3(1.16, 1.07, 0.92), smoothstep(0.2, 0.8, wide));
+          if (layer == 3) diffuseColor.rgb *= mix(vec3(0.88, 1.0, 0.92), vec3(1.2, 1.12, 0.96), smoothstep(0.2, 0.8, wide));
           else if (layer < 3 || layer == 11) diffuseColor.rgb *= 0.93 + 0.13 * wide;
-          else if (abs((vec4(normalize(vNormal), 0.0) * viewMatrix).y) < 0.5) diffuseColor.rgb *= mix(vec3(0.84, 0.79, 0.78), vec3(1.0), smoothstep(0.1, 1.5, here.y));
+          else if (abs((vec4(normalize(vNormal), 0.0) * viewMatrix).y) < 0.5) diffuseColor.rgb *= mix(vec3(0.93, 0.85, 0.86), vec3(1.0), smoothstep(0.1, 1.5, here.y));
         }
         #endif
         if (wet > 0.0 && indoors < 0.5 && layer != 3) {
@@ -77,13 +79,14 @@ export async function cityMaterial(anisotropy = 4, plain = false): Promise<MeshS
         vec3 shape = layer == 17 ? vec3(3.4, 0.27, 0.73) : layer == 18 ? vec3(1.6, 0.04, 0.96) : vec3(6.0, 0.03, 0.97);
         vec2 rise = layer == 17 ? vec2(0.28, 0.76) : layer == 18 ? vec2(0.24, 0.98) : vec2(0.32, 0.72);
         vec2 cell = vMetres / vec2(shape.x, 3.4), f = fract(cell), w = max(fwidth(cell), 0.001);
+        if (layer == 17) { float side = (f.x - 0.5) / 0.23; rise.y += 0.03 - 0.13 * min(1.0, side * side); }   // round heads
         float inside = band(f.x, shape.y, shape.z, w.x) * band(f.y, rise.x, rise.y, w.y);
         float average = (shape.z - shape.y) * (rise.y - rise.x);
         float blur = clamp(max(w.x, w.y) * 1.6 - 0.4, 0.0, 1.0); glassy = mix(inside, average, blur);
         // Rooms are wider than one curtain-wall pane, so light covers several panes at once.
         vec2 home = floor(vec2(layer == 18 ? cell.x * 0.45 : cell.x, cell.y)) + fract(vSeed * 0.137) * 61.0; float share = cell.y < 1.2 ? max(lit, 0.75) : lit, id = hash21(home + 5.3);
         glow = mix(lampTint(id) * step(hash21(home), share) * (0.35 + 0.65 * id), vec3(0.40, 0.29, 0.17) * share, smoothstep(0.75, 1.6, max(w.x * 0.45, w.y))) * glassy * 0.8;
-        vec3 pane = mix(vec3(0.28, 0.55, 0.68), vec3(0.62, 0.60, 0.48), step(0.8, hash21(floor(cell))) * 0.6) * (0.85 + 0.3 * f.y);
+        vec3 pane = mix(vec3(0.55, 0.78, 0.88), vec3(0.95, 0.82, 0.62), step(0.8, hash21(floor(cell))) * 0.6) * (0.85 + 0.3 * f.y);
         // A cream frame round every window, its top rounded.
         vec2 mid = vec2((shape.y + shape.z) * 0.5, (rise.x + rise.y) * 0.5), reach = vec2(shape.z - shape.y, rise.y - rise.x) * 0.5 + (layer == 17 ? 0.045 : 0.02); float frame = (1.0 - smoothstep(reach.x - w.x, reach.x + w.x, abs(f.x - mid.x))) * (1.0 - smoothstep(reach.y - w.y, reach.y + w.y, abs(f.y - mid.y)));
         diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(1.0, 0.92, 0.77), frame * (1.0 - blur)), pane, glassy);

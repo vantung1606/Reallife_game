@@ -359,3 +359,9 @@
 @media (min-width: 900px) {
   .suite-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* The rules for the head of a window (.win header) and for lists in the phone reach these too; put back what they take away. */
+.win header.suite-hero { display: grid; justify-items: stretch; align-items: start; gap: 0.35rem; min-height: 0; padding: 0.8rem 0.95rem; touch-action: auto; }
+.win header.suite-hero h2 { flex: none; white-space: normal; }
+.win header.suite-hero .suite-boutique-cta { display: flex; width: 100%; height: auto; min-height: 44px; padding: 0.45rem 0.75rem; border-radius: 12px; background: linear-gradient(135deg, #2c241d, #4a3a2c); }
+.win .suites .suite-specs, .suites .suite-specs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.suites .suite-specs dd { text-align: left; }

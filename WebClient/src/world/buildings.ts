@@ -2,13 +2,14 @@ import { Builder, FLAT, Frame } from './builder';
 import { HOME_ROOFS, PORCH } from './cottage';
 import { home } from './homes';
 import { nightbar } from './nightbar';
+import { cakeHotel, cottonHouse } from './puffy';
 import { cottageYard } from './yard';
 import { house } from './houses';
 import { SURFACE, type Surface } from './material';
-import { curtain, DARK, edges, flatRoof, pane, pick, rectangle, roofPlant, rounded, shopfront, shrub, STONE, STOREY, wall, WHITE, type Point, type Random, type WallStyle } from './facade';
+import { curtain, DARK, edges, flatRoof, pane, pick, rectangle, roofPlant, rounded, shopfront, shrub, STOREY, wall, WHITE, type Point, type Random, type WallStyle } from './facade';
 import { archCorners, archDoor, archFrame, ball, bellGable, chimney, clock, COCOA, dome, dormer, gableRoof, hatRoof, HONEY } from './story';
 import { buildSite, garden, lane, localBounds, yard, type Stage } from './sites';
-import { mix, randomFrom, rgb, standing, type Lot, type Rgb } from './types';
+import { mix, placeName, randomFrom, rgb, standing, type Lot, type Rgb } from './types';
 
 /** near = full detail, built only around the player; far = the same shape with windows computed in the shader. */
 export interface Site { b: Builder; w: number; d: number; floors: number; random: Random; near: boolean }
@@ -75,27 +76,6 @@ function shophouses(s: Site) {
   }
 }
 
-/** A long house of many flats that reads as a row of coloured fronts under one tiled roof with dormers. */
-function apartment(s: Site) {
-  const { b, w, d, floors, random, near } = s, x = w / 2, z = d / 2, first = Math.floor(random() * PAINT.length), colors = [0, 1, 2].map(k => PAINT[(first + k * 2) % PAINT.length]), tiles = pick(ROOF, random), top = GROUND_STOREY + (floors - 1) * STOREY, plan = rectangle(-x, -z, x, z), rise = 3.8;
-  edges(plan).forEach(({ frame, length }, k) => {
-    if (near) {
-      if (k === 0) { const n = Math.max(3, Math.round(length / 6)), u = length / n; for (let i = 0; i < n; i++) i === n >> 1 ? shopfrontLobby(b, frame, i * u, (i + 1) * u, WHITE, random, true) : shopfront(b, frame, i * u, (i + 1) * u, GROUND_STOREY - 0.25, pick(ACCENT, random), random); }
-      else wall(b, frame, length, 0, 1, { surface: SURFACE.painted, color: STONE, bay: 4, width: 1.7, sill: 1.2, head: 3, trim: WHITE }, random, GROUND_STOREY - 0.25);
-      b.block(frame, 0, length, GROUND_STOREY - 0.25, GROUND_STOREY, 0, 0.3, SURFACE.plain, WHITE);
-    }
-    // Colour changes every few bays, so the block reads as several staircases.
-    const strips = k % 2 ? 1 : Math.max(3, Math.round(length / 11)), u = length / strips;
-    for (let i = 0; i < strips; i++) {
-      const start = frame.at(i * u, 0, 0), part = new Frame(start[0], start[2], frame.ux, frame.uz), color = colors[k % 2 ? 1 : i % 3];
-      if (!near) { b.panel(part, 0, u, GROUND_STOREY, top, 0, SURFACE.farPunched, color); continue; }
-      wall(b, part, u, GROUND_STOREY, floors - 1, { surface: SURFACE.painted, color, bay: 3.6, width: 1.7, sill: 0.9, head: 2.65, trim: WHITE, balcony: i % 2 || k % 2 ? 0 : 0.7, ac: 0.25, flowers: 0.3, shutters: i % 3 === 1 ? tiles : undefined }, random); if (strips > 1) b.block(part, -0.17, 0.17, GROUND_STOREY, top, 0, 0.2, SURFACE.plain, WHITE, 'flr'); if (k % 2 === 0) for (const q of [0.28, 0.72]) dormer(b, part, u * q, top + 0.35, 2.2, color, tiles);
-    }
-  });
-  if (!near) farWall(s, plan, 0, GROUND_STOREY, SURFACE.farStrip, STONE);
-  hatRoof(b, -x - 0.6, x + 0.6, -z - 0.6, z + 0.6, top, rise, tiles, WHITE, near, 0.3); const e = Math.min(x, z) * 0.3; roofPlant(b, -x + e, -z + e, 0, z - e, top + 0.1 + rise, random, tiles); roofPlant(b, 0, -z + e, x - e, z - e, top + 0.1 + rise, random, tiles);
-}
-
 /** Public buildings: a cream hall with plump columns, a clock in the gable, steps and a small dome. */
 function civic(s: Site) {
   const { b, w, d, floors, random, near } = s, x = w / 2, z = d / 2, front = z - 4.2, stone = pick([rgb(0xffefd0), rgb(0xffe6c8), rgb(0xfff6e4)], random), tiles = pick(ROOF, random), base = 0.9, top = base + floors * 4, plan = rectangle(-x, -z, x, front), hall = Math.min(x * 0.55, 13), columns = Math.max(4, Math.round(hall * 2 / 3.6)), colTop = base + Math.min(floors, 3) * 4 - 0.8;
@@ -129,15 +109,12 @@ function ribbon(s: Site, look: { color: Rgb; accent: Rgb; glazed: boolean; canop
   else { hatRoof(b, -x - 0.6, x + 0.6, -z - 0.6, z + 0.6, top, rise, look.accent, WHITE, near, 0.35); if (near) for (let u = 4; u < w - 3; u += 7) if (Math.abs(u - x) > 4) dormer(b, new Frame(-x, z, 1, 0), u, top + 0.35, 2.2, look.color, look.accent); }
   hatRoof(b, -6, 6, z - 0.8, z + 4, 3.6, 1.7, look.accent, WHITE, near); for (const c of [-5.4, 5.4]) b.lathe(c, z + 3.4, [[0.34, 0], [0.36, 0.4], [0.2, 0.7], [0.18, 3.1], [0.32, 3.6]], near ? 14 : 6, SURFACE.plain, WHITE);
   if (look.canopy === 'cross') { const f = new Frame(0, z + 0.4, 1, 0), y = top + 1.7, disc = (r: number, k: number, back = false) => { const p = Array.from({ length: 24 }, (_, j) => { const q = j / 24 * 6.283; return f.at(Math.cos(q) * r, y + Math.sin(q) * r, k); }); return back ? p.reverse() : p; }; b.face(disc(2, 0.1), SURFACE.plain, WHITE); b.face(disc(2, -0.3, true), SURFACE.plain, WHITE); b.tube([...disc(2, -0.1), disc(2, -0.1)[0]], Array(25).fill(0.26), near ? 8 : 4, SURFACE.plain, mix(look.accent, WHITE, 0.2)); for (const [a, c, e, g] of [[-0.42, 0.42, -1.3, 1.3], [-1.3, 1.3, -0.42, 0.42]]) b.block(f, a, c, y + e, y + g, 0.1, 0.22, SURFACE.plain, rgb(0xe85a50), 'ftblr'); }
-  if (look.canopy === 'stars') { const f = new Frame(0, z + 0.45, 1, 0), y = top + 1.5; for (let k = -2; k <= 2; k++) star(b, f, k * 2.1, y + (2 - Math.abs(k)) * 0.28, 0.85 + (k ? 0 : 0.35), rgb(0xffcf4d)); b.lathe(0, 0, [[1.7, top + 2], [1.7, top + 6], [2.1, top + 6.2]], near ? 20 : 8, SURFACE.painted, WHITE); dome(b, 0, 0, top + 6.1, 2.3, look.accent, 1.1, near); if (near) for (let k = 2; k < floors; k++) for (const u of [-x * 0.72, -x * 0.36, x * 0.36, x * 0.72]) balconette(b, new Frame(u, z, 1, 0), GROUND_STOREY + (k - 1) * STOREY, look.accent); }
   if (look.canopy === 'lights') { const f = new Frame(0, z + 0.2, 1, 0), y = top + 1.9; star(b, f, 0, y + 1.2, 2.1, rgb(0xffd45c)); for (const s1 of [-1, 1]) { star(b, f, s1 * 4.2, y + 0.2, 1.1, rgb(0xff9f6a)); star(b, f, s1 * 7, y - 0.3, 0.75, rgb(0xffd45c)); } for (const e of edges(plan)) for (let u = 0.5; u < e.length; u += near ? 0.9 : 2.7) for (const h of [GROUND_STOREY + 0.1, top + 0.4]) { const p = e.frame.at(u, 0, 0.36); ball(b, p[0], h, p[2], near ? 0.12 : 0.2, rgb(0xffe08a), SURFACE.lamp); } }
   if (look.canopy === 'flag') { const y = top + 0.1 + rise, f = new Frame(0, 1.9, 1, 0); b.box(-1.9, 1.9, y - 0.4, y + 3.4, -1.9, 1.9, SURFACE.painted, look.color); clock(b, f, 0, y + 1.9, 1.05, 0.05, look.accent); hatRoof(b, -2.5, 2.5, -2.5, 2.5, y + 3.4, 2.9, look.accent, WHITE, near); ball(b, 0, y + 6.7, 0, 0.26, rgb(0xf4c04e), SURFACE.metal); flagpole(b, x * 0.6, z + 3, 0); }
 }
 
 /** A plump star on a wall, five points round a raised middle. */
 function star(b: Builder, f: Frame, u: number, y: number, r: number, color: Rgb) { const edge = (k: number, d: number) => { const q = k / 10 * 6.2832 + Math.PI / 2, e = k % 2 ? r * 0.48 : r; return f.at(u + Math.cos(q) * e, y + Math.sin(q) * e, d); }; for (let k = 0; k < 10; k++) { b.face([f.at(u, y, 0.34), edge(k, 0.14), edge(k + 1, 0.14)], SURFACE.lamp, k % 2 ? color : mix(color, WHITE, 0.3)); b.face([edge(k + 1, 0.14), edge(k, 0.14), edge(k, -0.04), edge(k + 1, -0.04)], SURFACE.plain, mix(color, COCOA, 0.3)); } }
-/** A small rounded balcony with a rail and flowers. */
-function balconette(b: Builder, f: Frame, y: number, accent: Rgb) { const arc = (h: number, r = 1) => Array.from({ length: 9 }, (_, k) => { const q = Math.PI * k / 8; return f.at(-Math.cos(q) * 1.25 * r, h, Math.sin(q) * 0.75 * r); }); const lo = arc(y - 0.1), hi = arc(y + 0.08); b.face([...hi], SURFACE.plain, WHITE); b.face([...lo].reverse(), SURFACE.plain, WHITE); for (let k = 0; k < 8; k++) b.face([lo[k], lo[k + 1], hi[k + 1], hi[k]], SURFACE.plain, WHITE); b.tube(arc(y + 0.95), Array(9).fill(0.045), 6, SURFACE.plain, accent); for (const [p, q] of arc(y + 0.08, 0.97).map((v, k) => [v, arc(y + 0.95, 1)[k]] as const)) b.tube([p, q], [0.025, 0.025], 5, SURFACE.plain, accent); }
 
 /** Works: a row of painted barns, with a striped chimney or round silos behind the larger ones. */
 function industrial(s: Site) {
@@ -183,11 +160,11 @@ function forecourt(s: Site, style: string, whole: { x0: number; x1: number; z1: 
 export function homeYard(lot: Lot): Builder { const b = new Builder(), i = standing(lot)!; cottageYard(b, lot, HOME_ROOFS[i.roof ?? 0], randomFrom(i.seed + 9)); if (i.open) { const z = (i.footprint.z1 - i.footprint.z0) / 2, x = (i.footprint.x1 - i.footprint.x0) / 2; b.box(-x - 0.12, x + 0.12, 0, 0.117, z, z + PORCH, SURFACE.plaza, rgb(0xffffff)); b.box(-1.15, 1.15, 0, 0.057, z + PORCH, z + PORCH + 0.4, SURFACE.plaza, rgb(0xffffff)); } return b; }
 export function buildLot(lot: Lot, near: boolean, stage?: Stage): Builder {
   if (lot.site) { const b = new Builder(), i = lot.site.plan, whole = localBounds(lot, i); yard(b, whole, i.style, i.footprint.z1 - i.footprint.z0); buildSite(b, i, stage ?? { phase: 'dig', floors: 0 }, near, () => { b.append(buildLot({ ...lot, site: null, made: false, building: i }, false)); }); return b; }
-  const b = new Builder(), i = standing(lot)!, f = i.footprint, w = f.x1 - f.x0, d = f.z1 - f.z0, s: Site = { b, w, d, floors: i.floors, random: randomFrom(i.seed), near };
+  const b = new Builder(), i = standing(lot)!, f = i.footprint, w = f.x1 - f.x0, d = f.z1 - f.z0, s: Site = { b, w, d, floors: i.floors, random: randomFrom(i.seed), near }, named = !!placeName(lot);
   switch (i.style) {
-    case 'tower': tower(s); break; case 'shophouse': if (lot.kind === 'bar') nightbar(s); else shophouses(s); break; case 'house': house(s); break; case 'apartment': apartment(s); break; case 'civic': civic(s); break; case 'industrial': industrial(s); break;
+    case 'tower': tower(s); break; case 'shophouse': if (lot.kind === 'bar') nightbar(s); else shophouses(s); break; case 'house': house(s); break; case 'apartment': cottonHouse({ ...s, named }); break; case 'civic': civic(s); break; case 'industrial': industrial(s); break;
     case 'hospital': ribbon(s, { color: rgb(0xf3fbf2), accent: rgb(0x55aeb0), glazed: false, canopy: 'cross' }); break; case 'school': ribbon(s, { color: rgb(0xffe6a0), accent: rgb(0xdd6a4c), glazed: false, canopy: 'flag' }); break; case 'mall': ribbon(s, { color: rgb(0xfff0dc), accent: rgb(0xdf7f95), glazed: true, canopy: '' }); break;
-    case 'hotel': ribbon(s, { color: pick([0xfff0d6, 0xffe3d2, 0xe9f2ea].map(rgb), s.random), accent: pick([0xc46a52, 0x3f8f92, 0xb0567a].map(rgb), s.random), glazed: false, canopy: 'stars' }); break; case 'casino': ribbon(s, { color: rgb(0xf7dfc0), accent: rgb(0x9c4a70), glazed: true, canopy: 'lights' }); break;
+    case 'hotel': cakeHotel({ ...s, named }); break; case 'casino': ribbon(s, { color: rgb(0xf7dfc0), accent: rgb(0x9c4a70), glazed: true, canopy: 'lights' }); break;
     case 'cottage': home(b, i, near, s.random); if (near && !i.open) b.append(homeYard(lot)); return b;
     case 'garden': { const whole = localBounds(lot, i); yard(b, whole, i.style, d); garden(b, i, whole.z1, near, s.random); return b; }
     case 'lane': yard(b, { ...localBounds(lot, i) }, i.style, d); lane(b, i, lot.mouth ?? 0, near); return b;
