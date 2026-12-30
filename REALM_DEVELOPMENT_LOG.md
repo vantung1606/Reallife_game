@@ -2,6 +2,11 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Mọi tòa nhà lớn đều phồng tròn
+
+- `world/sweets.ts`: cao ốc là cuộn kẹo có kem, bánh, gấu ngủ hoặc macaron trên đỉnh; nhà phố là dãy bánh mì nhiều màu; trung tâm thương mại là hộp quà thắt nơ; bệnh viện có trái tim chữ thập; trường học giữa hai bút sáp; tòa thị chính, tòa án, công an có mái thạch và cột nến; casino mũ kem với đèn; xưởng là ổ bánh có ống khói bông. Bến xe và trạm xăng có mái pastel với mây.
+- Lối vào, phòng bên trong và luật chơi giữ nguyên. Nhà riêng nhỏ và quán bar chưa đổi. Chưa đo trên điện thoại thật.
+
 ## 30/12/2026: Chung cư, khách sạn và cả thành phố dễ thương
 
 - Chung cư là chồng gối bông nhiều màu, mây ngủ trên mái, ban công tròn, bồn hoa; khách sạn là bánh kem ba tầng có hai tháp và ngôi sao (`world/puffy.ts`). Bốn bảng màu chung cư, ba bảng màu khách sạn. Lối vào, phòng và căn thuê giữ nguyên.

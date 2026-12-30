@@ -1,4 +1,4 @@
-import { PUFFY_SIGN } from './puffy';
+import { PUFFY_SIGN, PUFFY_STYLES } from './puffy';
 import { BatchedMesh, BufferGeometry, Color, Group, type Material, Matrix4, Mesh, type MeshBasicMaterial, type MeshStandardMaterial, type PerspectiveCamera, Vector3 } from 'three';
 import { buildLot, homeYard } from './buildings';
 import { Builder } from './builder';
@@ -208,6 +208,6 @@ const front = (l: Lot) => { const f = l.building!.footprint; return (f.z1 - f.z0
 /** Name over the entrance of public places, taken from the address register. */
 function sign(l: Lot): Mesh {
   if (l.kind === 'bar') { const f = l.building!.footprint, board = neonBoard(placeName(l)!, 1.5); board.position.set(0, 5.85, (f.z1 - f.z0) / 2 + 0.16); return board; }
-  const f = l.building!.footprint, style = l.building!.style, puffy = style === 'hotel' || style === 'apartment', name = placeName(l)!, mesh = nameBoard(name, puffy ? Math.min(1.15, 13 / Math.max(8, name.length)) : 0.85, puffy ? { rim: '#ffffff', plate: '#fffaf1', ink: '#8a5a50' } : undefined), front = (f.z1 - f.z0) / 2, canopy = ['hospital', 'school', 'mall', 'casino'].includes(style);
-  if (puffy) mesh.position.set(0, PUFFY_SIGN.y, front + PUFFY_SIGN.out); else if (style === 'civic') mesh.position.set(0, 0.9 + Math.min(l.building!.floors, 3) * 4 - 0.25, front + 0.03); else if (canopy) mesh.position.set(0, 4.36, front + 4.02); else mesh.position.set(0, 4.45, front + 0.6); return mesh;
+  const f = l.building!.footprint, style = l.building!.style, puffy = style !== 'civic' && PUFFY_STYLES.has(style), name = placeName(l)!, mesh = nameBoard(name, puffy ? Math.min(1.15, 13 / Math.max(8, name.length)) : 0.85, puffy ? { rim: '#ffffff', plate: '#fffaf1', ink: '#8a5a50' } : undefined), front = (f.z1 - f.z0) / 2;
+  if (puffy) mesh.position.set(0, PUFFY_SIGN.y, front + PUFFY_SIGN.out); else if (style === 'civic') mesh.position.set(0, 0.9 + Math.min(l.building!.floors, 3) * 4 - 0.25, front + 0.03); else mesh.position.set(0, 4.45, front + 0.6); return mesh;
 }

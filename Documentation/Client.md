@@ -197,3 +197,4 @@ HUD trên điện thoại cố ý nhỏ (mục "Small" cuối `mobile.css`): tha
 - `world/puffy.ts`: `cottonHouse` (chung cư) và `cakeHotel` (khách sạn), dựng từ `pillow` (một tầng phồng), `cord`, `lid`, `dollop`. Trên 7 tầng thì hai tầng chung một gối. Nhìn xa dùng cùng khối với cửa sổ vẽ trong shader. `MARSHMALLOW` và `CAKE` là bảng màu, `city-blueprint.ts` lấy màu lan can từ đó. Tấm biển chỉ có khi tòa nhà có tên.
 - Màu trời và ánh sáng ở `daylight.ts`, mây ở `sky.ts`, màu đường và vỉa hè ở `material.ts`, tán cây tròn và cây hoa hồng ở `trees.ts`, đèn và bồn hoa gốc cây ở `props.ts`.
 - Trang `city.html` nhận thêm `rain=0.7` để xem trời mưa.
+- `world/sweets.ts`: các tòa lớn còn lại, dùng chung khối của `puffy.ts`. `pile` chồng các tầng phồng và cửa sổ, `loaf` là mái bánh mì, `softRoof` là mái bến xe và trạm xăng. Lá cờ ở `world/flag.ts`.

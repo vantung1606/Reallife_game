@@ -8,7 +8,8 @@ import { SURFACE } from '../world/material';
 import { nightLight, underLamps } from '../world/night';
 import { LETTERS, nameBoard } from '../world/signs';
 import { ball, bush, clock, COCOA, CREAM, flower, hatRoof, HONEY, PETALS } from '../world/story';
-import { randomFrom, rgb, type Rect, type Rgb } from '../world/types';
+import { softRoof } from '../world/sweets';
+import { mix, randomFrom, rgb, type Rect, type Rgb } from '../world/types';
 import { type BusPlan, driveways, PAVED, type PetrolPlan, type Stand } from './plan';
 
 const P = SURFACE.plain, TEAL = rgb(0x58b7b4), CORAL = rgb(0xff7f6e), SUN = rgb(0xffc24d), WHITE = rgb(0xffffff), RUBBER = rgb(0x3f444a);
@@ -24,6 +25,7 @@ function arrow(b: Builder, x: number, z: number, dx: number, dz: number, y: numb
 function canopy(b: Builder, glass: Builder, r: Rect, y: number, high: number, bands: readonly Rgb[], lamps: readonly [number, number][]) {
   const plan = rounded(r.x0, r.z0, r.x1, r.z1, 2.2, 8), under = [...plan].reverse(); b.face(under.map(p => [p[0], y, p[1]] as V3), P, rgb(0xfff9ee)); slab(b, rounded(r.x0 + 0.5, r.z0 + 0.5, r.x1 - 0.5, r.z1 - 0.5, 1.8, 8), y + high - 0.12, SURFACE.concrete, rgb(0xe9ded0));
   const each = high / bands.length; for (const { frame, length } of edges(plan)) { for (const [i, c] of bands.entries()) b.panel(frame, 0, length, y + i * each, y + (i + 1) * each, i === 1 ? 0.06 : 0, P, c); b.block(frame, 0, length, y + high, y + high + 0.1, -0.5, 0.1, P, CREAM, 'ftbk'); b.face([frame.at(0, y + each, 0), frame.at(length, y + each, 0), frame.at(length, y + each, 0.06), frame.at(0, y + each, 0.06)].reverse() as V3[], P, bands[1]); }
+  softRoof(b, r, y + high + 0.05, mix(bands[0], CREAM, 0.45));
   for (const [x, z] of lamps) { b.box(x - 1.1, x + 1.1, y - 0.08, y, z - 0.28, z + 0.28, P, CREAM, 'flrk'); glass.face([[x - 1, y - 0.085, z - 0.2], [x + 1, y - 0.085, z - 0.2], [x + 1, y - 0.085, z + 0.2], [x - 1, y - 0.085, z + 0.2]], P, WHITE); }
 }
 const pillar = (b: Builder, x: number, z: number, top: number, r: number, color: Rgb) => { b.lathe(x, z, [[r * 1.7, 0], [r * 1.7, 0.18], [r * 1.15, 0.3], [r, 0.5], [r, 1.1]], 14, P, color); b.lathe(x, z, [[r, 1.1], [r * 0.92, top - 0.55], [r * 1.25, top - 0.25], [r * 2, top]], 14, P, CREAM); };
@@ -78,7 +80,7 @@ export class PetrolPlace extends Station {
     // The upper layers first, so nobody pays for what they hide.
     for (const [px, pz] of p.pumps) for (const s of [-1, 1]) { rect(floor, box(px - 2.9, px + 2.9, pz + s * 0.75 - 0.05, pz + s * 0.75 + 0.05), y + 0.014, P, SUN); } for (const x of p.parking) for (const s of [-1.6, 1.6]) rect(floor, box(x + s - 0.05, x + s + 0.05, p.parkingZ - 2.4, p.parkingZ + 2.4), y + 0.014, P, CREAM);
     const [west, east] = p.drives; arrow(floor, west, r.z1 - 4, 0, -1, y + 0.014); arrow(floor, east, r.z1 - 4, 0, 1, y + 0.014); for (const z of [69.8, 76, 82.2]) for (const x of [roof.x0 - 3, mid]) arrow(floor, x, z, 1, 0, y + 0.014);
-    rect(floor, box(roof.x0 + 0.6, roof.x1 - 0.6, roof.z0 + 0.6, roof.z1 - 0.6), y + 0.007, SURFACE.concrete, rgb(0xe8ddd0)); rect(floor, box(p.shop.x0 - 1.5, p.shop.x1 + 1.5, p.shop.z1 - 0.2, p.shop.z1 + 2.6), y + 0.007, SURFACE.plaza, rgb(0xfff1dc)); rect(floor, r, y, SURFACE.asphalt, rgb(0xcfc6c4)); yard(floor, p, y); this.put(floor, this.object, false, -1);
+    rect(floor, box(roof.x0 + 0.6, roof.x1 - 0.6, roof.z0 + 0.6, roof.z1 - 0.6), y + 0.007, SURFACE.concrete, rgb(0xe8ddd0)); rect(floor, box(p.shop.x0 - 1.5, p.shop.x1 + 1.5, p.shop.z1 - 0.2, p.shop.z1 + 2.6), y + 0.007, SURFACE.plaza, rgb(0xfff1dc)); rect(floor, r, y, SURFACE.asphalt, rgb(0xffffff)); yard(floor, p, y); this.put(floor, this.object, false, -1);
     // The shop: arched windows under a tiled roof.
     const s = p.shop; for (const { frame, length } of edges([[s.x0, s.z1], [s.x1, s.z1], [s.x1, s.z0], [s.x0, s.z0]])) if (length > 20 && frame.ux > 0) { for (let k = 0; k < 3; k++) shopfront(high, frame, k * length / 3, (k + 1) * length / 3, 3.5, [CORAL, TEAL, SUN][k], random); high.boards.length = 0; } else { high.panel(frame, 0, length, 0, 0.5, 0, SURFACE.sidewalk, STONE); high.panel(frame, 0, length, 0.5, 3.5, 0, SURFACE.painted, rgb(0xfdeed2)); } hatRoof(high, s.x0 - 0.5, s.x1 + 0.5, s.z0 - 0.4, s.z1 + 0.6, 3.5, 2, rgb(0xf0785e), CREAM); high.box(r.x0, r.x1, 0, 1.1, r.z0, r.z0 + 0.4, SURFACE.sidewalk, STONE); high.box(r.x0 - 0.05, r.x1 + 0.05, 1.1, 1.24, r.z0 - 0.06, r.z0 + 0.46, P, CREAM, 'ftblrk');
     canopy(high, glass, roof, 4.9, 1.15, [TEAL, CREAM, CORAL], p.pumps.flatMap(([x, z]) => [-1, 1].map(q => [x, z + q * 2.1] as [number, number]))); for (const [x, z] of p.pumps) { island(low, box(x - p.island[0], x + p.island[0], z - p.island[1], z + p.island[1]), y, 0.14); pump(low, x, z); pillar(high, x + (x < mid ? -1 : 1) * 1.9, z, 4.9, 0.2, TEAL); }
@@ -97,7 +99,7 @@ export class BusPlace extends Station {
   constructor(b: BusPlan, city: Material, base: number, height: (x: number, z: number) => number) {
     super(b.bounds, city, base, CLERKS); const random = randomFrom(53), y = PAVED, floor = new Builder(), high = new Builder(), low = new Builder(), glass = new Builder(), r = b.bounds, h = b.hall, mid = (h.x0 + h.x1) / 2;
     for (const l of b.lines) { for (const s of [-1.9, 1.9]) rect(floor, box(l.bay + s - 0.06, l.bay + s + 0.06, b.bayZ - 6, b.bayZ + 6), y + 0.014, P, CREAM); rect(floor, box(l.bay - 1.8, l.bay + 1.8, b.bayZ - 6.4, b.bayZ - 6), y + 0.014, P, SUN); } arrow(floor, b.drives[0], r.z0 + 5, 0, 1, y + 0.014); arrow(floor, b.drives[1], r.z0 + 5, 0, -1, y + 0.014); for (const x of [492, 517, 542]) arrow(floor, x, 174.5, 1, 0, y + 0.014);
-    rect(floor, box(h.x0 - 1, h.x1 + 1, h.z0 - 1.2, 155.6), y + 0.007, SURFACE.plaza, rgb(0xfff1dc)); rect(floor, r, y, SURFACE.asphalt, rgb(0xcfc6c4)); yard(floor, b, y); this.put(floor, this.object, false, -1);
+    rect(floor, box(h.x0 - 1, h.x1 + 1, h.z0 - 1.2, 155.6), y + 0.007, SURFACE.plaza, rgb(0xfff1dc)); rect(floor, r, y, SURFACE.asphalt, rgb(0xffffff)); yard(floor, b, y); this.put(floor, this.object, false, -1);
     // The hall: a long roof with a raised middle that carries the clock.
     for (const [x, z] of b.pillars) pillar(high, x, z, 4.1, 0.19, [TEAL, CORAL, SUN, TEAL, CORAL][Math.round((x - 493) / 12)] ?? TEAL); canopy(high, glass, box(h.x0 - 1, h.x1 + 1, h.z0 - 0.6, h.z1 + 3.4), 4.1, 0.9, [CORAL, CREAM, TEAL], [497, 507, 517, 527, 537].flatMap(x => [[x, 145.4], [x, 152.6]] as [number, number][]));
     high.box(mid - 5.4, mid + 5.4, 5, 7.1, h.z0 + 1.2, h.z1, SURFACE.painted, rgb(0xfdeed2), 'flrk'); hatRoof(high, mid - 6, mid + 6, h.z0 + 0.6, h.z1 + 0.6, 7.1, 2.1, rgb(0x5fb0a4), CREAM); for (const z of [h.z0 + 1.2]) { const f = new Frame(mid + 5.4, z, -1, 0); clock(high, f, 5.4, 6.05, 0.72, 0.04, SUN); for (const u of [1.6, 9.2]) { high.block(f, u - 0.75, u + 0.75, 5.5, 6.6, 0, 0.08, P, CREAM); high.panel(f, u - 0.63, u + 0.63, 5.62, 6.48, 0.085, SURFACE.glass, rgb(0xb6dfe6)); } }
