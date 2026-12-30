@@ -56,10 +56,11 @@ public sealed record Bundle(string Code, string Name, string[] Wear, string? Car
 {
     /// <summary>Dong for one diamond in the smallest pack, which is what somebody pays who buys one thing only.</summary>
     public static readonly int GemPrice = Realm.Domain.Gems.Packs[0].Price / Realm.Domain.Gems.Packs[0].Gems;
+    /// <summary>No piece is in two of them: whoever has one bundle can still buy the other.</summary>
     public static readonly Bundle[] All =
     [
         new("b_star", "Gói Ngân Hà", ["vip_sao_ao-1", "vip_sao_quan-1", "vip_sao_giay-1", "vip_sao_canh-1"], "apex0", 0, 99_000),
-        new("b_ride", "Gói Tay Lái", ["vip_sao_giay-1"], "moto_sport", 200, 49_000),
+        new("b_ride", "Gói Tay Lái", ["vip_kinh_phi_cong-1", "vip_sneaker-1"], "moto_sport", 200, 49_000),
     ];
     /// <param name="wear">Prices of the clothes in cents, as the VIP shop asks them.</param>
     /// <param name="car">The price of the vehicle in cents.</param>

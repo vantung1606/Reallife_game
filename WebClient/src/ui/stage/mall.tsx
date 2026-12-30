@@ -6,7 +6,7 @@ import { ITEMS, type Slot } from '../../people/wardrobe';
 import { BIKE_PAINTS } from '../../world/bicycle';
 import type { Lot } from '../../world/types';
 import { PAINTS } from '../../world/vehicles';
-import { Diamonds, dongs, Order } from '../gems';
+import { Diamonds, dongs, noticePaid, Order } from '../gems';
 import { shortCash } from '../game-hud';
 import { Shop } from '../goods';
 import type { Target } from '../map';
@@ -30,25 +30,24 @@ export function Mall({ start, girl, gems, onWardrobe, onParcel, onSuites, onBag,
     {tab === 'food' && <div class="st-plain page"><Shop {...c} /></div>}
     {tab === 'land' && <Land {...c} onParcel={onParcel} onSuites={onSuites} />}
     {tab === 'pets' && <div class="st-plain page"><PetsMenu {...c} /></div>}
-    {tab === 'gems' && <div class="st-plain page"><Diamonds start="buy" api={c.api} id={c.id} onChange={c.onChange} onWardrobe={() => onWardrobe()} onVip={() => onWardrobe(true)} /></div>}
+    {tab === 'gems' && <div class="st-plain page"><Diamonds start="buy" game={c.game} api={c.api} id={c.id} onChange={c.onChange} onWardrobe={() => onWardrobe()} onVip={() => onWardrobe(true)} /></div>}
   </Stage>;
 }
 
 /** Bundles for one transfer, and the orders that wait for it. */
-function Hot({ api, id, onChange, onGems, onVip, onBag }: Common & { onGems: () => void; onVip: () => void; onBag: () => void }) {
-  const [d, setD] = useState<DiamondsView | null>(null), [sets, setSets] = useState<Fashion | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [pay, setPay] = useState(''), paid = useRef<Set<string> | null>(null);
-  const load = () => api.diamonds(id).then(v => { const done = (v.topUp?.orders ?? []).filter(o => o.paidAt); if (paid.current) for (const o of done) if (!paid.current.has(o.code)) { const b = v.topUp!.bundles.find(q => q.code === o.pack); celebrate(b ? b.name : 'Nạp thành công', b ? prizes(b) : [{ art: 'gem', text: `${o.gems} kim cương` }]); onChange(); } paid.current = new Set(done.map(o => o.code)); setD(v); }, e => setError((e as Error).message));
-  useEffect(() => { void load(); api.fashion(id).then(setSets, () => {}); }, []); const open = d?.topUp?.orders.filter(o => !o.paidAt) ?? [], waiting = open.length > 0; useEffect(() => { if (!waiting) return; const t = setInterval(() => void load(), 5000); return () => clearInterval(t); }, [waiting]);
+function Hot({ game, api, id, onGems, onVip, onBag }: Common & { onGems: () => void; onVip: () => void; onBag: () => void }) {
+  const [d, setD] = useState<DiamondsView | null>(null), [sets, setSets] = useState<Fashion | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [pay, setPay] = useState(''), [mine, setMine] = useState<string[]>([]), was = useRef<DiamondsView | null>(null);
+  const load = () => api.diamonds(id).then(v => { noticePaid(game, was.current, v); was.current = v; setD(v); }, e => setError((e as Error).message));
+  useEffect(() => { void load(); api.fashion(id).then(setSets, () => {}); const closet = () => { api.wardrobe(id).then(w => setMine(w.items), () => {}); }; closet(); return game.on('order', () => { void load(); closet(); }); }, []); const open = d?.topUp?.orders.filter(o => !o.paidAt) ?? [], waiting = open.length > 0; useEffect(() => { if (!waiting) return; const t = setInterval(() => void load(), 5000); return () => clearInterval(t); }, [waiting]);
   if (!d) return error ? <Failed text={error} /> : <Loading />; const order = async (b: BundleView) => { setBusy(true); setError(''); try { const o = await api.orderGems(id, b.code); await load(); setPay(o.code); } catch (e) { setError((e as Error).message); } setBusy(false); }, now = open.find(o => o.code === pay), all = d.topUp?.bundles ?? [];
   return <div class="st-hot">{error && <p class="st-wrong" role="alert">{error}</p>}
     {!d.topUp && <p class="st-lead">Gói quà mở khi chủ game bật phần nạp. Trong lúc chờ, bộ VIP bên dưới mua được bằng kim cương.</p>}
-    <div class="st-bundles">{all.map(b => <article key={b.code} class={b.car?.code === 'apex0' ? 'gold' : ''}><i class="st-off">-{Math.round((1 - b.price / b.worth) * 100)}%</i><h3>{b.name}</h3><div class="st-pics">{b.wear.slice(0, 4).map(w => <img key={w.code} src={small(w.code)} width={70} height={70} alt={w.name} />)}{b.car && <img class="big" src={small(`ride-${b.car.code}`)} width={118} height={118} alt={b.car.name} />}{b.gems > 0 && <span class="st-gems"><Art name="gem" size={52} /><b>{b.gems}</b></span>}</div>{b.wear.some(w => hasAura(w.code)) && <span class="st-glow">Mặc vào có sao bay quanh</span>}<div class="st-buy"><span><s title="Tổng giá khi mua lẻ từng món">{dongs(b.worth)}</s><b>{dongs(b.price)}</b><small>so với mua lẻ từng món</small></span><button type="button" class="primary" disabled={busy} onClick={() => void order(b)}>Mua ngay</button></div></article>)}</div>
+    <div class="st-bundles">{all.map(b => <article key={b.code} class={b.car?.code === 'apex0' ? 'gold' : ''}><i class="st-off">-{Math.round((1 - b.price / b.worth) * 100)}%</i><h3>{b.name}</h3><div class="st-pics">{b.wear.slice(0, 4).map(w => <img key={w.code} src={small(w.code)} width={70} height={70} alt={w.name} />)}{b.car && <img class="big" src={small(`ride-${b.car.code}`)} width={118} height={118} alt={b.car.name} />}{b.gems > 0 && <span class="st-gems"><Art name="gem" size={52} /><b>{b.gems}</b></span>}</div>{b.wear.some(w => hasAura(w.code)) && <span class="st-glow">Mặc vào có sao bay quanh</span>}<div class="st-buy"><span><s title="Tổng giá khi mua lẻ từng món">{dongs(b.worth)}</s><b>{dongs(b.price)}</b><small>so với mua lẻ từng món</small></span><button type="button" class="primary" disabled={busy || b.wear.every(w => mine.includes(w.code))} onClick={() => void order(b)}>{b.wear.every(w => mine.includes(w.code)) ? 'Đã có' : 'Mua ngay'}</button></div></article>)}</div>
     {now && <div class="st-ask" role="dialog" aria-label="Thanh toán" onClick={e => { if (e.target === e.currentTarget) setPay(''); }}><div class="st-sheet pay"><h3>{all.find(b => b.code === now.pack)?.name ?? 'Kim cương'}</h3><Order o={now} byHand={d.topUp!.byHand} name={all.find(b => b.code === now.pack)?.name} /><button type="button" onClick={() => setPay('')}>Để sau</button></div></div>}
     {open.length > 0 && !now && <p class="st-lead">Có {open.length} đơn chờ thanh toán. <button type="button" onClick={() => setPay(open[0].code)}>Mở mã QR</button></p>}
     <h4>Bộ VIP</h4><ul class="st-tiles">{(sets?.collections ?? []).filter(s => s.open).map(s => { const own = s.items.every(i => i.owned); return <li key={s.code}><button type="button" class={`st-tile tall${auraOf(s.items.map(i => i.code)) ? ' rare' : ''}`} aria-label={`${s.name}, ${own ? 'đã có' : `${s.gems} kim cương`}`} onClick={onVip}><img src={small(`set-${s.code}`)} width={104} height={104} alt="" loading="lazy" /><b>{s.name}</b><span class="st-price">{own ? 'Đã có' : <><Art name="gem" size={20} />{s.gems}</>}</span>{auraOf(s.items.map(i => i.code)) && <i class="st-flag">Hiệu ứng</i>}</button></li>; })}</ul>
     <div class="row"><button type="button" onClick={onGems}>Nạp kim cương</button><button type="button" onClick={onBag}>Phiếu xe của tôi</button></div></div>;
 }
-const prizes = (b: BundleView) => [...b.wear.map(w => ({ wear: w.code, text: w.name })), ...(b.car ? [{ wear: `ride-${b.car.code}`, text: b.car.name }] : []), ...(b.gems ? [{ art: 'gem' as const, text: `${b.gems} kim cương` }] : [])];
 
 const SLOTS: [Slot | 'all', string][] = [['all', 'Tất cả'], ['top', 'Áo'], ['bottom', 'Quần váy'], ['dress', 'Nguyên bộ'], ['footwear', 'Giày'], ['hat', 'Mũ'], ['glasses', 'Kính'], ['backpack', 'Túi, cánh'], ['jewelry', 'Trang sức'], ['watch', 'Đồng hồ'], ['accessory', 'Phụ kiện']];
 function Clothes({ api, id, girl, gems, wallet, onChange, onTry }: Common & { girl: boolean; gems: number; onTry: () => void }) {

@@ -54,9 +54,23 @@ public sealed partial class WorkTests
         var view = (await http.GetAsync($"/api/v1/characters/{c}/gems").DataAsync()).GetProperty("topUp"); Assert.True(view.GetProperty("byHand").GetBoolean()); var star = view.GetProperty("bundles")[0]; Assert.Equal(99_000, star.GetProperty("price").GetInt32()); Assert.Equal(300_000, star.GetProperty("worth").GetInt32());
         // The crossed-out price is the sum of what the VIP shop and the car dealer ask for the same things.
         var shop = await RealmFixture.ScalarAsync<long>("SELECT sum(reference_price)::bigint FROM clothing_items WHERE code = ANY($1) AND vip AND sold_until IS NULL", (object)Bundle.All[0].Wear); var car = await RealmFixture.ScalarAsync<long>("SELECT price FROM vehicle_models WHERE code = 'apex0' AND available"); Assert.Equal(300_000, (shop + car) / Gems.Rate * Bundle.GemPrice);
+        Assert.Equal(Bundle.All.Sum(b => b.Wear.Length), Bundle.All.SelectMany(b => b.Wear).Distinct().Count());
         Assert.Equal(HttpStatusCode.NotFound, (await http.PostAsJsonAsync("/api/v1/payments/sepay", new { })).StatusCode);
         var order = await http.PostAsJsonAsync($"/api/v1/characters/{c}/gems/orders", new { pack = "b_star" }).DataAsync(201); var code = order.GetProperty("code").GetString()!; Assert.Contains("99000", order.GetProperty("qr").GetString()); Assert.NotNull(await desk.ConfirmAsync("RLMAAAAAAAA")); Assert.NotNull(await desk.ConfirmAsync("xin tiền"));
         Assert.Null(await desk.ConfirmAsync(code.ToLowerInvariant())); await Task.Delay(5); Assert.NotNull(await desk.ConfirmAsync(code)); Assert.Equal(4L, await RealmFixture.ScalarAsync<long>("SELECT count(*) FROM character_clothing WHERE character_id = $1 AND item_code LIKE 'vip_sao_%'", c)); Assert.Equal(1L, await RealmFixture.ScalarAsync<long>("SELECT count(*) FROM vehicle_vouchers WHERE character_id = $1", c)); Assert.Equal(0, await DiamondsOf(p, c));
         await http.PostAsJsonAsync($"/api/v1/characters/{c}/gems/orders", new { pack = "b_star" }).FailsAsync(409, "already_owned");
+    }
+
+    [Fact]
+    public async Task The_owner_reads_what_was_sold_and_hears_of_every_transfer_at_once()
+    {
+        var (p, c) = await CitizenAsync(); await using var open = realm.CreateApp(100_000).WithWebHostBuilder(b => { foreach (var (k, v) in new[] { ("BankNumber", "970416"), ("BankName", "Ngân hàng thử"), ("Account", "257678859"), ("Holder", "NGUYEN VAN THU") }) b.UseSetting("Realm:TopUp:" + k, v); });
+        using var http = open.CreateClient(); http.DefaultRequestHeaders.Authorization = p.Http.DefaultRequestHeaders.Authorization; var desk = open.Services.GetRequiredService<TopUps>(); var sales = open.Services.GetRequiredService<Realm.Api.Admin.SalesReport>(); var heard = new List<Receipt>(); desk.Settled += heard.Add;
+        var before = await RealmFixture.ScalarAsync<long>("SELECT coalesce(sum(amount_vnd), 0)::bigint FROM gem_payments WHERE outcome = 'paid'"); Assert.Contains("chưa mua gì", (await sales.HistoryAsync(0, p.Username)).Text);
+        var code = (await http.PostAsJsonAsync($"/api/v1/characters/{c}/gems/orders", new { pack = "b_star" }).DataAsync(201)).GetProperty("code").GetString()!; Assert.Null(await desk.ConfirmAsync(code)); await Task.Delay(5); Assert.NotNull(await desk.ConfirmAsync(code));
+        Assert.Equal(["paid", "already_paid"], heard.Select(r => r.Outcome)); Assert.All(heard, r => { Assert.True(r.ByHand); Assert.Equal(code, r.Code); Assert.Equal(99_000, r.Amount); });
+        // Money that arrived twice for one order is not counted twice.
+        var text = await sales.RevenueAsync(); Assert.Contains($"Tất cả: <b>{Realm.Api.Admin.SalesReport.Dong(before + 99_000)}</b>", text); Assert.Contains("Gói Ngân Hà", text); Assert.Contains("chưa khớp đơn nào", text);
+        var (mine, more) = await sales.HistoryAsync(0, p.Username); Assert.False(more); Assert.Contains(code, mine); Assert.Contains("99.000đ", mine); Assert.Contains("duyệt tay", mine); Assert.Contains("chưa mua gì", (await sales.HistoryAsync(0, "%")).Text);
     }
 }

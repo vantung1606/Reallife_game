@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Channels;
 using Dapper;
 using Npgsql;
 using Realm.Api.City;
@@ -21,6 +22,7 @@ namespace Realm.Api.Admin;
 /// Configured solely via environment variables:
 ///   Realm__Telegram__BotToken (or TELEGRAM_BOT_TOKEN)
 ///   Realm__Telegram__AdminChatId (or TELEGRAM_ADMIN_CHAT_ID, comma-separated user/chat IDs)
+///   Realm__Telegram__Api (optional: a Bot API server of one's own, also used by tests)
 /// Silently disabled when either value is missing.
 /// </summary>
 public sealed class TelegramAdminBot(
@@ -33,6 +35,7 @@ public sealed class TelegramAdminBot(
     Festivals festivals,
     WorldMap map,
     Realm.Api.Diamonds.TopUps topUps,
+    SalesReport sales,
     ILogger<TelegramAdminBot> logger) : BackgroundService
 {
     private static readonly NumberFormatInfo Viet = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
@@ -126,16 +129,22 @@ public sealed class TelegramAdminBot(
             return;
         }
 
-        var apiBase = $"https://api.telegram.org/bot{token}/";
+        var apiBase = $"{(FirstNonEmpty(config["Realm:Telegram:Api"], null) ?? "https://api.telegram.org").TrimEnd('/')}/bot{token}/";
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
 
         // Delay briefly on boot so DB pools and world state are ready.
         await Task.Delay(TimeSpan.FromSeconds(3), stop);
         await RegisterCommandsAsync(http, apiBase, stop);
 
-        var (lastPaymentId, lastUserAt, lastIncidentAt) = await SeedWatchCursorsAsync(stop);
+        var (lastUserAt, lastIncidentAt) = await SeedWatchCursorsAsync(stop);
         var startupText = await BuildStatusAsync();
         await BroadcastAdminsAsync(http, apiBase, admins, "🟢 <b>REALM Server đã khởi động</b>\n\n" + startupText, MenuKeyboard(), stop);
+
+        // Money is told at once, beside the long wait for the next message.
+        var money = Channel.CreateBounded<Realm.Api.Diamonds.Receipt>(new BoundedChannelOptions(200) { FullMode = BoundedChannelFullMode.DropOldest });
+        void Heard(Realm.Api.Diamonds.Receipt r) => money.Writer.TryWrite(r);
+        topUps.Settled += Heard; using var _ = stop.Register(() => { topUps.Settled -= Heard; money.Writer.TryComplete(); });
+        var telling = Task.Run(async () => { await foreach (var r in money.Reader.ReadAllAsync(CancellationToken.None)) try { await BroadcastAdminsAsync(http, apiBase, admins, await ReceiptTextAsync(r), SalesKeyboard(), stop); } catch (OperationCanceledException) { return; } catch (Exception e) { logger.LogWarning(e, "Could not tell about a payment"); } }, stop);
 
         long offset = 0;
         var nextAlert = DateTimeOffset.UtcNow + AlertInterval;
@@ -187,7 +196,7 @@ public sealed class TelegramAdminBot(
                 nextAlert = DateTimeOffset.UtcNow + AlertInterval;
                 try
                 {
-                    (lastPaymentId, lastUserAt, lastIncidentAt) = await CheckAlertsAsync(http, apiBase, admins, lastPaymentId, lastUserAt, lastIncidentAt, stop);
+                    (lastUserAt, lastIncidentAt) = await CheckAlertsAsync(http, apiBase, admins, lastUserAt, lastIncidentAt, stop);
                 }
                 catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
                 catch (Exception e) { logger.LogWarning(e, "Telegram alert check failed"); }
@@ -206,6 +215,9 @@ public sealed class TelegramAdminBot(
             new { command = "players", description = "Người chơi mới đăng ký" },
             new { command = "find", description = "Tra cứu tài khoản (/find tên)" },
             new { command = "economy", description = "Tổng quan kinh tế & kim cương" },
+            new { command = "doanhthu", description = "Doanh thu hôm nay, tuần, tháng" },
+            new { command = "lichsu", description = "Lịch sử mua (/lichsu tên để lọc)" },
+            new { command = "duyet", description = "Đơn đang chờ tiền & duyệt tay" },
             new { command = "topup", description = "Giao dịch nạp kim cương gần đây" },
             new { command = "incidents", description = "Sự cố & cuộc gọi khẩn cấp" },
             new { command = "audit", description = "Nhật ký quản trị mới nhất" },
@@ -239,7 +251,8 @@ public sealed class TelegramAdminBot(
                 return;
             }
             await PostJsonAsync(http, apiBase, "answerCallbackQuery", new { callback_query_id = cbId }, stop);
-            await HandleActionAsync(http, apiBase, chatId, data, "", stop);
+            var cut = data.StartsWith("cb:", StringComparison.Ordinal) ? data.IndexOf(':', 3) : -1; // cb:name or cb:name:what
+            await HandleActionAsync(http, apiBase, chatId, cut < 0 ? data : data[..cut], cut < 0 ? "" : data[(cut + 1)..], stop);
             return;
         }
 
@@ -307,8 +320,31 @@ public sealed class TelegramAdminBot(
                 case "cb:topup":
                     await SendAsync(http, apiBase, chatId, await BuildTopUpsAsync(), MenuKeyboard(), stop);
                     break;
+                case "/doanhthu":
+                case "cb:doanhthu":
+                    await SendAsync(http, apiBase, chatId, await sales.RevenueAsync(), SalesKeyboard(), stop);
+                    break;
+                case "/lichsu":
+                case "cb:lichsu":
+                    // A button carries where the page begins and whose purchases these are: 10|name.
+                    var bar = cmd == "cb:lichsu" ? arg.IndexOf('|') : -1; var begin = bar > 0 && int.TryParse(arg[..bar], out var n) ? n : 0; var who = Trim(cmd == "cb:lichsu" ? arg[(bar + 1)..] : arg, 24).TrimEnd('…');
+                    var (page, more) = await sales.HistoryAsync(begin, who);
+                    await SendAsync(http, apiBase, chatId, page, HistoryKeyboard(begin, who, more), stop);
+                    break;
+                case "/duyet" when arg.Length > 0:
+                case "cb:duyetok":
+                    if (await topUps.ConfirmAsync(arg) is { } wrong) { await SendAsync(http, apiBase, chatId, $"⚠️ {Esc(wrong)}", SalesKeyboard(), stop); break; }
+                    // What was delivered comes from the same place as for a transfer the bank reports.
+                    await WriteBotAuditAsync("topup.confirm", "gem_order", arg.Trim().ToUpperInvariant(), "Telegram admin saw the money");
+                    break;
                 case "/duyet":
-                    await SendAsync(http, apiBase, chatId, arg.Length == 0 ? await BuildWaitingAsync() : await topUps.ConfirmAsync(arg) is { } wrong ? $"⚠️ {Esc(wrong)}" : $"✅ Đã cộng đơn <code>{Esc(arg.ToUpperInvariant())}</code>.", MenuKeyboard(), stop);
+                case "cb:choduyet":
+                    var waiting = await topUps.WaitingAsync();
+                    await SendAsync(http, apiBase, chatId, waiting.Length == 0 ? "💎 Không có đơn nào đang chờ." : "💎 <b>Đơn đang chờ tiền</b>\nChỉ bấm khi đã thấy đúng số tiền và mã đơn trong tài khoản.\n" + string.Join("\n", waiting.Select(r => $"• <code>{r.Code}</code> · {Fmt(r.Price)}đ · {Esc(r.Name)} · {r.At.AddHours(7):dd/MM HH:mm}")),
+                        new { inline_keyboard = waiting.Take(8).Select(r => new[] { Btn($"✅ {Fmt(r.Price)}đ · {r.Name}", "cb:duyet:" + r.Code) }).Append([Btn("📈 Doanh thu", "cb:doanhthu"), Btn("☰ Menu", "cb:menu")]).ToArray() }, stop);
+                    break;
+                case "cb:duyet":
+                    await SendAsync(http, apiBase, chatId, $"Đã thấy tiền của đơn <code>{Esc(arg)}</code> trong tài khoản chưa? Bấm xác nhận là giao hàng ngay, không rút lại được.", new { inline_keyboard = new[] { new[] { Btn("✅ Đã thấy tiền, giao hàng", "cb:duyetok:" + arg), Btn("✖ Chưa", "cb:choduyet") } } }, stop);
                     break;
                 case "/incidents":
                 case "cb:incidents":
@@ -639,10 +675,19 @@ public sealed class TelegramAdminBot(
         return sb.ToString();
     }
 
-    private async Task<string> BuildWaitingAsync()
+    /// <summary>What one transfer paid for, or why it paid for nothing.</summary>
+    private async Task<string> ReceiptTextAsync(Realm.Api.Diamonds.Receipt r)
     {
-        var rows = await topUps.WaitingAsync(); if (rows.Length == 0) return "💎 Không có đơn nào đang chờ. Cách dùng: <code>/duyet RLMxxxxxxxx</code> sau khi thấy tiền trong tài khoản.";
-        return "💎 <b>Đơn đang chờ tiền</b>\nThấy tiền vào thì gửi <code>/duyet mã</code>\n" + string.Join("\n", rows.Select(r => $"• <code>{r.Code}</code> · {Fmt(r.Price)}đ · {Esc(r.Name)} · {r.At:dd/MM HH:mm}"));
+        var who = "";
+        if (r.UserId is { } id) { await using var db = await source.OpenConnectionAsync(); who = await db.ExecuteScalarAsync<string?>("SELECT username::text FROM users WHERE id = @id", new { id }) ?? ""; }
+        var what = r.Code is null ? "" : $"\n• {Esc(SalesReport.NameOf(r.Pack, r.Gems))} · {Esc(who)}\n• Mã: <code>{r.Code}</code>";
+        return r.Outcome switch
+        {
+            "paid" => $"💰 <b>+{Fmt(r.Amount)}đ</b>{what}\n✅ Đã giao hàng ({(r.ByHand ? "duyệt tay" : "tự động")})",
+            "too_little" => $"⚠️ <b>Chuyển thiếu: {Fmt(r.Amount)}đ</b>{what}\nChưa giao hàng. Hãy liên hệ người mua.",
+            "already_paid" => $"⚠️ <b>Chuyển lại đơn đã trả: {Fmt(r.Amount)}đ</b>{what}\nNếu bạn vừa duyệt tay đơn này thì đây là cùng một khoản tiền. Nếu không, hãy hoàn lại.",
+            _ => $"ℹ️ <b>{Fmt(r.Amount)}đ</b> vào tài khoản, không khớp đơn nào.\n• ND: <code>{Esc(Trim(r.Content, 80))}</code>"
+        };
     }
 
     private async Task<string> BuildTopUpsAsync()
@@ -765,41 +810,27 @@ public sealed class TelegramAdminBot(
             new { adminId, action, targetType, targetId, payload });
     }
 
-    private async Task<(long PaymentId, DateTime UserAt, DateTime IncidentAt)> SeedWatchCursorsAsync(CancellationToken stop)
+    private async Task<(DateTime UserAt, DateTime IncidentAt)> SeedWatchCursorsAsync(CancellationToken stop)
     {
         try
         {
             await using var db = await source.OpenConnectionAsync(stop);
-            var pay = await db.ExecuteScalarAsync<long>("SELECT coalesce(max(provider_id), 0) FROM gem_payments");
             var usr = await db.ExecuteScalarAsync<DateTime>("SELECT coalesce(max(created_at), now()) FROM users");
             var inc = await db.ExecuteScalarAsync<DateTime>("SELECT coalesce(max(created_at), now()) FROM public_incidents");
-            return (pay, usr, inc);
+            return (usr, inc);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogWarning(e, "Telegram alert cursor seed failed; defaulting to now");
-            return (0, DateTime.UtcNow, DateTime.UtcNow);
+            return (DateTime.UtcNow, DateTime.UtcNow);
         }
     }
 
-    private async Task<(long PaymentId, DateTime UserAt, DateTime IncidentAt)> CheckAlertsAsync(
+    private async Task<(DateTime UserAt, DateTime IncidentAt)> CheckAlertsAsync(
         HttpClient http, string apiBase, HashSet<long> admins,
-        long lastPay, DateTime lastUser, DateTime lastInc, CancellationToken stop)
+        DateTime lastUser, DateTime lastInc, CancellationToken stop)
     {
         await using var db = await source.OpenConnectionAsync(stop);
-
-        var pays = (await db.QueryAsync<PaymentRow>("""
-            SELECT provider_id, order_code, amount_vnd, outcome, content, received_at
-            FROM gem_payments WHERE provider_id > @lastPay ORDER BY provider_id ASC LIMIT 10
-            """, new { lastPay })).ToArray();
-        foreach (var p in pays)
-        {
-            if (p.ProviderId > lastPay) lastPay = p.ProviderId;
-            var icon = p.Outcome == "paid" ? "💰" : "⚠️";
-            await BroadcastAdminsAsync(http, apiBase, admins,
-                $"{icon} <b>Chuyển khoản nạp kim cương</b>\n• Mã: <code>{Esc(p.OrderCode ?? "no_order")}</code>\n• Tiền: <b>{Fmt(p.AmountVnd)}đ</b>\n• Kết quả: {Esc(p.Outcome)}\n• ND: <code>{Esc(Trim(p.Content, 80))}</code>",
-                null, stop);
-        }
 
         var users = (await db.QueryAsync<NewUserAlert>("""
             SELECT u.username::text AS username, p.display_name AS display_name, u.created_at
@@ -825,7 +856,7 @@ public sealed class TelegramAdminBot(
             await BroadcastAdminsAsync(http, apiBase, admins, $"🚨 Sự cố mới [{i.Severity}]: <b>{Esc(i.Kind)}</b>", null, stop);
         }
 
-        return (lastPay, lastUser, lastInc);
+        return (lastUser, lastInc);
     }
 
     private static object MenuKeyboard() => new
@@ -833,11 +864,22 @@ public sealed class TelegramAdminBot(
         inline_keyboard = new[]
         {
             new[] { Btn("📊 Tình trạng", "cb:status"), Btn("👥 Online", "cb:online") },
-            new[] { Btn("💰 Kinh tế", "cb:economy"), Btn("💎 Nạp tiền", "cb:topup") },
+            new[] { Btn("📈 Doanh thu", "cb:doanhthu"), Btn("🧾 Lịch sử mua", "cb:lichsu") },
+            new[] { Btn("⏳ Chờ duyệt", "cb:choduyet"), Btn("💎 Chuyển khoản", "cb:topup") },
+            new[] { Btn("💰 Kinh tế", "cb:economy") },
             new[] { Btn("👤 Người chơi", "cb:players"), Btn("🚨 Sự cố", "cb:incidents") },
             new[] { Btn("📜 Nhật ký", "cb:audit"), Btn("⏭ Qua ngày", "cb:day_ask") }
         }
     };
+
+    private static object SalesKeyboard() => new { inline_keyboard = new[] { new[] { Btn("📈 Doanh thu", "cb:doanhthu"), Btn("🧾 Lịch sử mua", "cb:lichsu") }, new[] { Btn("⏳ Chờ duyệt", "cb:choduyet"), Btn("☰ Menu", "cb:menu") } } };
+    private static object HistoryKeyboard(int from, string who, bool more)
+    {
+        // Telegram takes 64 bytes at most for one button.
+        string To(int at) { var tail = who; while (Encoding.UTF8.GetByteCount($"cb:lichsu:{at}|{tail}") > 64) tail = tail[..^1]; return $"cb:lichsu:{at}|{tail}"; }
+        var turn = new List<object>(); if (from > 0) turn.Add(Btn("◀ Mới hơn", To(Math.Max(0, from - SalesReport.Page)))); if (more) turn.Add(Btn("Cũ hơn ▶", To(from + SalesReport.Page)));
+        object[] last = [Btn("📈 Doanh thu", "cb:doanhthu"), Btn("☰ Menu", "cb:menu")]; return new { inline_keyboard = turn.Count > 0 ? new[] { turn.ToArray(), last } : [last] };
+    }
 
     private static object ConfirmDayKeyboard() => new
     {
@@ -858,14 +900,17 @@ public sealed class TelegramAdminBot(
         + "• <code>/players</code> — 10 tài khoản mới nhất\n"
         + "• <code>/find &lt;tên&gt;</code> — Tra cứu tài khoản, nhân vật & vị trí\n"
         + "• <code>/economy</code> — Ngân sách, cung tiền, kim cương\n"
-        + "• <code>/topup</code> — 10 giao dịch nạp gần nhất\n"
+        + "• <code>/doanhthu</code> — Doanh thu ngày, tuần, tháng, gói bán chạy\n"
+        + "• <code>/lichsu [tên]</code> — Ai mua gì, lúc nào\n"
+        + "• <code>/duyet [mã]</code> — Đơn chờ tiền, duyệt tay\n"
+        + "• <code>/topup</code> — 10 lần chuyển khoản gần nhất, kể cả lỗi\n"
         + "• <code>/incidents</code> — Sự cố & cuộc gọi khẩn cấp\n"
         + "• <code>/audit</code> — 10 nhật ký quản trị gần nhất\n"
         + "• <code>/say &lt;nội dung&gt;</code> — Gửi thông báo toàn server\n"
         + "• <code>/ban &lt;username&gt; [lý do]</code> — Khóa & đăng xuất ngay\n"
         + "• <code>/unban &lt;username&gt;</code> — Mở khóa tài khoản\n"
         + "• <code>/day</code> — Chuyển ngày thành phố mới\n\n"
-        + "<i>Bot tự động báo: nạp kim cương, người chơi mới, sự cố mới và khi server khởi động.</i>";
+        + "<i>Bot báo ngay khi có tiền vào, và báo người chơi mới, sự cố mới và khi server khởi động.</i>";
 
     private async Task BroadcastAdminsAsync(HttpClient http, string apiBase, HashSet<long> admins, string html, object? replyMarkup, CancellationToken stop)
     {

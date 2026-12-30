@@ -2,6 +2,12 @@
 
 Mới nhất ở trên. Số đo và chi tiết kỹ thuật nằm trong `Documentation/` (Status, Client, Graphics, API).
 
+## 30/12/2026: Tiền tới là màn hình đổi ngay, bot có doanh thu và lịch sử mua
+
+- Ngân hàng báo (SePay) hoặc chủ game duyệt thì máy chủ gửi `order` tới mọi nhân vật đang chơi của tài khoản: quà hiện ngay, dù đang ở trang nào. Người vừa ở ứng dụng ngân hàng quay lại cũng thấy (`ui/stage/receipts.ts`). Mỗi đơn chỉ mừng một lần trên một máy.
+- Bot Telegram: `/doanhthu`, `/lichsu [tên]`, `/duyet` có nút bấm và hỏi lại trước khi giao. Có tiền vào là bot nhắn ngay, trước đây chậm tới một phút.
+- Nhận cả tiền vào tài khoản ảo của SePay (`subAccount`). Gói Tay Lái không còn trùng món với Gói Ngân Hà nên mua được cả hai.
+
 ## 30/12/2026: Sự kiện, quà mỗi ngày, cửa hàng và túi đồ toàn màn hình, khung giao diện dễ thương
 
 - **Sự kiện** (biểu tượng hộp quà): điểm danh 7 bước, Lễ hội mùa đông (18/12 đến 17/1) và Tết sum vầy. Nhiệm vụ ngày và cả mùa cho huy hiệu (bông tuyết, hoa đào), đổi lấy đồ, cánh, xe máy, siêu xe, kim cương, RC. Migration 0057, seed 0032.

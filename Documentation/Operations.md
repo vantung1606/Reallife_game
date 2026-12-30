@@ -57,12 +57,14 @@ Mục Nạp và gói quà đóng cho tới khi có đủ bốn biến đầu c�
 | `Realm__TopUp__Holder` | tên chủ tài khoản, viết hoa không dấu |
 | `Realm__TopUp__Secret` | khóa bí mật từ 16 ký tự, giống khóa đặt ở SePay. Bỏ trống thì duyệt tay |
 
-Duyệt tay: khi thấy tiền vào tài khoản, gửi `/duyet` cho bot Telegram quản trị để xem đơn chờ, rồi `/duyet MÃĐƠN` để giao hàng. Hãy so đúng số tiền và mã đơn trước khi duyệt.
+Duyệt tay: gửi `/duyet` cho bot Telegram quản trị, bấm vào đơn đã thấy tiền rồi xác nhận. Hãy so đúng số tiền và mã đơn trước khi bấm. `/doanhthu` và `/lichsu [tên]` xem số liệu; chỉ tính các lần chuyển khớp đơn.
 
 Ở SePay, tạo webhook cho giao dịch tiền vào tới `https://<tên miền>/api/v1/payments/sepay`, chọn chứng thực HMAC-SHA256 và dán cùng khóa bí mật.
 
 - Người chơi quét mã QR, nội dung chuyển khoản là mã đơn `RLM` và 8 chữ cái. Server chỉ cộng kim cương khi chữ ký đúng, thông báo không cũ quá 5 phút, đúng mã đơn và đủ tiền. Một giao dịch chỉ được tính một lần.
 - Chuyển thiếu, chuyển lại cho đơn đã trả hay sai mã được ghi vào `gem_payments` với `outcome` là `too_little`, `already_paid`, `no_order` để chủ game tự hoàn tiền.
+- Nếu SePay cấp tài khoản ảo (VA) cho ngân hàng của bạn, đặt `Realm__TopUp__Account` là số VA đó.
+- `Realm__Telegram__Api` trỏ bot tới máy chủ Bot API riêng, dùng khi kiểm thử.
 - Mới thử với thông báo tự ký ở máy phát triển, **chưa thử với ngân hàng thật**. Hãy tự nạp gói nhỏ nhất một lần trước khi mở cho mọi người.
 - Bán vật phẩm trong game lấy tiền thật ở Việt Nam có thể cần giấy phép trò chơi. Hãy hỏi người am hiểu trước khi mở.
 

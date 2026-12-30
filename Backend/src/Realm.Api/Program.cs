@@ -54,7 +54,7 @@ builder.Services.AddSingleton<CityState>().AddSingleton<Developments>().AddSingl
 builder.Services.AddSingleton<Shops>().AddSingleton<ShopService>().AddSingleton<ShopOffice>().AddHostedService(services => services.GetRequiredService<ShopOffice>());
 builder.Services.AddSingleton<GrowthService>().AddHostedService(services => services.GetRequiredService<GrowthService>());
 if (TopUpAccount.From(builder.Configuration) is { } topUpAccount) builder.Services.AddSingleton(topUpAccount);   // topping up stays closed without it
-builder.Services.AddSingleton<JourneyService>().AddSingleton<TopUps>().AddSingleton<GemService>().AddSingleton<FashionService>().AddSingleton<SpeedUps>().AddSingleton<Realm.Api.Tutorials.GuideBook>();
+builder.Services.AddSingleton<JourneyService>().AddSingleton<TopUps>().AddSingleton<Realm.Api.Admin.SalesReport>().AddSingleton<GemService>().AddSingleton<FashionService>().AddSingleton<SpeedUps>().AddSingleton<Realm.Api.Tutorials.GuideBook>();
 builder.Services.AddSingleton<RateLimiter>();
 if (settings.MailDirectory is { Length: > 0 }) builder.Services.AddSingleton<IEmailSender, FileEmailSender>(); else builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.AddSingleton<Realm.Api.Realtime.Doorman>().AddHostedService(s => s.GetRequiredService<Realm.Api.Realtime.Doorman>());
@@ -86,6 +86,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 builder.Services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 var app = builder.Build();
+// The screen of whoever paid changes the moment the money is booked.
+app.Services.GetRequiredService<TopUps>().Settled += r => { if (r is { Outcome: "paid", UserId: { } payer }) app.Services.GetRequiredService<Realm.Api.Realtime.WorldServer>().TellAccount(payer, new { t = "order", code = r.Code }); };
 if (settings.MailDirectory is not null && !app.Environment.IsDevelopment()) app.Logger.LogWarning("No mail server is configured: password reset letters are not sent. Set Realm__SmtpHost, Realm__SmtpPort, Realm__SmtpUser, Realm__SmtpPassword, Realm__SmtpTls and Realm__MailFrom.");
 if (settings.TrustedProxies.Length > 0)
 {

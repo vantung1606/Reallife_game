@@ -54,3 +54,4 @@
 .stage .primary.primary:hover:not(:disabled) { background: linear-gradient(var(--key2), var(--key) 55%) !important; }
 .stage .st-buy .primary.primary, .stage .st-buy .primary.primary:hover:not(:disabled) { background: linear-gradient(#ffe27a, #ffb52e) !important; color: #7a3d10 !important; box-shadow: inset 0 3px 0 #ffffff8c, 0 4px 0 #d07f10 !important; text-shadow: none !important; }
 .st-body .good-step button { width: 38px !important; height: 38px !important; min-height: 38px !important; border-radius: 50%; background: #ffecef; color: #a04a66; font-size: 1.2rem; }
+.gem-wait { display: flex; align-items: center; gap: 9px; margin: 0; font: 700 .95rem/1.2 var(--title); } .gem-wait i { width: 13px; height: 13px; border-radius: 50%; background: #ff829e; animation: gem-wait 1.1s ease-in-out infinite; } @keyframes gem-wait { 50% { transform: scale(1.5); opacity: .35; } } @media (prefers-reduced-motion: reduce) { .gem-wait i { animation: none; } }

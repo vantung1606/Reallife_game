@@ -25,13 +25,18 @@ public sealed record TopUpAccount(string BankNumber, string BankName, string Acc
     }
 }
 
+/// <param name="ByHand">Confirmed by the owner instead of reported by the bank.</param>
+public sealed record Receipt(Guid? UserId, string? Code, string Pack, int Gems, long Amount, string Outcome, string Content, bool ByHand);
+
 /// <summary>Diamonds for real money: an order is a code to write into a bank transfer, and SePay reports every transfer that arrives. The client never decides that something was paid.</summary>
 public sealed partial class TopUps(NpgsqlDataSource source, TimeProvider time, ILogger<TopUps> logger, TopUpAccount? account = null)
 {
     private const string Letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private const int OpenHours = 24, MostOpen = 5, ClockDrift = 300;
     private sealed record Order { public string Code { get; init; } = ""; public Guid UserId { get; init; } public Guid? CharacterId { get; init; } public string Pack { get; init; } = ""; public int Gems { get; init; } public int PriceVnd { get; init; } public DateTime CreatedAt { get; init; } public DateTime? PaidAt { get; init; } }
-    private sealed record Transfer(long Id, string? AccountNumber, string? Content, string? TransferType, long TransferAmount, string? ReferenceCode);
+    private sealed record Transfer(long Id, string? AccountNumber, string? Content, string? TransferType, long TransferAmount, string? ReferenceCode, string? SubAccount = null);
+    /// <summary>A transfer has been booked: paid, or what was wrong with it. Raised after everything is stored; the player's screen and the owner's bot listen.</summary>
+    public event Action<Receipt>? Settled;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>What can be bought and the orders of the last day, or nothing while topping up is closed.</summary>
@@ -70,7 +75,7 @@ public sealed partial class TopUps(NpgsqlDataSource source, TimeProvider time, I
         if (!Signed(http.Request.Headers["X-SePay-Timestamp"].ToString(), http.Request.Headers["X-SePay-Signature"].ToString(), body)) return Results.Json(new { success = false, message = "Invalid signature" }, statusCode: 401);
         Transfer? t; try { t = JsonSerializer.Deserialize<Transfer>(body, Json); } catch (JsonException) { t = null; }
         if (t is null) return Results.Json(new { success = false, message = "Invalid body" }, statusCode: 400);
-        if (t.TransferType == "in" && t.AccountNumber == account.Account) await SettleAsync(t);
+        if (t.TransferType == "in" && (t.AccountNumber == account.Account || t.SubAccount == account.Account)) await SettleAsync(t);
         return Results.Json(new { success = true });
     }
     private bool Signed(string timestamp, string signature, string body)
@@ -106,7 +111,10 @@ public sealed partial class TopUps(NpgsqlDataSource source, TimeProvider time, I
             if (order.CharacterId is { } receiver && Bundle.All.FirstOrDefault(b => b.Code == order.Pack) is { } bundle) { await Events.SeasonService.WearAsync(db, receiver, bundle.Wear); if (bundle.Car is { } car) await Events.SeasonService.VoucherAsync(db, receiver, car, "order:" + order.Code); }
         }
         else logger.LogWarning("Transfer {Id} was not turned into diamonds: {Outcome}", t.Id, outcome);
-        await tx.CommitAsync(); return outcome;
+        await tx.CommitAsync();
+        // Nobody who only listens may make a stored payment look like a failure: the bank would send it again.
+        try { Settled?.Invoke(new(order?.UserId, order?.Code, order?.Pack ?? "", order?.Gems ?? 0, t.TransferAmount, outcome, content, t.Id < 0)); } catch (Exception e) { logger.LogWarning(e, "Could not tell about transfer {Id}", t.Id); }
+        return outcome;
     }
 
     [GeneratedRegex("RLM[A-Z2-9]{8}")] private static partial Regex OrderCode();

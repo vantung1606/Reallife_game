@@ -39,6 +39,7 @@ import { BagHub, type BagTab } from './stage/bag';
 import { EventHub, useSeasons, waitingIn } from './stage/events';
 import { Guidebook, type Tip } from './stage/guide';
 import { Mall, type MallTab } from './stage/mall';
+import { useReceipts } from './stage/receipts';
 import { Party } from './stage/stage';
 import { Tour } from './stage/tour';
 import { useLevel } from './growth';
@@ -112,7 +113,7 @@ export function Hud({ game, api, me, items, arrived, wish, onWished, autoNews = 
   const favourites = useFavourites(api, id), [photo, setPhoto] = useState(false), [bare, setBare] = useState(false), [arranging, setArranging] = useState(false), snap = () => { setApp(null); setWardrobe(false); setParcel(null); setPerson(null); game.pickUp(null); setPhoto(true); }, openShop = () => { setMall('food'); windows.unfold('app'); if (mobile) openPanel('shop'); else setApp('shop'); };
   useEffect(() => { const turn = () => dressControls(game.controls); addEventListener('resize', turn); return () => removeEventListener('resize', turn); }, []);
   const openPanel = (a: AppName) => { windows.unfold('app'); setWardrobe(false); setParcel(null); setPerson(null); if (!app) setShell(a === 'home' ? 'phone' : 'panel'); setApp(a); };
-  const seasons = useSeasons(api, id), level = useLevel(game), [mall, setMall] = useState<MallTab>(), [bag, setBag] = useState<BagTab>(), [tour, setTour] = useState(arrived && !newsOff()); useEffect(() => { if (app !== 'shop') setMall(undefined); if (app !== 'bag') setBag(undefined); }, [app]);
+  const seasons = useSeasons(api, id); useReceipts(game, api, id, () => { refresh(); void seasons.load(); }); const level = useLevel(game), [mall, setMall] = useState<MallTab>(), [bag, setBag] = useState<BagTab>(), [tour, setTour] = useState(arrived && !newsOff()); useEffect(() => { if (app !== 'shop') setMall(undefined); if (app !== 'bag') setBag(undefined); }, [app]);
   useEffect(() => { if (tour && inside) setTour(false); }, [inside]);
   const [seated, setSeated] = useState(false); const [ridingBike, setRidingBike] = useState(false); useEffect(() => { api.garage(id).then(g => { game.parked = g.car?.position ?? null; }, () => {}); const offCar = game.on('car', c => setSeated(!!c)), offBike = game.on('bike', b => setRidingBike(!!b)); return () => { offCar(); offBike(); }; }, []);
   const onVehicle = seated || ridingBike, openPage = (a: AppName) => { if (a === 'shop' && ['cafe', 'mall', 'bar', 'hotel', 'hotelroom'].includes(game.room?.style ?? '')) setMall('food'); if (mobile) openPanel(a); else { windows.unfold('app'); setApp(a); } };

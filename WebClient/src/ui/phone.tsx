@@ -151,7 +151,7 @@ export function Phone(p: Props) {
       {app === 'property' && <Property {...p} />}
       {app === 'cars' && <Cars game={p.game} api={p.api} id={p.me.character.id} wallet={p.wallet} onGuide={p.onGuide} onChange={p.onChange} onClose={p.onClose} />}
       {app === 'notices' && <Notices notices={p.notices} onOpen={onApp} />}
-      {app === 'gems' && <Diamonds onVip={p.onVip} api={p.api} id={p.me.character.id} onChange={p.onChange} onWardrobe={p.onWardrobe} />}
+      {app === 'gems' && <Diamonds game={p.game} onVip={p.onVip} api={p.api} id={p.me.character.id} onChange={p.onChange} onWardrobe={p.onWardrobe} />}
       {app === 'feats' && <Feats game={p.game} api={p.api} id={p.me.character.id} />}
       {app === 'profile' && <Profile {...p} />}
       {app === 'reports' && <Complaints api={p.api} />}

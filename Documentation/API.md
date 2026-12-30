@@ -149,3 +149,4 @@ Trừ các mục đánh dấu ○, request cần `Authorization: Bearer <accessT
 | `POST .../racing/cars/{code}/...` | Mua, thuê, sửa, nâng cấp, đổi màu, mâm, cánh gió, tem (`decal`), phụ kiện (`charm`). Phải đứng ở Racing World và không ngồi trong xe; cần `Idempotency-Key` |
 | WebSocket `rc`, `rd` | `rc`: lập, vào, chỉnh phòng, sẵn sàng, bắt đầu, về giữa đường, rời. `rd`: vô lăng, ga, phanh, nút. Server trả `races`, `rroom`, `rinvite`, `rin`, `rl`, `rf`, `rm`, `re`, `rend`; `rf.n` là số bước mỗi xe đã đi |
 | WebSocket `door` | Server mở cửa trước của nhà cho người được vào, kèm các phòng phía sau; `lot: -1` là đóng lại |
+| WebSocket `order` | Server báo một đơn tiền thật vừa được trả (`code`). Chi tiết lấy lại từ `GET .../gems` |

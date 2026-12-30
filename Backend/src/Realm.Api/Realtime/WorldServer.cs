@@ -190,6 +190,8 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
     /// <summary>Whether any character of an account plays, and heard it.</summary>
     public bool TellUser(Guid user, object message) { var any = false; foreach (var c in clients.Values) if (c.UserId == user) { c.Send(message); any = true; } return any; }
     public void Tell(object message) { foreach (var c in clients.Values) c.Send(message); }
+    /// <summary>To every character of an account that is playing now.</summary>
+    public void TellAccount(Guid userId, object message) { foreach (var c in clients.Values) if (c.UserId == userId) c.Send(message); }
     public void Tell(Guid characterId, object message) { foreach (var c in clients.Values) if (c.CharacterId == characterId) c.Send(message); }
     /// <summary>The building is about to be cleared: whoever is inside goes out.</summary>
     /// <summary>The rooms on a plot get other furniture: whoever is inside steps out first.</summary>
