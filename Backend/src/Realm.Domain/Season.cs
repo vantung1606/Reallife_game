@@ -20,8 +20,12 @@ public sealed record Season(string Code, string Name, string Badge, DateOnly Fro
         new("s_fest", "Đi 2 buổi hội", "festivals", 2, 50, false, "events"), new("s_piece", "Sắm 4 món nội thất", "pieces", 4, 50, false, "home"),
     ];
     private static readonly SeasonTrade[] extras = [new("gems", "15 kim cương", "gems", [], 15, 80, 3), new("cash", "500 RC", "cash", [], 50_000, 40, 5)];
-    /// <summary>First day of the year by the moon; has to be looked up once for every year. The same days as in Holiday.</summary>
-    private static readonly DateOnly[] tet = [new(2027, 2, 6), new(2028, 1, 26), new(2029, 2, 13)];
+    /// <summary>First day of the year by the moon; kept in sync with Holiday for 2026-2035.</summary>
+    private static readonly DateOnly[] tet =
+    [
+        new(2026, 2, 17), new(2027, 2, 6), new(2028, 1, 26), new(2029, 2, 13), new(2030, 2, 2),
+        new(2031, 1, 23), new(2032, 2, 11), new(2033, 1, 31), new(2034, 2, 19), new(2035, 2, 8)
+    ];
 
     private static Season Snow(int year) => new("snow" + (year + 1), "Lễ hội mùa đông", "Bông tuyết", new(year, 12, 18), new(year + 1, 1, 18), [.. daily, .. whole],
     [

@@ -86,9 +86,10 @@ export class WorldSocket {
     try {
       const ticket = await this.ticket(); if (this.stopped) return;
       const s = this.socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?ticket=${encodeURIComponent(ticket)}`);
-      this.silence.heard(performance.now()); s.onmessage = e => { this.silence.heard(performance.now()); const m = JSON.parse(e.data as string) as ServerMessage; if (m.t === 'hello') { this.attempt = 0; this.onState('online'); } if (m.t === 'bye') { this.quit(); this.onState('replaced'); } this.onMessage(m); };
+      this.silence.heard(performance.now()); s.onmessage = e => { this.silence.heard(performance.now()); let m: ServerMessage; try { m = JSON.parse(e.data as string) as ServerMessage; } catch { return; } if (m.t === 'hello') { this.attempt = 0; this.onState('online'); } if (m.t === 'bye') { this.quit(); this.onState('replaced'); } this.onMessage(m); };
+      s.onerror = () => { if (this.socket === s && s.readyState < WebSocket.CLOSING) s.close(); };
       s.onclose = () => { if (this.socket === s) { this.socket = null; this.retry(); } };
-    } catch { this.retry(); }
+    } catch (e) { const status = (e as { status?: number } | null)?.status; if (status === 401 || status === 403) { this.quit(); this.onState('closed'); return; } this.retry(); }
   }
   private retry() { if (this.stopped) return; this.onState('connecting'); this.waiting = window.setTimeout(() => { this.waiting = 0; void this.open(); }, Math.min(15000, 600 * 2 ** this.attempt++) * (0.7 + Math.random() * 0.6)); }
   send(m: object) { if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(m)); }

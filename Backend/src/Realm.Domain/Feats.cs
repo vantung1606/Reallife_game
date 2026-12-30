@@ -43,6 +43,12 @@ public static class Feats
         new("fish_kinds_10", "play", "Bạn của biển hồ", "Câu được 10 loài khác nhau", "fish_kinds", 10, 100, "Bạn của biển hồ", ["mu_rom-2"]),
         new("fish_kinds_24", "play", "Trọn bộ sưu tập", "Câu được cả 24 loài", "fish_kinds", 24, 400, "Bậc thầy câu cá"),
         new("fish_legend", "play", "Chuyện khó tin", "Câu được một con cá huyền thoại", "fish_legends", 1, 200, "Người gặp huyền thoại"),
+        new("first_race", "play", "Đua xe đầu tiên", "Hoàn thành một chặng đua", "races", 1, 30, "Tay đua mới"),
+        new("races_10", "play", "Vua đường đua", "Hoàn thành 10 chặng đua", "races", 10, 100, "Tay đua cừ khôi"),
+        new("first_football", "play", "Ra sân bóng đá", "Tham gia một trận bóng đá", "football", 1, 30, "Cầu thủ sân phố"),
+        new("first_badminton", "play", "Tay vợt mới", "Chơi một trận cầu lông", "badminton", 1, 30, "Tay vợt phố Nova"),
+        new("first_pet", "home", "Người bạn bốn chân", "Nhận nuôi thú cưng đầu tiên", "pets", 1, 30, "Người yêu thú cưng"),
+        new("first_harvest", "home", "Mùa gặt đầu tiên", "Thu hoạch cây trong vườn sau nhà", "harvests", 1, 30, "Người trồng vườn"),
         new("architect", "city", "Kiến trúc sư trưởng", "Đi hết lộ trình 10 chương", "chapters", 10, 400, "Kiến trúc sư trưởng"),
     ];
 

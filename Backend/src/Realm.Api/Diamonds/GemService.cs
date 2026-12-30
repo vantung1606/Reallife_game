@@ -108,7 +108,10 @@ public sealed class GemService(NpgsqlDataSource source, TopUps topUps, TimeProvi
                  WHERE b.character_id = @id AND t.kind = 'deposit' AND e.amount > 0 AND t.created_at >= @from) AS saved,
               ((SELECT count(*) FROM ledger_transactions t JOIN ledger_entries e ON e.transaction_id = t.id JOIN wallets w ON w.ledger_account_id = e.account_id
                  WHERE w.character_id = @id AND t.kind = 'purchase' AND t.idempotency_key LIKE 'meal:%' AND t.created_at >= @from)
-               + (SELECT count(*) FROM audit_logs a WHERE a.action = 'goods.buy' AND a.data @> '{"meal": true}'::jsonb AND ((a.entity_type = 'character' AND a.entity_id = @id::text) OR (a.entity_type = 'business' AND a.data->>'buyer' = @id::text)) AND a.created_at >= @from)) AS meals
+               + (SELECT count(*) FROM audit_logs a WHERE a.action = 'goods.buy' AND a.data @> '{"meal": true}'::jsonb AND ((a.entity_type = 'character' AND a.entity_id = @id::text) OR (a.entity_type = 'business' AND a.data->>'buyer' = @id::text)) AND a.created_at >= @from)) AS meals,
+              (SELECT count(*) FROM race_results r JOIN races q ON q.id = r.race_id WHERE r.character_id = @id AND q.ended_at >= @from) AS races,
+              ((SELECT count(*) FROM football_match_players p JOIN football_matches m ON m.id = p.match_id WHERE p.character_id = @id AND m.ended_at >= @from)
+               + (SELECT count(*) FROM badminton_matches WHERE (character_a = @id OR character_b = @id) AND ended_at >= @from)) AS sports
             FROM pay
             """, new { id, from = from.UtcDateTime });
         return row.ToDictionary(p => p.Key, p => Convert.ToInt64(p.Value));

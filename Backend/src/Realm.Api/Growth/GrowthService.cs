@@ -90,7 +90,12 @@ public sealed class GrowthService(NpgsqlDataSource source, WorldServer world, IL
               (SELECT count(*) FROM city_proposals WHERE character_id = @id AND status = 'accepted') AS passed,
               (SELECT coalesce(sum(price), 0) FROM developments WHERE character_id = @id) AS invested,
               (SELECT count(*) FROM path_steps WHERE character_id = @id) AS chapters,
-              (SELECT count(*) FROM event_visits WHERE character_id = @id) AS events
+              (SELECT count(*) FROM event_visits WHERE character_id = @id) AS events,
+              (SELECT count(*) FROM race_results WHERE character_id = @id) AS races,
+              (SELECT count(*) FROM football_match_players WHERE character_id = @id) AS football,
+              (SELECT count(*) FROM badminton_matches WHERE character_a = @id OR character_b = @id) AS badminton,
+              (SELECT count(*) FROM pets WHERE character_id = @id) AS pets,
+              (SELECT count(*) FROM garden_harvests WHERE character_id = @id) AS harvests
             FROM pay, things, land, money
             """, new { id, Courier });
         var career = Convert.ToDecimal(row["career_xp"]); var figures = row.Where(p => p.Key is not ("career_xp" or "fishing_xp")).ToDictionary(p => p.Key, p => Convert.ToInt64(p.Value));
