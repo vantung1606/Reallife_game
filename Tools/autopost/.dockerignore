@@ -1,0 +1,14 @@
+.env
+.tokens.json
+.tokens.json.tmp-*
+state.json
+state.json.tmp-*
+generated/
+generated-log.json
+generated-log.json.tmp-*
+logs/
+test/
+*.jpg
+*.png
+*.mp4
+

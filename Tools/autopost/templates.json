@@ -1,0 +1,105 @@
+{
+  "sources": [
+    { "file": "REALM_Full_Demo_Landscape_3Phut.mp4", "label": "Full Demo 3 phút (30 FPS mượt)", "skipStartSec": 6, "skipEndSec": 8 },
+    { "file": "REALM_Gameplay_ThucTe_Landscape.mp4", "label": "Gameplay thực tế (24-30 FPS)", "skipStartSec": 6, "skipEndSec": 8 }
+  ],
+  "templates": [
+    {
+      "id": "free-racing",
+      "tag": "CẬP NHẬT MỚI",
+      "hook": "8 siêu xe đua mở FREE\nSửa xe cũng 0 đồng!",
+      "cta": "Vào Racing World thử ngay!",
+      "title": "Đua 8 siêu xe miễn phí trong REALM",
+      "caption": "Tin vui cho dân tốc độ REALM: toàn bộ 8 xe đua giờ lái MIỄN PHÍ, phí sửa xe ở gara phố và đường đua cũng 0 đồng! Rủ hội vào đua ngay hôm nay. #REALM #GameViet #DuaXe #LifeSimulation #Free"
+    },
+    {
+      "id": "billiards-club",
+      "tag": "CLB BI-A 4 TẦNG",
+      "hook": "Quán bi-a 4 tầng 13 bàn\nChơi online hay đấu máy?",
+      "cta": "Lập hội đánh 8-bi trong REALM!",
+      "title": "CLB Bi-a 4 tầng cực chill trong REALM",
+      "caption": "Chưa biết tối nay rủ bạn đi đâu? Ghé ngay CLB Bi-a & Bar 4 tầng trong REALM — 13 bàn 8-bi, chơi online hoặc đấu máy 3 mức độ siêu mượt! #REALM #Bia #GameOnline #GameViet"
+    },
+    {
+      "id": "build-house",
+      "tag": "KIẾN TRÚC 3D",
+      "hook": "Tự xây nhà 4-5 tầng\nNội thất khớp từng cửa sổ!",
+      "cta": "Thiết kế căn nhà mơ ước ở REALM!",
+      "title": "Xây nhà 4 tầng siêu đẹp trong REALM",
+      "caption": "Tự thiết kế nhà từ 1 lên 5 tầng với 13 kiểu kiến trúc khác nhau: bên ngoài có cửa, ban công, tầng lầu thế nào thì bên trong khớp y hệt! #REALM #XayNha #LifeSim #Game3D"
+    },
+    {
+      "id": "life-sim-vn",
+      "tag": "GAME VIỆT 3D",
+      "hook": "Một thành phố 3D sống động\nChơi mượt cả PC lẫn điện thoại!",
+      "cta": "Trải nghiệm REALM ngay hôm nay!",
+      "title": "REALM — Cuộc sống ảo nhưng trải nghiệm thật",
+      "caption": "Đi làm, mở quán, trồng rau sân sau, đi xe buýt, câu cá, đá bóng, đánh cầu lông và mua siêu xe — tất cả nằm trong một thành phố 3D REALM! #REALM #GameViet #LifeSimulation #GameMobile"
+    },
+    {
+      "id": "hangout-friends",
+      "tag": "CHƠI CÙNG BẠN",
+      "hook": "Tối nay rủ hội bạn thân\nvào REALM dạo phố đi!",
+      "cta": "Tag ngay đứa bạn thân vào đây!",
+      "title": "Rủ hội bạn thân dạo phố REALM",
+      "caption": "Chơi một mình vui 1, rủ thêm hội bạn lái xe quanh phố, ngồi cà phê, đánh bi-a hay trồng vườn giúp nhau vui gấp 10! #REALM #ChoiCungBan #GameViet #GameOnline"
+    },
+    {
+      "id": "badminton-sports",
+      "tag": "THỂ THAO REALM",
+      "hook": "Ra sân cầu lông & đá bóng\nNgay trong thế giới 3D!",
+      "cta": "Vào so tài trong REALM!",
+      "title": "Đánh cầu lông & đá bóng trong REALM",
+      "caption": "Không chỉ xây nhà và dạo phố, REALM còn có sân cầu lông, sân bóng đá và CLB bi-a 4 tầng để bạn rủ bạn bè so kèo mỗi ngày! #REALM #CauLong #DaBong #GameViet"
+    },
+    {
+      "id": "garden-chill",
+      "tag": "CHILL MỖI NGÀY",
+      "hook": "Vườn sau nhà trồng rau\nTrời mưa cây tự lớn!",
+      "cta": "Xây vườn chill tại REALM!",
+      "title": "Chăm vườn sau nhà trong REALM",
+      "caption": "Sáng tưới vườn sau nhà, chiều nấu ăn hoặc bán nông sản kiếm thêm thu nhập. Trời mưa cả vườn tự ẩm cực chill! #REALM #NongTrai #GameChill #LifeSimulation"
+    },
+    {
+      "id": "drive-city",
+      "tag": "SIÊU XE DẠO PHỐ",
+      "hook": "Lái xe quanh thành phố 3D\nHết xăng thì ghé trạm bơm!",
+      "cta": "Lấy xe dạo phố REALM thôi!",
+      "title": "Lái xe dạo phố trong REALM",
+      "caption": "Chạy xe đạp, xe máy hay siêu xe dạo quanh Đại lộ Nova, tuân thủ đèn đỏ và ghé trạm xăng đổ đầy bình. Sửa xe ở gara giờ MIỄN PHÍ 100%! #REALM #LaiXe #SieuXe #GameViet"
+    },
+    {
+      "id": "hotel-living",
+      "tag": "SỐNG SANG",
+      "hook": "Thuê khách sạn, mua chung cư\nSở hữu quán cà phê riêng!",
+      "cta": "Bắt đầu hành trình tại REALM!",
+      "title": "Từ thuê phòng đến mở quán trong REALM",
+      "caption": "Khởi đầu bằng công việc nhỏ, tích góp thuê khách sạn sang trọng, mua căn hộ chung cư hoặc tự mở quán cà phê kinh doanh ngay trong thành phố! #REALM #KinhDoanh #LifeSim #GameViet"
+    },
+    {
+      "id": "mobile-friendly",
+      "tag": "CHƠI MỌI NƠI",
+      "hook": "Không cần PC khủng\nMở trình duyệt là chơi!",
+      "cta": "Thử ngay REALM trên điện thoại!",
+      "title": "Chơi REALM mượt ngay trên điện thoại",
+      "caption": "Giao diện tối ưu riêng cho điện thoại cả dọc lẫn ngang, có smartphone ngay trong game để xem bản đồ, ngân hàng, nhắn tin bạn bè! #REALM #GameMobile #GameBrowser #GameViet"
+    },
+    {
+      "id": "pets-city",
+      "tag": "THÚ CƯNG",
+      "hook": "Nuôi corgi, shiba, mèo\nDắt đi dạo khắp công viên!",
+      "cta": "Nhận nuôi bé cưng ở REALM!",
+      "title": "Nuôi thú cưng cực dễ thương trong REALM",
+      "caption": "Ghé trung tâm thú cưng nhận nuôi 1 trong 10 giống chó mèo thỏ chim siêu dễ thương, cho ăn, vuốt ve và dắt đi dạo quanh phố! #REALM #ThuCung #Cute #GameViet"
+    },
+    {
+      "id": "fishing-relax",
+      "tag": "THƯ GIÃN",
+      "hook": "Chiều mát ra bờ hồ câu cá\nKiếm tiền mua đồ đẹp!",
+      "cta": "Ghé REALM câu cá giải stress!",
+      "title": "Đi câu cá thư giãn trong REALM",
+      "caption": "Mệt mỏi cả ngày rồi thì mở REALM ra bờ hồ câu cá, ngắm hoàng hôn trên thành phố 3D và trò chuyện với người chơi quanh đó! #REALM #CauCa #GameChill #GameViet"
+    }
+  ]
+}
+

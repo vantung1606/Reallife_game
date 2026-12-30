@@ -1,0 +1,10 @@
+.env
+state.json
+state.json.tmp-*
+.tokens.json
+.tokens.json.tmp-*
+logs/
+generated/
+generated-log.json
+generated-log.json.tmp-*
+

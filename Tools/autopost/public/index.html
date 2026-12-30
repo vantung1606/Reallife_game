@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>REALM AutoPost — Bảng theo dõi luồng</title>
+  <style>
+    :root {
+      --rlm-cream: #fcf9f2;
+      --rlm-cream-pure: #fffdf9;
+      --rlm-surface: #f4eee3;
+      --rlm-surface-2: #eae1d0;
+      --rlm-ink: #3b2f24;
+      --rlm-ink-2: #5c4b3c;
+      --rlm-ink-muted: #7c6b5b;
+      --rlm-gold: #c9a15a;
+      --rlm-gold-light: #e7cfa0;
+      --rlm-gold-soft: #f5e9cf;
+      --rlm-gold-deep: #8f6a29;
+      --rlm-sage: #4c7d56;
+      --rlm-sage-soft: #e3eee4;
+      --rlm-amber: #b86f27;
+      --rlm-amber-soft: #f8ebdc;
+      --rlm-coral: #b3483b;
+      --rlm-coral-soft: #f6e2de;
+      --rlm-border: rgba(59, 47, 36, 0.12);
+      --rlm-shadow: 0 8px 22px rgba(42, 31, 20, 0.08), 0 1px 3px rgba(42, 31, 20, 0.05);
+      --r-sm: 12px;
+      --r-md: 16px;
+      --r-lg: 22px;
+      --r-pill: 999px;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--rlm-cream);
+      color: var(--rlm-ink);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 16px 16px 48px;
+      display: grid;
+      gap: 16px;
+    }
+
+    header.top {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--rlm-cream-pure);
+      border: 1px solid var(--rlm-border);
+      border-radius: var(--r-lg);
+      padding: 16px;
+      box-shadow: var(--rlm-shadow);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .mark {
+      width: 44px; height: 44px; border-radius: 14px; flex: 0 0 auto;
+      display: grid; place-items: center;
+      background: var(--rlm-gold-soft); border: 1px solid var(--rlm-gold-light);
+      color: var(--rlm-gold-deep);
+    }
+    .brand h1 { margin: 0; font-size: clamp(1.15rem, 2.4vw, 1.45rem); line-height: 1.2; }
+    .brand p { margin: 2px 0 0; font-size: 0.85rem; color: var(--rlm-ink-muted); }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    button, select {
+      font: inherit;
+      min-height: 44px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--rlm-border);
+      background: var(--rlm-surface);
+      color: var(--rlm-ink);
+      padding: 0 14px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+    }
+    button:hover:not(:disabled) { background: var(--rlm-surface-2); }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.primary {
+      background: var(--rlm-ink);
+      color: var(--rlm-cream-pure);
+      border-color: var(--rlm-ink);
+    }
+    button.primary:hover:not(:disabled) { background: #2d231a; }
+    button.gold {
+      background: var(--rlm-gold-soft);
+      color: var(--rlm-gold-deep);
+      border-color: var(--rlm-gold);
+    }
+    button.danger {
+      background: var(--rlm-coral-soft);
+      color: var(--rlm-coral);
+      border-color: rgba(179, 72, 59, 0.25);
+    }
+    button.sm { min-height: 36px; padding: 0 12px; font-size: 0.82rem; border-radius: 10px; }
+
+    .busy-banner {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--r-sm);
+      background: var(--rlm-gold-soft);
+      border: 1px solid var(--rlm-gold);
+      color: var(--rlm-ink);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .busy-banner.on { display: flex; }
+    .spin {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2.5px solid rgba(59, 47, 36, 0.2);
+      border-top-color: var(--rlm-gold-deep);
+      animation: spin 0.8s linear infinite;
+      flex: 0 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: var(--r-pill);
+      font-size: 0.8rem; font-weight: 600;
+      border: 1px solid var(--rlm-border);
+      background: var(--rlm-cream-pure);
+      color: var(--rlm-ink-2);
+    }
+    .pill.ok { background: var(--rlm-sage-soft); color: var(--rlm-sage); border-color: rgba(76, 125, 86, 0.25); }
+    .pill.warn { background: var(--rlm-amber-soft); color: var(--rlm-amber); border-color: rgba(184, 111, 39, 0.28); }
+    .pill.err { background: var(--rlm-coral-soft); color: var(--rlm-coral); border-color: rgba(179, 72, 59, 0.28); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+
+    /* Visual 4-stage pipeline flow */
+    .flow {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .stage {
+      position: relative;
+      background: var(--rlm-cream-pure);
+      border: 1px solid var(--rlm-border);
+      border-radius: var(--r-md);
+      padding: 14px 16px;
+      box-shadow: var(--rlm-shadow);
+      display: grid;
+      gap: 6px;
+      min-width: 0;
+    }
+    .stage-num {
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--rlm-gold-deep);
+    }
+    .stage b { font-size: 1.02rem; }
+    .stage-val { font-size: 1.7rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .stage small { font-size: 0.8rem; color: var(--rlm-ink-muted); }
+    .arrow {
+      display: grid; place-items: center; color: var(--rlm-gold-deep); font-size: 1rem;
+      transform: rotate(90deg); height: 14px;
+    }
+
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      align-items: center; justify-content: space-between;
+    }
+    .tab-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tab-group button { min-height: 38px; padding: 0 14px; font-size: 0.84rem; border-radius: var(--r-pill); }
+    .tab-group button[aria-pressed='true'] { background: var(--rlm-ink); color: var(--rlm-cream-pure); border-color: var(--rlm-ink); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .section-card {
+      background: var(--rlm-cream-pure);
+      border: 1px solid var(--rlm-border);
+      border-radius: var(--r-lg);
+      padding: 16px;
+      box-shadow: var(--rlm-shadow);
+      display: grid;
+      gap: 12px;
+      min-width: 0;
+    }
+    .section-card h2 { margin: 0; font-size: 1.05rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+    .queue-list { display: grid; gap: 12px; }
+    .post-card {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      padding: 12px;
+      border-radius: var(--r-md);
+      background: var(--rlm-surface);
+      border: 1px solid var(--rlm-border);
+      min-width: 0;
+    }
+    .post-card.off { opacity: 0.65; }
+    .media-box {
+      width: 100%;
+      max-width: 220px;
+      aspect-ratio: 9 / 16;
+      background: #1a1510;
+      border-radius: 12px;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      color: #d6cbbd;
+      font-size: 0.78rem;
+      margin: 0 auto;
+    }
+    .media-box.wide { aspect-ratio: 16 / 9; max-width: 280px; }
+    .media-box video, .media-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .post-body { display: grid; gap: 8px; min-width: 0; align-content: start; }
+    .post-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
+    .post-head h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+    .time-tag { font-size: 0.78rem; font-weight: 600; color: var(--rlm-ink-muted); font-variant-numeric: tabular-nums; }
+    .caption {
+      margin: 0; font-size: 0.85rem; line-height: 1.45; color: var(--rlm-ink-2);
+      overflow-wrap: anywhere; white-space: pre-wrap; max-width: 65ch;
+      background: var(--rlm-cream-pure); border: 1px solid var(--rlm-border);
+      border-radius: 10px; padding: 8px 10px;
+    }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.78rem; color: var(--rlm-ink-muted); }
+    .post-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .log-list {
+      list-style: none; margin: 0; padding: 0;
+      display: grid; gap: 6px; max-height: 360px; overflow-y: auto;
+    }
+    .log-item {
+      font-size: 0.8rem; padding: 8px 10px; border-radius: 10px;
+      background: var(--rlm-surface); border: 1px solid var(--rlm-border);
+      display: grid; gap: 2px; overflow-wrap: anywhere;
+    }
+    .log-item.error { background: var(--rlm-coral-soft); color: var(--rlm-coral); }
+    .log-item.warn { background: var(--rlm-amber-soft); color: var(--rlm-amber); }
+    .log-item time { font-size: 0.72rem; color: var(--rlm-ink-muted); font-variant-numeric: tabular-nums; }
+
+    .tpl-list { display: grid; gap: 8px; max-height: 420px; overflow-y: auto; }
+    .tpl-item {
+      background: var(--rlm-surface); border: 1px solid var(--rlm-border);
+      border-radius: 12px; padding: 10px; display: grid; gap: 4px;
+    }
+    .tpl-item small { color: var(--rlm-gold-deep); font-weight: 700; font-size: 0.72rem; }
+    .tpl-item b { font-size: 0.86rem; white-space: pre-line; }
+    .tpl-item .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
+
+    .empty {
+      text-align: center; padding: 24px 12px; color: var(--rlm-ink-muted);
+      font-size: 0.9rem; background: var(--rlm-surface); border-radius: var(--r-md);
+    }
+
+    dialog#ttModal {
+      width: min(480px, calc(100% - 24px));
+      border: 1px solid var(--rlm-border);
+      border-radius: var(--r-lg);
+      padding: 18px;
+      background: var(--rlm-cream-pure);
+      color: var(--rlm-ink);
+      box-shadow: 0 20px 50px rgba(42, 31, 20, 0.25);
+    }
+    dialog#ttModal::backdrop { background: rgba(36, 26, 17, 0.45); backdrop-filter: blur(4px); }
+    .tt-creator {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px; border-radius: var(--r-sm);
+      background: var(--rlm-surface); border: 1px solid var(--rlm-border);
+    }
+    .tt-creator img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: var(--rlm-surface-2); }
+    .tt-form { display: grid; gap: 10px; margin-top: 12px; }
+    .tt-form label { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer; }
+    .tt-form select { width: 100%; background: var(--rlm-cream-pure); }
+    .tt-note { font-size: 0.76rem; color: var(--rlm-ink-muted); line-height: 1.45; margin: 0; }
+
+    @media (min-width: 640px) {
+      .wrap { padding: 20px 24px 56px; }
+      header.top { flex-direction: row; align-items: center; justify-content: space-between; padding: 18px 22px; }
+      .actions { grid-template-columns: repeat(3, auto); }
+      .post-card { grid-template-columns: 150px 1fr; }
+      .media-box { margin: 0; max-width: 150px; }
+      .media-box.wide { max-width: 150px; aspect-ratio: 16 / 10; }
+    }
+
+    @media (min-width: 900px) {
+      .flow {
+        grid-template-columns: 1fr 22px 1fr 22px 1fr 22px 1fr;
+        align-items: center;
+      }
+      .arrow { transform: none; height: auto; }
+      .layout { grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); }
+    }
+
+    @media (min-width: 1200px) {
+      .post-card { grid-template-columns: 170px 1fr; }
+      .media-box { max-width: 170px; }
+      .media-box.wide { max-width: 170px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/>
+          </svg>
+        </div>
+        <div>
+          <h1>REALM AutoPost</h1>
+          <p id="subtitle">Theo dõi luồng tự tạo video &amp; đăng bài TikTok / Facebook Page</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="gold" id="btnGen">+ Tạo video 9:16</button>
+        <button id="btnDry">Kiểm tra (Dry-run)</button>
+        <button class="primary" id="btnRun">Chạy bài đến giờ</button>
+      </div>
+    </header>
+
+    <div class="busy-banner" id="busyBanner" role="status">
+      <span class="spin" aria-hidden="true"></span>
+      <span id="busyText">Đang xử lý…</span>
+    </div>
+
+    <div class="busy-banner" id="toastBanner" role="alert" style="border-color:var(--rlm-border)"></div>
+
+    <div class="pills" id="connPills" aria-label="Trạng thái kết nối"></div>
+
+    <section class="flow" aria-label="Sơ đồ luồng tự động" id="flow"></section>
+
+    <div class="layout">
+      <section class="section-card">
+        <div class="tabs">
+          <h2 style="margin:0">Hàng đợi bài đăng <span id="queueCount" style="color:var(--rlm-ink-muted);font-weight:500;font-size:0.88rem"></span></h2>
+          <div class="tab-group" id="filters">
+            <button data-filter="all" aria-pressed="true">Tất cả</button>
+            <button data-filter="pending" aria-pressed="false">Chờ đăng</button>
+            <button data-filter="ok" aria-pressed="false">Đã đăng</button>
+            <button data-filter="issue" aria-pressed="false">Lỗi / Kiểm tra</button>
+          </div>
+        </div>
+        <div class="queue-list" id="queueList"></div>
+      </section>
+
+      <div style="display:grid;gap:16px;min-width:0">
+        <section class="section-card">
+          <h2>Nhật ký luồng trực tiếp <button class="sm" id="btnRefresh">Làm mới</button></h2>
+          <ul class="log-list" id="logList"></ul>
+        </section>
+
+        <section class="section-card">
+          <h2>Mẫu video nhanh <span id="tplCount" style="color:var(--rlm-ink-muted);font-weight:500;font-size:0.85rem"></span></h2>
+          <div class="tpl-list" id="tplList"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="ttModal" aria-label="Đăng video lên TikTok">
+    <h2 style="margin:0 0 10px;font-size:1.1rem">Đăng video lên TikTok (Direct Post)</h2>
+    <div id="ttCreatorBox" class="tt-creator">Đang tải thông tin tài khoản TikTok…</div>
+    <div class="tt-form">
+      <div>
+        <div style="font-size:0.82rem;font-weight:700;margin-bottom:4px">Ai có thể xem video này? *</div>
+        <select id="ttPrivacy">
+          <option value="">-- Chọn chế độ hiển thị --</option>
+        </select>
+      </div>
+      <div style="display:grid;gap:6px">
+        <div style="font-size:0.82rem;font-weight:700">Quyền tương tác</div>
+        <label><input type="checkbox" id="ttComment"> Cho phép bình luận (Comment)</label>
+        <label><input type="checkbox" id="ttDuet"> Cho phép Duet</label>
+        <label><input type="checkbox" id="ttStitch"> Cho phép Stitch</label>
+      </div>
+      <label><input type="checkbox" id="ttCommercial"> Nội dung quảng bá thương hiệu / sản phẩm (Commercial Content)</label>
+      <p class="tt-note">Bằng cách bấm Đăng, bạn xác nhận đồng ý với <strong>Điều khoản xác nhận sử dụng âm nhạc của TikTok (Music Usage Confirmation)</strong>. Nội dung được tải trực tiếp lên tài khoản hiển thị ở trên.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+        <button type="button" id="ttCancel">Huỷ</button>
+        <button type="button" class="primary" id="ttSubmit" disabled>Đăng lên TikTok</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    let currentFilter = 'all';
+    let lastData = null;
+    let confirmDeleteId = null;
+
+    const STATUS_LABEL = {
+      pending: ['Chờ đăng', ''],
+      in_flight: ['Đang đăng', 'warn'],
+      ok: ['Đã đăng', 'ok'],
+      failed: ['Lỗi', 'err'],
+      unknown: ['Cần kiểm tra', 'warn'],
+    };
+
+    const PLATFORM_NAME = { facebook: 'Facebook Page', tiktok: 'TikTok' };
+    const fmtTime = iso => {
+      try {
+        return new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      } catch { return iso; }
+    };
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    let toastTimer = null;
+    function showToast(msg, kind = 'info') {
+      const el = document.getElementById('toastBanner');
+      el.classList.add('on');
+      el.style.background = kind === 'error' ? 'var(--rlm-coral-soft)' : kind === 'warn' ? 'var(--rlm-amber-soft)' : 'var(--rlm-sage-soft)';
+      el.style.color = kind === 'error' ? 'var(--rlm-coral)' : kind === 'warn' ? 'var(--rlm-amber)' : 'var(--rlm-sage)';
+      el.style.borderColor = 'currentColor';
+      el.textContent = msg;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('on'), 6500);
+    }
+
+    async function apiPost(path, body = {}) {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        showToast(data.error || `Thao tác không thực hiện được (HTTP ${res.status})`, 'warn');
+      } else if (data.message) {
+        showToast(data.message, 'info');
+      }
+      await load();
+      return { ok: res.ok, ...data };
+    }
+
+    function render(d) {
+      lastData = d;
+      const busy = document.getElementById('busyBanner');
+      busy.classList.toggle('on', Boolean(d.busy));
+      document.getElementById('busyText').textContent = d.busyLabel || 'Đang xử lý…';
+      for (const id of ['btnGen', 'btnDry', 'btnRun']) document.getElementById(id).disabled = Boolean(d.busy);
+
+      const c = d.configured;
+      document.getElementById('connPills').innerHTML = [
+        `<span class="pill ${c.facebook ? 'ok' : 'warn'}"><i class="dot"></i>Facebook Page: ${c.facebook ? 'Đã kết nối' : 'Chưa điền token'}</span>`,
+        `<span class="pill ${c.tiktok ? 'ok' : 'warn'}"><i class="dot"></i>TikTok: ${c.tiktok ? `${esc(c.tiktokPostMode)} / ${esc(c.tiktokPrivacyLevel)}` : 'Chưa điền token'}</span>`,
+        `<span class="pill ${c.telegramAlerts ? 'ok' : ''}"><i class="dot"></i>Telegram báo lỗi: ${c.telegramAlerts ? 'Bật' : 'Tắt'}</span>`,
+        `<span class="pill ${c.platformsFilter?.length ? 'warn' : 'ok'}"><i class="dot"></i>Kênh đang chạy: ${c.platformsFilter?.length ? esc(c.platformsFilter.map(x => PLATFORM_NAME[x] || x).join(', ')) : 'Tất cả'}</span>`,
+        `<span class="pill ${c.autoGenerateMinQueue > 0 ? 'ok' : ''}"><i class="dot"></i>Tự cắt thêm video: ${c.autoGenerateMinQueue > 0 ? `Giữ ≥ ${c.autoGenerateMinQueue} bài` : 'Thủ công'}</span>`,
+      ].join('');
+
+      const p = d.pipeline;
+      document.getElementById('flow').innerHTML = `
+        <div class="stage">
+          <span class="stage-num">Bước 1 · Nguồn</span>
+          <b>Video &amp; Mẫu nội dung</b>
+          <div class="stage-val">${p.sourcesAvailable}/${p.sourcesTotal}</div>
+          <small>${p.templatesTotal} mẫu hook &amp; caption tiếng Việt</small>
+        </div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="stage">
+          <span class="stage-num">Bước 2 · Dựng video</span>
+          <b>Clip dọc 9:16 đã tạo</b>
+          <div class="stage-val">${p.generatedTotal}</div>
+          <small>FFmpeg 1080×1920, không lặp đoạn</small>
+        </div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="stage">
+          <span class="stage-num">Bước 3 · Hàng đợi</span>
+          <b>Lượt đang chờ đăng</b>
+          <div class="stage-val">${p.queuePending}</div>
+          <small>${p.queueDue} bài đến giờ · ${p.queueDisabled} bài tạm tắt</small>
+        </div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="stage">
+          <span class="stage-num">Bước 4 · Xuất bản</span>
+          <b>Kết quả FB &amp; TikTok</b>
+          <div class="stage-val" style="color:${p.publishedFailed + p.publishedUnknown > 0 ? 'var(--rlm-coral)' : 'var(--rlm-sage)'}">${p.publishedOk} OK</div>
+          <small>${p.publishedFailed} lỗi · ${p.publishedUnknown} cần kiểm tra</small>
+        </div>`;
+
+      const filtered = d.posts.filter(post => {
+        if (currentFilter === 'all') return true;
+        if (currentFilter === 'pending') return post.platforms.some(x => x.status === 'pending');
+        if (currentFilter === 'ok') return post.platforms.every(x => x.status === 'ok');
+        if (currentFilter === 'issue') return post.platforms.some(x => x.status === 'failed' || x.status === 'unknown' || x.status === 'in_flight');
+        return true;
+      });
+      document.getElementById('queueCount').textContent = `(${filtered.length}/${d.posts.length})`;
+
+      document.getElementById('queueList').innerHTML = filtered.length === 0
+        ? '<div class="empty">Không có bài nào ở bộ lọc này.</div>'
+        : filtered.map(post => {
+          const isWide = post.facebookMode === 'video' || post.mediaKind === 'image';
+          const mediaHtml = !post.previewUrl
+            ? 'Không có file'
+            : post.mediaKind === 'video'
+              ? `<video src="${post.previewUrl}" controls preload="metadata" playsinline></video>`
+              : `<img src="${post.previewUrl}" alt="${esc(post.title)}" loading="lazy">`;
+          const badges = post.platforms.map(pl => {
+            const [label, cls] = STATUS_LABEL[pl.status] || [pl.status, ''];
+            return `<span class="pill ${cls}" title="${esc(pl.error || pl.remoteId || '')}"><i class="dot"></i>${PLATFORM_NAME[pl.platform] || pl.platform}: ${label}${pl.remoteId ? ` (#${esc(pl.remoteId.slice(-6))})` : ''}</span>`;
+          }).join('');
+          const errLine = post.platforms.filter(pl => pl.error).map(pl => `<div class="log-item error" style="margin:0">${PLATFORM_NAME[pl.platform]}: ${esc(pl.error)}</div>`).join('');
+          const activeForPost = c.platformsFilter?.length
+            ? post.platforms.filter(pl => c.platformsFilter.includes(pl.platform))
+            : post.platforms;
+          const postDisabled = d.busy || activeForPost.length === 0;
+          const postLabel = activeForPost.length === 0
+            ? 'Chỉ dành cho kênh chưa bật'
+            : activeForPost.every(pl => pl.status === 'ok')
+              ? 'Đã đăng'
+              : 'Đăng ngay';
+          const delBtn = confirmDeleteId === post.id
+            ? `<button class="sm danger" onclick="removePost('${esc(post.id)}')">Xác nhận xoá</button><button class="sm" onclick="confirmDeleteId=null;render(lastData)">Thôi</button>`
+            : `<button class="sm" onclick="confirmDeleteId='${esc(post.id)}';render(lastData)">Xoá</button>`;
+
+          return `<article class="post-card ${post.enabled ? '' : 'off'}">
+            <div class="media-box ${isWide ? 'wide' : ''}">${mediaHtml}</div>
+            <div class="post-body">
+              <div class="post-head">
+                <h3>${esc(post.title)}</h3>
+                <span class="time-tag">${post.enabled ? fmtTime(post.runAt) : 'Đã tạm tắt'}${post.due ? ' · ĐẾN GIỜ' : ''}</span>
+              </div>
+              <div class="pills">${badges}</div>
+              <p class="caption">${esc(post.caption)}</p>
+              <div class="meta-row">
+                <span>ID: <code>${esc(post.id)}</code></span>
+                <span>File: ${esc(post.media || 'text')}${post.mediaSizeMB !== null ? ` (${post.mediaSizeMB} MB)` : ' (thiếu file)'}</span>
+              </div>
+              ${errLine}
+              <div class="post-actions">
+                <button class="sm primary" ${postDisabled || activeForPost.every(pl => pl.status === 'ok') ? 'disabled' : ''} title="${activeForPost.length === 0 ? 'Hiện đang chỉ bật TikTok trong .env' : ''}" onclick="postNow('${esc(post.id)}', false)">${postLabel}</button>
+                ${activeForPost.some(pl => pl.platform === 'tiktok') ? `<button class="sm gold" ${d.busy ? 'disabled' : ''} onclick="openTikTokModal('${esc(post.id)}')">Đăng TikTok…</button>` : ''}
+                <button class="sm" onclick="togglePost('${esc(post.id)}', ${!post.enabled})">${post.enabled ? 'Tạm tắt' : 'Bật lại'}</button>
+                ${delBtn}
+              </div>
+            </div>
+          </article>`;
+        }).join('');
+
+      document.getElementById('logList').innerHTML = d.logs.length === 0
+        ? '<li class="empty">Chưa có nhật ký.</li>'
+        : d.logs.map(l => `<li class="log-item ${esc(l.level)}"><time>${fmtTime(l.at)}</time><span>${esc(l.message)}</span></li>`).join('');
+
+      document.getElementById('tplCount').textContent = `(${d.templates.length} mẫu)`;
+      document.getElementById('tplList').innerHTML = d.templates.map(t => `
+        <div class="tpl-item">
+          <small>${esc(t.tag)}</small>
+          <b>${esc(t.hook)}</b>
+          <div class="row">
+            <span style="font-size:0.76rem;color:var(--rlm-ink-muted)">CTA: ${esc(t.cta)}</span>
+            <button class="sm gold" ${d.busy ? 'disabled' : ''} onclick="genFromTemplate('${esc(t.id)}')">Dựng clip</button>
+          </div>
+        </div>`).join('');
+    }
+
+    async function load() {
+      try {
+        const res = await fetch('/api/overview', { cache: 'no-store' });
+        const json = await res.json();
+        if (json.ok) render(json.data);
+      } catch {}
+    }
+
+    window.postNow = (id, allowDuplicate) => apiPost('/api/post-now', { id, allowDuplicate });
+    window.togglePost = (id, enabled) => apiPost('/api/toggle', { id, enabled });
+    window.removePost = id => { confirmDeleteId = null; return apiPost('/api/delete', { id }); };
+    window.genFromTemplate = templateId => apiPost('/api/generate', { templateId });
+
+    const PRIVACY_LABEL = {
+      PUBLIC_TO_EVERYONE: 'Công khai (Mọi người)',
+      MUTUAL_FOLLOW_FRIENDS: 'Bạn bè follow lẫn nhau',
+      FOLLOWER_OF_CREATOR: 'Người theo dõi',
+      SELF_ONLY: 'Chỉ mình tôi (Riêng tư)',
+    };
+    let ttModalPostId = null;
+    const ttModal = document.getElementById('ttModal');
+    const ttPrivacy = document.getElementById('ttPrivacy');
+    const ttSubmit = document.getElementById('ttSubmit');
+    const ttComment = document.getElementById('ttComment');
+    const ttDuet = document.getElementById('ttDuet');
+    const ttStitch = document.getElementById('ttStitch');
+
+    ttPrivacy.onchange = () => { ttSubmit.disabled = !ttPrivacy.value; };
+    document.getElementById('ttCancel').onclick = () => ttModal.close();
+    ttSubmit.onclick = async () => {
+      if (!ttModalPostId || !ttPrivacy.value) return;
+      const id = ttModalPostId;
+      ttModal.close();
+      await apiPost('/api/post-now', {
+        id,
+        allowDuplicate: true,
+        tiktokOptions: {
+          mode: 'direct',
+          privacyLevel: ttPrivacy.value,
+          disableComment: !ttComment.checked,
+          disableDuet: !ttDuet.checked,
+          disableStitch: !ttStitch.checked,
+        },
+      });
+    };
+
+    window.openTikTokModal = async id => {
+      ttModalPostId = id;
+      ttSubmit.disabled = true;
+      ttPrivacy.innerHTML = '<option value="">-- Chọn chế độ hiển thị --</option>';
+      document.getElementById('ttCreatorBox').textContent = 'Đang lấy thông tin creator từ TikTok…';
+      ttModal.showModal();
+      const res = await fetch('/api/tiktok/creator-info', { cache: 'no-store' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        document.getElementById('ttCreatorBox').textContent = json.error || 'Không lấy được thông tin tài khoản TikTok.';
+        return;
+      }
+      const c = json.data;
+      document.getElementById('ttCreatorBox').innerHTML = `
+        <img src="${esc(c.creator_avatar_url || '')}" alt="avatar">
+        <div style="min-width:0">
+          <div style="font-weight:700">${esc(c.creator_nickname || c.creator_username)}</div>
+          <div style="font-size:0.8rem;color:var(--rlm-ink-muted)">@${esc(c.creator_username || '')} · Tối đa ${c.max_video_post_duration_sec || 600}s</div>
+        </div>`;
+      for (const opt of (c.privacy_level_options || ['SELF_ONLY'])) {
+        const el = document.createElement('option');
+        el.value = opt;
+        el.textContent = PRIVACY_LABEL[opt] || opt;
+        ttPrivacy.appendChild(el);
+      }
+      ttComment.checked = false;
+      ttComment.disabled = Boolean(c.comment_disabled);
+      ttDuet.checked = false;
+      ttDuet.disabled = Boolean(c.duet_disabled);
+      ttStitch.checked = false;
+      ttStitch.disabled = Boolean(c.stitch_disabled);
+    };
+
+    document.getElementById('btnGen').onclick = () => apiPost('/api/generate', {});
+    document.getElementById('btnDry').onclick = () => apiPost('/api/dry-run', {});
+    document.getElementById('btnRun').onclick = () => apiPost('/api/run-due', {});
+    document.getElementById('btnRefresh').onclick = load;
+    for (const btn of document.querySelectorAll('#filters button')) {
+      btn.onclick = () => {
+        currentFilter = btn.dataset.filter;
+        for (const b of document.querySelectorAll('#filters button')) b.setAttribute('aria-pressed', String(b === btn));
+        if (lastData) render(lastData);
+      };
+    }
+
+    load();
+    setInterval(load, 5000);
+  </script>
+</body>
+</html>
+

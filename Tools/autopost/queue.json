@@ -1,0 +1,56 @@
+{
+  "posts": [
+    {
+      "id": "day-1-drift-deo-bien",
+      "enabled": true,
+      "runAt": "2026-12-30T19:00:00+07:00",
+      "platforms": [
+        "tiktok"
+      ],
+      "media": "REALM_TikTok_DeoBien_Drift.mp4",
+      "title": "Drift đèo biển trong REALM!",
+      "caption": {
+        "default": "Cầm siêu xe drift sát vách đèo biển trong REALM! Giờ toàn bộ xe đua mở miễn phí, sửa xe cũng free 100% — vào thử ngay với bạn bè! #REALM #GameViet #LifeSimulation #DuaXe #Drift"
+      }
+    },
+    {
+      "id": "day-2-cau-ca-da-bong",
+      "enabled": true,
+      "runAt": "2026-12-31T12:00:00+07:00",
+      "platforms": [
+        "tiktok"
+      ],
+      "media": "REALM_TikTok_CauCa_DaBong.mp4",
+      "title": "Sáng câu cá, chiều đá bóng cùng bạn bè",
+      "caption": {
+        "default": "Một ngày chill hết nấc trong REALM: sáng đi câu cá giải trí, chiều rủ hội ra sân đá bóng online! Bạn thích hoạt động nào nhất? #REALM #GameViet #CauCa #DaBong #GameOnline"
+      }
+    },
+    {
+      "id": "day-3-nong-trai-dua-xe-v2",
+      "enabled": true,
+      "runAt": "2026-12-31T19:00:00+07:00",
+      "platforms": [
+        "tiktok"
+      ],
+      "media": "REALM_TikTok_NongTrai_DuaXe_V2.mp4",
+      "title": "Trồng rau sân sau, tối ra đường đua REALM",
+      "caption": {
+        "default": "Chăm vườn sau nhà kiếm tiền rồi kéo hội ra Racing World thử đủ 8 mẫu xe đua miễn phí! #REALM #GameMoPhong #NongTrai #DuaXe #GameViet"
+      }
+    },
+    {
+      "id": "day-5-nong-trai-dua-xe-v1",
+      "enabled": true,
+      "runAt": "2027-01-01T12:00:00+07:00",
+      "platforms": [
+        "tiktok"
+      ],
+      "media": "REALM_TikTok_NongTrai_DuaXe.mp4",
+      "title": "Từ nông trại đến siêu xe trong REALM",
+      "caption": {
+        "default": "Cày nông trại, dạo phố, đua xe không lo tốn phí sửa xe — cuộc sống ảo nhưng trải nghiệm cực thật trong REALM! #REALM #GameViet #LifeSim #DuaXe"
+      }
+    }
+  ]
+}
