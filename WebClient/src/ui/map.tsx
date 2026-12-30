@@ -342,9 +342,14 @@ export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** 
       ...(game.map.petrol ? [{ x: (game.map.petrol.bounds.x0 + game.map.petrol.bounds.x1) / 2, z: (game.map.petrol.bounds.z0 + game.map.petrol.bounds.z1) / 2, c: '#d06a2a' }] : []),
       ...(game.map.bus ? [{ x: (game.map.bus.hall.x0 + game.map.bus.hall.x1) / 2, z: (game.map.bus.hall.z0 + game.map.bus.hall.z1) / 2, c: '#1c8a56' }] : [])
     ];
+    let lastKey = '';
     const draw = () => {
       const c = canvas.current; if (!c) return;
-      const o = c.getContext('2d')!, W = c.width, p = game.player, zoom = big ? 0.68 : 0.88, k = zoom / S;
+      const p = game.player, car = game.car ? null : game.parked, aheadLen = game.navigator?.ahead?.length ?? 0;
+      const key = `${Math.round(p.x * 2)}:${Math.round(p.z * 2)}:${Math.round(game.heading * 50)}:${Math.round(p.yaw * 50)}:${game.nearbyPlayers.length}:${car ? `${Math.round(car.x)}:${Math.round(car.z)}` : ''}:${target ? `${Math.round(target.position.x)}:${Math.round(target.position.z)}` : ''}:${aheadLen}:${big ? 1 : 0}`;
+      if (key === lastKey) return;
+      lastKey = key;
+      const o = c.getContext('2d')!, W = c.width, zoom = big ? 0.68 : 0.88, k = zoom / S;
       o.setTransform(1, 0, 0, 1, 0, 0);
       o.fillStyle = GRASS;
       o.fillRect(0, 0, W, W);
@@ -381,7 +386,6 @@ export function Minimap({ game, target, online, homes, onClear, onOpen }: { /** 
         }
       }
 
-      const car = game.car ? null : game.parked;
       if (car) {
         o.fillStyle = '#4a89a6'; o.strokeStyle = '#fff'; o.lineWidth = 2;
         o.beginPath(); o.roundRect((car.x - p.x) * zoom - 5, (car.z - p.z) * zoom - 5, 10, 10, 3); o.fill(); o.stroke();

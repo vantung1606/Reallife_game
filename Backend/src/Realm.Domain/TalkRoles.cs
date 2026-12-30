@@ -23,6 +23,7 @@ public static class TalkRoles
         ["mine"] = "Tôi đang có những mảnh đất nào?", ["zones"] = "Đất nào xây được gì?", ["letters"] = "Có tin nhắn nào cho tôi không?", ["ride"] = "Đi đâu cho nhanh?",
         ["trade"] = "Ở đây làm ăn thế nào?", ["product"] = "Xưởng này làm ra gì?", ["colleague"] = "Chỗ bạn làm có tuyển người không?",
         ["old"] = "Ngày trước ở đây ra sao?", ["rice"] = "Lúa năm nay thế nào?", ["river"] = "Sông này qua lối nào?", ["home"] = "Nhà bạn đẹp quá, làm sao được vậy?",
+        ["billiards"] = "Chơi bi-a ở đâu vậy?", ["repair"] = "Sửa xe mất bao nhiêu?", ["sports"] = "Có giải thể thao nào không?", ["farm"] = "Làm nông trại bắt đầu sao?",
         [More] = "Tôi hỏi chuyện khác nhé", [Bye] = "Tạm biệt"
     };
     /// <summary>What anybody can be asked.</summary>
@@ -54,6 +55,11 @@ public static class TalkRoles
         new("walker", "Người qua đường", ["Tôi đang về nhà đây.", "Trời này đi bộ là thích nhất.", "Bạn đi đâu đấy?"], ["area", "tips", "news"]),
         new("retired", "Người lớn tuổi", ["Nghỉ hưu rồi nên tôi thong thả lắm, bạn cứ hỏi.", "Lâu lắm mới có người trẻ dừng lại nói chuyện.", "Tôi ở đây từ hồi phố còn vắng tanh."], ["old", "tips", "area", "fair"]),
         new("farmer", "Người làm ruộng", ["Tôi vừa ở ruộng về, chân còn lấm đây.", "Dưới này yên tĩnh, khác hẳn trên phố.", "Trời thế này là lúa thích lắm."], ["rice", "river", "area", "old"]),
+        new("story_hanh", "Hướng dẫn viên phố Nova", ["Chào mừng bạn tới Nova! Mới vào chưa biết đi đâu cứ hỏi chị nhé.", "Hôm nay bạn muốn thử làm ca đầu tiên, ghé CLB Bi-a hay ra đường đua nào?"], ["tips", "billiards", "sports", "farm", "work"]),
+        new("story_tam", "Thợ máy gara", ["Xe cộ trầy xước cứ đưa vào sân gara, bác sửa miễn phí 0 đồng cho!", "Sửa xe ở đây không tốn RC đâu, thích tốc độ thì ghé đường đua thử cả 8 xe miễn phí nhé."], ["repair", "driving", "sports", "work"]),
+        new("story_khai", "Chủ CLB Bi-a", ["CLB Bi-a 4 tầng có 13 bàn từ sảnh Bar tới VIP Penthouse, vào là chơi ngay!", "Thắng giao hữu với người chơi khác còn lên Bảng xếp hạng tuần và nhận kim cương nữa đấy."], ["billiards", "fair", "city", "work"]),
+        new("story_nam", "Trưởng nông trại", ["Mảnh đất đầu tiên đang đợi bạn. Cây lâu năm giờ lời hơn nhiều rồi đấy!", "Tưới nước giữ ẩm, gặp mưa đỡ mệt hẳn. Cần giống thì ra chợ nông sản phía cổng nhé."], ["farm", "rice", "money", "tips"]),
+        new("story_tuan", "Trọng tài sân bóng", ["Sân bóng Mini Nova và sân cầu lông lúc nào cũng sẵn. Đá solo hay đấu online đều cộng thành tựu!", "Mỗi tuần có nhiệm vụ kim cương và giải thưởng BXH cho người chơi thật đấu với nhau."], ["sports", "fair", "tips", "work"]),
     ];
     private static readonly Dictionary<string, TalkRole> byCode = All.ToDictionary(r => r.Code);
     public static TalkRole Of(string code) => byCode[code];

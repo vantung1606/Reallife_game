@@ -227,7 +227,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        await LoadResidentsAsync(); residents.Tick(0, CityClock.Minute(DateTimeOffset.UtcNow), []); clinic.Open(activities.Room, Cast); clinic.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await suites.LoadAsync(); indoors.Open(activities.Room, Double); passers.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; indoors.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await garage.LoadAsync(); await bicycles.LoadAsync(); police.Open(activities.Room, Cast); party.Open(activities.Room, Cast); police.Lodge += Lodge; police.Forgiven += brawls.Forgive; brawls.Join(residents, traffic); crashes.Open();   // everybody is in place before the first player comes, who would wait for it otherwise
+        await LoadResidentsAsync(); residents.Tick(0, CityClock.Minute(DateTimeOffset.UtcNow), []); SpawnStoryNpcs(); clinic.Open(activities.Room, Cast); clinic.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await suites.LoadAsync(); indoors.Open(activities.Room, Double); passers.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; indoors.Said += (who, text) => { foreach (var c in clients.Values) if (c.Known.Contains(who.Id)) c.Send(new { t = "say", id = who.Id, text }); }; await garage.LoadAsync(); await bicycles.LoadAsync(); police.Open(activities.Room, Cast); party.Open(activities.Room, Cast); police.Lodge += Lodge; police.Forgiven += brawls.Forgive; brawls.Join(residents, traffic); crashes.Open();   // everybody is in place before the first player comes, who would wait for it otherwise
         await gardens.LoadAsync(); await matches.LoadAsync(); await rallies.LoadAsync(); gardens.Changed += Tell; gardens.Told += Tell; await farms.LoadAsync(); farms.Changed += Tell; farms.Told += Tell; await angling.LoadAsync(); angling.Seen += (actor, message) => { foreach (var c in clients.Values) if (c.Actor == actor || c.Known.Contains(actor.Id)) c.Send(message); };
         garage.Horn += car => { Honk(car.Body.X, car.Body.Z); walks.Noise(car.Body.X, car.Body.Z); }; garage.Struck += (car, blow, _) => { if (blow.Speed > 2) walks.Noise(car.Body.X, car.Body.Z); };
         bicycles.Bell += (bx, bz, moto) => { if (moto) { Honk(bx, bz); walks.Noise(bx, bz); } else RingBell(bx, bz); };
@@ -256,7 +256,7 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
                     foreach (var v in traffic.Horns) Honk(v.X, v.Z);
                 }
                 else residents.Sleep(dt);
-                if (tick % 2 == 0) { var visible = clients.Values.Select(c => c.Actor).Concat(residents.All.Select(r => r.Actor).Where(a => a.Space != Neighbours.Away)).Concat(festivals.Performers).Concat(rallies.Performers).Concat(incidents.People).Concat(clinic.People).Concat(indoors.People).Concat(passers.People).Concat(trips.People).Concat(police.People).Concat(party.People).ToArray(); foreach (var c in clients.Values) Snapshot(c, visible); }
+                if (tick % 2 == 0) { var visible = clients.Values.Select(c => c.Actor).Concat(residents.All.Select(r => r.Actor).Where(a => a.Space != Neighbours.Away)).Concat(story).Concat(festivals.Performers).Concat(rallies.Performers).Concat(incidents.People).Concat(clinic.People).Concat(indoors.People).Concat(passers.People).Concat(trips.People).Concat(police.People).Concat(party.People).ToArray(); foreach (var c in clients.Values) Snapshot(c, visible); }
                 var spent = clock.Elapsed.TotalMilliseconds; if (spent > Slow) logger.LogWarning("Step {Tick} took {Spent:0} ms: {Parts}", tick, spent, string.Join(", ", marks.Select(m => $"{m.What} {m.At:0}"))); Load = (Load.Usual * 0.98 + spent * 0.02, Math.Max(Load.Worst, spent));
                 if (tick % 600 == 0) _ = SaveAsync(clients.Values.ToArray());
             }
@@ -306,10 +306,33 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         return new(Interlocked.Increment(ref nextId), name, look, true) { Performs = true };
     }
     private readonly ConcurrentDictionary<int, Resident> doubles = new();
+    private readonly List<Actor> story = [];
+    /// <summary>Places 5 permanent named guide NPCs at key landmarks so newcomers always find welcoming anchors.</summary>
+    private void SpawnStoryNpcs()
+    {
+        if (story.Count > 0 || residents.All.Count == 0) return;
+        void PlaceAt(string name, string gender, string role, double x, double z, double yaw)
+        {
+            var r = Double("=" + name, gender, null, role);
+            var (rx, rz) = map.Resolve(x, z, 0.4);
+            (r.Actor.X, r.Actor.Z, r.Actor.Yaw, r.Actor.Space, r.Actor.Motion) = (rx, rz, yaw, 0, "idle");
+            story.Add(r.Actor);
+        }
+        void AtLot(string kind, string name, string gender, string role)
+        {
+            if (map.Lots.FirstOrDefault(l => l.Kind == kind && l.Building is not null) is not { Building: { } b }) return;
+            PlaceAt(name, gender, role, (b.Footprint.X0 + b.Footprint.X1) / 2 + 2.2, b.Facing > 0 ? b.Footprint.Z1 + 2.4 : b.Footprint.Z0 - 2.4, b.Facing > 0 ? 0 : Math.PI);
+        }
+        AtLot("city_hall", "Chị Hạnh", "female", "story_hanh");
+        AtLot("garage", "Bác Tám", "male", "story_tam");
+        AtLot("bar", "Anh Khải", "male", "story_khai");
+        PlaceAt("Chú Năm", "male", "story_nam", Realm.Domain.Farming.FarmGround.Bounds.X1 - 4, (Realm.Domain.Farming.FarmGround.Gate0 + Realm.Domain.Farming.FarmGround.Gate1) / 2, Math.PI / 2);
+        PlaceAt("HLV Tuấn", "male", "story_tuan", (Realm.Domain.Football.SportsGround.SouthGate0 + Realm.Domain.Football.SportsGround.SouthGate1) / 2, Realm.Domain.Football.SportsGround.Z1 - 3, 0);
+    }
     /// <summary>A resident who is at home or away just now, seen in a street or a hall near a player: the same face, name and memory of the player. role: a code of TalkRoles, or null for somebody who is busy.</summary>
     private Resident Double(string title, string gender, string[]? clothes, string? role)
     {
-        if (doubles.Count > 400) { var here = passers.People.Concat(trips.People).Concat(indoors.People).Select(a => a.Id).ToHashSet(); foreach (var id in doubles.Keys) if (!here.Contains(id)) doubles.TryRemove(id, out _); }
+        if (doubles.Count > 400) { var here = story.Concat(passers.People).Concat(trips.People).Concat(indoors.People).Select(a => a.Id).ToHashSet(); foreach (var id in doubles.Keys) if (!here.Contains(id)) doubles.TryRemove(id, out _); }
         var lent = doubles.Values.Select(d => d.Number).ToHashSet(); var free = residents.All.Where(r => r.Actor.Look.Gender == gender && r.Post is null && !r.Patrols && !lent.Contains(r.Number) && (r.Actor.Space != 0 || !r.AtPlace && !clients.Values.Any(c => Distance(c.Actor, r.Actor) < 150))).ToArray(); if (free.Length == 0) free = [.. residents.All];
         var of = free[Random.Shared.Next(free.Length)]; var look = of.Actor.Look with { Items = clothes ?? of.Own ?? of.Actor.Look.Items }; var made = new Resident(of.Number, of.Id, new(Interlocked.Increment(ref nextId), title.StartsWith('=') ? title[1..] : title + of.Actor.Name, look, true) { Performs = role is null }, of.Life) { Role = role }; if (role is not null) doubles[made.Actor.Id] = made; return made;
     }

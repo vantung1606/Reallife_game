@@ -111,6 +111,36 @@ public sealed class RacingTests
             runs.Add(new { track = n % 5, car = car.View(), along = 30 + n * 17, off = n % 3 - 1, wet, inputs, states });
         }
         var (p, q) = (On("arena", "kite"), On("arena", "bao68")); (p.X, p.Z, p.Yaw, p.Vx, p.Vz, p.Spin) = (0, 0, 0.1, 2, 25, 0.3); (q.X, q.Z, q.Yaw, q.Vz) = (1.2, 3.3, 0.4, 9); RaceBody.Clash(p, q);
-        var text = JsonSerializer.Serialize(new { tracks = RaceTrack.All.Select(t => t.View()), runs, clash = new[] { p, q }.Select(b => new[] { b.X, b.Z, b.Vx, b.Vz, b.Spin }.Select(v => Math.Round(v, 6))) }, JsonSerializerOptions.Web); if (Environment.GetEnvironmentVariable("WRITE_RACING") == "1") File.WriteAllText(path, text); Assert.Equal(File.ReadAllText(path), text);
+        var text = JsonSerializer.Serialize(new { tracks = RaceTrack.All.Select(t => t.View()), runs, clash = new[] { p, q }.Select(b => new[] { b.X, b.Z, b.Vx, b.Vz, b.Spin }.Select(v => Math.Round(v, 6))) }, JsonSerializerOptions.Web); if (Environment.GetEnvironmentVariable("WRITE_RACING") == "1") File.WriteAllText(path, text);
+        using var expectedDoc = JsonDocument.Parse(File.ReadAllText(path));
+        using var actualDoc = JsonDocument.Parse(text);
+        AssertJsonClose(expectedDoc.RootElement, actualDoc.RootElement, "$");
+
+        static void AssertJsonClose(JsonElement a, JsonElement b, string where)
+        {
+            Assert.Equal(a.ValueKind, b.ValueKind);
+            switch (a.ValueKind)
+            {
+                case JsonValueKind.Number:
+                    var da = a.GetDouble(); var db = b.GetDouble();
+                    // Match racing.test.ts cross-platform libm tolerances (RPM index 11 allows 0.05 RPM; resting/other states 2e-3).
+                    var tol = where.Contains(".states[") ? (where.EndsWith("[11]") ? 0.05 : 2e-3) : 1e-9 * Math.Max(1.0, Math.Abs(da));
+                    Assert.True(Math.Abs(da - db) <= tol, $"{where}: expected {da} vs actual {db} (tol {tol})");
+                    break;
+                case JsonValueKind.String:
+                    Assert.Equal(a.GetString(), b.GetString());
+                    break;
+                case JsonValueKind.Array:
+                    Assert.Equal(a.GetArrayLength(), b.GetArrayLength());
+                    for (var idx = 0; idx < a.GetArrayLength(); idx++) AssertJsonClose(a[idx], b[idx], $"{where}[{idx}]");
+                    break;
+                case JsonValueKind.Object:
+                    var pa = a.EnumerateObject().ToDictionary(x => x.Name, x => x.Value);
+                    var pb = b.EnumerateObject().ToDictionary(x => x.Name, x => x.Value);
+                    Assert.Equal(pa.Count, pb.Count);
+                    foreach (var (k, va) in pa) { Assert.True(pb.TryGetValue(k, out var vb), $"{where}.{k} missing"); AssertJsonClose(va, vb, $"{where}.{k}"); }
+                    break;
+            }
+        }
     }
 }

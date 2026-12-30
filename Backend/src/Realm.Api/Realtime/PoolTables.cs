@@ -1,3 +1,5 @@
+using Dapper;
+using Npgsql;
 using Realm.Domain.Billiards;
 
 namespace Realm.Api.Realtime;
@@ -28,14 +30,15 @@ public sealed class BilliardTable(int id, int floor, string tier, int cloth)
     public Dictionary<Guid, DateTimeOffset> Asked { get; } = [];
     public PoolMatch? Match;
     public int BotLevel = -1;
+    public bool Saved;
     public double Left, Busy, Think, Waits, OverFor;
     public bool Playing => Match is { Over: false };
     public int SideOf(Guid who) => Sides[0]?.Who == who ? 0 : Sides[1]?.Who == who ? 1 : -1;
     public string Phase => Match is null ? (Sides[0] is not null || Sides[1] is not null ? "wait" : "free") : Match.Over ? "over" : "play";
 }
 
-/// <summary>Authoritative real-time hub for the 13 physical 8-ball tables across all 4 floors of the Billiards Club. Zero DB risk, zero idle cost.</summary>
-public sealed class PoolTables
+/// <summary>Authoritative real-time hub for the 13 physical 8-ball tables across all 4 floors of the Billiards Club. Completed matches are persisted asynchronously for feats, weekly quests, and PvP rankings.</summary>
+public sealed class PoolTables(NpgsqlDataSource? source = null, ILogger<PoolTables>? logger = null)
 {
     public const double TurnSeconds = 45, WaitLimit = 180, OverLimit = 90, GoneLimit = 12;
     private static readonly string[] BotNames = ["Chú Ba (dễ)", "Anh Hùng (vừa)", "Cao thủ Minh (khó)"];
@@ -109,6 +112,7 @@ public sealed class PoolTables
         if (tb.Playing)
         {
             tb.Match!.GiveUp(side);
+            RecordMatch(tb, true);
             tb.OverFor = 0;
             BroadcastRoom(tb);
         }
@@ -252,6 +256,7 @@ public sealed class PoolTables
         foreach (var s in tb.Sides) if (s is not null) s.Again = false;
         var first = Random.Shared.Next(tb.BotLevel >= 0 ? 1 : 2); // Player always breaks first against AI for instant fun.
         tb.Match = new(Random.Shared, first);
+        tb.Saved = false;
         tb.Left = TurnSeconds;
         tb.Busy = 0;
         tb.Think = 1.0;
@@ -267,6 +272,7 @@ public sealed class PoolTables
         tb.Left = TurnSeconds;
         tb.Think = 0.95 + Random.Shared.NextDouble() * 0.55;
         if (r.Winner >= 0 && tb.Sides[r.Winner] is { } w) w.Wins++;
+        if (r.Winner >= 0) RecordMatch(tb, false);
         SendToTable(tb, new
         {
             t = "bishot",
@@ -297,7 +303,7 @@ public sealed class PoolTables
             if (Find(who) is not null) { s.Missing = 0; continue; }
             if ((s.Missing += dt) > GoneLimit)
             {
-                if (tb.Playing) { tb.Match!.GiveUp(i); tb.OverFor = 0; BroadcastRoom(tb); }
+                if (tb.Playing) { tb.Match!.GiveUp(i); RecordMatch(tb, true); tb.OverFor = 0; BroadcastRoom(tb); }
                 tb.Sides[i] = null;
                 if (tb.Sides[0] is null && tb.Sides[1] is null || tb.BotLevel >= 0) { Reset(tb); return; }
                 dirty = true;
@@ -343,6 +349,7 @@ public sealed class PoolTables
         {
             // Auto-shoot safely or pass turn on timeout so matches never deadlock.
             m.GiveUp(m.Turn);
+            RecordMatch(tb, true);
             NotifyOthers(tb, Guid.Empty, $"{turnSeat.Name} hết giờ.");
             BroadcastRoom(tb);
             dirty = true;
@@ -356,9 +363,29 @@ public sealed class PoolTables
         tb.Invited.Clear();
         tb.Sides[0] = tb.Sides[1] = null;
         tb.Match = null;
+        tb.Saved = false;
         tb.BotLevel = -1;
         tb.Busy = tb.Left = tb.Waits = tb.OverFor = 0;
         dirty = true;
+    }
+
+    private void RecordMatch(BilliardTable tb, bool givenUp)
+    {
+        if (source is null || tb.Saved || tb.Match is not { Over: true } m || m.Winner < 0) return;
+        var a = tb.Sides[0]; var b = tb.Sides[1];
+        if (a?.Who is null && b?.Who is null) return;
+        tb.Saved = true;
+        var (tableId, floor, ca, cb, na, nb, winner, shots) = (tb.Id, tb.Floor, a?.Who, b?.Who, a?.Name ?? "Bot", b?.Name ?? "Bot", m.Winner, m.Shots);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await using var db = await source.OpenConnectionAsync();
+                await db.ExecuteAsync("INSERT INTO pool_matches(table_id, floor, character_a, character_b, name_a, name_b, winner, given_up, shots) VALUES (@tableId, @floor, @ca, @cb, @na, @nb, @winner, @givenUp, @shots)",
+                    new { tableId, floor, ca, cb, na, nb, winner, givenUp, shots = Math.Min(short.MaxValue, shots) });
+            }
+            catch (Exception e) { logger?.LogWarning(e, "Pool match on table {Table} could not be saved", tableId); }
+        });
     }
 
     private void NotifyOthers(BilliardTable tb, Guid skip, string text)

@@ -25,7 +25,12 @@ public sealed partial class Conversations
         "career" => await CareerAsync(q), "pupils" => Pupils(q), "safe" => await SafeAsync(q), "report" => new("Bạn mở Khẩn cấp: 113 gọi công an, 114 báo cháy, 115 gọi cấp cứu. Phải đang ở gần chỗ xảy ra chuyện. Gọi đùa là bị phạt đấy.", Open: "sos"),
         "driving" => Driving(), "lost" => await LostAsync(q), "fire" => new("Tránh xa ra trước đã, rồi gọi 114. Đứng gần đó để chúng tôi biết chỗ, đừng tự dập khi lửa đã lớn.", Open: "sos"),
         "votes" => await VotesAsync(), "planner" => await PlannerAsync(q), "budget" => await BudgetAsync(), "mine" => await MineAsync(q), "zones" => await ZonesAsync(), "letters" => await LettersAsync(q), "ride" => Ride(q),
-        "trade" => await TradeAsync(), "product" => Product(q.R), "colleague" => await ColleagueAsync(q), "old" => Old(q.R), "rice" => Rice(), "river" => River(q), "home" => await HomeAsync(q), _ => City(q.R, q.Online)
+        "trade" => await TradeAsync(), "product" => Product(q.R), "colleague" => await ColleagueAsync(q), "old" => Old(q.R), "rice" => Rice(), "river" => River(q), "home" => await HomeAsync(q),
+        "billiards" => new("CLB Bi-a 4 tầng có 13 bàn sẵn sàng chơi online hoặc đấu với máy. Mọi ván hoàn thành đều cộng thành tựu và nhiệm vụ tuần!", Open: "billiards"),
+        "repair" => new("Phí sửa xe ở gara hiện hoàn toàn miễn phí (0 RC) cho cả sửa thường lẫn sửa nhanh. Bạn cứ đưa xe vào sân gara là xong.", Open: "repair"),
+        "sports" => new("Sân bóng Mini Nova, sân cầu lông và Racing World đều tính thành tựu & nhiệm vụ tuần kim cương. Đấu với người chơi khác còn lên BXH thưởng RC mỗi tuần!", Open: "football"),
+        "farm" => new("Bạn vào nông trại dọn cỏ, xới đất, gieo hạt và tưới nước. Sau cân bằng mới, cây cấp cao sinh lời ổn định và thu mỗi lứa cao hơn nhiều!", Open: "farm"),
+        _ => City(q.R, q.Online)
     };
 
     private async Task<Answer> TipsAsync(Ask q)

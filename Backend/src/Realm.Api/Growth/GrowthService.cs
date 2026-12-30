@@ -94,6 +94,7 @@ public sealed class GrowthService(NpgsqlDataSource source, WorldServer world, IL
               (SELECT count(*) FROM race_results WHERE character_id = @id) AS races,
               (SELECT count(*) FROM football_match_players WHERE character_id = @id) AS football,
               (SELECT count(*) FROM badminton_matches WHERE character_a = @id OR character_b = @id) AS badminton,
+              (SELECT count(*) FROM pool_matches WHERE character_a = @id OR character_b = @id) AS pool,
               (SELECT count(*) FROM pets WHERE character_id = @id) AS pets,
               (SELECT count(*) FROM garden_harvests WHERE character_id = @id) AS harvests
             FROM pay, things, land, money

@@ -34,8 +34,8 @@ public sealed class FeatsTests
     [Fact]
     public void Minigame_and_life_feats_trigger_correctly()
     {
-        string[] expected = ["first_race", "races_10", "first_football", "first_badminton", "first_pet", "first_harvest"];
-        var reached = Feats.Reached(new Dictionary<string, long> { ["races"] = 10, ["football"] = 1, ["badminton"] = 1, ["pets"] = 1, ["harvests"] = 1 }, None).Select(f => f.Code).ToHashSet();
+        string[] expected = ["first_race", "races_10", "first_football", "first_badminton", "first_billiards", "billiards_10", "first_pet", "first_harvest"];
+        var reached = Feats.Reached(new Dictionary<string, long> { ["races"] = 10, ["football"] = 1, ["badminton"] = 1, ["pool"] = 10, ["pets"] = 1, ["harvests"] = 1 }, None).Select(f => f.Code).ToHashSet();
         Assert.All(expected, code => Assert.Contains(code, reached));
     }
 }

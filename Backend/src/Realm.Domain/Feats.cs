@@ -47,6 +47,8 @@ public static class Feats
         new("races_10", "play", "Vua đường đua", "Hoàn thành 10 chặng đua", "races", 10, 100, "Tay đua cừ khôi"),
         new("first_football", "play", "Ra sân bóng đá", "Tham gia một trận bóng đá", "football", 1, 30, "Cầu thủ sân phố"),
         new("first_badminton", "play", "Tay vợt mới", "Chơi một trận cầu lông", "badminton", 1, 30, "Tay vợt phố Nova"),
+        new("first_billiards", "play", "Cơ thủ mới", "Chơi một ván bi-a", "pool", 1, 30, "Cơ thủ mới"),
+        new("billiards_10", "play", "Cơ thủ phố Nova", "Chơi 10 ván bi-a", "pool", 10, 100, "Cơ thủ phố Nova"),
         new("first_pet", "home", "Người bạn bốn chân", "Nhận nuôi thú cưng đầu tiên", "pets", 1, 30, "Người yêu thú cưng"),
         new("first_harvest", "home", "Mùa gặt đầu tiên", "Thu hoạch cây trong vườn sau nhà", "harvests", 1, 30, "Người trồng vườn"),
         new("architect", "city", "Kiến trúc sư trưởng", "Đi hết lộ trình 10 chương", "chapters", 10, 400, "Kiến trúc sư trưởng"),

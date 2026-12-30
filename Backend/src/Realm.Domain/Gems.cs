@@ -29,7 +29,7 @@ public static class Gems
         new("trades", "Thử nghề mới", "Làm 2 nghề khác nhau", "trades", 2, 8),
         new("pieces", "Sửa sang nhà cửa", "Mua 2 món đồ cho nhà", "pieces", 2, 8),
         new("saving", "Biết để dành", "Gửi 500 RC vào ngân hàng", "saved", 50_000, 8),
-        new("play_sport", "Chơi thể thao", "Đá 1 trận bóng hoặc đánh 1 trận cầu lông", "sports", 1, 9),
+        new("play_sport", "Chơi thể thao", "Đá bóng, cầu lông hoặc chơi 1 ván bi-a", "sports", 1, 9),
         new("race", "Đường đua sôi động", "Hoàn thành 2 chặng đua", "races", 2, 9),
     ];
 
