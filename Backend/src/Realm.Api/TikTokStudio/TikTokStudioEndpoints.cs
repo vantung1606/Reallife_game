@@ -17,12 +17,6 @@ public static class TikTokStudioEndpoints
             return Results.Content(TikTokStudioAssets.PageHtml, "text/html; charset=utf-8");
         }).AllowAnonymous();
 
-        app.MapGet("/tiktok-studio/", (HttpContext ctx) =>
-        {
-            ctx.Response.Headers.ContentSecurityPolicy = StudioCsp;
-            return Results.Redirect("/tiktok-studio");
-        }).AllowAnonymous();
-
         app.MapGet("/tiktok-studio/app.js", () =>
             Results.Content(TikTokStudioAssets.AppJs, "text/javascript; charset=utf-8")
         ).AllowAnonymous();
