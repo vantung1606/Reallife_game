@@ -14,7 +14,9 @@ export const WATER = -1.5; const BANK = 0.15, FAR = 5000, GOLD = rgb(0xf7bd45), 
 export const WAVES = `
       float wHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x), f.y); }
-      float wave(vec2 p) { return wNoise(p * 0.55 + flow) * 0.6 + wNoise(p.yx * 1.5 - flow * 1.7) * 0.28 + wNoise(p * 3.6 + flow.yx * 2.4) * 0.12; }`;
+      float wave(vec2 p) { return wNoise(p * 0.55 + flow) * 0.6 + wNoise(p.yx * 1.5 - flow * 1.7) * 0.28 + wNoise(p * 3.6 + flow.yx * 2.4) * 0.12; }
+      /** Bright bands of light that wander over the water, as in a picture book, and small stars where the sun meets a ripple. */
+      vec2 shine(vec2 p, float away) { float a = wNoise(p * 0.62 + flow * 0.9), b = wNoise(p * 0.62 - flow.yx * 0.8 + 7.3), c = wNoise(p * 1.35 - flow * 1.3 + 3.1), net = (1.0 - smoothstep(0.0, 0.055, abs(a - b))) * 0.8 + (1.0 - smoothstep(0.0, 0.04, abs(b - c))) * 0.35, near = 1.0 / (1.0 + away * away * 0.0011); vec2 cell = floor(p * 2.2); float star = step(0.955, wHash(cell + floor(flow.x * 9.0 + wHash(cell) * 7.0))) * smoothstep(0.26, 0.0, length(fract(p * 2.2) - 0.5)); return vec2(net, star) * near; }`;
 /** Turns the surface with those waves; far away it is calmer. */
 export const RELIEF = `{ float calm = 1.0 / (1.0 + length(vViewPosition) * 0.018), e = 0.12, h = wave(vPlace); vec2 slope = vec2(wave(vPlace + vec2(e, 0.0)) - h, wave(vPlace + vec2(0.0, e)) - h) / e * (0.10 + 0.16 * wind) * calm;
         normal = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 0.0)).xyz); }`;
@@ -26,7 +28,7 @@ function rippling(color: string): MeshStandardMaterial {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.0)).xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform vec2 flow; uniform float wind; varying vec2 vPlace;${WAVES}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.78 + 0.4 * wNoise(vPlace * vec2(0.021, 0.06)) + 0.08 * wNoise(vPlace * 0.4 + flow);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.78 + 0.4 * wNoise(vPlace * vec2(0.021, 0.06)) + 0.08 * wNoise(vPlace * 0.4 + flow);\n{ vec2 sh = shine(vPlace, length(vViewPosition)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.99, 0.98), clamp(sh.x * 0.34 + sh.y, 0.0, 0.9)); }')
       .replace('#include <normal_fragment_maps>', RELIEF);
   };
   return material;
@@ -35,7 +37,7 @@ function rippling(color: string): MeshStandardMaterial {
 export const lakeLevel = (l: Lake) => BANK + (l.kind === 'pond' ? 0.13 : 0.09);
 /** The surface of all water inland. Rivers lie below the ground so that the banks cut their edge; the stream ends in the sea. */
 export function waterMesh(map: WorldMap): Mesh[] {
-  const material = rippling('#58b7bd'), still = (map.lakes ?? []).map((l): Mesh => { const m = new Mesh(new CircleGeometry(1, 72).rotateX(-Math.PI / 2), rippling(l.kind === 'pond' ? '#74bfa0' : '#62bfc6')); m.scale.set(l.rx + 0.12, 1, l.rz + 0.12); m.position.set(l.x, lakeLevel(l), l.z); m.receiveShadow = true; return m; });
+  const material = rippling('#5cc7d4'), still = (map.lakes ?? []).map((l): Mesh => { const m = new Mesh(new CircleGeometry(1, 72).rotateX(-Math.PI / 2), rippling(l.kind === 'pond' ? '#7fd0b2' : '#66cbd8')); m.scale.set(l.rx + 0.12, 1, l.rz + 0.12); m.position.set(l.x, lakeLevel(l), l.z); m.receiveShadow = true; return m; });
   return still.concat((map.waters ?? []).map((w, i) => {
     const [a, b] = band(w), from = i ? middle(map.waters![0], w.line[0][1]) : -FAR, to = i && map.sea ? middle(map.sea, w.line[w.line.length - 1][1]) - map.sea.half + 0.6 : FAR, along = to - from, g = new PlaneGeometry(w.eastWest ? along : b - a, w.eastWest ? b - a : along); g.rotateX(-Math.PI / 2);
     const m = new Mesh(g, material); m.position.set(w.eastWest ? from + along / 2 : (a + b) / 2, WATER + (i ? 0.01 : 0), w.eastWest ? (a + b) / 2 : from + along / 2); m.receiveShadow = true; return m;

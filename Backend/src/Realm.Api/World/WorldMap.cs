@@ -65,7 +65,8 @@ public sealed class WorldMap
         for (var i = 0; i < lots.Count; i++) if (lots[i].Building is { } b) { Block(b.Footprint, i); foreach (var f in Fence(lots[i])) Block(f, i); }
         TaxiStands = [.. Bays()]; (Waters, Bridges) = Flow(); Sea = Waterway.Between("Biển Nova", true, Limits.X0 - 4, Limits.X1 + 4, SeaZ + SeaHalf, SeaHalf, 7, [.. new[] { 140, seaPier, StreamX, 1240, 1620, 2010 }.Where(x => x < Limits.X1)], 26); Piers = [.. Jetties()]; Stacks = [.. lots.Where(l => l.Kind == "yard").SelectMany(l => Yards.Fill(new(l.Bounds.X0, l.Bounds.Z0, l.Bounds.X1, l.Bounds.Z1), BuildingPlan.Seed(l.Code)))];
         Park = lots.FirstOrDefault(l => l.Kind == "park" && ParkGround.Fits(new(l.Bounds.X0, l.Bounds.Z0, l.Bounds.X1, l.Bounds.Z1)) && !Lakes.Any(w => w.X > l.Bounds.X0 && w.X < l.Bounds.X1 && w.Z > l.Bounds.Z0 && w.Z < l.Bounds.Z1)) is { } green ? new(green.Name ?? "Công viên", new(green.Bounds.X0, green.Bounds.Z0, green.Bounds.X1, green.Bounds.Z1), ParkGate(green)) : null;
-        Walls = [.. (Park?.Walls ?? []).Select(Of), .. PetrolGround.Walls().Select(Of), .. BusGround.Walls().Select(Of), .. Realm.Domain.Football.SportsGround.Walls().Select(Of), .. Realm.Domain.Racing.RacingGround.Walls().Select(Of), .. Realm.Domain.Farming.FarmGround.Walls().Select(Of), .. TaxiStands.SelectMany(Waiting), .. Lakes.SelectMany(Shore).Concat(Wet()).SelectMany(Open), .. Piers.Select(p => Of(p.Stall)), .. Stacks.Select(s => new Rect(s.Ground.X0, s.Ground.Z0, s.Ground.X1, s.Ground.Z1))]; foreach (var r in Walls) Block(r, -1);
+        Shores = [.. Lakes.SelectMany(Shore).Concat(Wet()).SelectMany(Open)]; Rails = [.. Bridges.SelectMany(b => b.EastWest ? new[] { new Rect(b.Deck.X0, b.Deck.Z0 - 0.15, b.Deck.X1, b.Deck.Z0 + 0.15), new Rect(b.Deck.X0, b.Deck.Z1 - 0.15, b.Deck.X1, b.Deck.Z1 + 0.15) } : [new Rect(b.Deck.X0 - 0.15, b.Deck.Z0, b.Deck.X0 + 0.15, b.Deck.Z1), new Rect(b.Deck.X1 - 0.15, b.Deck.Z0, b.Deck.X1 + 0.15, b.Deck.Z1)])];
+        Walls = [.. (Park?.Walls ?? []).Select(Of), .. PetrolGround.Walls().Select(Of), .. BusGround.Walls().Select(Of), .. Realm.Domain.Football.SportsGround.Walls().Select(Of), .. Realm.Domain.Racing.RacingGround.Walls().Select(Of), .. Realm.Domain.Farming.FarmGround.Walls().Select(Of), .. TaxiStands.SelectMany(Waiting), .. Piers.Select(p => Of(p.Stall)), .. Stacks.Select(s => new Rect(s.Ground.X0, s.Ground.Z0, s.Ground.X1, s.Ground.Z1))]; foreach (var r in Walls) Block(r, -1); foreach (var r in Shores) Block(r, AtWater); foreach (var r in Rails) Block(r, OnBridge);
     }
     private void Block(Rect r, int lot)
     {
@@ -181,6 +182,14 @@ public sealed class WorldMap
     private IEnumerable<Rect> Wet() => Waters.SelectMany((w, i) => w.Strips(i == 0 ? Limits.X0 - 4 : RiverZ + RiverHalf, i == 0 ? Limits.X1 + 4 : SeaZ + 12, Bridges.Where(b => b.EastWest != w.EastWest).Select(b => w.EastWest ? (b.Deck.X0, b.Deck.X1) : (b.Deck.Z0, b.Deck.Z1)), Bank)).Concat(Sea.Strips(Limits.X0 - 4, Limits.X1 + 4, [], Bank)).Select(Of);
     /// <summary>The city park with its courts, playground and pond, where the city has room for one.</summary>
     public ParkGround? Park { get; }
+    /// <summary>Marks of the edges of all water, which stop wheels and people of the city but not a player who wants to swim, and of the railings of bridges, which only matter to a swimmer.</summary>
+    private const int AtWater = int.MinValue, OnBridge = int.MinValue + 1;
+    public IReadOnlyList<Rect> Shores { get; }
+    public IReadOnlyList<Rect> Rails { get; }
+    /// <summary>How fast somebody swims, as a share of walking.</summary>
+    public const double SwimPace = 0.55;
+    /// <summary>Whether the water at this place is too deep to stand in. The same rule as Shallows.deep in swim.ts.</summary>
+    public bool Deep(double x, double z) => WaterAt(x, z, 0.4) is { } kind && (kind != "sea" || WaterAt(x, z, 7) is not null);
     /// <summary>Things that stand in the way and are no building: the client blocks the same.</summary>
     public IReadOnlyList<Rect> Walls { get; }
     /// <summary>One stand for each ward, on the wide pavement of the avenue at its western side, as far from the crossings as the ward allows.</summary>
@@ -249,7 +258,7 @@ public sealed class WorldMap
     }
 
     /// <summary>Slides a body of the given radius out of buildings and keeps it inside the city.</summary>
-    public (double X, double Z) Resolve(double x, double z, double radius = 0.35)
+    public (double X, double Z) Resolve(double x, double z, double radius = 0.35, bool swims = false)
     {
         // West of the city lie Racing World and, beside the village, the farms; their fences keep people in, and let them through at the gates.
         var west = z > Realm.Domain.Farming.FarmGround.Bounds.Z0 - 2 ? Realm.Domain.Farming.FarmGround.Bounds : Realm.Domain.Racing.RacingGround.Bounds; if (x < Limits.X0 && z > west.Z0 - 2 && z < west.Z1 + 2) { x = Math.Max(x, west.X0); z = Math.Clamp(z, west.Z0, west.Z1); } else { x = Math.Clamp(x, Limits.X0, Limits.X1); z = Math.Clamp(z, Limits.Z0, Limits.Z1); }
@@ -258,7 +267,7 @@ public sealed class WorldMap
             if (!solids.TryGetValue(((int)Math.Floor(x / Cell) + dx, (int)Math.Floor(z / Cell) + dz), out var list)) continue;
             foreach (var (r, lot) in list)
             {
-                if (lot >= 0 && !Stands(lot)) continue;
+                if (lot >= 0 && !Stands(lot) || lot == (swims ? AtWater : OnBridge)) continue;
                 double left = x - (r.X0 - radius), right = r.X1 + radius - x, top = z - (r.Z0 - radius), bottom = r.Z1 + radius - z;
                 if (left <= 0 || right <= 0 || top <= 0 || bottom <= 0) continue;
                 var least = Math.Min(Math.Min(left, right), Math.Min(top, bottom));

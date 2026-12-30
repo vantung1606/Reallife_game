@@ -57,6 +57,7 @@ export function seaMesh(map: Ground): Mesh {
         diffuseColor.rgb = mix(mix(clearSea, midSea, smoothstep(1.0, 15.0, out0)), deepSea, smoothstep(14.0, 80.0, out0)) * (0.9 + 0.2 * wNoise(vPlace * vec2(0.03, 0.09) + flow * 0.4));
         float roll = fract((out0 + clockNow * 0.62) / 6.5), crest = smoothstep(0.74, 0.9, roll) * (1.0 - smoothstep(0.94, 1.0, roll)) * (1.0 - smoothstep(6.0, 21.0, out0)) * smoothstep(0.28, 0.52, patchy);
         float hem = 1.0 - smoothstep(0.55, 1.15, vShore + 0.35 * sin(vPlace.x * 1.3 + 2.0 * bend) - 0.3 * sin(clockNow * 0.8 + vPlace.x * 0.05)); foam = clamp(max(crest * 0.85, hem), 0.0, 1.0);
+        { vec2 sh = shine(vPlace, length(vViewPosition)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 1.0, 0.98), clamp(sh.x * 0.32 + sh.y, 0.0, 0.9) * smoothstep(0.5, 4.0, out0)); }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), foam); diffuseColor.a = max(foam, mix(0.55, 1.0, smoothstep(0.5, 9.0, out0)));`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.9, foam);').replace('#include <normal_fragment_maps>', RELIEF);
   };

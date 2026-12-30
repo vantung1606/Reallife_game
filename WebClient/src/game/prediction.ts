@@ -9,6 +9,7 @@ export class Prediction {
   /** Where the first step after sitting starts, and the number of that step while the server has not answered it. */
   private rise: [number, number] | null = null; private rose = 0;
   /** Other speeds for a while, as on a badminton court (CourtSpeeds on the server). */ haste: number[] | null = null;
+  /** What takes the speed away at a place, such as water: a share of the usual one. */ drag: ((x: number, z: number) => number) | null = null;
   constructor(public collision: Obstacles, private speeds: number[]) {}
   /** The server moved the player through a door. Input numbers go on, so answers still match. */
   jump(x: number, z: number, collision: Obstacles) { this.collision = collision; this.x = this.px = x; this.z = this.pz = z; this.ex = this.ez = 0; this.pending = []; this.rise = null; }
@@ -17,7 +18,7 @@ export class Prediction {
   /** The server put the player on a seat. */
   sit(x: number, z: number, rise: [number, number]) { this.jump(x, z, this.collision); this.rise = rise; this.rose = 0; }
   place(x: number, z: number, speeds = this.speeds) { this.x = this.px = x; this.z = this.pz = z; this.ex = this.ez = 0; this.pending = []; this.rise = null; this.seq = 0; this.speeds = speeds; }
-  private apply(i: Input) { const l = Math.hypot(i.x, i.z); if (l < 0.01 || !i.p) return; if (this.rise && (!this.rose || this.rose === i.q)) { this.rose = i.q; [this.x, this.z] = this.rise; } const s = (this.haste ?? this.speeds)[i.p] * STEP / l; const x = this.x + i.x * s, z = this.z + i.z * s, c = this.collision; [this.x, this.z] = c.step ? c.step(x, z, this.x, this.z) : c.resolve(x, z); }
+  private apply(i: Input) { const l = Math.hypot(i.x, i.z); if (l < 0.01 || !i.p) return; if (this.rise && (!this.rose || this.rose === i.q)) { this.rose = i.q; [this.x, this.z] = this.rise; } const s = (this.haste ?? this.speeds)[i.p] * (this.drag?.(this.x, this.z) ?? 1) * STEP / l; const x = this.x + i.x * s, z = this.z + i.z * s, c = this.collision; [this.x, this.z] = c.step ? c.step(x, z, this.x, this.z) : c.resolve(x, z); }
   /** bend: may turn a step aside, asked anew for every step, because a slow picture holds several. */
   update(dt: number, dir: { x: number; z: number }, pace: number, send: (i: Input) => void, bend?: (go: { x: number; z: number; pace: number }) => { x: number; z: number; pace: number }) {
     this.acc = Math.min(this.acc + dt, 0.25);

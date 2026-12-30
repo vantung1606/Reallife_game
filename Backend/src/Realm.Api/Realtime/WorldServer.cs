@@ -316,12 +316,12 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         if (c.Health < Health.Fair && Health.State(c.Health) != was) c.Send(new { t = "notice", text = c.Health < Health.Weak ? "Bạn ốm rồi, lương ca giảm 10%. Tới bệnh viện khám ngay nhé." : "Bạn thấy trong người hơi yếu. Ăn uống, nghỉ ngơi, hoặc tới bệnh viện khám." });
         if ((c.NeedsTold += dt) >= TellNeedsEvery) { c.NeedsTold = 0; Activities.TellNeeds(c); }
     }
-    private const double HopEvery = 0.7;
+    private const double HopEvery = 0.85;
     /// <summary>A jump is only seen: it carries nobody over a fence. Those who see the player see the jump.</summary>
     private void Hop(Client c, double dt)
     {
         c.HopRest = Math.Max(0, c.HopRest - dt); if (!c.Hops) return; c.Hops = false;
-        if (c.HopRest > 0 || c.Pitch is not null || c.Race is not null || c.Car is not null || c.Activity is not null || c.Rise is not null || c.Actor.Line is not null) return;
+        if (c.HopRest > 0 || c.Pitch is not null || c.Race is not null || c.Car is not null || c.Activity is not null || c.Rise is not null || c.Actor.Line is not null || Swims(c)) return;
         c.HopRest = HopEvery; var told = new { t = "jump", id = c.Actor.Id }; foreach (var o in clients.Values) if (o != c && o.Known.Contains(c.Actor.Id)) o.Send(told);
     }
     private void Honk(double x, double z) { foreach (var c in clients.Values) if (Math.Abs(c.Actor.X - x) + Math.Abs(c.Actor.Z - z) < HornDistance) c.Send(new { t = "horn", x = Math.Round(x, 1), z = Math.Round(z, 1) }); }
@@ -355,13 +355,14 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
         while (c.Talks.TryDequeue(out var t)) if ((residents.Find(t.Id) ?? doubles.GetValueOrDefault(t.Id)) is { } resident) conversations.Say(c, resident, t.Topic, Online, c.Actor.Space == 0 ? 0 : residents.All.Count(r => r.Actor.Space == c.Actor.Space));
     }
 
+    private bool Swims(Client c) => c.Room is null && c.Rally is null && map.Deep(c.Actor.X, c.Actor.Z);
     public void Move(Client c, double elapsed)
     {
         // Movement is paid for with real time, so sending inputs faster does not move a player faster.
         c.Budget = Math.Min(c.Budget + elapsed / Step, 8); if (c.Cuffed) { while (c.Inputs.TryDequeue(out var held)) c.LastSeq = held.Seq; c.Actor.Motion = "cuffed"; return; }
         if (c.Car is { } car) { garage.Drive(c, car, elapsed); return; } if (c.Bike is { } bike) { bicycles.Ride(c, bike, elapsed); return; } if (c.Pitch is not null) { Matches.Drive(c); return; } if (c.Race is not null) { Races.Drive(c, elapsed); return; }
         // Clients send nothing while standing still.
-        if (c.Inputs.IsEmpty) { c.Quiet += elapsed; if (c.Quiet > 0.25) c.Actor.Motion = c.Emote ?? "idle"; return; }
+        if (c.Inputs.IsEmpty) { c.Quiet += elapsed; if (c.Quiet > 0.25) c.Actor.Motion = Swims(c) ? "float" : c.Emote ?? "idle"; return; }
         c.Quiet = 0;
         while (c.Budget >= 1 && c.Inputs.TryDequeue(out var i))
         {
@@ -370,14 +371,14 @@ public sealed class WorldServer(WorldMap map, Shops shops, HomeRegistry homes, A
             if (length < 0.01 || i.Pace == 0) { c.Actor.Motion = c.Emote ?? "idle"; continue; }
             activities.Cancel(c); angling.Stop(c); c.Emote = null; if (c.Rise is { } rise) { (c.Actor.X, c.Actor.Z) = rise; c.Rise = null; }
             // Tired people cannot sprint.
-            var pace = c.Energy < ShiftPay.Tired ? Math.Min(i.Pace, 2) : i.Pace; var speed = (c.Rally is null ? Speeds : CourtSpeeds)[pace] * Step / length; double x = c.Actor.X + i.Dx * speed, z = c.Actor.Z + i.Dz * speed;
+            var pace = c.Energy < ShiftPay.Tired ? Math.Min(i.Pace, 2) : i.Pace; var speed = (c.Rally is null ? Speeds : CourtSpeeds)[pace] * (Swims(c) ? WorldMap.SwimPace : 1) * Step / length; double x = c.Actor.X + i.Dx * speed, z = c.Actor.Z + i.Dz * speed;
             if (c.Room is null) { (x, z) = traffic.PushOut(x, z); (x, z) = FestivalGround.PushOut(x, z, festivals.Stage); }
-            var (fromX, fromZ) = (c.Actor.X, c.Actor.Z); (c.Actor.X, c.Actor.Z) = c.Threshold is { } door && (c.Room is null || c.Room == door.Room) ? door.Resolve(map, x, z, fromX, fromZ) : c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z); if (c.Rally is { } rally) (c.Actor.X, c.Actor.Z) = rally.Court.Hold(rally.Side, c.Actor.X, c.Actor.Z, fromX, fromZ);
+            var (fromX, fromZ) = (c.Actor.X, c.Actor.Z); (c.Actor.X, c.Actor.Z) = c.Threshold is { } door && (c.Room is null || c.Room == door.Room) ? door.Resolve(map, x, z, fromX, fromZ) : c.Room is { } room ? room.Resolve(x, z) : map.Resolve(x, z, swims: true); if (c.Rally is { } rally) (c.Actor.X, c.Actor.Z) = rally.Court.Hold(rally.Side, c.Actor.X, c.Actor.Z, fromX, fromZ);
             if (c.Threshold is not null) activities.Cross(c);
             if (c.Room?.Passing(c.Actor.X, c.Actor.Z, fromX, fromZ, ref c.StairFrom) is { } by and not 0) activities.Pass(c, by);
             tutorial.Note(c, pace == 3 ? "run" : "walk", Math.Sqrt(Math.Pow(c.Actor.X - fromX, 2) + Math.Pow(c.Actor.Z - fromZ, 2)));
             c.Actor.Yaw = Math.Atan2(i.Dx, i.Dz);
-            c.Actor.Motion = pace switch { 1 => "walk", 2 => "jog", _ => "sprint" };
+            c.Actor.Motion = Swims(c) ? "swim" : pace switch { 1 => "walk", 2 => "jog", _ => "sprint" };
         }
         while (c.Inputs.Count > InputLimit) c.Inputs.TryDequeue(out _);
     }

@@ -16,7 +16,7 @@ export class Sound {
   private readonly speaker = new Speaker(c => this.build(c)); private master!: GainNode; private noise!: AudioBuffer; private level = savedVolume(); private walked = 0; private nextBird = 0;
   private beds!: Record<'hum' | 'wind' | 'crickets' | 'room' | 'engine' | 'rain' | 'patter' | 'sea' | 'stream' | 'crowd', GainNode>; private readonly loud = new Map<AudioParam, number>(); private told = 0; private engineTone!: BiquadFilterNode; private enginePan!: StereoPannerNode;
   constructor() {
-    document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('button')) this.click(); });
+    document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('button')) { const b = e.target.closest('button')!; this.click(b.matches('.shut, .close, [aria-label^="Đóng"]') ? 'close' : b.getAttribute('role') === 'tab' || b.getAttribute('role') === 'radio' ? 'tab' : b.matches('.primary') ? 'main' : 'tap'); } });
   }
   /** Null until the browser lets the page be heard. */
   private get context() { return this.speaker.live; }
@@ -93,12 +93,18 @@ export class Sound {
   snap() { this.burst(5200, 0.3, 0.05, 0); this.tone(1400, 160, 0.16, 0.2, 'sawtooth', 0.01); }
   /** Counts metres walked and plays a step at each stride. */
   walk(metres: number, pace: number) { if (!pace) { this.walked = 0.6; return; } this.walked += metres / STRIDE[pace]; if (this.walked >= 1) { this.walked %= 1; this.step(0.1 + pace * 0.05, 0); } }
-  step(gain: number, pan: number) { this.burst(900 + Math.random() * 600, gain * 1.35, 0.07, pan); this.tone(210 + Math.random() * 50, 95, gain * 0.42, 0.06, 'triangle', 0, pan); }
+  private foot = 0;
+  /** Soft slippers: a small wooden tap that goes up and down like a tune, with hardly any grit. */
+  step(gain: number, pan: number) { const n = [1, 1.19, 1.06, 1.33][this.foot = (this.foot + 1) % 4] * (0.98 + Math.random() * 0.04); this.tone(560 * n, 330 * n, gain * 0.5, 0.055, 'sine', 0, pan); this.tone(1120 * n, 760 * n, gain * 0.14, 0.035, 'triangle', 0, pan); this.burst(700, gain * 0.55, 0.035, pan); }
+  /** Off the ground: a small spring, up and away. */ hop() { this.tone(300, 880, 0.12, 0.16, 'sine'); this.tone(600, 1500, 0.045, 0.14, 'triangle', 0.03); this.tone(1318, 1568, 0.04, 0.12, 'sine', 0.13); }
+  /** Down again on soft soles. */ landing() { this.tone(330, 150, 0.12, 0.09, 'sine'); this.burst(600, 0.14, 0.06, 0); this.tone(880, 1046, 0.03, 0.07, 'sine', 0.06); }
+  /** A present is opened: a run of bells and glitter. */ fanfare() { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => { this.tone(f, f, 0.075, 0.4, 'triangle', i * 0.07); this.tone(f * 2, f * 2, 0.025, 0.3, 'sine', i * 0.07 + 0.02); }); for (let k = 0; k < 9; k++) this.tone(2100 + Math.random() * 1800, 2600 + Math.random() * 1800, 0.018, 0.16, 'sine', 0.45 + k * 0.07, Math.random() * 1.4 - 0.7); }
   /** Rolls in some time after the flash; the further away, the duller. */
   thunder(delay: number, muffled: boolean) { const near = Math.max(0.25, 1 - delay / 4) * (muffled ? 0.45 : 1); this.burst(260 * near + 60, 0.9 * near, 0.5, 0, delay); this.burst(130, 1.1 * near, 2.4, Math.random() - 0.5, delay + 0.12); this.burst(85, 0.9 * near, 3.6, Math.random() - 0.5, delay + 0.7); }
   /** Strings that meet a shuttle; hard: 0 to 1. */
   shuttle(hard: number, distance: number, pan: number) { const gain = (0.06 + 0.16 * hard) * Math.max(0, 1 - distance / 40); if (gain < 0.004) return; this.tone(520 + 420 * hard, 210, gain, 0.05 + 0.03 * hard, 'triangle', 0, pan); this.burst(1900 + 2600 * hard, gain * 1.5, 0.05 + 0.05 * hard, pan); }
-  click() { this.tone(900, 620, 0.1, 0.045, 'triangle'); }
+  /** A bubble that pops: higher for a tab, deeper for closing, fuller for the main button of a page. */
+  click(kind: 'tap' | 'tab' | 'close' | 'main' = 'tap') { if (kind === 'close') { this.tone(780, 420, 0.1, 0.09, 'sine'); return; } if (kind === 'tab') { this.tone(720, 1080, 0.085, 0.06, 'sine'); return; } this.tone(480, 1020, 0.11, 0.065, 'sine'); this.tone(1500, 2100, 0.03, 0.04, 'triangle', 0.035); if (kind === 'main') this.tone(1318, 1318, 0.05, 0.16, 'sine', 0.07); }
   /** The siren of those who come to help, heard for a few seconds and quieter from afar. */
   siren(service: 'police' | 'fire' | 'ambulance', distance: number, pan: number) { const gain = 0.075 * Math.max(0.15, 1 - distance / 120), [low, high, step] = service === 'police' ? [620, 1080, 0.32] : service === 'fire' ? [440, 590, 0.55] : [780, 960, 0.42]; for (let k = 0; k < 8; k++) { const fade = Math.min(1, (k + 1) / 3); this.tone(k % 2 ? high : low, service === 'police' ? (k % 2 ? low : high) : k % 2 ? high : low, gain * fade, step, 'triangle', k * step, pan); } }
   chat() { this.tone(620, 820, 0.09, 0.08, 'sine'); this.tone(930, 1230, 0.05, 0.1, 'sine', 0.06); }

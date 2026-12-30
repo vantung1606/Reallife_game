@@ -367,5 +367,5 @@ internal sealed record Threshold(int Lot, Interior Room, Doorway Way, bool Mine,
     public static Threshold Of(int lot, Interior room, bool mine, bool open = false) => new(lot, room, new(room.DoorX, room.DoorZ + room.Front * Doorway.Wall, room.Front), mine, open);
     /// <summary>Only an open door lets someone cross between the street and the room.</summary>
     public (double X, double Z) Resolve(WorldMap map, double x, double z, double fromX, double fromZ) =>
-        (Open ? Way.Through(x, z, fromX, fromZ) : null) ?? (x > Room.Bounds.X0 && x < Room.Bounds.X1 && z > Room.Bounds.Z0 && z < Room.Bounds.Z1 ? Room.Resolve(x, z) : map.Resolve(x, z));
+        (Open ? Way.Through(x, z, fromX, fromZ) : null) ?? (x > Room.Bounds.X0 && x < Room.Bounds.X1 && z > Room.Bounds.Z0 && z < Room.Bounds.Z1 ? Room.Resolve(x, z) : map.Resolve(x, z, swims: true));
 }
