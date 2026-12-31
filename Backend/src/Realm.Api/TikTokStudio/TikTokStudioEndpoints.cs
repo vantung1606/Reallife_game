@@ -5,22 +5,10 @@ namespace Realm.Api.TikTokStudio;
 
 public static class TikTokStudioEndpoints
 {
-    private const string StudioCsp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
     private static readonly HashSet<string> AllowedExt = new(StringComparer.OrdinalIgnoreCase) { ".mp4", ".mov", ".webm" };
 
     public static void MapTikTokStudio(this WebApplication app)
     {
-        app.MapGet("/tiktok-studio", (HttpContext ctx) =>
-        {
-            ctx.Response.Headers.ContentSecurityPolicy = StudioCsp;
-            ctx.Response.Headers["Referrer-Policy"] = "same-origin";
-            return Results.Content(TikTokStudioAssets.PageHtml, "text/html; charset=utf-8");
-        }).AllowAnonymous();
-
-        app.MapGet("/tiktok-studio/app.js", () =>
-            Results.Content(TikTokStudioAssets.AppJs, "text/javascript; charset=utf-8")
-        ).AllowAnonymous();
-
         app.MapGet("/tiktok-studio/auth", (TikTokStudioService studio) =>
         {
             try
