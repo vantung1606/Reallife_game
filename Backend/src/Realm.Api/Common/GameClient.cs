@@ -7,6 +7,7 @@ namespace Realm.Api.Common;
 public static class GameClient
 {
     private const string Policy = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
+    private const string StudioPolicy = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' https://cloudflareinsights.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
     private const string Packed = "realm.packed";
 
@@ -29,6 +30,8 @@ public static class GameClient
                 http.Request.Path = "/terms.html";
             else if (http.Request.Path == "/delete-account" || http.Request.Path == "/delete-account/")
                 http.Request.Path = "/delete-account.html";
+            else if (http.Request.Path == "/tiktok-studio" || http.Request.Path == "/tiktok-studio/")
+                http.Request.Path = "/tiktok-studio.html";
             await next();
         });
         app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
@@ -49,7 +52,8 @@ public static class GameClient
             {
                 var h = c.Context.Response.Headers;
                 if (c.Context.Items[Packed] is string whole) { h.ContentEncoding = "br"; h.ContentType = types.TryGetContentType(whole, out var type) ? type : "application/octet-stream"; }
-                h.ContentSecurityPolicy = Policy; h["Referrer-Policy"] = "same-origin"; h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+                var isStudio = (c.Context.Items[Packed] as string ?? c.Context.Request.Path.Value) == "/tiktok-studio.html";
+                h.ContentSecurityPolicy = isStudio ? StudioPolicy : Policy; h["Referrer-Policy"] = "same-origin"; h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
                 // Vite puts a content hash in the names under /build; other files are revalidated by ETag.
                 h.CacheControl = c.Context.Request.Path.StartsWithSegments("/build") ? "public, max-age=31536000, immutable" : "no-cache";
             }

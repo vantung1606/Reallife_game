@@ -13,6 +13,7 @@ const adminRoute: Plugin = {
       else if (req.url === '/privacy' || req.url === '/privacy/') req.url = '/privacy.html';
       else if (req.url === '/terms' || req.url === '/terms/') req.url = '/terms.html';
       else if (req.url === '/delete-account' || req.url === '/delete-account/') req.url = '/delete-account.html';
+      else if (req.url === '/tiktok-studio' || req.url === '/tiktok-studio/') req.url = '/tiktok-studio.html';
       next();
     });
   }
@@ -45,5 +46,5 @@ export default defineConfig({
   define: { __ASSETS__: process.env.VITEST ? '{}' : JSON.stringify(marks()) },
   plugins: [preact(), adminRoute, packed],
   server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/api': api, '/ws': { target: api.replace('http', 'ws'), ws: true } } },
-  build: { rollupOptions: { input: { main: 'index.html', admin: 'admin.html', showcase: 'showcase.html', vehicles: 'vehicles.html', architecture: 'architecture.html' } }, target: 'es2022', assetsDir: 'build', assetsInlineLimit: 0, chunkSizeWarningLimit: 900 }
+  build: { rollupOptions: { input: { main: 'index.html', admin: 'admin.html', showcase: 'showcase.html', vehicles: 'vehicles.html', architecture: 'architecture.html', tiktokStudio: 'tiktok-studio.html' } }, target: 'es2022', assetsDir: 'build', assetsInlineLimit: 0, chunkSizeWarningLimit: 900 }
 });
