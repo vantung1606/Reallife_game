@@ -1,6 +1,8 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Realm.Api.TikTokStudio;
 
@@ -91,11 +93,13 @@ public sealed class StoryService
     private readonly string _cfAccountId;
     private readonly string _cfApiToken;
     private readonly string _cfImageModel;
+    private readonly ILogger<StoryService> _logger;
 
     private bool HasCloudflareImages => !string.IsNullOrEmpty(_cfAccountId) && !string.IsNullOrEmpty(_cfApiToken);
 
-    public StoryService(IConfiguration configuration)
+    public StoryService(IConfiguration configuration, ILogger<StoryService> logger)
     {
+        _logger = logger;
         _apiKey = (configuration["GEMINI_API_KEY"] ?? configuration["Gemini:ApiKey"] ?? "").Trim();
         _textModel = NormalizeModel(configuration["GEMINI_TEXT_MODEL"] ?? configuration["Gemini:TextModel"], "gemini-2.5-flash");
         _imageModel = NormalizeModel(configuration["GEMINI_IMAGE_MODEL"] ?? configuration["Gemini:ImageModel"], "gemini-2.5-flash-image");
@@ -321,69 +325,117 @@ public sealed class StoryService
     private async Task<StoryImageResult> GenerateCloudflareImageAsync(string prompt, CancellationToken ct)
     {
         var url = $"https://api.cloudflare.com/client/v4/accounts/{Uri.EscapeDataString(_cfAccountId)}/ai/run/{_cfImageModel}";
-        using var req = new HttpRequestMessage(HttpMethod.Post, url)
+        var attempts = new[]
         {
-            Content = new StringContent(JsonSerializer.Serialize(new { prompt, steps = 4 }), Encoding.UTF8, "application/json")
+            prompt,
+            SoftenImagePrompt(prompt),
+            "cinematic warm Vietnamese neighborhood street at evening dusk, glowing amber lantern light reflecting on damp tiles, misty distant rooftops, peaceful emotional storytelling artwork, centered composition, no people, no text, no watermark"
         };
-        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _cfApiToken);
 
-        HttpResponseMessage res;
-        try
+        TikTokApiException? lastError = null;
+        for (var i = 0; i < attempts.Length; i++)
         {
-            res = await Http.SendAsync(req, ct);
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            throw new TikTokApiException("Cloudflare Workers AI phản hồi quá chậm (timeout). Hãy thử lại.", 504, "cf_timeout");
-        }
-
-        using (res)
-        {
-            var raw = await res.Content.ReadAsStringAsync(ct);
-            JsonDocument? doc = null;
-            try { doc = JsonDocument.Parse(raw); } catch { /* handled below */ }
-
-            if (!res.IsSuccessStatusCode)
+            var bodyBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { prompt = attempts[i], steps = 4 }));
+            using var req = new HttpRequestMessage(HttpMethod.Post, url)
             {
-                var errMsg = TryReadCloudflareError(doc?.RootElement) ?? $"HTTP {(int)res.StatusCode}";
-                doc?.Dispose();
-                if (res.StatusCode == HttpStatusCode.TooManyRequests)
-                    throw new TikTokApiException($"Cloudflare tạm giới hạn tốc độ (429): {errMsg}. Hãy đợi vài giây rồi thử lại.", 429, "cf_rate_limited");
-                if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                    throw new TikTokApiException($"CF_API_TOKEN không hợp lệ hoặc thiếu quyền Workers AI ({(int)res.StatusCode}): {errMsg}", 502, "cf_auth_error");
-                throw new TikTokApiException($"Lỗi tạo ảnh Cloudflare ({(int)res.StatusCode}): {errMsg}", 502, "cf_image_error");
+                Content = new ByteArrayContent(bodyBytes)
+            };
+            req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _cfApiToken);
+
+            HttpResponseMessage res;
+            try
+            {
+                res = await Http.SendAsync(req, ct);
+            }
+            catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+            {
+                lastError = new TikTokApiException("Cloudflare Workers AI phản hồi quá chậm (timeout). Hãy thử lại.", 504, "cf_timeout");
+                if (i < attempts.Length - 1) { await Task.Delay(800, ct); continue; }
+                throw lastError;
             }
 
-            if (doc is null)
-                throw new TikTokApiException("Cloudflare trả về dữ liệu không hợp lệ.", 502, "cf_invalid_json");
-
-            using (doc)
+            using (res)
             {
-                if (!doc.RootElement.TryGetProperty("result", out var resultEl)
-                    || !resultEl.TryGetProperty("image", out var imgEl)
-                    || imgEl.ValueKind != JsonValueKind.String
-                    || imgEl.GetString() is not { Length: > 0 } b64)
+                var raw = await res.Content.ReadAsStringAsync(ct);
+                JsonDocument? doc = null;
+                try { doc = JsonDocument.Parse(raw); } catch { /* handled below */ }
+
+                if (!res.IsSuccessStatusCode)
                 {
-                    var errMsg = TryReadCloudflareError(doc.RootElement) ?? "Không có dữ liệu ảnh";
-                    throw new TikTokApiException($"Cloudflare không trả về ảnh: {errMsg}", 502, "cf_no_image");
+                    var (errMsg, errCode) = TryReadCloudflareError(doc?.RootElement);
+                    doc?.Dispose();
+                    _logger.LogWarning("Cloudflare image attempt {Attempt} failed: HTTP {Status} code={Code} msg={Msg}", i + 1, (int)res.StatusCode, errCode, errMsg);
+
+                    if (res.StatusCode == HttpStatusCode.TooManyRequests)
+                        throw new TikTokApiException($"Cloudflare tạm giới hạn tốc độ (429): {errMsg ?? "rate limit"}. Hãy đợi vài giây rồi thử lại.", 429, "cf_rate_limited");
+                    if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                        throw new TikTokApiException($"CF_API_TOKEN không hợp lệ hoặc thiếu quyền Workers AI ({(int)res.StatusCode}): {errMsg ?? "unauthorized"}", 502, "cf_auth_error");
+
+                    var isSafetyOrBad = errCode == 8007 || res.StatusCode == HttpStatusCode.BadRequest || (errMsg?.Contains("NSFW", StringComparison.OrdinalIgnoreCase) ?? false);
+                    var isTransient = (int)res.StatusCode >= 500;
+                    lastError = isSafetyOrBad
+                        ? new TikTokApiException("Mô tả cảnh bị bộ lọc an toàn ảnh chặn. Hãy sửa nhẹ lời mô tả cảnh rồi thử lại.", 400, "cf_nsfw_blocked")
+                        : new TikTokApiException($"Lỗi tạo ảnh Cloudflare ({(int)res.StatusCode}): {errMsg ?? "unknown"}", 502, "cf_image_error");
+
+                    if ((isSafetyOrBad || isTransient) && i < attempts.Length - 1)
+                    {
+                        if (isTransient) await Task.Delay(900, ct);
+                        continue;
+                    }
+                    throw lastError;
                 }
 
-                var mime = b64.StartsWith("iVBOR", StringComparison.Ordinal) ? "image/png" : "image/jpeg";
-                return new StoryImageResult(mime, b64);
+                if (doc is null)
+                {
+                    lastError = new TikTokApiException("Cloudflare trả về dữ liệu không hợp lệ.", 502, "cf_invalid_json");
+                    if (i < attempts.Length - 1) continue;
+                    throw lastError;
+                }
+
+                using (doc)
+                {
+                    if (!doc.RootElement.TryGetProperty("result", out var resultEl)
+                        || !resultEl.TryGetProperty("image", out var imgEl)
+                        || imgEl.ValueKind != JsonValueKind.String
+                        || imgEl.GetString() is not { Length: > 0 } b64)
+                    {
+                        var (errMsg, _) = TryReadCloudflareError(doc.RootElement);
+                        lastError = new TikTokApiException($"Cloudflare không trả về ảnh: {errMsg ?? "Không có dữ liệu ảnh"}", 502, "cf_no_image");
+                        if (i < attempts.Length - 1) continue;
+                        throw lastError;
+                    }
+
+                    var mime = b64.StartsWith("iVBOR", StringComparison.Ordinal) ? "image/png" : "image/jpeg";
+                    return new StoryImageResult(mime, b64);
+                }
             }
         }
+
+        throw lastError ?? new TikTokApiException("Không tạo được ảnh từ Cloudflare.", 502, "cf_image_error");
     }
 
-    private static string? TryReadCloudflareError(JsonElement? root)
+    private static string SoftenImagePrompt(string input)
     {
-        if (root is not { } r) return null;
+        var cleaned = Regex.Replace(
+            input,
+            @"\b(blood|bleeding|knife|weapon|gun|dead|death|corpse|naked|nude|sex|sensual|bed|bedroom|underwear|crying|sobbing|tears|violence|violent|kill|murder|suicide|slap|hit|punch|fight|ghost|horror|terrifying|scream|screaming|choke|dark silhouette|unfamiliar|shadowed|bruise|wound|injury|hospital|pills|drug|alcohol|drunk|fire|burning|drown|trap|locked|stranger|stalk|stalker)\b",
+            "quiet",
+            RegexOptions.IgnoreCase);
+        return TrimLimit($"{cleaned}. Wholesome G-rated warm Vietnamese drama illustration, peaceful atmospheric lighting, calm storytelling scene, no text, no watermark.", 1800);
+    }
+
+    private static (string? Message, int? Code) TryReadCloudflareError(JsonElement? root)
+    {
+        if (root is not { } r) return (null, null);
         if (r.TryGetProperty("errors", out var errs) && errs.ValueKind == JsonValueKind.Array && errs.GetArrayLength() > 0)
         {
             var first = errs[0];
-            if (first.TryGetProperty("message", out var msg) && msg.ValueKind == JsonValueKind.String)
-                return TrimLimit(msg.GetString(), 240);
+            string? msg = first.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? TrimLimit(m.GetString(), 240) : null;
+            int? code = first.TryGetProperty("code", out var c) && c.TryGetInt32(out var ci) ? ci : null;
+            return (msg, code);
         }
-        return null;
+        return (null, null);
     }
 
     public async Task<StoryTtsResult> GenerateTtsAsync(StoryTtsRequest req, CancellationToken ct)
