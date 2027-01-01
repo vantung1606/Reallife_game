@@ -11,7 +11,8 @@ public sealed record StoryConfigStatus(
     string TextModel,
     string ImageModel,
     string TtsModel,
-    StoryVoiceInfo[] Voices);
+    StoryVoiceInfo[] Voices,
+    string ImageProvider = "gemini");
 
 public sealed record StoryScriptRequest(
     string? Idea,
@@ -87,6 +88,11 @@ public sealed class StoryService
     private readonly string _textModel;
     private readonly string _imageModel;
     private readonly string _ttsModel;
+    private readonly string _cfAccountId;
+    private readonly string _cfApiToken;
+    private readonly string _cfImageModel;
+
+    private bool HasCloudflareImages => !string.IsNullOrEmpty(_cfAccountId) && !string.IsNullOrEmpty(_cfApiToken);
 
     public StoryService(IConfiguration configuration)
     {
@@ -94,10 +100,19 @@ public sealed class StoryService
         _textModel = NormalizeModel(configuration["GEMINI_TEXT_MODEL"] ?? configuration["Gemini:TextModel"], "gemini-2.5-flash");
         _imageModel = NormalizeModel(configuration["GEMINI_IMAGE_MODEL"] ?? configuration["Gemini:ImageModel"], "gemini-2.5-flash-image");
         _ttsModel = NormalizeModel(configuration["GEMINI_TTS_MODEL"] ?? configuration["Gemini:TtsModel"], "gemini-2.5-flash-preview-tts");
+        _cfAccountId = (configuration["CF_ACCOUNT_ID"] ?? configuration["Cloudflare:AccountId"] ?? "").Trim();
+        _cfApiToken = (configuration["CF_API_TOKEN"] ?? configuration["Cloudflare:ApiToken"] ?? "").Trim();
+        _cfImageModel = (configuration["CF_IMAGE_MODEL"] ?? configuration["Cloudflare:ImageModel"] ?? "@cf/black-forest-labs/flux-1-schnell").Trim().TrimStart('/');
     }
 
     public StoryConfigStatus GetConfig() =>
-        new(!string.IsNullOrEmpty(_apiKey), _textModel, _imageModel, _ttsModel, BuiltInVoices);
+        new(
+            !string.IsNullOrEmpty(_apiKey),
+            _textModel,
+            HasCloudflareImages ? _cfImageModel : _imageModel,
+            _ttsModel,
+            BuiltInVoices,
+            HasCloudflareImages ? "cloudflare" : "gemini");
 
     public async Task<StoryScriptResult> GenerateScriptAsync(StoryScriptRequest req, CancellationToken ct)
     {
@@ -259,7 +274,6 @@ public sealed class StoryService
 
     public async Task<StoryImageResult> GenerateImageAsync(StoryImageRequest req, CancellationToken ct)
     {
-        EnsureConfigured();
         var prompt = TrimLimit(req.Prompt, 1200);
         if (string.IsNullOrWhiteSpace(prompt))
             throw new TikTokApiException("Thiếu mô tả ảnh (imagePrompt) cho cảnh này.", 400, "missing_prompt");
@@ -271,8 +285,14 @@ public sealed class StoryService
         if (!string.IsNullOrWhiteSpace(style)) combined.Append(style).Append(". ");
         if (!string.IsNullOrWhiteSpace(bible)) combined.Append("Consistent character design: ").Append(bible).Append(". ");
         combined.Append("Scene: ").Append(prompt).Append(". ");
-        combined.Append("Vertical 9:16 portrait composition for TikTok storytelling, rich cinematic lighting, emotional depth, sharp focal point, no text, no letters, no captions, no watermark, no logo.");
+        combined.Append("Centered composition suitable for vertical 9:16 portrait crop, rich cinematic lighting, emotional depth, sharp focal point, no text, no letters, no captions, no watermark, no logo.");
 
+        if (HasCloudflareImages)
+        {
+            return await GenerateCloudflareImageAsync(TrimLimit(combined.ToString(), 2000), ct);
+        }
+
+        EnsureConfigured();
         var body = new
         {
             contents = new[]
@@ -295,6 +315,74 @@ public sealed class StoryService
 
         if (string.IsNullOrWhiteSpace(mimeType)) mimeType = "image/png";
         return new StoryImageResult(mimeType, dataBase64);
+    }
+
+    private async Task<StoryImageResult> GenerateCloudflareImageAsync(string prompt, CancellationToken ct)
+    {
+        var url = $"https://api.cloudflare.com/client/v4/accounts/{Uri.EscapeDataString(_cfAccountId)}/ai/run/{_cfImageModel}";
+        using var req = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { prompt, steps = 4 }), Encoding.UTF8, "application/json")
+        };
+        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _cfApiToken);
+
+        HttpResponseMessage res;
+        try
+        {
+            res = await Http.SendAsync(req, ct);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TikTokApiException("Cloudflare Workers AI phản hồi quá chậm (timeout). Hãy thử lại.", 504, "cf_timeout");
+        }
+
+        using (res)
+        {
+            var raw = await res.Content.ReadAsStringAsync(ct);
+            JsonDocument? doc = null;
+            try { doc = JsonDocument.Parse(raw); } catch { /* handled below */ }
+
+            if (!res.IsSuccessStatusCode)
+            {
+                var errMsg = TryReadCloudflareError(doc?.RootElement) ?? $"HTTP {(int)res.StatusCode}";
+                doc?.Dispose();
+                if (res.StatusCode == HttpStatusCode.TooManyRequests)
+                    throw new TikTokApiException($"Cloudflare tạm giới hạn tốc độ (429): {errMsg}. Hãy đợi vài giây rồi thử lại.", 429, "cf_rate_limited");
+                if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                    throw new TikTokApiException($"CF_API_TOKEN không hợp lệ hoặc thiếu quyền Workers AI ({(int)res.StatusCode}): {errMsg}", 502, "cf_auth_error");
+                throw new TikTokApiException($"Lỗi tạo ảnh Cloudflare ({(int)res.StatusCode}): {errMsg}", 502, "cf_image_error");
+            }
+
+            if (doc is null)
+                throw new TikTokApiException("Cloudflare trả về dữ liệu không hợp lệ.", 502, "cf_invalid_json");
+
+            using (doc)
+            {
+                if (!doc.RootElement.TryGetProperty("result", out var resultEl)
+                    || !resultEl.TryGetProperty("image", out var imgEl)
+                    || imgEl.ValueKind != JsonValueKind.String
+                    || imgEl.GetString() is not { Length: > 0 } b64)
+                {
+                    var errMsg = TryReadCloudflareError(doc.RootElement) ?? "Không có dữ liệu ảnh";
+                    throw new TikTokApiException($"Cloudflare không trả về ảnh: {errMsg}", 502, "cf_no_image");
+                }
+
+                var mime = b64.StartsWith("iVBOR", StringComparison.Ordinal) ? "image/png" : "image/jpeg";
+                return new StoryImageResult(mime, b64);
+            }
+        }
+    }
+
+    private static string? TryReadCloudflareError(JsonElement? root)
+    {
+        if (root is not { } r) return null;
+        if (r.TryGetProperty("errors", out var errs) && errs.ValueKind == JsonValueKind.Array && errs.GetArrayLength() > 0)
+        {
+            var first = errs[0];
+            if (first.TryGetProperty("message", out var msg) && msg.ValueKind == JsonValueKind.String)
+                return TrimLimit(msg.GetString(), 240);
+        }
+        return null;
     }
 
     public async Task<StoryTtsResult> GenerateTtsAsync(StoryTtsRequest req, CancellationToken ct)
