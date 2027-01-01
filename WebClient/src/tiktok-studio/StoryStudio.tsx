@@ -1038,6 +1038,11 @@ export function StoryStudio() {
         setAutoMessage('');
         setAutoPct(0);
         setBanner({ text: 'Đã dừng tiến trình tự động — các cảnh đã tạo vẫn được lưu an toàn.', kind: 'warn' });
+      } else if (err instanceof StoryApiError && err.code === 'cf_quota_exhausted') {
+        setAutoPhase('idle');
+        setAutoMessage('');
+        setAutoPct(0);
+        setBanner(null);
       } else {
         setAutoPhase('idle');
         setAutoMessage('');
@@ -1137,8 +1142,13 @@ export function StoryStudio() {
       await callImageFor(s, ep.id, sc);
       setBanner({ text: `Đã vẽ ảnh cảnh ${sc.index}!`, kind: 'ok' });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg !== '__STOP__') setBanner({ text: `Cảnh ${sc.index}: ${msg}`, kind: 'err' });
+      setSceneBusy(p => ({ ...p, [sc.id]: undefined }));
+      if (err instanceof StoryApiError && err.code === 'cf_quota_exhausted') {
+        setBanner(null);
+      } else {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg !== '__STOP__') setBanner({ text: `Cảnh ${sc.index}: ${msg}`, kind: 'err' });
+      }
     } finally {
       setSceneBusy(p => ({ ...p, [sc.id]: undefined }));
     }
@@ -1152,8 +1162,13 @@ export function StoryStudio() {
       await callTtsFor(s, ep.id, sc);
       setBanner({ text: `Đã tạo giọng cảnh ${sc.index}!`, kind: 'ok' });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg !== '__STOP__') setBanner({ text: `Cảnh ${sc.index}: ${msg}`, kind: 'err' });
+      setSceneBusy(p => ({ ...p, [sc.id]: undefined }));
+      if (err instanceof StoryApiError && err.code === 'cf_quota_exhausted') {
+        setBanner(null);
+      } else {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg !== '__STOP__') setBanner({ text: `Cảnh ${sc.index}: ${msg}`, kind: 'err' });
+      }
     } finally {
       setSceneBusy(p => ({ ...p, [sc.id]: undefined }));
     }
@@ -1272,6 +1287,8 @@ export function StoryStudio() {
   const profile = me?.profile ?? null;
   const displayName = profile?.displayName || creatorInfo?.creatorNickname || creatorInfo?.creatorUsername || 'TikTok';
   const username = creatorInfo?.creatorUsername || profile?.username || '';
+  const avatarUrl = profile?.avatarUrl || creatorInfo?.creatorAvatarUrl || '';
+  const avatarInitial = ([...(displayName || username || 'T').trim()][0] || 'T').toUpperCase();
   const privacyOpts = creatorInfo?.privacyLevelOptions?.length ? creatorInfo.privacyLevelOptions : ['SELF_ONLY'];
   const hasVideoReady = Boolean(manualFile || exported);
   const exportPct = Math.min(100, (exportElapsed / Math.max(1, exportTotal)) * 100);
@@ -1284,31 +1301,37 @@ export function StoryStudio() {
           <div class="logo" aria-hidden="true">R</div>
           <div class="min-w-0">
             <h1>REALM Story Studio</h1>
-            <p class="sub">Kể chuyện tự động bằng AI · Đăng thẳng TikTok</p>
+            <p class="sub">Kể chuyện AI · Đăng TikTok</p>
           </div>
         </div>
 
         <div class="header-right">
-          {aiReady ? (
+          {!aiReady ? (
+            <span class="pill warn">Chưa có AI key</span>
+          ) : imageQuotaExhausted ? (
+            <span class="pill warn" title="Ảnh Cloudflare tạm hết hạn mức ngày; kịch bản và giọng Gemini vẫn chạy bình thường">
+              Ảnh hết hạn mức
+            </span>
+          ) : (
             <span class="pill" title={`Kịch bản: ${aiConfig?.textModel} · Ảnh: ${aiConfig?.imageModel} · Giọng: ${aiConfig?.ttsModel}`}>
               AI sẵn sàng
             </span>
-          ) : (
-            <span class="pill warn">Chưa có AI key</span>
           )}
           {!me?.connected ? (
             <a class="btn primary sm" href="/tiktok-studio/auth">Đăng nhập TikTok</a>
           ) : (
             <div class="acct-chip">
-              <img
-                src={profile?.avatarUrl || creatorInfo?.creatorAvatarUrl || 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"/>'}
-                alt=""
-              />
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="" />
+              ) : (
+                <span class="acct-avatar-fallback" aria-hidden="true">{avatarInitial}</span>
+              )}
               <span class="acct-name">{username ? `@${username}` : displayName}</span>
               <button
                 type="button"
                 class="acct-out"
                 title="Ngắt kết nối TikTok"
+                aria-label="Ngắt kết nối TikTok"
                 onClick={async () => {
                   await fetch('/api/tiktok-studio/logout', { method: 'POST' });
                   location.href = '/tiktok-studio';
@@ -1321,7 +1344,7 @@ export function StoryStudio() {
         </div>
       </header>
 
-      {banner && <div class={`banner ${banner.kind}`} role="status">{banner.text}</div>}
+      {banner && <div class={`banner ${banner.kind}`} role={banner.kind === 'err' ? 'alert' : 'status'} aria-live="polite">{banner.text}</div>}
 
       {imageQuotaExhausted && (
         <div class="banner warn quota-alert" role="status">
@@ -1369,11 +1392,11 @@ export function StoryStudio() {
         {/* LEFT (Top on mobile): Clean 9:16 Preview */}
         <aside class="stage-col">
           <div class="card stage-card">
-            <div class="mode-tabs" role="tablist">
-              <button type="button" role="tab" class={viewMode === 'preview' ? 'on' : ''} onClick={() => setViewMode('preview')}>
+            <div class="mode-tabs" role="tablist" aria-label="Chế độ xem khung video">
+              <button type="button" role="tab" aria-selected={viewMode === 'preview'} class={viewMode === 'preview' ? 'on' : ''} onClick={() => setViewMode('preview')}>
                 Xem trước
               </button>
-              <button type="button" role="tab" class={viewMode === 'exported' ? 'on' : ''} disabled={!hasVideoReady} onClick={() => setViewMode('exported')}>
+              <button type="button" role="tab" aria-selected={viewMode === 'exported'} class={viewMode === 'exported' ? 'on' : ''} disabled={!hasVideoReady} onClick={() => setViewMode('exported')}>
                 Video đã xuất
               </button>
             </div>
@@ -1460,15 +1483,17 @@ export function StoryStudio() {
 
         {/* RIGHT: Clean 3-Tab Panel */}
         <main class="controls-col">
-          <div class="workspace-tabs" role="tablist">
-            <button type="button" role="tab" class={activeTab === 'auto' ? 'on' : ''} onClick={() => setActiveTab('auto')}>
+          <div class="workspace-tabs" role="tablist" aria-label="Các bước làm video">
+            <button type="button" role="tab" aria-selected={activeTab === 'auto'} class={activeTab === 'auto' ? 'on' : ''} onClick={() => setActiveTab('auto')}>
               Tự động
             </button>
-            <button type="button" role="tab" class={activeTab === 'scenes' ? 'on' : ''} onClick={() => setActiveTab('scenes')}>
-              Từng cảnh ({readyImageCount}/{sceneCountActual})
+            <button type="button" role="tab" aria-selected={activeTab === 'scenes'} class={activeTab === 'scenes' ? 'on' : ''} onClick={() => setActiveTab('scenes')}>
+              <span class="tab-label-short">Cảnh ({readyImageCount}/{sceneCountActual})</span>
+              <span class="tab-label-full">Từng cảnh ({readyImageCount}/{sceneCountActual})</span>
             </button>
-            <button type="button" role="tab" class={activeTab === 'publish' ? 'on' : ''} onClick={() => setActiveTab('publish')}>
-              Đăng TikTok
+            <button type="button" role="tab" aria-selected={activeTab === 'publish'} class={activeTab === 'publish' ? 'on' : ''} onClick={() => setActiveTab('publish')}>
+              <span class="tab-label-short">Đăng</span>
+              <span class="tab-label-full">Đăng TikTok</span>
             </button>
           </div>
 
@@ -1693,29 +1718,38 @@ export function StoryStudio() {
                   const busy = sceneBusy[sc.id];
                   return (
                     <article class={`c-scene ${isOpen ? 'open' : ''}`} key={sc.id}>
-                      <div class="c-scene-row" onClick={() => setExpandedSceneId(isOpen ? null : sc.id)}>
-                        <div
-                          class="c-thumb-wrap"
-                          onClick={e => { e.stopPropagation(); jumpToScene(idx); }}
-                          title="Xem cảnh trên khung dọc"
+                      <div class="c-scene-header">
+                        <button
+                          type="button"
+                          class="c-thumb-btn"
+                          onClick={() => jumpToScene(idx)}
+                          title={`Xem cảnh ${sc.index} trên khung dọc`}
+                          aria-label={`Xem cảnh ${sc.index} trên khung dọc`}
                         >
                           {entry?.imgUrl ? (
                             <img src={entry.imgUrl} alt={`Cảnh ${sc.index}`} />
                           ) : (
                             <div class={`c-thumb-ph mood-${sc.mood}`}>{String(sc.index).padStart(2, '0')}</div>
                           )}
-                        </div>
-                        <div class="c-scene-summary">
-                          <div class="c-scene-top">
-                            <strong>Cảnh {sc.index} · {Math.round(sc.durationSec)}s</strong>
-                            <div class="scene-badges">
-                              <span class={`mini-pill ${entry?.imgUrl ? 'ok' : ''}`}>{entry?.imgUrl ? 'Ảnh ✓' : 'Chưa ảnh'}</span>
-                              <span class={`mini-pill ${entry?.audioBlob ? 'ok' : ''}`}>{entry?.audioBlob ? 'Giọng ✓' : 'Chưa giọng'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="c-scene-toggle"
+                          aria-expanded={isOpen}
+                          onClick={() => setExpandedSceneId(isOpen ? null : sc.id)}
+                        >
+                          <div class="c-scene-summary">
+                            <div class="c-scene-top">
+                              <strong>Cảnh {sc.index} · {Math.round(sc.durationSec)}s</strong>
+                              <div class="scene-badges">
+                                <span class={`mini-pill ${entry?.imgUrl ? 'ok' : ''}`}>{entry?.imgUrl ? 'Ảnh ✓' : 'Chưa ảnh'}</span>
+                                <span class={`mini-pill ${entry?.audioBlob ? 'ok' : ''}`}>{entry?.audioBlob ? 'Giọng ✓' : 'Chưa giọng'}</span>
+                              </div>
                             </div>
+                            <p class="c-nar-preview">{sc.narration}</p>
                           </div>
-                          <p class="c-nar-preview">{sc.narration}</p>
-                        </div>
-                        <span class="c-caret" aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
+                          <span class="c-caret" aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
+                        </button>
                       </div>
 
                       {isOpen && (

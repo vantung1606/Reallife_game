@@ -141,8 +141,34 @@
   box-shadow: 0 0 0 2px #dff1fc, 0 4px 0 1px #b8daf0;
 }
 .sign-features span { min-width: 0; display: grid; gap: 1px; }
-.sign-features b { font: 700 0.86rem/1.15 var(--title); color: #3f5b7d; }
-.sign-features small { font: 500 0.72rem/1.2 'Be Vietnam Pro', sans-serif; color: #64879c; }
+.sign-features b { font: 700 0.88rem/1.2 var(--title); color: #3f5b7d; }
+.sign-features small { font: 500 0.78rem/1.25 'Be Vietnam Pro', sans-serif; color: #4d6e84; }
+
+.sign-legal-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 4px;
+}
+
+.sign-shell :is(button, a, input, select):focus-visible {
+  outline: 3px solid #2b6f9c;
+  outline-offset: 2px;
+}
+
+/* iPad Portrait (700px–1023px): showcase hero card below sign card instead of hiding */
+@media (min-width: 700px) and (max-width: 1023px) {
+  .sign-layout {
+    max-width: 44rem;
+    gap: 18px;
+  }
+  .sign-mobile-pitch { display: none; }
+  .sign-hero {
+    display: flex;
+    padding: 20px 22px;
+  }
+  .sign-shot { max-height: 280px; }
+}
 
 @media (min-width: 1024px) {
   .sign-shell.has-hero {

@@ -173,18 +173,18 @@ function App() {
           </div>
           {loginErr && <div class="adm-banner danger" style="margin:0;"><Icon name="alert" size={16} /><div>{loginErr}</div></div>}
           <div class="adm-field">
-            <label>Tên đăng nhập hoặc Email</label>
-            <input class="adm-input" autoComplete="username" value={loginId} onInput={e => setLoginId((e.target as HTMLInputElement).value)} placeholder="admin" required />
+            <label for="adm-login-id">Tên đăng nhập hoặc Email</label>
+            <input id="adm-login-id" class="adm-input" autoComplete="username" value={loginId} onInput={e => setLoginId((e.target as HTMLInputElement).value)} placeholder="admin" required />
           </div>
           <div class="adm-field">
-            <label>Mật khẩu</label>
-            <input type="password" class="adm-input" autoComplete="current-password" value={loginPw} onInput={e => setLoginPw((e.target as HTMLInputElement).value)} placeholder="••••••••" required />
+            <label for="adm-login-pw">Mật khẩu</label>
+            <input id="adm-login-pw" type="password" class="adm-input" autoComplete="current-password" value={loginPw} onInput={e => setLoginPw((e.target as HTMLInputElement).value)} placeholder="••••••••" required />
           </div>
-          <button type="submit" class="adm-btn primary" disabled={loginBusy} style="min-height:42px;">
+          <button type="submit" class="adm-btn primary" disabled={loginBusy} style="min-height:46px;">
             {loginBusy ? 'Đang xác thực...' : 'Đăng nhập quản trị'}
           </button>
-          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
-            <span>Xác thực JWT & RBAC Backend</span>
+          <div class="adm-auth-foot">
+            <span>Xác thực JWT &amp; RBAC Backend</span>
             <a href="/">← Về giao diện game</a>
           </div>
         </form>
@@ -225,6 +225,7 @@ function App() {
                   <button
                     key={n.id}
                     class={`adm-nav-btn ${activeId === n.id ? 'active' : ''}`}
+                    aria-current={activeId === n.id ? 'page' : undefined}
                     title={n.label}
                     onClick={() => go(n.id)}
                   >
@@ -249,7 +250,7 @@ function App() {
       <div class="adm-main">
         <header class="adm-header">
           <div class="adm-h-left">
-            <button class="adm-icon-btn adm-menu-toggle" onClick={() => setMobileOpen(o => !o)} aria-label="Mở menu">
+            <button class="adm-icon-btn adm-menu-toggle" onClick={() => setMobileOpen(o => !o)} aria-label="Mở menu" aria-expanded={mobileOpen}>
               <Icon name="menu" size={18} />
             </button>
             <div class="adm-h-city">
@@ -321,7 +322,7 @@ function App() {
                 <b>{me.account.displayName || me.account.username}</b>
                 <small>{me.roles[0] ?? 'admin'}</small>
               </div>
-              <button class="adm-btn ghost sm" style="min-height:28px;padding:0 6px;" title="Đăng xuất" onClick={async () => { await api.logout(); setMe(null); setAuthState('login'); }}>
+              <button class="adm-btn ghost sm adm-logout-btn" title="Đăng xuất" aria-label="Đăng xuất" onClick={async () => { await api.logout(); setMe(null); setAuthState('login'); }}>
                 <Icon name="logout" size={16} />
               </button>
             </div>
