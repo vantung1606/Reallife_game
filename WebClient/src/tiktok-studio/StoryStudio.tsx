@@ -1294,8 +1294,8 @@ export function StoryStudio() {
   const exportPct = Math.min(100, (exportElapsed / Math.max(1, exportTotal)) * 100);
 
   return (
-    <div class="wrap">
-      {/* Compact Header */}
+    <div class="wrap studio-app">
+      {/* Full-Width Compact Studio Header */}
       <header class="topbar">
         <div class="brand">
           <div class="logo" aria-hidden="true">R</div>
@@ -1304,6 +1304,38 @@ export function StoryStudio() {
             <p class="sub">Kể chuyện AI · Đăng TikTok</p>
           </div>
         </div>
+
+        {/* Inline compact stepper inside topbar on wide desktop */}
+        <nav class="stepper stepper-inline" aria-label="Tiến độ tập hiện tại">
+          <button type="button" class={`step-item ${hasRealScript ? 'done' : 'now'}`} onClick={() => setActiveTab('auto')}>
+            <span class="step-num">{hasRealScript ? '✓' : '1'}</span>
+            <span class="step-text">
+              <strong>Kịch bản</strong>
+              <small>{hasRealScript ? `${sceneCountActual} cảnh` : 'Chưa viết'}</small>
+            </span>
+          </button>
+          <button type="button" class={`step-item ${allImagesReady ? 'done' : hasRealScript ? 'now' : ''}`} onClick={() => setActiveTab('scenes')}>
+            <span class="step-num">{allImagesReady ? '✓' : '2'}</span>
+            <span class="step-text">
+              <strong>Ảnh 9:16</strong>
+              <small>{readyImageCount}/{sceneCountActual} cảnh</small>
+            </span>
+          </button>
+          <button type="button" class={`step-item ${allAudioReady ? 'done' : allImagesReady ? 'now' : ''}`} onClick={() => setActiveTab('scenes')}>
+            <span class="step-num">{allAudioReady ? '✓' : '3'}</span>
+            <span class="step-text">
+              <strong>Giọng đọc</strong>
+              <small>{readyAudioCount}/{sceneCountActual} cảnh</small>
+            </span>
+          </button>
+          <button type="button" class={`step-item ${hasVideoReady ? 'done' : allImagesReady && allAudioReady ? 'now' : ''}`} onClick={() => setActiveTab('publish')}>
+            <span class="step-num">{hasVideoReady ? '✓' : '4'}</span>
+            <span class="step-text">
+              <strong>Đăng bài</strong>
+              <small>{hasVideoReady ? 'Đã có video' : 'Chưa xuất'}</small>
+            </span>
+          </button>
+        </nav>
 
         <div class="header-right">
           {!aiReady ? (
@@ -1344,48 +1376,50 @@ export function StoryStudio() {
         </div>
       </header>
 
-      {banner && <div class={`banner ${banner.kind}`} role={banner.kind === 'err' ? 'alert' : 'status'} aria-live="polite">{banner.text}</div>}
+      <div class="alerts-strip">
+        {banner && <div class={`banner ${banner.kind}`} role={banner.kind === 'err' ? 'alert' : 'status'} aria-live="polite">{banner.text}</div>}
 
-      {imageQuotaExhausted && (
-        <div class="banner warn quota-alert" role="status">
-          <span>
-            <strong>Hết hạn mức tạo ảnh miễn phí hôm nay (10.000 neurons).</strong> Mở lại lúc <strong>{imageQuotaResetLabel}</strong> — tạm thời bạn vẫn tạo kịch bản, giọng đọc &amp; dùng nút <em>Up ảnh máy</em> bình thường.
-          </span>
-          <button type="button" class="act sm" onClick={() => void refreshAiConfig()}>Kiểm tra lại</button>
-        </div>
-      )}
+        {imageQuotaExhausted && (
+          <div class="banner warn quota-alert" role="status">
+            <span>
+              <strong>Hết hạn mức tạo ảnh miễn phí hôm nay (10.000 neurons).</strong> Mở lại lúc <strong>{imageQuotaResetLabel}</strong> — tạm thời bạn vẫn tạo kịch bản, giọng đọc &amp; dùng nút <em>Up ảnh máy</em> bình thường.
+            </span>
+            <button type="button" class="act sm" onClick={() => void refreshAiConfig()}>Kiểm tra lại</button>
+          </div>
+        )}
 
-      {/* Holistic 4-Step Overview Bar */}
-      <nav class="stepper" aria-label="Tiến độ tập hiện tại">
-        <button type="button" class={`step-item ${hasRealScript ? 'done' : 'now'}`} onClick={() => setActiveTab('auto')}>
-          <span class="step-num">{hasRealScript ? '✓' : '1'}</span>
-          <span class="step-text">
-            <strong>Kịch bản</strong>
-            <small>{hasRealScript ? `${sceneCountActual} cảnh` : 'Chưa viết'}</small>
-          </span>
-        </button>
-        <button type="button" class={`step-item ${allImagesReady ? 'done' : hasRealScript ? 'now' : ''}`} onClick={() => setActiveTab('scenes')}>
-          <span class="step-num">{allImagesReady ? '✓' : '2'}</span>
-          <span class="step-text">
-            <strong>Ảnh 9:16</strong>
-            <small>{readyImageCount}/{sceneCountActual} cảnh</small>
-          </span>
-        </button>
-        <button type="button" class={`step-item ${allAudioReady ? 'done' : allImagesReady ? 'now' : ''}`} onClick={() => setActiveTab('scenes')}>
-          <span class="step-num">{allAudioReady ? '✓' : '3'}</span>
-          <span class="step-text">
-            <strong>Giọng đọc</strong>
-            <small>{readyAudioCount}/{sceneCountActual} cảnh</small>
-          </span>
-        </button>
-        <button type="button" class={`step-item ${hasVideoReady ? 'done' : allImagesReady && allAudioReady ? 'now' : ''}`} onClick={() => setActiveTab('publish')}>
-          <span class="step-num">{hasVideoReady ? '✓' : '4'}</span>
-          <span class="step-text">
-            <strong>Đăng bài</strong>
-            <small>{hasVideoReady ? 'Đã có video' : 'Chưa xuất'}</small>
-          </span>
-        </button>
-      </nav>
+        {/* Holistic 4-Step Overview Bar (mobile & tablet; inline in header on wide desktop) */}
+        <nav class="stepper stepper-row" aria-label="Tiến độ tập hiện tại">
+          <button type="button" class={`step-item ${hasRealScript ? 'done' : 'now'}`} onClick={() => setActiveTab('auto')}>
+            <span class="step-num">{hasRealScript ? '✓' : '1'}</span>
+            <span class="step-text">
+              <strong>Kịch bản</strong>
+              <small>{hasRealScript ? `${sceneCountActual} cảnh` : 'Chưa viết'}</small>
+            </span>
+          </button>
+          <button type="button" class={`step-item ${allImagesReady ? 'done' : hasRealScript ? 'now' : ''}`} onClick={() => setActiveTab('scenes')}>
+            <span class="step-num">{allImagesReady ? '✓' : '2'}</span>
+            <span class="step-text">
+              <strong>Ảnh 9:16</strong>
+              <small>{readyImageCount}/{sceneCountActual} cảnh</small>
+            </span>
+          </button>
+          <button type="button" class={`step-item ${allAudioReady ? 'done' : allImagesReady ? 'now' : ''}`} onClick={() => setActiveTab('scenes')}>
+            <span class="step-num">{allAudioReady ? '✓' : '3'}</span>
+            <span class="step-text">
+              <strong>Giọng đọc</strong>
+              <small>{readyAudioCount}/{sceneCountActual} cảnh</small>
+            </span>
+          </button>
+          <button type="button" class={`step-item ${hasVideoReady ? 'done' : allImagesReady && allAudioReady ? 'now' : ''}`} onClick={() => setActiveTab('publish')}>
+            <span class="step-num">{hasVideoReady ? '✓' : '4'}</span>
+            <span class="step-text">
+              <strong>Đăng bài</strong>
+              <small>{hasVideoReady ? 'Đã có video' : 'Chưa xuất'}</small>
+            </span>
+          </button>
+        </nav>
+      </div>
 
       {/* Main 2-column Workspace */}
       <div class="studio-grid">
@@ -1497,166 +1531,168 @@ export function StoryStudio() {
             </button>
           </div>
 
-          {/* ===== TAB 1: TỰ ĐỘNG (SIMPLE 1-CLICK & AUTO-LOOP) ===== */}
+          {/* ===== TAB 1: TỰ ĐỘNG (FULL-SCREEN 2-COL COCKPIT ON WIDE DESKTOP) ===== */}
           {activeTab === 'auto' && (
-            <section class="card">
-              <div class="series-mini-row">
-                <select
-                  aria-label="Chọn bộ truyện"
-                  value={activeSeries.id}
-                  onChange={e => {
-                    const sid = (e.target as HTMLSelectElement).value;
-                    const found = store.series.find(s => s.id === sid);
-                    if (!found) return;
-                    setStore(prev => ({ ...prev, activeSeriesId: sid, activeEpisodeId: found.episodes[found.episodes.length - 1].id }));
-                    setExported(null);
-                  }}
-                >
-                  {store.series.map(s => <option key={s.id} value={s.id}>{s.title} ({s.episodes.length} tập)</option>)}
-                </select>
-                <div class="series-mini-btns">
-                  <button type="button" class="act sm" disabled={anyBusy} onClick={() => createNextEpisode()}>+ Tập {activeSeries.episodes.length + 1}</button>
-                  <button type="button" class="act sm" disabled={anyBusy} onClick={() => createNewSeries()}>+ Mới</button>
-                </div>
-              </div>
-
-              {activeSeries.episodes.length > 1 && (
-                <div class="chip-row">
-                  {activeSeries.episodes.map(ep => (
-                    <button
-                      key={ep.id}
-                      type="button"
-                      class={`chip ${ep.id === activeEpisode.id ? 'on' : ''}`}
-                      onClick={() => { setStore(prev => ({ ...prev, activeEpisodeId: ep.id })); setExported(null); setViewMode('preview'); }}
-                    >
-                      Tập {ep.number}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div class="field">
-                <label class="title" for="ideaBox">Bạn muốn kể chuyện gì? (Tập {activeEpisode.number})</label>
-                <textarea
-                  id="ideaBox"
-                  class="idea-textarea"
-                  maxLength={800}
-                  placeholder="Nhập 1 câu ý tưởng, hoặc bấm 1 gợi ý nhanh bên dưới…"
-                  value={activeEpisode.idea}
-                  onInput={e => updateActiveEpisode(ep => ({ ...ep, idea: (e.target as HTMLTextAreaElement).value }))}
-                />
-                <div class="chip-row">
-                  {STARTER_IDEAS.map(s => (
-                    <button key={s.label} type="button" class="chip idea-chip" onClick={() => updateActiveEpisode(ep => ({ ...ep, idea: s.text }))}>
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div class="quick-grid">
-                <div class="field">
-                  <label class="mini-label" for="genreSel">Thể loại</label>
-                  <select id="genreSel" value={activeSeries.genreId} onChange={e => updateActiveSeries(s => ({ ...s, genreId: (e.target as HTMLSelectElement).value }))}>
-                    {GENRE_PRESETS.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}
-                  </select>
-                </div>
-                <div class="field">
-                  <label class="mini-label" for="styleSel">Phong cách ảnh</label>
-                  <select id="styleSel" value={activeSeries.styleId} onChange={e => updateActiveSeries(s => ({ ...s, styleId: (e.target as HTMLSelectElement).value }))}>
-                    {STYLE_PRESETS.map(st => <option key={st.id} value={st.id}>{st.label}</option>)}
-                  </select>
-                </div>
-                <div class="field">
-                  <label class="mini-label" for="voiceSel">Giọng đọc</label>
-                  <select id="voiceSel" value={activeSeries.voiceId} onChange={e => updateActiveSeries(s => ({ ...s, voiceId: (e.target as HTMLSelectElement).value }))}>
-                    {voices.map(v => <option key={v.id} value={v.id}>{v.id} ({v.gender})</option>)}
-                  </select>
-                </div>
-                <div class="field">
-                  <label class="mini-label" for="lenSel">Độ dài tập</label>
-                  <select id="lenSel" value={String(sceneCount)} onChange={e => setSceneCount(Number((e.target as HTMLSelectElement).value) as 6 | 8 | 9 | 10)}>
-                    <option value="6">6 cảnh (~45s)</option>
-                    <option value="8">8 cảnh (~60s)</option>
-                    <option value="9">9 cảnh (~70s · khuyên)</option>
-                    <option value="10">10 cảnh (~80s)</option>
-                  </select>
-                </div>
-              </div>
-
-              <label class="check auto-pub-toggle">
-                <input type="checkbox" checked={autoPublish} onChange={e => setAutoPublish((e.target as HTMLInputElement).checked)} />
-                <span>Tự động gửi lên TikTok ngay sau khi dựng xong</span>
-              </label>
-
-              {autoPublish && isDirect && !privacyLevel && (
-                <div class="banner warn" style="font-size:0.82rem">
-                  Chọn quyền riêng tư ở tab <strong>Đăng TikTok</strong> (hoặc chuyển sang <em>Lưu bản nháp</em>) để bật tự đăng.
-                </div>
-              )}
-
-              {!isAutoRunning ? (
-                <div class="stage-cta-group">
-                  <button
-                    type="button"
-                    class="act gold hero-btn btn-block"
-                    disabled={!canCallAi || anyBusy || !canExport}
-                    onClick={() => void runFullAuto('current')}
+            <div class="auto-cockpit">
+              <section class="card auto-main">
+                <div class="series-mini-row">
+                  <select
+                    aria-label="Chọn bộ truyện"
+                    value={activeSeries.id}
+                    onChange={e => {
+                      const sid = (e.target as HTMLSelectElement).value;
+                      const found = store.series.find(s => s.id === sid);
+                      if (!found) return;
+                      setStore(prev => ({ ...prev, activeSeriesId: sid, activeEpisodeId: found.episodes[found.episodes.length - 1].id }));
+                      setExported(null);
+                    }}
                   >
-                    {hasRealScript && (!allImagesReady || !allAudioReady)
-                      ? 'Tự làm nốt ảnh, giọng & dựng video'
-                      : 'Tự làm trọn bộ (1 bấm)'}
-                  </button>
-                  {hasRealScript && (
-                    <button
-                      type="button"
-                      class="act sm btn-block"
-                      disabled={!canCallAi || anyBusy || !canExport}
-                      onClick={() => void runFullAuto('fresh')}
-                    >
-                      Viết lại kịch bản mới từ ý tưởng trên rồi tự làm hết
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div class="auto-progress-box">
-                  <div class="row-inline">
-                    <strong>{autoMessage}</strong>
-                    <button type="button" class="act danger sm" onClick={stopAuto}>Dừng</button>
-                  </div>
-                  <div class="rec-bar"><span style={{ width: `${autoPct}%` }} /></div>
-                  <div class="auto-steps-inline">
-                    <span class={autoPhase === 'script' ? 'on' : ['images', 'audio', 'export', 'publish', 'done'].includes(autoPhase) ? 'ok' : ''}>1. Kịch bản</span>
-                    <span class={autoPhase === 'images' ? 'on' : ['audio', 'export', 'publish', 'done'].includes(autoPhase) ? 'ok' : ''}>2. Ảnh</span>
-                    <span class={autoPhase === 'audio' ? 'on' : ['export', 'publish', 'done'].includes(autoPhase) ? 'ok' : ''}>3. Giọng</span>
-                    <span class={autoPhase === 'export' ? 'on' : ['publish', 'done'].includes(autoPhase) ? 'ok' : ''}>4. Dựng video</span>
+                    {store.series.map(s => <option key={s.id} value={s.id}>{s.title} ({s.episodes.length} tập)</option>)}
+                  </select>
+                  <div class="series-mini-btns">
+                    <button type="button" class="act sm" disabled={anyBusy} onClick={() => createNextEpisode()}>+ Tập {activeSeries.episodes.length + 1}</button>
+                    <button type="button" class="act sm" disabled={anyBusy} onClick={() => createNewSeries()}>+ Mới</button>
                   </div>
                 </div>
-              )}
 
-              {!me?.connected && (
-                <p class="note" style="text-align:center">Bấm <strong>Đăng nhập TikTok</strong> ở góc trên để bật AI tự động làm video.</p>
-              )}
-
-              {/* Scheduled Auto-Loop Card */}
-              <div class="loop-card">
-                <div class="loop-head">
-                  <div>
-                    <strong>Tự động làm tập mới theo lịch</strong>
-                    <p class="note">Giữ tab này mở → hết giờ tự làm tập mới, vẽ ảnh, đọc giọng &amp; dựng video.</p>
+                {activeSeries.episodes.length > 1 && (
+                  <div class="chip-row">
+                    {activeSeries.episodes.map(ep => (
+                      <button
+                        key={ep.id}
+                        type="button"
+                        class={`chip ${ep.id === activeEpisode.id ? 'on' : ''}`}
+                        onClick={() => { setStore(prev => ({ ...prev, activeEpisodeId: ep.id })); setExported(null); setViewMode('preview'); }}
+                      >
+                        Tập {ep.number}
+                      </button>
+                    ))}
                   </div>
-                  <label class="switch">
-                    <input
-                      type="checkbox"
-                      checked={autoLoopOn}
-                      disabled={!canGenerateImages}
-                      onChange={e => setAutoLoopOn((e.target as HTMLInputElement).checked)}
-                    />
-                    <span class="slider" />
-                  </label>
+                )}
+
+                <div class="field">
+                  <label class="title" for="ideaBox">Bạn muốn kể chuyện gì? (Tập {activeEpisode.number})</label>
+                  <textarea
+                    id="ideaBox"
+                    class="idea-textarea"
+                    maxLength={800}
+                    placeholder="Nhập 1 câu ý tưởng, hoặc bấm 1 gợi ý nhanh bên dưới…"
+                    value={activeEpisode.idea}
+                    onInput={e => updateActiveEpisode(ep => ({ ...ep, idea: (e.target as HTMLTextAreaElement).value }))}
+                  />
+                  <div class="chip-row">
+                    {STARTER_IDEAS.map(s => (
+                      <button key={s.label} type="button" class="chip idea-chip" onClick={() => updateActiveEpisode(ep => ({ ...ep, idea: s.text }))}>
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div class="quick-grid">
+                  <div class="field">
+                    <label class="mini-label" for="genreSel">Thể loại</label>
+                    <select id="genreSel" value={activeSeries.genreId} onChange={e => updateActiveSeries(s => ({ ...s, genreId: (e.target as HTMLSelectElement).value }))}>
+                      {GENRE_PRESETS.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="mini-label" for="styleSel">Phong cách ảnh</label>
+                    <select id="styleSel" value={activeSeries.styleId} onChange={e => updateActiveSeries(s => ({ ...s, styleId: (e.target as HTMLSelectElement).value }))}>
+                      {STYLE_PRESETS.map(st => <option key={st.id} value={st.id}>{st.label}</option>)}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="mini-label" for="voiceSel">Giọng đọc</label>
+                    <select id="voiceSel" value={activeSeries.voiceId} onChange={e => updateActiveSeries(s => ({ ...s, voiceId: (e.target as HTMLSelectElement).value }))}>
+                      {voices.map(v => <option key={v.id} value={v.id}>{v.id} ({v.gender})</option>)}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="mini-label" for="lenSel">Độ dài tập</label>
+                    <select id="lenSel" value={String(sceneCount)} onChange={e => setSceneCount(Number((e.target as HTMLSelectElement).value) as 6 | 8 | 9 | 10)}>
+                      <option value="6">6 cảnh (~45s)</option>
+                      <option value="8">8 cảnh (~60s)</option>
+                      <option value="9">9 cảnh (~70s · khuyên)</option>
+                      <option value="10">10 cảnh (~80s)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <label class="check auto-pub-toggle">
+                  <input type="checkbox" checked={autoPublish} onChange={e => setAutoPublish((e.target as HTMLInputElement).checked)} />
+                  <span>Tự động gửi lên TikTok ngay sau khi dựng xong</span>
+                </label>
+
+                {autoPublish && isDirect && !privacyLevel && (
+                  <div class="banner warn" style="font-size:0.86rem">
+                    Chọn quyền riêng tư ở tab <strong>Đăng TikTok</strong> (hoặc chuyển sang <em>Lưu bản nháp</em>) để bật tự đăng.
+                  </div>
+                )}
+
+                {!isAutoRunning ? (
+                  <div class="stage-cta-group">
+                    <button
+                      type="button"
+                      class="act gold hero-btn btn-block"
+                      disabled={!canCallAi || anyBusy || !canExport}
+                      onClick={() => void runFullAuto('current')}
+                    >
+                      {hasRealScript && (!allImagesReady || !allAudioReady)
+                        ? 'Tự làm nốt ảnh, giọng & dựng video'
+                        : 'Tự làm trọn bộ (1 bấm)'}
+                    </button>
+                    {hasRealScript && (
+                      <button
+                        type="button"
+                        class="act sm btn-block"
+                        disabled={!canCallAi || anyBusy || !canExport}
+                        onClick={() => void runFullAuto('fresh')}
+                      >
+                        Viết lại kịch bản mới từ ý tưởng trên rồi tự làm hết
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div class="auto-progress-box">
+                    <div class="row-inline">
+                      <strong>{autoMessage}</strong>
+                      <button type="button" class="act danger sm" onClick={stopAuto}>Dừng</button>
+                    </div>
+                    <div class="rec-bar"><span style={{ width: `${autoPct}%` }} /></div>
+                    <div class="auto-steps-inline">
+                      <span class={autoPhase === 'script' ? 'on' : ['images', 'audio', 'export', 'publish', 'done'].includes(autoPhase) ? 'ok' : ''}>1. Kịch bản</span>
+                      <span class={autoPhase === 'images' ? 'on' : ['audio', 'export', 'publish', 'done'].includes(autoPhase) ? 'ok' : ''}>2. Ảnh</span>
+                      <span class={autoPhase === 'audio' ? 'on' : ['export', 'publish', 'done'].includes(autoPhase) ? 'ok' : ''}>3. Giọng</span>
+                      <span class={autoPhase === 'export' ? 'on' : ['publish', 'done'].includes(autoPhase) ? 'ok' : ''}>4. Dựng video</span>
+                    </div>
+                  </div>
+                )}
+
+                {!me?.connected && (
+                  <p class="note" style="text-align:center">Bấm <strong>Đăng nhập TikTok</strong> ở góc trên để bật AI tự động làm video.</p>
+                )}
+              </section>
+
+              <aside class="auto-side">
+                {/* Scheduled Auto-Loop Card */}
+                <section class="card loop-card-full">
+                  <div class="loop-head">
+                    <div>
+                      <h2>Tự động làm tập mới theo lịch</h2>
+                      <p class="note">Giữ tab này mở → hết giờ tự làm tập mới, vẽ ảnh, đọc giọng &amp; dựng video.</p>
+                    </div>
+                    <label class="switch">
+                      <input
+                        type="checkbox"
+                        checked={autoLoopOn}
+                        disabled={!canGenerateImages}
+                        onChange={e => setAutoLoopOn((e.target as HTMLInputElement).checked)}
+                      />
+                      <span class="slider" />
+                    </label>
+                  </div>
+
                   <div class="field">
                     <label class="mini-label" for="loopEvery">Tần suất</label>
                     <select id="loopEvery" value={String(autoLoopMins)} onChange={e => setAutoLoopMins(Number((e.target as HTMLSelectElement).value) as 60 | 120 | 180 | 360)}>
@@ -1673,16 +1709,35 @@ export function StoryStudio() {
                       <option value="idea">Truyện mới hoàn toàn</option>
                     </select>
                   </div>
-                </div>
 
-                {autoLoopOn && countdownSec > 0 && (
-                  <div class="loop-timer">
-                    Lần tự chạy tiếp theo sau: <strong>{formatClock(countdownSec)}</strong>
-                    {autoPublish && readyToPublish ? ' · Sẽ tự đăng TikTok' : ' · Chỉ dựng sẵn chờ bạn duyệt'}
+                  {autoLoopOn && countdownSec > 0 && (
+                    <div class="loop-timer">
+                      Lần tự chạy tiếp theo sau: <strong>{formatClock(countdownSec)}</strong>
+                      {autoPublish && readyToPublish ? ' · Sẽ tự đăng TikTok' : ' · Chỉ dựng sẵn chờ bạn duyệt'}
+                    </div>
+                  )}
+                </section>
+
+                {/* Live Episode Snapshot */}
+                <section class="card episode-overview-card">
+                  <h2>Tình trạng Tập {activeEpisode.number}</h2>
+                  <div class="kpi-mini-grid">
+                    <div class="kpi-mini"><span>Số cảnh</span><strong>{sceneCountActual}</strong></div>
+                    <div class="kpi-mini"><span>Ảnh sẵn</span><strong>{readyImageCount}/{sceneCountActual}</strong></div>
+                    <div class="kpi-mini"><span>Giọng đọc</span><strong>{readyAudioCount}/{sceneCountActual}</strong></div>
+                    <div class="kpi-mini"><span>Thời lượng</span><strong>{Math.round(estimatedTotalSec)}s</strong></div>
                   </div>
-                )}
-              </div>
-            </section>
+                  <p class="note">
+                    {aiReady
+                      ? `Kịch bản & giọng: Gemini · Ảnh: ${aiConfig?.imageProvider === 'cloudflare' ? 'Cloudflare Flux 2 Klein 4B (~95 ảnh/ngày miễn phí)' : 'AI'}`
+                      : 'Chưa cấu hình AI key trên máy chủ.'}
+                  </p>
+                  <button type="button" class="act sm btn-block" onClick={() => setActiveTab('scenes')}>
+                    Mở bảng phân cảnh ({readyImageCount}/{sceneCountActual}) →
+                  </button>
+                </section>
+              </aside>
+            </div>
           )}
 
           {/* ===== TAB 2: TỪNG CẢNH (CLEAN COMPACT CARDS, EXPAND ON TAP) ===== */}
@@ -1851,140 +1906,146 @@ export function StoryStudio() {
             </section>
           )}
 
-          {/* ===== TAB 3: ĐĂNG TIKTOK ===== */}
+          {/* ===== TAB 3: ĐĂNG TIKTOK (FULL-SCREEN 2-COL DECK ON WIDE DESKTOP) ===== */}
           {activeTab === 'publish' && (
-            <section class="card">
-              <h2>Cài đặt xuất &amp; Đăng TikTok</h2>
+            <div class="publish-cockpit">
+              <section class="card">
+                <h2>Nội dung &amp; Chất lượng xuất</h2>
 
-              <div class="quick-grid">
-                <div class="field">
-                  <label class="mini-label" for="qualSel">Chất lượng video</label>
-                  <select id="qualSel" value={quality} onChange={e => setQuality((e.target as HTMLSelectElement).value as '720' | '1080')}>
-                    <option value="720">720p (Nhanh, gọn)</option>
-                    <option value="1080">1080p (Sắc nét)</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label class="mini-label" for="postModeSel">Chế độ đăng</label>
-                  <select id="postModeSel" value={postMode} onChange={e => setPostMode((e.target as HTMLSelectElement).value as 'direct' | 'inbox')}>
-                    <option value="direct">Đăng thẳng lên kênh</option>
-                    <option value="inbox">Lưu nháp Hộp thư TikTok</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="bgm-box">
-                <label class="check">
-                  <input type="checkbox" checked={bgmEnabled} onChange={e => setBgmEnabled((e.target as HTMLInputElement).checked)} />
-                  Nhạc nền piano trầm không bản quyền
-                </label>
-                {bgmEnabled && (
+                <div class="quick-grid">
                   <div class="field">
-                    <label class="mini-label" for="bgmVol">Âm lượng nhạc: {Math.round(bgmVolume * 100)}%</label>
-                    <input id="bgmVol" type="range" min="0" max="40" value={Math.round(bgmVolume * 100)} onInput={e => setBgmVolume(Number((e.target as HTMLInputElement).value) / 100)} />
-                  </div>
-                )}
-              </div>
-
-              <div class="field">
-                <label class="title" for="captionBox">Caption &amp; Hashtags ({fullCaptionText.length}/2200)</label>
-                <textarea id="captionBox" maxLength={2200} value={activeEpisode.caption} onInput={e => updateActiveEpisode(ep => ({ ...ep, caption: (e.target as HTMLTextAreaElement).value }))} />
-                <input
-                  type="text"
-                  placeholder="truyentamly, nhanqua, tap1"
-                  value={activeEpisode.hashtags.join(', ')}
-                  onInput={e => {
-                    const arr = (e.target as HTMLInputElement).value.split(/[\s,]+/).map(t => t.replace(/^#+/, '').trim()).filter(Boolean);
-                    updateActiveEpisode(ep => ({ ...ep, hashtags: arr }));
-                  }}
-                />
-              </div>
-
-              {isDirect && (
-                <>
-                  <div class="field">
-                    <label class="title" for="privacySel">Ai xem được video? *</label>
-                    <select id="privacySel" value={privacyLevel} onChange={e => setPrivacyLevel((e.target as HTMLSelectElement).value)}>
-                      <option value="">-- Chọn quyền riêng tư --</option>
-                      {privacyOpts.map(code => {
-                        const dis = discloseOn && brandContent && code === 'SELF_ONLY';
-                        return <option key={code} value={code} disabled={dis}>{PRIVACY_LABELS[code] || code}</option>;
-                      })}
+                    <label class="mini-label" for="qualSel">Chất lượng video</label>
+                    <select id="qualSel" value={quality} onChange={e => setQuality((e.target as HTMLSelectElement).value as '720' | '1080')}>
+                      <option value="720">720p (Nhanh, gọn)</option>
+                      <option value="1080">1080p (Sắc nét)</option>
                     </select>
                   </div>
-
-                  <div class="row-inline" style="justify-content:flex-start;gap:14px">
-                    <label class={`check ${creatorInfo?.commentDisabled ? 'disabled' : ''}`}>
-                      <input type="checkbox" checked={allowComment} disabled={Boolean(creatorInfo?.commentDisabled)} onChange={e => setAllowComment((e.target as HTMLInputElement).checked)} />
-                      Bình luận
-                    </label>
-                    <label class={`check ${creatorInfo?.duetDisabled ? 'disabled' : ''}`}>
-                      <input type="checkbox" checked={allowDuet} disabled={Boolean(creatorInfo?.duetDisabled)} onChange={e => setAllowDuet((e.target as HTMLInputElement).checked)} />
-                      Duet
-                    </label>
-                    <label class={`check ${creatorInfo?.stitchDisabled ? 'disabled' : ''}`}>
-                      <input type="checkbox" checked={allowStitch} disabled={Boolean(creatorInfo?.stitchDisabled)} onChange={e => setAllowStitch((e.target as HTMLInputElement).checked)} />
-                      Stitch
-                    </label>
+                  <div class="field">
+                    <label class="mini-label" for="postModeSel">Chế độ đăng</label>
+                    <select id="postModeSel" value={postMode} onChange={e => setPostMode((e.target as HTMLSelectElement).value as 'direct' | 'inbox')}>
+                      <option value="direct">Đăng thẳng lên kênh</option>
+                      <option value="inbox">Lưu nháp Hộp thư TikTok</option>
+                    </select>
                   </div>
+                </div>
 
-                  <details class="fold-inner">
-                    <summary>Nhãn nội dung thương mại (tùy chọn)</summary>
-                    <div class="fold-inner-body">
-                      <label class="check"><input type="checkbox" checked={discloseOn} onChange={e => setDiscloseOn((e.target as HTMLInputElement).checked)} /> Gắn nhãn thương mại</label>
-                      {discloseOn && (
-                        <>
-                          <label class="check"><input type="checkbox" checked={brandOrganic} onChange={e => setBrandOrganic((e.target as HTMLInputElement).checked)} /> Thương hiệu của bạn</label>
-                          <label class="check"><input type="checkbox" checked={brandContent} onChange={e => setBrandContent((e.target as HTMLInputElement).checked)} /> Nội dung tài trợ (không để Riêng tư)</label>
-                        </>
-                      )}
+                <div class="bgm-box">
+                  <label class="check">
+                    <input type="checkbox" checked={bgmEnabled} onChange={e => setBgmEnabled((e.target as HTMLInputElement).checked)} />
+                    Nhạc nền piano trầm không bản quyền
+                  </label>
+                  {bgmEnabled && (
+                    <div class="field">
+                      <label class="mini-label" for="bgmVol">Âm lượng nhạc: {Math.round(bgmVolume * 100)}%</label>
+                      <input id="bgmVol" type="range" min="0" max="40" value={Math.round(bgmVolume * 100)} onInput={e => setBgmVolume(Number((e.target as HTMLInputElement).value) / 100)} />
                     </div>
-                  </details>
-                </>
-              )}
-
-              <p class="note">
-                {isDirect
-                  ? <>Khi đăng, bạn đồng ý với <strong>Music Usage Confirmation</strong> của TikTok.</>
-                  : 'Video sẽ gửi vào Hộp thư TikTok để bạn kiểm tra lại trên app rồi đăng.'}
-              </p>
-
-              <button
-                type="button"
-                class="act gold hero-btn btn-block"
-                disabled={!readyToPublish || anyBusy || !hasVideoReady}
-                onClick={handlePublishExisting}
-              >
-                {uploading ? 'Đang gửi lên TikTok…' : hasVideoReady ? 'Đăng video lên TikTok ngay' : 'Hãy xuất video trước ở cột bên cạnh'}
-              </button>
-
-              {status && (
-                <div class="status-box" role="status">
-                  <strong>{status.title}</strong>
-                  <div class="note">{status.detail}</div>
-                  {status.linkUrl && (
-                    <a class="btn gold sm" href={status.linkUrl} target="_blank" rel="noopener noreferrer" style="width:fit-content">
-                      {status.linkLabel || 'Mở TikTok'}
-                    </a>
                   )}
                 </div>
-              )}
 
-              <details class="fold-inner">
-                <summary>Hoặc chọn video có sẵn từ máy</summary>
-                <div class="fold-inner-body">
+                <div class="field">
+                  <label class="title" for="captionBox">Caption &amp; Hashtags ({fullCaptionText.length}/2200)</label>
+                  <textarea id="captionBox" maxLength={2200} value={activeEpisode.caption} onInput={e => updateActiveEpisode(ep => ({ ...ep, caption: (e.target as HTMLTextAreaElement).value }))} />
                   <input
-                    type="file"
-                    accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
-                    onChange={e => {
-                      const f = (e.target as HTMLInputElement).files?.[0] ?? null;
-                      setManualFile(f);
-                      if (f) setViewMode('exported');
+                    type="text"
+                    placeholder="truyentamly, nhanqua, tap1"
+                    value={activeEpisode.hashtags.join(', ')}
+                    onInput={e => {
+                      const arr = (e.target as HTMLInputElement).value.split(/[\s,]+/).map(t => t.replace(/^#+/, '').trim()).filter(Boolean);
+                      updateActiveEpisode(ep => ({ ...ep, hashtags: arr }));
                     }}
                   />
                 </div>
-              </details>
-            </section>
+              </section>
+
+              <section class="card">
+                <h2>Quyền riêng tư &amp; Đăng TikTok</h2>
+
+                {isDirect && (
+                  <>
+                    <div class="field">
+                      <label class="title" for="privacySel">Ai xem được video? *</label>
+                      <select id="privacySel" value={privacyLevel} onChange={e => setPrivacyLevel((e.target as HTMLSelectElement).value)}>
+                        <option value="">-- Chọn quyền riêng tư --</option>
+                        {privacyOpts.map(code => {
+                          const dis = discloseOn && brandContent && code === 'SELF_ONLY';
+                          return <option key={code} value={code} disabled={dis}>{PRIVACY_LABELS[code] || code}</option>;
+                        })}
+                      </select>
+                    </div>
+
+                    <div class="row-inline" style="justify-content:flex-start;gap:14px">
+                      <label class={`check ${creatorInfo?.commentDisabled ? 'disabled' : ''}`}>
+                        <input type="checkbox" checked={allowComment} disabled={Boolean(creatorInfo?.commentDisabled)} onChange={e => setAllowComment((e.target as HTMLInputElement).checked)} />
+                        Bình luận
+                      </label>
+                      <label class={`check ${creatorInfo?.duetDisabled ? 'disabled' : ''}`}>
+                        <input type="checkbox" checked={allowDuet} disabled={Boolean(creatorInfo?.duetDisabled)} onChange={e => setAllowDuet((e.target as HTMLInputElement).checked)} />
+                        Duet
+                      </label>
+                      <label class={`check ${creatorInfo?.stitchDisabled ? 'disabled' : ''}`}>
+                        <input type="checkbox" checked={allowStitch} disabled={Boolean(creatorInfo?.stitchDisabled)} onChange={e => setAllowStitch((e.target as HTMLInputElement).checked)} />
+                        Stitch
+                      </label>
+                    </div>
+
+                    <details class="fold-inner">
+                      <summary>Nhãn nội dung thương mại (tùy chọn)</summary>
+                      <div class="fold-inner-body">
+                        <label class="check"><input type="checkbox" checked={discloseOn} onChange={e => setDiscloseOn((e.target as HTMLInputElement).checked)} /> Gắn nhãn thương mại</label>
+                        {discloseOn && (
+                          <>
+                            <label class="check"><input type="checkbox" checked={brandOrganic} onChange={e => setBrandOrganic((e.target as HTMLInputElement).checked)} /> Thương hiệu của bạn</label>
+                            <label class="check"><input type="checkbox" checked={brandContent} onChange={e => setBrandContent((e.target as HTMLInputElement).checked)} /> Nội dung tài trợ (không để Riêng tư)</label>
+                          </>
+                        )}
+                      </div>
+                    </details>
+                  </>
+                )}
+
+                <p class="note">
+                  {isDirect
+                    ? <>Khi đăng, bạn đồng ý với <strong>Music Usage Confirmation</strong> của TikTok.</>
+                    : 'Video sẽ gửi vào Hộp thư TikTok để bạn kiểm tra lại trên app rồi đăng.'}
+                </p>
+
+                <button
+                  type="button"
+                  class="act gold hero-btn btn-block"
+                  disabled={!readyToPublish || anyBusy || !hasVideoReady}
+                  onClick={handlePublishExisting}
+                >
+                  {uploading ? 'Đang gửi lên TikTok…' : hasVideoReady ? 'Đăng video lên TikTok ngay' : 'Hãy xuất video trước ở cột bên trái'}
+                </button>
+
+                {status && (
+                  <div class="status-box" role="status">
+                    <strong>{status.title}</strong>
+                    <div class="note">{status.detail}</div>
+                    {status.linkUrl && (
+                      <a class="btn gold sm" href={status.linkUrl} target="_blank" rel="noopener noreferrer" style="width:fit-content">
+                        {status.linkLabel || 'Mở TikTok'}
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                <details class="fold-inner">
+                  <summary>Hoặc chọn video có sẵn từ máy</summary>
+                  <div class="fold-inner-body">
+                    <input
+                      type="file"
+                      accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
+                      onChange={e => {
+                        const f = (e.target as HTMLInputElement).files?.[0] ?? null;
+                        setManualFile(f);
+                        if (f) setViewMode('exported');
+                      }}
+                    />
+                  </div>
+                </details>
+              </section>
+            </div>
           )}
         </main>
       </div>

@@ -52,21 +52,21 @@ button, select, textarea, input { font: inherit; }
 
 .wrap {
   width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   padding:
-    max(12px, env(safe-area-inset-top))
-    max(12px, env(safe-area-inset-right))
-    max(40px, env(safe-area-inset-bottom))
-    max(12px, env(safe-area-inset-left));
+    max(10px, env(safe-area-inset-top))
+    max(10px, env(safe-area-inset-right))
+    max(28px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 
 @media (min-width: 768px) {
   .wrap {
-    padding: 20px 24px 56px;
-    gap: 18px;
+    padding: 14px 18px 28px;
+    gap: 14px;
   }
 }
 
@@ -1534,4 +1534,223 @@ code {
   min-width: 96px;
   accent-color: var(--gold-deep);
 }
+
+/* ---------- Full-Screen Creative Workspace (Desktop 1024px+ & Wide 1280–1920px) ---------- */
+
+.alerts-strip {
+  display: grid;
+  gap: 10px;
+}
+.alerts-strip:empty { display: none; }
+
+.stepper-inline { display: none; }
+
+.auto-cockpit,
+.publish-cockpit {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  min-width: 0;
+}
+
+.auto-side {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+
+.loop-card-full {
+  background: var(--card);
+}
+
+.episode-overview-card {
+  background: var(--card);
+}
+
+.kpi-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.kpi-mini {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 3px;
+}
+
+.kpi-mini span {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.kpi-mini strong {
+  font-size: 1.35rem;
+  line-height: 1.15;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Desktop full-height split studio (zero dead outer margins, independent scrolling panes) */
+@media (min-width: 1024px) {
+  .studio-app {
+    height: 100dvh;
+    padding: 0;
+    gap: 0;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .studio-app > .topbar {
+    border-radius: 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    box-shadow: none;
+    padding: 10px 24px;
+    gap: 16px;
+    flex-wrap: nowrap;
+  }
+
+  .studio-app .alerts-strip {
+    padding: 10px 24px 0;
+    background: var(--bg);
+  }
+
+  .studio-app .studio-grid {
+    min-height: 0;
+    height: 100%;
+    grid-template-columns: clamp(320px, 26vw, 400px) minmax(0, 1fr);
+    gap: 0;
+    align-items: stretch;
+  }
+
+  .studio-app .stage-col {
+    position: static;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 20px;
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  .studio-app .stage-card {
+    flex: 1;
+    border-radius: 18px;
+    padding: 14px 16px;
+    gap: 10px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 6px 20px rgba(42, 31, 20, 0.06);
+  }
+
+  .studio-app .stage-shell {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: 100%;
+    max-height: clamp(230px, calc(100dvh - 415px), 520px);
+    height: clamp(230px, calc(100dvh - 415px), 520px);
+    margin: 0 auto;
+  }
+
+  .studio-app .stage-cta-group {
+    margin-top: auto;
+  }
+
+  .studio-app .controls-col {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 24px 28px;
+    align-content: start;
+    gap: 16px;
+    scrollbar-gutter: stable;
+  }
+
+  .studio-app .workspace-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: 0 6px 18px rgba(42, 31, 20, 0.08);
+  }
+
+  .studio-app .studio-footer {
+    padding: 2px 24px;
+    border-top: 1px solid var(--line);
+    background: var(--card);
+    justify-content: flex-end;
+    min-height: 44px;
+  }
+}
+
+/* Wide desktop (1280px+): inline topbar stepper + 2-column cockpits + multi-column storyboard */
+@media (min-width: 1280px) {
+  .studio-app .stepper-inline {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(112px, 148px));
+    gap: 8px;
+    flex: 1;
+    justify-content: center;
+  }
+
+  .studio-app .stepper-inline .step-item {
+    min-height: 46px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+
+  .studio-app .stepper-row {
+    display: none;
+  }
+
+  .studio-app .stage-shell {
+    max-height: clamp(260px, calc(100dvh - 375px), 580px);
+    height: clamp(260px, calc(100dvh - 375px), 580px);
+  }
+
+  .auto-cockpit {
+    grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.85fr);
+    align-items: start;
+    gap: 18px;
+  }
+
+  .publish-cockpit {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 18px;
+  }
+
+  .compact-scene-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+}
+
+/* Ultrawide (1680px+): 3-column storyboard & spacious breathing room */
+@media (min-width: 1680px) {
+  .studio-app .studio-grid {
+    grid-template-columns: clamp(360px, 23vw, 440px) minmax(0, 1fr);
+  }
+
+  .studio-app .controls-col {
+    padding: 20px 32px 32px;
+  }
+
+  .compact-scene-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 

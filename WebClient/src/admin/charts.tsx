@@ -29,7 +29,7 @@ export function LineAreaChart({
           return (
             <g key={t}>
               <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--border)" stroke-dasharray="3 3" />
-              <text x={padL - 8} y={y + 4} text-anchor="end" fill="var(--muted)" font-size="10">{format(val)}</text>
+              <text x={padL - 8} y={y + 4} text-anchor="end" fill="var(--muted)" font-size="12">{format(val)}</text>
             </g>
           );
         })}
@@ -41,7 +41,7 @@ export function LineAreaChart({
               <title>{`${d.x}: ${format(d.y)}`}</title>
             </circle>
             {(i % step === 0 || i === data.length - 1) && (
-              <text x={sx(i)} y={H - 10} text-anchor="middle" fill="var(--muted)" font-size="10">{d.x}</text>
+              <text x={sx(i)} y={H - 10} text-anchor="middle" fill="var(--muted)" font-size="12">{d.x}</text>
             )}
           </g>
         ))}
@@ -65,7 +65,7 @@ export function DualBarChart({
 
   return (
     <div class="adm-chart-wrap">
-      <div style="display:flex;gap:14px;font-size:11px;color:var(--muted);margin-bottom:6px;padding-left:8px;">
+      <div style="display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin-bottom:6px;padding-left:8px;">
         <span style="display:inline-flex;align-items:center;gap:5px;"><i style={`width:10px;height:10px;border-radius:2px;background:${aColor};display:inline-block`} />{aLabel}</span>
         <span style="display:inline-flex;align-items:center;gap:5px;"><i style={`width:10px;height:10px;border-radius:2px;background:${bColor};display:inline-block`} />{bLabel}</span>
       </div>
@@ -76,7 +76,7 @@ export function DualBarChart({
           return (
             <g key={t}>
               <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--border)" stroke-dasharray="3 3" />
-              <text x={padL - 8} y={y + 4} text-anchor="end" fill="var(--muted)" font-size="10">{Math.round(val).toLocaleString('vi-VN')}</text>
+              <text x={padL - 8} y={y + 4} text-anchor="end" fill="var(--muted)" font-size="12">{Math.round(val).toLocaleString('vi-VN')}</text>
             </g>
           );
         })}
@@ -91,7 +91,7 @@ export function DualBarChart({
                 <title>{`${d.x} · ${bLabel}: ${Math.round(d.b).toLocaleString('vi-VN')}`}</title>
               </rect>
               {(i % step === 0 || i === data.length - 1) && (
-                <text x={cx} y={H - 12} text-anchor="middle" fill="var(--muted)" font-size="10">{d.x}</text>
+                <text x={cx} y={H - 12} text-anchor="middle" fill="var(--muted)" font-size="12">{d.x}</text>
               )}
             </g>
           );
