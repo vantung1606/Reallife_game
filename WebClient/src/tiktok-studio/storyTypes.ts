@@ -101,23 +101,23 @@ export const GENRE_PRESETS: GenrePreset[] = [
 export const STYLE_PRESETS: StylePreset[] = [
   {
     id: 'cinematic-vn',
-    label: 'Điện ảnh ấm áp VN',
-    prompt: 'cinematic Vietnamese drama illustration, warm tungsten lighting, moody shadows, soft bokeh, evocative storytelling frame',
+    label: 'Phim điện ảnh VN (Chân thực)',
+    prompt: 'Realistic 35mm Vietnamese cinema film still photography, natural skin texture, authentic Vietnam home and street setting, warm practical lighting, shallow depth of field, movie photography, no anime, no cartoon, no illustration',
   },
   {
     id: 'painterly-2d',
-    label: 'Tranh 2D cảm xúc',
-    prompt: 'expressive semi-realistic 2D digital painting, rich atmospheric brush strokes, emotional lighting, storybook cinema art',
+    label: 'Phim đời sống sáng ấm',
+    prompt: 'Natural daylight Vietnamese family drama movie still, authentic Vietnamese neighborhood and interior, soft warm film color grading, realistic photography, 35mm lens, candid emotion, no anime, no cartoon',
   },
   {
     id: 'moody-photo',
-    label: 'Chân thực Moody Film',
-    prompt: 'cinematic 35mm film still photography, natural Vietnamese urban setting, shallow depth of field, golden hour and dusk tones',
+    label: 'Phim tâm lý đêm (Cảm xúc)',
+    prompt: 'Moody evening Vietnamese cinema film still photography, subtle warm tungsten lamps and cool blue twilight, emotional realistic acting, shallow depth of field, 35mm Kodak Vision3 film look, no anime, no cartoon',
   },
   {
     id: 'retro-90s',
-    label: 'Hoài cổ 90s VN',
-    prompt: 'nostalgic 1990s Vietnam aesthetic illustration, faded Kodak film tones, warm rain reflections, quiet emotional mood',
+    label: 'Hoài cổ Việt Nam 90s (Film)',
+    prompt: 'Nostalgic 1990s Vietnam movie film still photography, faded Kodak Portra film grain, authentic vintage Vietnamese wooden furniture and tiled floor, warm emotional tone, realistic photography, no anime, no cartoon',
   },
 ];
 

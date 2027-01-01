@@ -106,7 +106,7 @@ public sealed class StoryService
         _ttsModel = NormalizeModel(configuration["GEMINI_TTS_MODEL"] ?? configuration["Gemini:TtsModel"], "gemini-2.5-flash-preview-tts");
         _cfAccountId = (configuration["CF_ACCOUNT_ID"] ?? configuration["Cloudflare:AccountId"] ?? "").Trim();
         _cfApiToken = (configuration["CF_API_TOKEN"] ?? configuration["Cloudflare:ApiToken"] ?? "").Trim();
-        _cfImageModel = (configuration["CF_IMAGE_MODEL"] ?? configuration["Cloudflare:ImageModel"] ?? "@cf/black-forest-labs/flux-1-schnell").Trim().TrimStart('/');
+        _cfImageModel = (configuration["CF_IMAGE_MODEL"] ?? configuration["Cloudflare:ImageModel"] ?? "@cf/black-forest-labs/flux-2-klein-4b").Trim().TrimStart('/');
     }
 
     public StoryConfigStatus GetConfig() =>
@@ -126,7 +126,7 @@ public sealed class StoryService
             throw new TikTokApiException("Vui lòng nhập ý tưởng câu chuyện trước khi tạo kịch bản.", 400, "missing_idea");
 
         var genre = TrimLimit(req.Genre, 120) is { Length: > 0 } g ? g : "Truyện tâm lý đời sống, nhân quả, có cú plot-twist cuối tập";
-        var visualStyle = TrimLimit(req.VisualStyle, 260) is { Length: > 0 } vs ? vs : "cinematic atmospheric digital painting, moody warm lighting, Vietnamese daily life setting";
+        var visualStyle = TrimLimit(req.VisualStyle, 260) is { Length: > 0 } vs ? vs : "realistic 35mm Vietnamese cinema film still, natural skin texture, authentic Vietnam home and street setting, warm practical lighting, shallow depth of field, movie photography, no anime, no cartoon";
         var sceneCount = Math.Clamp(req.SceneCount ?? 9, 6, 10);
         var episodeNumber = Math.Clamp(req.EpisodeNumber ?? 1, 1, 999);
         var seriesTitle = TrimLimit(req.SeriesTitle, 100);
@@ -160,7 +160,7 @@ public sealed class StoryService
             3. Mỗi cảnh `narration` dài khoảng 20–28 từ tiếng Việt (tương đương ~7–9 giây khi đọc). Tổng {{sceneCount}} cảnh phải đạt khoảng 185–240 từ để video chắc chắn dài hơn 60 giây.
             4. Cảnh giữa có nhịp tăng căng thẳng; cảnh {{sceneCount - 1}} có cú lật (plot-twist) hoặc tiết lộ bất ngờ; cảnh cuối có kết đọng sâu sắc HOẶC cliffhanger rõ ràng khiến người xem muốn chờ Tập tiếp theo.
             5. `subtitle` ngắn gọn (10–22 từ, giữ nguyên ý chính để hiển thị đẹp trên khung 9:16).
-            6. `imagePrompt` PHẢI viết bằng TIẾNG ANH, mô tả chi tiết khung hình dọc 9:16, biểu cảm nhân vật, góc máy điện ảnh, ánh sáng, bối cảnh Việt Nam gần gũi. Tuyệt đối KHÔNG yêu cầu chữ/text/logo trong ảnh.
+            6. `imagePrompt` PHẢI viết bằng TIẾNG ANH ngắn gọn (25–45 từ), mô tả ĐÚNG khung hình phim thật dọc 9:16 khớp với lời kể cảnh đó: ai đang làm gì, biểu cảm khuôn mặt thật, góc máy điện ảnh, ánh sáng, đồ vật/bối cảnh Việt Nam đời thực (gạch bông, bàn gỗ, đèn tuýp/đèn vàng, nhà cấp 4, phố Việt...). Tuyệt đối KHÔNG tả anime/hoạt hình, KHÔNG viết chữ/text/logo trong ảnh, tránh từ nhạy cảm/bạo lực.
             7. `motion` chỉ dùng một trong 4 giá trị: "zoom_in", "zoom_out", "pan_left", "pan_right" (luân phiên mượt mà).
             8. `hashtags` gồm 4–6 hashtag ngắn viết liền không dấu hoặc phổ biến (không cần ký tự #).
 
@@ -283,18 +283,18 @@ public sealed class StoryService
         if (string.IsNullOrWhiteSpace(prompt))
             throw new TikTokApiException("Thiếu mô tả ảnh (imagePrompt) cho cảnh này.", 400, "missing_prompt");
 
-        var style = TrimLimit(req.StylePrompt, 400);
-        var bible = TrimLimit(req.CharacterBible, 1000);
+        var style = TrimLimit(req.StylePrompt, 320);
+        var bible = TrimLimit(req.CharacterBible, 360);
 
         var combined = new StringBuilder();
         if (!string.IsNullOrWhiteSpace(style)) combined.Append(style).Append(". ");
-        if (!string.IsNullOrWhiteSpace(bible)) combined.Append("Consistent character design: ").Append(bible).Append(". ");
-        combined.Append("Scene: ").Append(prompt).Append(". ");
-        combined.Append("Centered composition suitable for vertical 9:16 portrait crop, rich cinematic lighting, emotional depth, sharp focal point, no text, no letters, no captions, no watermark, no logo.");
+        if (!string.IsNullOrWhiteSpace(bible)) combined.Append(bible).Append(". ");
+        combined.Append(prompt).Append(". ");
+        combined.Append("Vertical 9:16 frame, natural authentic Vietnamese setting, sharp focus, no text, no subtitles, no logo, no watermark.");
 
         if (HasCloudflareImages)
         {
-            return await GenerateCloudflareImageAsync(TrimLimit(combined.ToString(), 2000), ct);
+            return await GenerateCloudflareImageAsync(TrimLimit(combined.ToString(), 1600), ct);
         }
 
         EnsureConfigured();
@@ -325,22 +325,40 @@ public sealed class StoryService
     private async Task<StoryImageResult> GenerateCloudflareImageAsync(string prompt, CancellationToken ct)
     {
         var url = $"https://api.cloudflare.com/client/v4/accounts/{Uri.EscapeDataString(_cfAccountId)}/ai/run/{_cfImageModel}";
+        var isFlux2 = _cfImageModel.Contains("flux-2", StringComparison.OrdinalIgnoreCase);
+        var isLeonardo = _cfImageModel.Contains("leonardo/", StringComparison.OrdinalIgnoreCase);
         var attempts = new[]
         {
             prompt,
             SoftenImagePrompt(prompt),
-            "cinematic warm Vietnamese neighborhood street at evening dusk, glowing amber lantern light reflecting on damp tiles, misty distant rooftops, peaceful emotional storytelling artwork, centered composition, no people, no text, no watermark"
+            "Realistic cinematic 35mm film still of a quiet Vietnamese home interior at evening, warm wooden table with a glass of iced tea and a ceramic lamp, natural shadows, shallow depth of field, movie photography, authentic Vietnam setting, no text, no anime, no cartoon"
         };
 
         TikTokApiException? lastError = null;
         for (var i = 0; i < attempts.Length; i++)
         {
-            var bodyBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { prompt = attempts[i], steps = 4 }));
-            using var req = new HttpRequestMessage(HttpMethod.Post, url)
+            HttpContent content;
+            if (isFlux2)
             {
-                Content = new ByteArrayContent(bodyBytes)
-            };
-            req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                var mp = new MultipartFormDataContent
+                {
+                    { new StringContent(attempts[i], Encoding.UTF8), "prompt" },
+                    { new StringContent("576"), "width" },
+                    { new StringContent("1024"), "height" }
+                };
+                content = mp;
+            }
+            else
+            {
+                var jsonPayload = isLeonardo
+                    ? JsonSerializer.Serialize(new { prompt = attempts[i], width = 576, height = 1024 })
+                    : JsonSerializer.Serialize(new { prompt = attempts[i], steps = 6 });
+                var bac = new ByteArrayContent(Encoding.UTF8.GetBytes(jsonPayload));
+                bac.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                content = bac;
+            }
+
+            using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _cfApiToken);
 
             HttpResponseMessage res;
@@ -357,6 +375,14 @@ public sealed class StoryService
 
             using (res)
             {
+                var contentType = res.Content.Headers.ContentType?.MediaType ?? "";
+                if (res.IsSuccessStatusCode && contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                {
+                    var imgBytes = await res.Content.ReadAsByteArrayAsync(ct);
+                    if (imgBytes.Length > 1000)
+                        return new StoryImageResult(contentType, Convert.ToBase64String(imgBytes));
+                }
+
                 var raw = await res.Content.ReadAsStringAsync(ct);
                 JsonDocument? doc = null;
                 try { doc = JsonDocument.Parse(raw); } catch { /* handled below */ }
@@ -365,7 +391,7 @@ public sealed class StoryService
                 {
                     var (errMsg, errCode) = TryReadCloudflareError(doc?.RootElement);
                     doc?.Dispose();
-                    _logger.LogWarning("Cloudflare image attempt {Attempt} failed: HTTP {Status} code={Code} msg={Msg}", i + 1, (int)res.StatusCode, errCode, errMsg);
+                    _logger.LogWarning("Cloudflare image attempt {Attempt} model={Model} failed: HTTP {Status} code={Code} msg={Msg}", i + 1, _cfImageModel, (int)res.StatusCode, errCode, errMsg);
 
                     if (res.StatusCode == HttpStatusCode.TooManyRequests)
                         throw new TikTokApiException($"Cloudflare tạm giới hạn tốc độ (429): {errMsg ?? "rate limit"}. Hãy đợi vài giây rồi thử lại.", 429, "cf_rate_limited");
@@ -422,7 +448,7 @@ public sealed class StoryService
             @"\b(blood|bleeding|knife|weapon|gun|dead|death|corpse|naked|nude|sex|sensual|bed|bedroom|underwear|crying|sobbing|tears|violence|violent|kill|murder|suicide|slap|hit|punch|fight|ghost|horror|terrifying|scream|screaming|choke|dark silhouette|unfamiliar|shadowed|bruise|wound|injury|hospital|pills|drug|alcohol|drunk|fire|burning|drown|trap|locked|stranger|stalk|stalker)\b",
             "quiet",
             RegexOptions.IgnoreCase);
-        return TrimLimit($"{cleaned}. Wholesome G-rated warm Vietnamese drama illustration, peaceful atmospheric lighting, calm storytelling scene, no text, no watermark.", 1800);
+        return TrimLimit($"{cleaned}. Realistic 35mm Vietnamese cinema film still, warm soft lighting, calm authentic scene, no text, no anime, no cartoon, no watermark.", 1500);
     }
 
     private static (string? Message, int? Code) TryReadCloudflareError(JsonElement? root)
@@ -441,22 +467,19 @@ public sealed class StoryService
     public async Task<StoryTtsResult> GenerateTtsAsync(StoryTtsRequest req, CancellationToken ct)
     {
         EnsureConfigured();
-        var text = TrimLimit(req.Text, 1200);
+        // CRITICAL: Gemini TTS reads contents.parts.text VERBATIM — never prepend instructions or style labels!
+        var text = CleanNarrationForTts(TrimLimit(req.Text, 1200));
         if (string.IsNullOrWhiteSpace(text))
             throw new TikTokApiException("Thiếu lời kể để tạo giọng đọc.", 400, "missing_text");
 
         var voice = req.Voice?.Trim() ?? "Aoede";
         if (!AllowedVoices.Contains(voice)) voice = "Aoede";
-        var styleNote = TrimLimit(req.StyleNote, 200);
-        var directorPrompt = string.IsNullOrWhiteSpace(styleNote)
-            ? $"Đọc truyền cảm bằng giọng tiếng Việt tự nhiên, nhịp kể chuyện TikTok ấm áp, rõ chữ, có ngắt nghỉ cảm xúc:\n{text}"
-            : $"Đọc bằng tiếng Việt ({styleNote}), rõ chữ, có ngắt nghỉ cảm xúc:\n{text}";
 
         var body = new
         {
             contents = new[]
             {
-                new { parts = new[] { new { text = directorPrompt } } }
+                new { parts = new[] { new { text } } }
             },
             generationConfig = new
             {
@@ -695,6 +718,14 @@ public sealed class StoryService
         var v = value?.Trim() ?? "";
         if (string.IsNullOrEmpty(v)) return fallback;
         return v.StartsWith("models/", StringComparison.OrdinalIgnoreCase) ? v[7..] : v;
+    }
+
+    private static string CleanNarrationForTts(string input)
+    {
+        var s = Regex.Replace(input, @"\[[^\]]*\]", " ");
+        s = Regex.Replace(s, @"^\s*(lời kể|dẫn chuyện|người kể|narration)\s*:\s*", "", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"\s+", " ").Trim();
+        return s.Trim('"', '“', '”');
     }
 
     private static string TrimLimit(string? value, int maxLen)
