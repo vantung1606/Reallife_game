@@ -196,7 +196,8 @@ public sealed class StoryService
             }
         };
 
-        using var doc = await PostGeminiAsync(_textModel, body, ct);
+        string[] textModels = [.. new[] { _textModel, "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite" }.Distinct(StringComparer.OrdinalIgnoreCase)];
+        using var doc = await PostGeminiWithFallbackAsync(textModels, body, ct);
         var rawText = ExtractText(doc.RootElement);
         if (string.IsNullOrWhiteSpace(rawText))
             throw new TikTokApiException("Gemini không trả về nội dung kịch bản. Hãy thử lại.", 502, "gemini_empty");
@@ -418,7 +419,8 @@ public sealed class StoryService
             }
         };
 
-        using var doc = await PostGeminiAsync(_ttsModel, body, ct);
+        string[] ttsModels = [.. new[] { _ttsModel, "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview" }.Distinct(StringComparer.OrdinalIgnoreCase)];
+        using var doc = await PostGeminiWithFallbackAsync(ttsModels, body, ct);
         if (!TryExtractInlineData(doc.RootElement, out var rawMime, out var b64))
             throw new TikTokApiException("Gemini TTS không trả về âm thanh. Hãy thử lại.", 502, "gemini_no_audio");
 
@@ -455,6 +457,25 @@ public sealed class StoryService
     {
         if (string.IsNullOrEmpty(_apiKey))
             throw new TikTokApiException("Chưa gắn GEMINI_API_KEY trên server Railway. Vui lòng thêm biến môi trường GEMINI_API_KEY để bật tạo kịch bản, ảnh 9:16 và giọng đọc AI.", 503, "gemini_not_configured");
+    }
+
+    private async Task<JsonDocument> PostGeminiWithFallbackAsync(string[] models, object payload, CancellationToken ct)
+    {
+        TikTokApiException? lastRetryable = null;
+        foreach (var model in models)
+        {
+            try
+            {
+                return await PostGeminiAsync(model, payload, ct);
+            }
+            catch (TikTokApiException ex) when (ex.StatusCode is 429 or 503 or 504 || ex.Code == "gemini_model_not_found")
+            {
+                lastRetryable = ex;
+            }
+        }
+        throw lastRetryable is { StatusCode: 429 }
+            ? new TikTokApiException("Tất cả model Gemini miễn phí đang chạm giới hạn tốc độ tạm thời (429). Vui lòng đợi 15–30 giây rồi bấm lại nhé.", 429, "gemini_rate_limited")
+            : (lastRetryable ?? new TikTokApiException("Không gọi được Gemini lúc này. Hãy thử lại sau vài giây.", 502, "gemini_error"));
     }
 
     private async Task<JsonDocument> PostGeminiAsync(string model, object payload, CancellationToken ct)
