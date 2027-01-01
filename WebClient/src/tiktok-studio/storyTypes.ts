@@ -13,6 +13,7 @@ export interface StoryConfig {
   imageModel: string;
   ttsModel: string;
   voices: StoryVoiceInfo[];
+  imageProvider?: string;
 }
 
 export interface StoryScene {
