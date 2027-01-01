@@ -1396,3 +1396,28 @@ code {
 }
 .studio-footer a:hover { text-decoration: underline; }
 
+.quota-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.audio-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.audio-preview-row input[type="range"] {
+  flex: 1;
+  min-width: 96px;
+  accent-color: var(--gold-deep);
+}
+

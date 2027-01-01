@@ -54,6 +54,58 @@ interface SceneMediaEntry {
 type StudioTab = 'auto' | 'scenes' | 'publish';
 type AutoPhase = 'idle' | 'script' | 'images' | 'audio' | 'export' | 'publish' | 'done';
 
+const MAX_SCENE_IMAGE_BYTES = 10 * 1024 * 1024;
+const NON_RETRYABLE_CODES = new Set([
+  'cf_quota_exhausted',
+  'cf_rate_limited',
+  'cf_nsfw_blocked',
+  'cf_auth_error',
+  'cf_model_not_found',
+  'cf_circuit_open',
+  'cf_bad_request',
+  'gemini_quota_exhausted',
+  'gemini_rate_limited',
+  'gemini_auth_error',
+  'gemini_model_not_found',
+  'gemini_not_configured',
+  'gemini_blocked',
+  'gemini_bad_request',
+  'not_connected',
+  'missing_idea',
+  'missing_prompt',
+  'missing_text',
+  'invalid_json',
+  'invalid_request',
+]);
+
+class StoryApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(message: string, status: number, code: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function formatResetVn(isoUtc: string | null | undefined): string {
+  if (!isoUtc) return '07:00 sáng (giờ VN)';
+  try {
+    const dt = new Date(isoUtc);
+    if (Number.isNaN(dt.getTime())) return '07:00 sáng (giờ VN)';
+    return dt.toLocaleString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+    });
+  } catch {
+    return '07:00 sáng (giờ VN)';
+  }
+}
+
 const PREFS_KEY = 'realm.storyStudio.prefs.v2';
 
 interface SavedPrefs {
@@ -176,6 +228,7 @@ export function StoryStudio() {
   const [uploading, setUploading] = useState(false);
   const [status, setStatus] = useState<{ title: string; detail: string; linkUrl?: string; linkLabel?: string } | null>(null);
   const [playingAudioScene, setPlayingAudioScene] = useState<string | null>(null);
+  const [voiceVolume, setVoiceVolume] = useState(1);
   const [showJsonTools, setShowJsonTools] = useState(false);
 
   // Refs for fresh async auto-pipeline state
@@ -183,7 +236,9 @@ export function StoryStudio() {
   const composerRef = useRef<StoryComposer | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const pollRef = useRef<number | null>(null);
-  const mediaUrlsRef = useRef<string[]>([]);
+  const mediaUrlsRef = useRef<Set<string>>(new Set());
+  const activeAbortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
   const storeRef = useRef(store);
   const mediaMapRef = useRef(mediaMap);
   const runningRef = useRef(false);
@@ -258,8 +313,18 @@ export function StoryStudio() {
     }));
   };
 
+  const refreshAiConfig = async () => {
+    try {
+      const r = await fetch('/api/tiktok-studio/story/config', { cache: 'no-store' });
+      const json = await r.json();
+      const c = json?.data as StoryConfig | undefined;
+      if (mountedRef.current && c) setAiConfig(c);
+    } catch { /* ignore */ }
+  };
+
   // Load auth & config on mount
   useEffect(() => {
+    mountedRef.current = true;
     const params = new URLSearchParams(location.search);
     if (params.get('error')) setBanner({ text: params.get('error')!, kind: 'err' });
     else if (params.get('connected') === '1') setBanner({ text: 'Đã kết nối TikTok thành công!', kind: 'ok' });
@@ -267,26 +332,25 @@ export function StoryStudio() {
     fetch('/api/tiktok-studio/me', { cache: 'no-store' })
       .then(r => r.json())
       .then(json => {
+        if (!mountedRef.current) return;
         const d = json?.data as MeData | undefined;
         if (!d) { setBanner({ text: 'Không kết nối được máy chủ.', kind: 'err' }); return; }
         setMe(d);
         if (d.warning) setBanner({ text: `Lưu ý: ${d.warning}`, kind: 'warn' });
       })
-      .catch(() => setBanner({ text: 'Không kết nối được máy chủ.', kind: 'err' }));
+      .catch(() => { if (mountedRef.current) setBanner({ text: 'Không kết nối được máy chủ.', kind: 'err' }); });
 
-    fetch('/api/tiktok-studio/story/config', { cache: 'no-store' })
-      .then(r => r.json())
-      .then(json => {
-        const c = json?.data as StoryConfig | undefined;
-        if (c) setAiConfig(c);
-      })
-      .catch(() => { /* ignore */ });
+    void refreshAiConfig();
 
     return () => {
+      mountedRef.current = false;
+      activeAbortRef.current?.abort();
       if (pollRef.current !== null) window.clearInterval(pollRef.current);
       composerRef.current?.dispose();
       composerRef.current = null;
       audioElRef.current?.pause();
+      for (const u of mediaUrlsRef.current) URL.revokeObjectURL(u);
+      mediaUrlsRef.current.clear();
     };
   }, []);
 
@@ -298,7 +362,7 @@ export function StoryStudio() {
 
     const load = async () => {
       for (const u of mediaUrlsRef.current) URL.revokeObjectURL(u);
-      mediaUrlsRef.current = [];
+      mediaUrlsRef.current.clear();
       const next: Record<string, SceneMediaEntry> = {};
       for (const sc of scenes) {
         const entry: SceneMediaEntry = {};
@@ -306,22 +370,27 @@ export function StoryStudio() {
         if (imgBlob) {
           const u = URL.createObjectURL(imgBlob);
           entry.imgUrl = u;
-          mediaUrlsRef.current.push(u);
+          mediaUrlsRef.current.add(u);
         }
         const audioBlob = await getMedia(mediaKey(epId, sc.id, 'audio'));
         if (audioBlob) {
           const u = URL.createObjectURL(audioBlob);
           entry.audioBlob = audioBlob;
           entry.audioUrl = u;
-          mediaUrlsRef.current.push(u);
+          mediaUrlsRef.current.add(u);
         }
         next[sc.id] = entry;
       }
-      if (!cancelled) {
+      if (!cancelled && mountedRef.current) {
         setMediaMap(next);
         setMediaLoadedFor(epId);
         setPlaySec(0);
         setIsPlaying(false);
+      } else {
+        for (const e of Object.values(next)) {
+          if (e.imgUrl) { URL.revokeObjectURL(e.imgUrl); mediaUrlsRef.current.delete(e.imgUrl); }
+          if (e.audioUrl) { URL.revokeObjectURL(e.audioUrl); mediaUrlsRef.current.delete(e.audioUrl); }
+        }
       }
     };
     void load();
@@ -338,13 +407,16 @@ export function StoryStudio() {
   useEffect(() => {
     if (discloseOn && brandContent && privacyLevel === 'SELF_ONLY') setPrivacyLevel('');
   }, [discloseOn, brandContent, privacyLevel]);
+  useEffect(() => {
+    if (audioElRef.current) audioElRef.current.volume = voiceVolume;
+  }, [voiceVolume]);
 
-  // Keep canvas preview synchronized
+  // Keep canvas preview synchronized (debounced so typing never thrashes AudioContext/Canvas)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || mediaLoadedFor !== activeEpisode.id || exporting || isAutoRunning) return;
     let cancelled = false;
-    const sync = async () => {
+    const timer = window.setTimeout(async () => {
       try {
         if (!composerRef.current) composerRef.current = new StoryComposer(canvas);
         const composer = composerRef.current;
@@ -368,16 +440,18 @@ export function StoryStudio() {
             ctaEnding: `Theo dõi để xem Tập ${activeEpisode.number + 1} →`,
           },
         );
-        if (!cancelled) {
+        if (!cancelled && mountedRef.current) {
           setTotalSec(total);
           composer.drawAt(Math.min(Math.max(0, playSec), Math.max(0, total - 0.05)));
         }
       } catch (err) {
-        if (!cancelled) setBanner({ text: `Lỗi khung xem trước: ${err instanceof Error ? err.message : String(err)}`, kind: 'err' });
+        if (!cancelled && mountedRef.current) setBanner({ text: `Lỗi khung xem trước: ${err instanceof Error ? err.message : String(err)}`, kind: 'err' });
       }
+    }, 180);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
     };
-    void sync();
-    return () => { cancelled = true; };
   }, [activeEpisode, activeSeries.title, mediaMap, mediaLoadedFor, dims.w, dims.h, dims.bps, bgmEnabled, bgmVolume, exporting, isAutoRunning]);
 
   const togglePlayPreview = () => {
@@ -415,7 +489,10 @@ export function StoryStudio() {
   const hitsCreatorRewards = estimatedTotalSec >= 60;
 
   const aiReady = Boolean(aiConfig?.configured);
+  const imageQuotaExhausted = Boolean(aiConfig?.quota?.cfQuotaExhausted);
+  const imageQuotaResetLabel = formatResetVn(aiConfig?.quota?.cfResetAtUtc);
   const canCallAi = Boolean(me?.connected && aiReady);
+  const canGenerateImages = canCallAi && !imageQuotaExhausted;
   const isDirect = postMode === 'direct';
   const privacyOk = !isDirect || Boolean(privacyLevel);
   const discloseOk = !isDirect || !discloseOn || brandOrganic || brandContent;
@@ -520,31 +597,64 @@ export function StoryStudio() {
 
   // ---------- API Calls ----------
 
-  const postStoryJson = async <T,>(url: string, payload: unknown, retries = 1): Promise<T> => {
+  const revokeUrl = (u: string | undefined) => {
+    if (!u) return;
+    URL.revokeObjectURL(u);
+    mediaUrlsRef.current.delete(u);
+  };
+
+  const trackUrl = (u: string): string => {
+    mediaUrlsRef.current.add(u);
+    return u;
+  };
+
+  const postStoryJson = async <T,>(url: string, payload: unknown, maxRetries = 0): Promise<T> => {
     let lastErr: Error | null = null;
-    for (let attempt = 0; attempt <= retries; attempt++) {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const controller = new AbortController();
+      activeAbortRef.current = controller;
       try {
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
+          signal: controller.signal,
         });
         const json = await res.json().catch(() => ({}));
-        if (res.status === 429 && attempt < retries) {
-          await new Promise(r => window.setTimeout(r, 3200));
-          continue;
-        }
         if (!res.ok || !json?.success) {
-          throw new Error(json?.error?.message || `Lỗi máy chủ (HTTP ${res.status})`);
+          const code = String(json?.error?.code || '');
+          const msg = String(json?.error?.message || `Lỗi máy chủ (HTTP ${res.status})`);
+          const err = new StoryApiError(msg, res.status, code);
+
+          if (code === 'cf_quota_exhausted') {
+            setAutoLoopOn(false);
+            void refreshAiConfig();
+          } else if (code === 'gemini_quota_exhausted' || code === 'not_connected' || code === 'cf_auth_error' || code === 'gemini_auth_error') {
+            setAutoLoopOn(false);
+            void refreshAiConfig();
+          }
+
+          if (NON_RETRYABLE_CODES.has(code) || res.status < 500 || attempt >= maxRetries) {
+            throw err;
+          }
+          lastErr = err;
+          await new Promise(r => window.setTimeout(r, 1500));
+          continue;
         }
         return json.data as T;
       } catch (err) {
+        if (controller.signal.aborted) {
+          throw new Error('__STOP__');
+        }
+        if (err instanceof StoryApiError) throw err;
         lastErr = err instanceof Error ? err : new Error(String(err));
-        if (attempt < retries && !/401|not_connected|not_configured/i.test(lastErr.message)) {
-          await new Promise(r => window.setTimeout(r, 2000));
+        if (attempt < maxRetries) {
+          await new Promise(r => window.setTimeout(r, 1500));
           continue;
         }
-        throw lastErr;
+        throw new Error('Không thể kết nối đến máy chủ. Hãy kiểm tra mạng rồi thử lại.');
+      } finally {
+        if (activeAbortRef.current === controller) activeAbortRef.current = null;
       }
     }
     throw lastErr ?? new Error('Không gọi được máy chủ.');
@@ -586,7 +696,7 @@ export function StoryStudio() {
       await deleteMedia(mediaKey(ep.id, oldSc.id, 'audio'));
     }
     for (const u of mediaUrlsRef.current) URL.revokeObjectURL(u);
-    mediaUrlsRef.current = [];
+    mediaUrlsRef.current.clear();
     setMediaMap({});
 
     const newScenes: StoryScene[] = data.scenes.map((sc, i) => ({
@@ -636,29 +746,34 @@ export function StoryStudio() {
     const res = await postStoryJson<{ mimeType: string; dataBase64: string }>(
       '/api/tiktok-studio/story/image',
       { prompt: sc.imagePrompt, stylePrompt: style.prompt, characterBible: series.characterBible },
-      1,
+      0,
     );
     const blob = base64ToBlob(res.dataBase64, res.mimeType || 'image/jpeg');
     await putMedia(mediaKey(epId, sc.id, 'img'), blob);
-    const url = URL.createObjectURL(blob);
-    mediaUrlsRef.current.push(url);
-    setMediaMap(prev => ({ ...prev, [sc.id]: { ...prev[sc.id], imgUrl: url } }));
+    const url = trackUrl(URL.createObjectURL(blob));
+    setMediaMap(prev => {
+      const old = prev[sc.id]?.imgUrl;
+      if (old && old !== url) revokeUrl(old);
+      return { ...prev, [sc.id]: { ...prev[sc.id], imgUrl: url } };
+    });
     updateScene(epId, sc.id, s => ({ ...s, hasImage: true }));
     return url;
   };
 
   const callTtsFor = async (series: StorySeries, epId: string, sc: StoryScene): Promise<{ blob: Blob; url: string; durationSec: number }> => {
-    const genre = GENRE_PRESETS.find(g => g.id === series.genreId) ?? GENRE_PRESETS[0];
     const res = await postStoryJson<{ mimeType: string; dataBase64: string; durationSec: number }>(
       '/api/tiktok-studio/story/tts',
-      { text: sc.narration, voice: series.voiceId, styleNote: genre.label },
-      1,
+      { text: sc.narration, voice: series.voiceId },
+      0,
     );
     const blob = base64ToBlob(res.dataBase64, res.mimeType || 'audio/wav');
     await putMedia(mediaKey(epId, sc.id, 'audio'), blob);
-    const url = URL.createObjectURL(blob);
-    mediaUrlsRef.current.push(url);
-    setMediaMap(prev => ({ ...prev, [sc.id]: { ...prev[sc.id], audioBlob: blob, audioUrl: url } }));
+    const url = trackUrl(URL.createObjectURL(blob));
+    setMediaMap(prev => {
+      const old = prev[sc.id]?.audioUrl;
+      if (old && old !== url) revokeUrl(old);
+      return { ...prev, [sc.id]: { ...prev[sc.id], audioBlob: blob, audioUrl: url } };
+    });
     const dur = res.durationSec || sc.durationSec;
     updateScene(epId, sc.id, s => ({ ...s, hasAudio: true, durationSec: dur }));
     return { blob, url, durationSec: dur };
@@ -811,8 +926,16 @@ export function StoryStudio() {
 
       const totalScenes = workEp.scenes.length;
 
-      // Step 2: Images
+      // Step 2: Images (skip calling Cloudflare when daily quota is exhausted — never waste requests!)
       setAutoPhase('images');
+      const missingImages = workEp.scenes.some(sc => !localMedia[sc.id]?.imgUrl);
+      if (missingImages && imageQuotaExhausted) {
+        throw new StoryApiError(
+          `Hết hạn mức tạo ảnh miễn phí hôm nay — mở lại lúc ${imageQuotaResetLabel}. Tạm thời hãy dùng "Up ảnh máy" ở tab Từng cảnh.`,
+          429,
+          'cf_quota_exhausted',
+        );
+      }
       for (let i = 0; i < totalScenes; i++) {
         if (stopRef.current) throw new Error('__STOP__');
         const sc = workEp.scenes[i];
@@ -926,21 +1049,22 @@ export function StoryStudio() {
 
   const stopAuto = () => {
     stopRef.current = true;
+    activeAbortRef.current?.abort();
     composerRef.current?.stopExport();
   };
 
-  // Auto-loop scheduler (runs while tab stays open)
+  // Auto-loop scheduler (runs while tab stays open, pauses automatically if quota exhausted)
   const autoLoopRunnerRef = useRef(runFullAuto);
   autoLoopRunnerRef.current = runFullAuto;
 
   useEffect(() => {
-    if (!autoLoopOn || !canCallAi) {
+    if (!autoLoopOn || !canGenerateImages) {
       setNextRunAt(null);
       setCountdownSec(0);
       return;
     }
     setNextRunAt(Date.now() + autoLoopMins * 60_000);
-  }, [autoLoopOn, autoLoopMins, canCallAi]);
+  }, [autoLoopOn, autoLoopMins, canGenerateImages]);
 
   useEffect(() => {
     if (!autoLoopOn || !nextRunAt) return;
@@ -957,43 +1081,64 @@ export function StoryStudio() {
 
   // ---------- Individual Actions (Tab "Chi tiết cảnh" & Export) ----------
 
+  const getCurrentPair = () => {
+    const s = storeRef.current.series.find(x => x.id === storeRef.current.activeSeriesId) ?? storeRef.current.series[0];
+    const ep = s.episodes.find(e => e.id === storeRef.current.activeEpisodeId) ?? s.episodes[s.episodes.length - 1];
+    return { s, ep };
+  };
+
   const handleGenerateMissing = async () => {
     if (!canCallAi || anyBusy) return;
+    const { s, ep } = getCurrentPair();
     setBatchBusy(true);
     stopRef.current = false;
     setBanner(null);
+    let skippedImages = 0;
     try {
-      for (const sc of activeEpisode.scenes) {
+      for (const sc of ep.scenes) {
         if (stopRef.current) break;
         if (!mediaMapRef.current[sc.id]?.imgUrl) {
-          setSceneBusy(p => ({ ...p, [sc.id]: 'img' }));
-          await callImageFor(activeSeries, activeEpisode.id, sc);
-          setSceneBusy(p => ({ ...p, [sc.id]: undefined }));
+          if (imageQuotaExhausted) {
+            skippedImages++;
+          } else {
+            setSceneBusy(p => ({ ...p, [sc.id]: 'img' }));
+            await callImageFor(s, ep.id, sc);
+            setSceneBusy(p => ({ ...p, [sc.id]: undefined }));
+          }
         }
         if (stopRef.current) break;
         if (!mediaMapRef.current[sc.id]?.audioBlob) {
           setSceneBusy(p => ({ ...p, [sc.id]: 'tts' }));
-          await callTtsFor(activeSeries, activeEpisode.id, sc);
+          await callTtsFor(s, ep.id, sc);
           setSceneBusy(p => ({ ...p, [sc.id]: undefined }));
         }
       }
-      setBanner({ text: stopRef.current ? 'Đã tạm dừng.' : 'Đã tạo đủ ảnh & giọng đọc cho tất cả cảnh!', kind: stopRef.current ? 'warn' : 'ok' });
+      if (stopRef.current) {
+        setBanner({ text: 'Đã tạm dừng.', kind: 'warn' });
+      } else if (skippedImages > 0) {
+        setBanner({ text: `Đã tạo xong giọng đọc. Bỏ qua ${skippedImages} ảnh vì hết hạn mức hôm nay (mở lại lúc ${imageQuotaResetLabel}).`, kind: 'warn' });
+      } else {
+        setBanner({ text: 'Đã tạo đủ ảnh & giọng đọc cho tất cả cảnh!', kind: 'ok' });
+      }
     } catch (err) {
       setSceneBusy({});
-      setBanner({ text: err instanceof Error ? err.message : String(err), kind: 'err' });
+      const msg = err instanceof Error ? err.message : String(err);
+      setBanner({ text: msg === '__STOP__' ? 'Đã tạm dừng.' : msg, kind: msg === '__STOP__' ? 'warn' : 'err' });
     } finally {
       setBatchBusy(false);
     }
   };
 
   const handleRegenSceneImage = async (sc: StoryScene) => {
-    if (!canCallAi || anyBusy) return;
+    if (!canGenerateImages || anyBusy) return;
+    const { s, ep } = getCurrentPair();
     setSceneBusy(p => ({ ...p, [sc.id]: 'img' }));
     try {
-      await callImageFor(activeSeries, activeEpisode.id, sc);
-      setBanner({ text: `Đã vẽ lại ảnh cảnh ${sc.index}!`, kind: 'ok' });
+      await callImageFor(s, ep.id, sc);
+      setBanner({ text: `Đã vẽ ảnh cảnh ${sc.index}!`, kind: 'ok' });
     } catch (err) {
-      setBanner({ text: `Cảnh ${sc.index}: ${err instanceof Error ? err.message : String(err)}`, kind: 'err' });
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg !== '__STOP__') setBanner({ text: `Cảnh ${sc.index}: ${msg}`, kind: 'err' });
     } finally {
       setSceneBusy(p => ({ ...p, [sc.id]: undefined }));
     }
@@ -1001,23 +1146,37 @@ export function StoryStudio() {
 
   const handleRegenSceneTts = async (sc: StoryScene) => {
     if (!canCallAi || anyBusy) return;
+    const { s, ep } = getCurrentPair();
     setSceneBusy(p => ({ ...p, [sc.id]: 'tts' }));
     try {
-      await callTtsFor(activeSeries, activeEpisode.id, sc);
-      setBanner({ text: `Đã đọc lại giọng cảnh ${sc.index}!`, kind: 'ok' });
+      await callTtsFor(s, ep.id, sc);
+      setBanner({ text: `Đã tạo giọng cảnh ${sc.index}!`, kind: 'ok' });
     } catch (err) {
-      setBanner({ text: `Cảnh ${sc.index}: ${err instanceof Error ? err.message : String(err)}`, kind: 'err' });
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg !== '__STOP__') setBanner({ text: `Cảnh ${sc.index}: ${msg}`, kind: 'err' });
     } finally {
       setSceneBusy(p => ({ ...p, [sc.id]: undefined }));
     }
   };
 
   const handleUploadSceneImage = async (sc: StoryScene, file: File) => {
-    await putMedia(mediaKey(activeEpisode.id, sc.id, 'img'), file);
-    const url = URL.createObjectURL(file);
-    mediaUrlsRef.current.push(url);
-    setMediaMap(prev => ({ ...prev, [sc.id]: { ...prev[sc.id], imgUrl: url } }));
-    updateScene(activeEpisode.id, sc.id, s => ({ ...s, hasImage: true }));
+    if (!file.type.startsWith('image/')) {
+      setBanner({ text: 'Chỉ chấp nhận file ảnh (.jpg, .png, .webp).', kind: 'err' });
+      return;
+    }
+    if (file.size === 0 || file.size > MAX_SCENE_IMAGE_BYTES) {
+      setBanner({ text: 'File ảnh phải nhỏ hơn 10 MB.', kind: 'err' });
+      return;
+    }
+    const { ep } = getCurrentPair();
+    await putMedia(mediaKey(ep.id, sc.id, 'img'), file);
+    const url = trackUrl(URL.createObjectURL(file));
+    setMediaMap(prev => {
+      const old = prev[sc.id]?.imgUrl;
+      if (old && old !== url) revokeUrl(old);
+      return { ...prev, [sc.id]: { ...prev[sc.id], imgUrl: url } };
+    });
+    updateScene(ep.id, sc.id, s => ({ ...s, hasImage: true }));
     setBanner({ text: `Đã thay ảnh cảnh ${sc.index}.`, kind: 'ok' });
   };
 
@@ -1029,11 +1188,27 @@ export function StoryStudio() {
       if (playingAudioScene === sceneId) { setPlayingAudioScene(null); return; }
     }
     const a = new Audio(url);
+    a.volume = voiceVolume;
     audioElRef.current = a;
     setPlayingAudioScene(sceneId);
     a.onended = () => setPlayingAudioScene(null);
-    a.onerror = () => setPlayingAudioScene(null);
-    void a.play().catch(() => setPlayingAudioScene(null));
+    a.onerror = () => {
+      setPlayingAudioScene(null);
+      setBanner({ text: 'Không phát được file âm thanh này — hãy thử bấm Đọc lại.', kind: 'err' });
+    };
+    void a.play().catch(() => {
+      setPlayingAudioScene(null);
+      setBanner({ text: 'Trình duyệt chặn tự phát âm thanh — hãy bấm lại nút Nghe thử.', kind: 'warn' });
+    });
+  };
+
+  const handleDownloadSceneAudio = (sc: StoryScene) => {
+    const url = mediaMap[sc.id]?.audioUrl;
+    if (!url) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `canh-${sc.index}-tap${activeEpisode.number}.wav`;
+    a.click();
   };
 
   const handleExportOnly = async () => {
@@ -1147,6 +1322,15 @@ export function StoryStudio() {
       </header>
 
       {banner && <div class={`banner ${banner.kind}`} role="status">{banner.text}</div>}
+
+      {imageQuotaExhausted && (
+        <div class="banner warn quota-alert" role="status">
+          <span>
+            <strong>Hết hạn mức tạo ảnh miễn phí hôm nay (10.000 neurons).</strong> Mở lại lúc <strong>{imageQuotaResetLabel}</strong> — tạm thời bạn vẫn tạo kịch bản, giọng đọc &amp; dùng nút <em>Up ảnh máy</em> bình thường.
+          </span>
+          <button type="button" class="act sm" onClick={() => void refreshAiConfig()}>Kiểm tra lại</button>
+        </div>
+      )}
 
       {/* Holistic 4-Step Overview Bar */}
       <nav class="stepper" aria-label="Tiến độ tập hiện tại">
@@ -1440,7 +1624,7 @@ export function StoryStudio() {
                     <input
                       type="checkbox"
                       checked={autoLoopOn}
-                      disabled={!canCallAi}
+                      disabled={!canGenerateImages}
                       onChange={e => setAutoLoopOn((e.target as HTMLInputElement).checked)}
                     />
                     <span class="slider" />
@@ -1558,22 +1742,35 @@ export function StoryStudio() {
                             />
                           </div>
                           <div class="scene-actions">
-                            <button type="button" class="act sm" disabled={!canCallAi || Boolean(busy) || anyBusy} onClick={() => void handleRegenSceneImage(sc)}>
-                              {busy === 'img' ? 'Đang vẽ…' : entry?.imgUrl ? 'Vẽ lại ảnh' : 'Tạo ảnh'}
+                            <button type="button" class="act sm" disabled={!canGenerateImages || Boolean(busy) || anyBusy} onClick={() => void handleRegenSceneImage(sc)}>
+                              {busy === 'img' ? 'Đang vẽ…' : imageQuotaExhausted ? 'Hết hạn mức ảnh' : entry?.imgUrl ? 'Vẽ lại ảnh' : 'Tạo ảnh'}
                             </button>
                             <button type="button" class="act sm" disabled={!canCallAi || Boolean(busy) || anyBusy} onClick={() => void handleRegenSceneTts(sc)}>
                               {busy === 'tts' ? 'Đang đọc…' : entry?.audioBlob ? 'Đọc lại' : 'Tạo giọng'}
                             </button>
-                            {entry?.audioUrl && (
-                              <button type="button" class="act sm" onClick={() => playSceneVoice(sc.id)}>
-                                {playingAudioScene === sc.id ? 'Dừng' : 'Nghe thử'}
-                              </button>
-                            )}
                             <label class="btn sm" style="cursor:pointer">
                               Up ảnh máy
                               <input type="file" accept="image/*" style="display:none" onChange={e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void handleUploadSceneImage(sc, f); }} />
                             </label>
                           </div>
+                          {entry?.audioUrl && (
+                            <div class="audio-preview-row">
+                              <button type="button" class="act sm" onClick={() => playSceneVoice(sc.id)}>
+                                {playingAudioScene === sc.id ? 'Dừng' : 'Nghe thử'}
+                              </button>
+                              <input
+                                type="range"
+                                aria-label={`Âm lượng giọng cảnh ${sc.index}`}
+                                min="0"
+                                max="100"
+                                value={Math.round(voiceVolume * 100)}
+                                onInput={e => setVoiceVolume(Number((e.target as HTMLInputElement).value) / 100)}
+                              />
+                              <button type="button" class="act sm" onClick={() => handleDownloadSceneAudio(sc)}>
+                                Tải .wav
+                              </button>
+                            </div>
+                          )}
                           <details class="fold-inner">
                             <summary>Chỉnh nâng cao (mô tả ảnh &amp; chuyển động)</summary>
                             <div class="fold-inner-body">

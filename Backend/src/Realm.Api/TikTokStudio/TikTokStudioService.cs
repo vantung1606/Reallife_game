@@ -195,6 +195,7 @@ public sealed class TikTokStudioService
             session.Profile = new TikTokProfile(session.OpenId, ci.CreatorNickname, ci.CreatorAvatarUrl, ci.CreatorUsername);
         }
 
+        PruneExpired();
         var sid = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
         _sessions[sid] = session;
         return sid;
@@ -366,6 +367,11 @@ public sealed class TikTokStudioService
     {
         if (string.IsNullOrEmpty(sid) || !_sessions.TryGetValue(sid, out var session))
             throw new TikTokApiException("Please connect your TikTok account first.", 401, "not_connected");
+        if (DateTimeOffset.UtcNow - session.UpdatedAt > SessionTtl)
+        {
+            _sessions.TryRemove(sid, out _);
+            throw new TikTokApiException("TikTok session expired. Please reconnect your account.", 401, "session_expired");
+        }
         return session;
     }
 
@@ -486,5 +492,16 @@ public sealed class TikTokStudioService
             if (now - kv.Value.CreatedAt > StateTtl) _states.TryRemove(kv.Key, out _);
         foreach (var kv in _sessions)
             if (now - kv.Value.UpdatedAt > SessionTtl) _sessions.TryRemove(kv.Key, out _);
+
+        if (_states.Count > 500)
+        {
+            foreach (var kv in _states.OrderBy(k => k.Value.CreatedAt).Take(_states.Count - 500))
+                _states.TryRemove(kv.Key, out _);
+        }
+        if (_sessions.Count > 200)
+        {
+            foreach (var kv in _sessions.OrderBy(k => k.Value.UpdatedAt).Take(_sessions.Count - 200))
+                _sessions.TryRemove(kv.Key, out _);
+        }
     }
 }

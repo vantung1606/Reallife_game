@@ -1,12 +1,25 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Realm.Api.TikTokStudio;
 
 public sealed record StoryVoiceInfo(string Id, string Label, string Gender, string Vibe);
+
+public sealed record StoryQuotaSnapshot(
+    bool CfQuotaExhausted,
+    string? CfResetAtUtc,
+    int CfImagesToday,
+    string? CfCircuitOpenUntilUtc,
+    string? CfLastErrorCode,
+    int GeminiScriptToday,
+    int GeminiTtsToday,
+    string[] GeminiExhaustedModels);
 
 public sealed record StoryConfigStatus(
     bool Configured,
@@ -14,7 +27,8 @@ public sealed record StoryConfigStatus(
     string ImageModel,
     string TtsModel,
     StoryVoiceInfo[] Voices,
-    string ImageProvider = "gemini");
+    string ImageProvider = "gemini",
+    StoryQuotaSnapshot? Quota = null);
 
 public sealed record StoryScriptRequest(
     string? Idea,
@@ -66,13 +80,18 @@ public sealed record StoryTtsResult(
     double DurationSec);
 
 /// <summary>
-/// Server-side Gemini AI service for TikTok Storytelling Video Studio.
-/// Uses a single GEMINI_API_KEY env var for Vietnamese scripts, 9:16 scene images, and Vietnamese narration WAV audio.
+/// Server-side AI service for TikTok Storytelling Video Studio.
+/// Coordinates Gemini (Vietnamese script + pure-narration WAV TTS) and Cloudflare Workers AI (Flux 2 Klein 4B 9:16 film stills)
+/// with quota tracking, daily-exhaustion circuit breaker, transient-only backoff retry, in-flight deduplication, and bounded caching.
 /// </summary>
 public sealed class StoryService
 {
     private const string ApiBase = "https://generativelanguage.googleapis.com/v1beta/models";
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(90) };
+    private const int MaxImageCacheEntries = 40;
+    private const int MaxTtsCacheEntries = 60;
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(20);
+    private static readonly TimeSpan CircuitOpenDuration = TimeSpan.FromSeconds(30);
+    private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromSeconds(60) };
 
     public static readonly StoryVoiceInfo[] BuiltInVoices =
     [
@@ -94,12 +113,50 @@ public sealed class StoryService
     private readonly string _cfApiToken;
     private readonly string _cfImageModel;
     private readonly ILogger<StoryService> _logger;
+    private readonly HttpClient _http;
+    private readonly TimeProvider _clock;
+    private readonly TimeSpan _retryBaseDelay;
+
+    private readonly object _quotaLock = new();
+    private DateOnly _utcDay;
+    private int _cfImagesToday;
+    private int _geminiScriptToday;
+    private int _geminiTtsToday;
+    private DateTimeOffset? _cfExhaustedUntilUtc;
+    private DateTimeOffset? _cfCircuitOpenUntilUtc;
+    private int _cfConsecutiveFailures;
+    private string? _cfLastErrorCode;
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _exhaustedGeminiModels = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly SemaphoreSlim _imageGate = new(2, 2);
+    private readonly SemaphoreSlim _ttsGate = new(2, 2);
+
+    private readonly ConcurrentDictionary<string, Lazy<Task<StoryImageResult>>> _inFlightImages = new();
+    private readonly ConcurrentDictionary<string, Lazy<Task<StoryTtsResult>>> _inFlightTts = new();
+    private readonly ConcurrentDictionary<string, (StoryImageResult Value, DateTimeOffset ExpiresAt)> _imageCache = new();
+    private readonly ConcurrentDictionary<string, (StoryTtsResult Value, DateTimeOffset ExpiresAt)> _ttsCache = new();
 
     private bool HasCloudflareImages => !string.IsNullOrEmpty(_cfAccountId) && !string.IsNullOrEmpty(_cfApiToken);
 
+    [ActivatorUtilitiesConstructor]
     public StoryService(IConfiguration configuration, ILogger<StoryService> logger)
+        : this(configuration, logger, SharedHttp, TimeProvider.System, TimeSpan.FromMilliseconds(750))
+    {
+    }
+
+    public StoryService(
+        IConfiguration configuration,
+        ILogger<StoryService> logger,
+        HttpClient httpClient,
+        TimeProvider timeProvider,
+        TimeSpan? retryBaseDelay = null)
     {
         _logger = logger;
+        _http = httpClient;
+        _clock = timeProvider;
+        _retryBaseDelay = retryBaseDelay ?? TimeSpan.FromMilliseconds(750);
+        _utcDay = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
+
         _apiKey = (configuration["GEMINI_API_KEY"] ?? configuration["Gemini:ApiKey"] ?? "").Trim();
         _textModel = NormalizeModel(configuration["GEMINI_TEXT_MODEL"] ?? configuration["Gemini:TextModel"], "gemini-2.5-flash");
         _imageModel = NormalizeModel(configuration["GEMINI_IMAGE_MODEL"] ?? configuration["Gemini:ImageModel"], "gemini-2.5-flash-image");
@@ -116,7 +173,33 @@ public sealed class StoryService
             HasCloudflareImages ? _cfImageModel : _imageModel,
             _ttsModel,
             BuiltInVoices,
-            HasCloudflareImages ? "cloudflare" : "gemini");
+            HasCloudflareImages ? "cloudflare" : "gemini",
+            GetQuotaSnapshot());
+
+    public StoryQuotaSnapshot GetQuotaSnapshot()
+    {
+        var now = _clock.GetUtcNow();
+        RollDayIfNeeded(now);
+        PruneExhaustedGemini(now);
+
+        lock (_quotaLock)
+        {
+            var cfExhausted = _cfExhaustedUntilUtc is { } eu && eu > now;
+            if (!cfExhausted) _cfExhaustedUntilUtc = null;
+            var circuitOpen = _cfCircuitOpenUntilUtc is { } co && co > now;
+            if (!circuitOpen) _cfCircuitOpenUntilUtc = null;
+
+            return new StoryQuotaSnapshot(
+                CfQuotaExhausted: cfExhausted,
+                CfResetAtUtc: cfExhausted ? _cfExhaustedUntilUtc!.Value.ToString("O") : null,
+                CfImagesToday: _cfImagesToday,
+                CfCircuitOpenUntilUtc: circuitOpen ? _cfCircuitOpenUntilUtc!.Value.ToString("O") : null,
+                CfLastErrorCode: _cfLastErrorCode,
+                GeminiScriptToday: _geminiScriptToday,
+                GeminiTtsToday: _geminiTtsToday,
+                GeminiExhaustedModels: [.. _exhaustedGeminiModels.Keys.Order(StringComparer.OrdinalIgnoreCase)]);
+        }
+    }
 
     public async Task<StoryScriptResult> GenerateScriptAsync(StoryScriptRequest req, CancellationToken ct)
     {
@@ -226,14 +309,14 @@ public sealed class StoryService
                 var idx = 1;
                 foreach (var item in arr.EnumerateArray())
                 {
-                    var narration = GetStr(item, "narration");
+                    var narration = CleanNarrationForTts(GetStr(item, "narration"));
                     var subtitle = GetStr(item, "subtitle");
                     var imagePrompt = GetStr(item, "imagePrompt");
                     var motion = GetStr(item, "motion");
                     if (string.IsNullOrWhiteSpace(narration)) continue;
                     if (!AllowedMotions.Contains(motion)) motion = idx % 2 == 1 ? "zoom_in" : "pan_left";
                     if (string.IsNullOrWhiteSpace(subtitle)) subtitle = ShortenSubtitle(narration);
-                    if (string.IsNullOrWhiteSpace(imagePrompt)) imagePrompt = "Atmospheric vertical 9:16 cinematic Vietnamese drama scene, warm tungsten lighting, emotional storytelling";
+                    if (string.IsNullOrWhiteSpace(imagePrompt)) imagePrompt = "Realistic 35mm film still of a quiet Vietnamese home interior, warm tungsten lighting, authentic details, no text";
                     scenes.Add(new StorySceneDraft(idx++, narration, subtitle, imagePrompt, motion.ToLowerInvariant()));
                     if (scenes.Count >= 12) break;
                 }
@@ -263,6 +346,7 @@ public sealed class StoryService
             var outBible = GetStr(r, "characterBible");
             if (string.IsNullOrWhiteSpace(outBible)) outBible = characterBible;
 
+            lock (_quotaLock) _geminiScriptToday++;
             return new StoryScriptResult(
                 outSeries,
                 episodeNumber,
@@ -291,26 +375,83 @@ public sealed class StoryService
         if (!string.IsNullOrWhiteSpace(bible)) combined.Append(bible).Append(". ");
         combined.Append(prompt).Append(". ");
         combined.Append("Vertical 9:16 frame, natural authentic Vietnamese setting, sharp focus, no text, no subtitles, no logo, no watermark.");
+        var finalPrompt = TrimLimit(combined.ToString(), 1600);
+
+        var cacheKey = ComputeHash($"img|{(HasCloudflareImages ? _cfImageModel : _imageModel)}|{finalPrompt}");
+        var now = _clock.GetUtcNow();
+        if (_imageCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresAt > now)
+            return cached.Value;
 
         if (HasCloudflareImages)
         {
-            return await GenerateCloudflareImageAsync(TrimLimit(combined.ToString(), 1600), ct);
+            ThrowIfCloudflareBlocked(now);
+        }
+        else
+        {
+            EnsureConfigured();
         }
 
-        EnsureConfigured();
+        // Deduplicate concurrent identical requests so double-clicks never burn double neurons.
+        var lazy = _inFlightImages.GetOrAdd(cacheKey, _ => new Lazy<Task<StoryImageResult>>(
+            () => RunImageCoreAsync(finalPrompt, cacheKey, ct),
+            LazyThreadSafetyMode.ExecutionAndPublication));
+
+        try
+        {
+            return await lazy.Value.WaitAsync(ct);
+        }
+        finally
+        {
+            _inFlightImages.TryRemove(new KeyValuePair<string, Lazy<Task<StoryImageResult>>>(cacheKey, lazy));
+        }
+    }
+
+    private async Task<StoryImageResult> RunImageCoreAsync(string finalPrompt, string cacheKey, CancellationToken ct)
+    {
+        await _imageGate.WaitAsync(ct);
+        try
+        {
+            var now = _clock.GetUtcNow();
+            if (_imageCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresAt > now)
+                return cached.Value;
+
+            StoryImageResult result;
+            if (HasCloudflareImages)
+            {
+                ThrowIfCloudflareBlocked(now);
+                result = await GenerateCloudflareImageAsync(finalPrompt, ct);
+            }
+            else
+            {
+                EnsureConfigured();
+                result = await GenerateGeminiImageAsync(finalPrompt, ct);
+            }
+
+            if (string.IsNullOrWhiteSpace(result.DataBase64) || result.DataBase64.Length < 1000)
+                throw new TikTokApiException("Dịch vụ tạo ảnh trả về file rỗng hoặc hỏng.", 502, "invalid_image");
+
+            PruneCache(_imageCache, MaxImageCacheEntries, _clock.GetUtcNow());
+            _imageCache[cacheKey] = (result, _clock.GetUtcNow().Add(CacheTtl));
+            return result;
+        }
+        finally
+        {
+            _imageGate.Release();
+        }
+    }
+
+    private async Task<StoryImageResult> GenerateGeminiImageAsync(string prompt, CancellationToken ct)
+    {
         var body = new
         {
             contents = new[]
             {
-                new { parts = new[] { new { text = combined.ToString() } } }
+                new { parts = new[] { new { text = prompt } } }
             },
             generationConfig = new
             {
                 responseModalities = new[] { "IMAGE" },
-                imageConfig = new
-                {
-                    aspectRatio = "9:16"
-                }
+                imageConfig = new { aspectRatio = "9:16" }
             }
         };
 
@@ -335,18 +476,21 @@ public sealed class StoryService
         };
 
         TikTokApiException? lastError = null;
+        var transientRetries = 0;
+
         for (var i = 0; i < attempts.Length; i++)
         {
+            ct.ThrowIfCancellationRequested();
+
             HttpContent content;
             if (isFlux2)
             {
-                var mp = new MultipartFormDataContent
+                content = new MultipartFormDataContent
                 {
                     { new StringContent(attempts[i], Encoding.UTF8), "prompt" },
                     { new StringContent("576"), "width" },
                     { new StringContent("1024"), "height" }
                 };
-                content = mp;
             }
             else
             {
@@ -364,13 +508,29 @@ public sealed class StoryService
             HttpResponseMessage res;
             try
             {
-                res = await Http.SendAsync(req, ct);
+                res = await _http.SendAsync(req, ct);
             }
-            catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                lastError = new TikTokApiException("Cloudflare Workers AI phản hồi quá chậm (timeout). Hãy thử lại.", 504, "cf_timeout");
-                if (i < attempts.Length - 1) { await Task.Delay(800, ct); continue; }
+                throw;
+            }
+            catch (TaskCanceledException)
+            {
+                RecordCloudflareFailure("cf_timeout");
+                lastError = new TikTokApiException("Cloudflare Workers AI quá thời gian xử lý (timeout). Hãy thử lại.", 504, "cf_timeout");
+                if (transientRetries < 1 && i < attempts.Length - 1)
+                {
+                    transientRetries++;
+                    await DelayWithJitterAsync(transientRetries, ct);
+                    continue;
+                }
                 throw lastError;
+            }
+            catch (HttpRequestException ex)
+            {
+                RecordCloudflareFailure("cf_network_error");
+                _logger.LogWarning(ex, "Cloudflare image network error on model={Model}", _cfImageModel);
+                throw new TikTokApiException("Không thể kết nối đến Cloudflare Workers AI. Vui lòng thử lại sau.", 502, "cf_network_error");
             }
 
             using (res)
@@ -380,7 +540,12 @@ public sealed class StoryService
                 {
                     var imgBytes = await res.Content.ReadAsByteArrayAsync(ct);
                     if (imgBytes.Length > 1000)
+                    {
+                        RecordCloudflareSuccess();
                         return new StoryImageResult(contentType, Convert.ToBase64String(imgBytes));
+                    }
+                    lastError = new TikTokApiException("Cloudflare trả về dữ liệu ảnh rỗng hoặc hỏng.", 502, "cf_invalid_response");
+                    throw lastError;
                 }
 
                 var raw = await res.Content.ReadAsStringAsync(ct);
@@ -393,30 +558,70 @@ public sealed class StoryService
                     doc?.Dispose();
                     _logger.LogWarning("Cloudflare image attempt {Attempt} model={Model} failed: HTTP {Status} code={Code} msg={Msg}", i + 1, _cfImageModel, (int)res.StatusCode, errCode, errMsg);
 
-                    if (res.StatusCode == HttpStatusCode.TooManyRequests)
-                        throw new TikTokApiException($"Cloudflare tạm giới hạn tốc độ (429): {errMsg ?? "rate limit"}. Hãy đợi vài giây rồi thử lại.", 429, "cf_rate_limited");
-                    if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                        throw new TikTokApiException($"CF_API_TOKEN không hợp lệ hoặc thiếu quyền Workers AI ({(int)res.StatusCode}): {errMsg ?? "unauthorized"}", 502, "cf_auth_error");
-
-                    var isSafetyOrBad = errCode == 8007 || res.StatusCode == HttpStatusCode.BadRequest || (errMsg?.Contains("NSFW", StringComparison.OrdinalIgnoreCase) ?? false);
-                    var isTransient = (int)res.StatusCode >= 500;
-                    lastError = isSafetyOrBad
-                        ? new TikTokApiException("Mô tả cảnh bị bộ lọc an toàn ảnh chặn. Hãy sửa nhẹ lời mô tả cảnh rồi thử lại.", 400, "cf_nsfw_blocked")
-                        : new TikTokApiException($"Lỗi tạo ảnh Cloudflare ({(int)res.StatusCode}): {errMsg ?? "unknown"}", 502, "cf_image_error");
-
-                    if ((isSafetyOrBad || isTransient) && i < attempts.Length - 1)
+                    // 1) Daily free neuron quota exhausted — open circuit breaker until 00:00 UTC, NEVER retry!
+                    if (res.StatusCode == HttpStatusCode.TooManyRequests && IsDailyQuotaMessage(errMsg))
                     {
-                        if (isTransient) await Task.Delay(900, ct);
-                        continue;
+                        var resetAt = NextUtcMidnight(_clock.GetUtcNow());
+                        lock (_quotaLock)
+                        {
+                            _cfExhaustedUntilUtc = resetAt;
+                            _cfLastErrorCode = "cf_quota_exhausted";
+                        }
+                        throw new TikTokApiException(BuildQuotaExhaustedMessage(resetAt), 429, "cf_quota_exhausted");
                     }
-                    throw lastError;
+
+                    // 2) Short burst rate limit — do NOT retry immediately inside NSFW loop
+                    if (res.StatusCode == HttpStatusCode.TooManyRequests)
+                    {
+                        lock (_quotaLock) _cfLastErrorCode = "cf_rate_limited";
+                        throw new TikTokApiException("Hệ thống tạo ảnh đang bị giới hạn tốc độ tạm thời (429). Đợi khoảng 15–30 giây rồi thử lại.", 429, "cf_rate_limited");
+                    }
+
+                    // 3) Auth / configuration errors — NEVER retry
+                    if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                    {
+                        lock (_quotaLock) _cfLastErrorCode = "cf_auth_error";
+                        throw new TikTokApiException("Cấu hình CF_API_TOKEN không hợp lệ hoặc thiếu quyền Workers AI.", 502, "cf_auth_error");
+                    }
+
+                    // 4) Model missing/retired — NEVER retry
+                    if (res.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
+                    {
+                        lock (_quotaLock) _cfLastErrorCode = "cf_model_not_found";
+                        throw new TikTokApiException($"Model tạo ảnh '{_cfImageModel}' hiện không khả dụng trên Cloudflare.", 502, "cf_model_not_found");
+                    }
+
+                    var isSafety = errCode == 8007 || (errMsg?.Contains("NSFW", StringComparison.OrdinalIgnoreCase) ?? false);
+                    var isTransient = (int)res.StatusCode >= 500;
+
+                    if (isSafety)
+                    {
+                        lastError = new TikTokApiException("Mô tả cảnh bị bộ lọc an toàn ảnh chặn. Hãy sửa nhẹ mô tả rồi thử lại.", 400, "cf_nsfw_blocked");
+                        if (i < attempts.Length - 1) continue;
+                        throw lastError;
+                    }
+
+                    if (isTransient)
+                    {
+                        RecordCloudflareFailure("cf_server_error");
+                        lastError = new TikTokApiException($"Máy chủ tạo ảnh Cloudflare tạm gặp sự cố (HTTP {(int)res.StatusCode}).", 502, "cf_server_error");
+                        if (transientRetries < 1 && i < attempts.Length - 1)
+                        {
+                            transientRetries++;
+                            await DelayWithJitterAsync(transientRetries, ct);
+                            continue;
+                        }
+                        throw lastError;
+                    }
+
+                    lock (_quotaLock) _cfLastErrorCode = "cf_bad_request";
+                    throw new TikTokApiException("Yêu cầu tạo ảnh không hợp lệ.", 400, "cf_bad_request");
                 }
 
                 if (doc is null)
                 {
-                    lastError = new TikTokApiException("Cloudflare trả về dữ liệu không hợp lệ.", 502, "cf_invalid_json");
-                    if (i < attempts.Length - 1) continue;
-                    throw lastError;
+                    RecordCloudflareFailure("cf_invalid_response");
+                    throw new TikTokApiException("Cloudflare trả về phản hồi không đúng định dạng JSON.", 502, "cf_invalid_response");
                 }
 
                 using (doc)
@@ -424,22 +629,374 @@ public sealed class StoryService
                     if (!doc.RootElement.TryGetProperty("result", out var resultEl)
                         || !resultEl.TryGetProperty("image", out var imgEl)
                         || imgEl.ValueKind != JsonValueKind.String
-                        || imgEl.GetString() is not { Length: > 0 } b64)
+                        || imgEl.GetString() is not { Length: > 1000 } b64)
                     {
+                        RecordCloudflareFailure("cf_invalid_response");
                         var (errMsg, _) = TryReadCloudflareError(doc.RootElement);
-                        lastError = new TikTokApiException($"Cloudflare không trả về ảnh: {errMsg ?? "Không có dữ liệu ảnh"}", 502, "cf_no_image");
-                        if (i < attempts.Length - 1) continue;
-                        throw lastError;
+                        _logger.LogWarning("Cloudflare image missing result.image: {Msg}", errMsg);
+                        throw new TikTokApiException("Cloudflare không trả về dữ liệu ảnh hợp lệ.", 502, "cf_invalid_response");
                     }
 
+                    RecordCloudflareSuccess();
                     var mime = b64.StartsWith("iVBOR", StringComparison.Ordinal) ? "image/png" : "image/jpeg";
                     return new StoryImageResult(mime, b64);
                 }
             }
         }
 
-        throw lastError ?? new TikTokApiException("Không tạo được ảnh từ Cloudflare.", 502, "cf_image_error");
+        throw lastError ?? new TikTokApiException("Không tạo được ảnh từ Cloudflare.", 502, "cf_server_error");
     }
+
+    public async Task<StoryTtsResult> GenerateTtsAsync(StoryTtsRequest req, CancellationToken ct)
+    {
+        EnsureConfigured();
+        // CRITICAL: Gemini TTS reads contents.parts.text VERBATIM — never prepend instructions or style labels!
+        var text = CleanNarrationForTts(TrimLimit(req.Text, 1200));
+        if (string.IsNullOrWhiteSpace(text))
+            throw new TikTokApiException("Thiếu lời kể để tạo giọng đọc.", 400, "missing_text");
+
+        var voice = req.Voice?.Trim() ?? "Aoede";
+        if (!AllowedVoices.Contains(voice)) voice = "Aoede";
+
+        var cacheKey = ComputeHash($"tts|{_ttsModel}|{voice}|{text}");
+        var now = _clock.GetUtcNow();
+        if (_ttsCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresAt > now)
+            return cached.Value;
+
+        var lazy = _inFlightTts.GetOrAdd(cacheKey, _ => new Lazy<Task<StoryTtsResult>>(
+            () => RunTtsCoreAsync(text, voice, cacheKey, ct),
+            LazyThreadSafetyMode.ExecutionAndPublication));
+
+        try
+        {
+            return await lazy.Value.WaitAsync(ct);
+        }
+        finally
+        {
+            _inFlightTts.TryRemove(new KeyValuePair<string, Lazy<Task<StoryTtsResult>>>(cacheKey, lazy));
+        }
+    }
+
+    private async Task<StoryTtsResult> RunTtsCoreAsync(string text, string voice, string cacheKey, CancellationToken ct)
+    {
+        await _ttsGate.WaitAsync(ct);
+        try
+        {
+            var now = _clock.GetUtcNow();
+            if (_ttsCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresAt > now)
+                return cached.Value;
+
+            var body = new
+            {
+                contents = new[]
+                {
+                    new { parts = new[] { new { text } } }
+                },
+                generationConfig = new
+                {
+                    responseModalities = new[] { "AUDIO" },
+                    speechConfig = new
+                    {
+                        voiceConfig = new
+                        {
+                            prebuiltVoiceConfig = new { voiceName = voice }
+                        }
+                    }
+                }
+            };
+
+            string[] ttsModels = [.. new[] { _ttsModel, "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview" }.Distinct(StringComparer.OrdinalIgnoreCase)];
+            using var doc = await PostGeminiWithFallbackAsync(ttsModels, body, ct);
+            if (!TryExtractInlineData(doc.RootElement, out var rawMime, out var b64))
+                throw new TikTokApiException("Gemini TTS không trả về dữ liệu âm thanh. Hãy thử lại.", 502, "gemini_no_audio");
+
+            byte[] rawBytes;
+            try
+            {
+                rawBytes = Convert.FromBase64String(b64);
+            }
+            catch
+            {
+                throw new TikTokApiException("Dữ liệu âm thanh từ Gemini bị lỗi định dạng.", 502, "gemini_invalid_audio");
+            }
+
+            if (rawBytes.Length < 100)
+                throw new TikTokApiException("File âm thanh trả về bị rỗng hoặc hỏng.", 502, "gemini_empty_audio");
+
+            StoryTtsResult result;
+            var isAlreadyWav = rawBytes.Length >= 44
+                && rawBytes[0] == (byte)'R' && rawBytes[1] == (byte)'I' && rawBytes[2] == (byte)'F' && rawBytes[3] == (byte)'F'
+                && rawBytes[8] == (byte)'W' && rawBytes[9] == (byte)'A' && rawBytes[10] == (byte)'V' && rawBytes[11] == (byte)'E';
+
+            if (isAlreadyWav)
+            {
+                var wavSec = ReadWavDurationSec(rawBytes);
+                result = new StoryTtsResult("audio/wav", b64, wavSec);
+            }
+            else if (rawBytes.Length >= 4 && rawBytes[0] == (byte)'R' && rawBytes[1] == (byte)'I' && rawBytes[2] == (byte)'F' && rawBytes[3] == (byte)'F')
+            {
+                throw new TikTokApiException("File WAV trả về bị cắt cụt (hỏng header).", 502, "gemini_invalid_audio");
+            }
+            else
+            {
+                var sampleRate = ParseSampleRate(rawMime);
+                var wavBytes = WrapPcmAsWav(rawBytes, sampleRate, channels: 1, bitsPerSample: 16);
+                var durationSec = Math.Round(Math.Max(0.5, rawBytes.Length / (double)(sampleRate * 2)), 2);
+                result = new StoryTtsResult("audio/wav", Convert.ToBase64String(wavBytes), durationSec);
+            }
+
+            lock (_quotaLock) _geminiTtsToday++;
+            PruneCache(_ttsCache, MaxTtsCacheEntries, _clock.GetUtcNow());
+            _ttsCache[cacheKey] = (result, _clock.GetUtcNow().Add(CacheTtl));
+            return result;
+        }
+        finally
+        {
+            _ttsGate.Release();
+        }
+    }
+
+    private void ThrowIfCloudflareBlocked(DateTimeOffset now)
+    {
+        RollDayIfNeeded(now);
+        lock (_quotaLock)
+        {
+            if (_cfExhaustedUntilUtc is { } eu && eu > now)
+                throw new TikTokApiException(BuildQuotaExhaustedMessage(eu), 429, "cf_quota_exhausted");
+            if (_cfCircuitOpenUntilUtc is { } co && co > now)
+            {
+                var waitSec = Math.Max(1, (int)Math.Ceiling((co - now).TotalSeconds));
+                throw new TikTokApiException($"Cloudflare đang lỗi liên tục — tạm nghỉ {waitSec}s để tránh nghẽn hệ thống.", 503, "cf_circuit_open");
+            }
+        }
+    }
+
+    private void RecordCloudflareSuccess()
+    {
+        lock (_quotaLock)
+        {
+            _cfImagesToday++;
+            _cfConsecutiveFailures = 0;
+            _cfCircuitOpenUntilUtc = null;
+            _cfLastErrorCode = null;
+        }
+    }
+
+    private void RecordCloudflareFailure(string code)
+    {
+        lock (_quotaLock)
+        {
+            _cfLastErrorCode = code;
+            _cfConsecutiveFailures++;
+            if (_cfConsecutiveFailures >= 3)
+            {
+                _cfCircuitOpenUntilUtc = _clock.GetUtcNow().Add(CircuitOpenDuration);
+                _cfConsecutiveFailures = 0;
+            }
+        }
+    }
+
+    private void RollDayIfNeeded(DateTimeOffset now)
+    {
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        lock (_quotaLock)
+        {
+            if (today <= _utcDay) return;
+            _utcDay = today;
+            _cfImagesToday = 0;
+            _geminiScriptToday = 0;
+            _geminiTtsToday = 0;
+            _cfExhaustedUntilUtc = null;
+            _cfCircuitOpenUntilUtc = null;
+            _cfConsecutiveFailures = 0;
+            _cfLastErrorCode = null;
+            _exhaustedGeminiModels.Clear();
+        }
+    }
+
+    private void PruneExhaustedGemini(DateTimeOffset now)
+    {
+        foreach (var kv in _exhaustedGeminiModels)
+            if (kv.Value <= now) _exhaustedGeminiModels.TryRemove(kv.Key, out _);
+    }
+
+    private void EnsureConfigured()
+    {
+        if (string.IsNullOrEmpty(_apiKey))
+            throw new TikTokApiException("Chưa gắn GEMINI_API_KEY trên server Railway. Vui lòng thêm biến môi trường GEMINI_API_KEY để bật tạo kịch bản và giọng đọc AI.", 503, "gemini_not_configured");
+    }
+
+    private async Task<JsonDocument> PostGeminiWithFallbackAsync(string[] models, object payload, CancellationToken ct)
+    {
+        var now = _clock.GetUtcNow();
+        RollDayIfNeeded(now);
+        PruneExhaustedGemini(now);
+
+        var candidates = models.Where(m => !_exhaustedGeminiModels.ContainsKey(m)).ToArray();
+        if (candidates.Length == 0)
+        {
+            var resetAt = NextUtcMidnight(now);
+            throw new TikTokApiException(
+                $"Tất cả model Gemini miễn phí đã hết hạn mức ngày hôm nay. Hạn mức mở lại lúc {FormatVietnamTime(resetAt)}.",
+                429,
+                "gemini_quota_exhausted");
+        }
+
+        TikTokApiException? lastRetryable = null;
+        var allDailyQuota = true;
+
+        foreach (var model in candidates)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                return await PostGeminiAsync(model, payload, ct);
+            }
+            catch (TikTokApiException ex) when (ex.Code is "gemini_quota_exhausted" or "gemini_model_not_found")
+            {
+                _exhaustedGeminiModels[model] = NextUtcMidnight(_clock.GetUtcNow());
+                lastRetryable = ex;
+            }
+            catch (TikTokApiException ex) when (ex.StatusCode is 429 or 503)
+            {
+                allDailyQuota = false;
+                lastRetryable = ex;
+            }
+        }
+
+        if (allDailyQuota && lastRetryable?.Code == "gemini_quota_exhausted")
+        {
+            var resetAt = NextUtcMidnight(_clock.GetUtcNow());
+            throw new TikTokApiException(
+                $"Tất cả model Gemini miễn phí đã hết hạn mức ngày hôm nay. Hạn mức mở lại lúc {FormatVietnamTime(resetAt)}.",
+                429,
+                "gemini_quota_exhausted");
+        }
+
+        throw lastRetryable is { StatusCode: 429 }
+            ? new TikTokApiException("Tất cả model Gemini miễn phí đang chạm giới hạn tốc độ tạm thời (429). Vui lòng đợi 20–30 giây rồi thử lại.", 429, "gemini_rate_limited")
+            : (lastRetryable ?? new TikTokApiException("Không gọi được Gemini lúc này. Hãy thử lại sau.", 502, "gemini_error"));
+    }
+
+    private async Task<JsonDocument> PostGeminiAsync(string model, object payload, CancellationToken ct)
+    {
+        var url = $"{ApiBase}/{Uri.EscapeDataString(model)}:generateContent";
+        using var req = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
+        };
+        req.Headers.Add("x-goog-api-key", _apiKey);
+
+        HttpResponseMessage res;
+        try
+        {
+            res = await _http.SendAsync(req, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (TaskCanceledException)
+        {
+            throw new TikTokApiException("Gemini phản hồi quá chậm (timeout). Hãy thử lại.", 504, "gemini_timeout");
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "Gemini network error on model={Model}", model);
+            throw new TikTokApiException("Không thể kết nối đến máy chủ Gemini. Hãy thử lại sau.", 502, "gemini_network_error");
+        }
+
+        using (res)
+        {
+            var raw = await res.Content.ReadAsStringAsync(ct);
+            JsonDocument? doc = null;
+            try { doc = JsonDocument.Parse(raw); } catch { /* handled below */ }
+
+            if (!res.IsSuccessStatusCode)
+            {
+                var errMsg = TryReadErrorMessage(doc?.RootElement) ?? $"HTTP {(int)res.StatusCode}";
+                doc?.Dispose();
+                _logger.LogWarning("Gemini model={Model} failed: HTTP {Status} msg={Msg}", model, (int)res.StatusCode, errMsg);
+
+                if (res.StatusCode == HttpStatusCode.TooManyRequests)
+                {
+                    if (IsDailyQuotaMessage(errMsg) || errMsg.Contains("limit: 0", StringComparison.OrdinalIgnoreCase) || errMsg.Contains("PerDay", StringComparison.OrdinalIgnoreCase))
+                        throw new TikTokApiException($"Model {model} đã hết hạn mức ngày hôm nay.", 429, "gemini_quota_exhausted");
+                    throw new TikTokApiException("Gemini tạm giới hạn tốc độ (429). Đợi khoảng 15–30 giây rồi thử lại.", 429, "gemini_rate_limited");
+                }
+                if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                    throw new TikTokApiException("Cấu hình GEMINI_API_KEY không hợp lệ hoặc chưa được cấp quyền.", 502, "gemini_auth_error");
+                if (res.StatusCode == HttpStatusCode.NotFound)
+                    throw new TikTokApiException($"Model Gemini '{model}' không khả dụng.", 502, "gemini_model_not_found");
+                if (res.StatusCode == HttpStatusCode.BadRequest)
+                    throw new TikTokApiException($"Yêu cầu không hợp lệ hoặc bị Gemini từ chối: {errMsg}", 400, "gemini_bad_request");
+
+                throw new TikTokApiException($"Máy chủ Gemini tạm gặp sự cố (HTTP {(int)res.StatusCode}).", res.StatusCode == HttpStatusCode.ServiceUnavailable ? 503 : 502, "gemini_server_error");
+            }
+
+            if (doc is null)
+                throw new TikTokApiException("Gemini trả về dữ liệu không phải JSON.", 502, "gemini_invalid_json");
+
+            if (doc.RootElement.TryGetProperty("promptFeedback", out var pf)
+                && pf.TryGetProperty("blockReason", out var br)
+                && br.ValueKind == JsonValueKind.String
+                && br.GetString() is { Length: > 0 } reason)
+            {
+                doc.Dispose();
+                throw new TikTokApiException($"Nội dung bị bộ lọc an toàn của Gemini chặn ({reason}). Hãy điều chỉnh câu chữ dịu hơn.", 400, "gemini_blocked");
+            }
+
+            return doc;
+        }
+    }
+
+    private Task DelayWithJitterAsync(int attempt, CancellationToken ct)
+    {
+        if (_retryBaseDelay <= TimeSpan.Zero) return Task.CompletedTask;
+        var baseMs = _retryBaseDelay.TotalMilliseconds * Math.Pow(2, attempt - 1);
+        var jitterMs = Random.Shared.Next(0, Math.Max(1, (int)(baseMs * 0.3)));
+        return Task.Delay(TimeSpan.FromMilliseconds(baseMs + jitterMs), ct);
+    }
+
+    private static bool IsDailyQuotaMessage(string? msg)
+    {
+        if (string.IsNullOrWhiteSpace(msg)) return false;
+        return msg.Contains("daily free allocation", StringComparison.OrdinalIgnoreCase)
+            || msg.Contains("used up your daily", StringComparison.OrdinalIgnoreCase)
+            || msg.Contains("10,000 neurons", StringComparison.OrdinalIgnoreCase)
+            || msg.Contains("per day limit exceeded", StringComparison.OrdinalIgnoreCase)
+            || msg.Contains("RequestsPerDay", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static DateTimeOffset NextUtcMidnight(DateTimeOffset now)
+    {
+        var d = now.UtcDateTime.Date.AddDays(1);
+        return new DateTimeOffset(d, TimeSpan.Zero);
+    }
+
+    private static string FormatVietnamTime(DateTimeOffset utc)
+    {
+        var vn = utc.ToOffset(TimeSpan.FromHours(7));
+        return $"{vn:HH:mm} ngày {vn:dd/MM}";
+    }
+
+    private static string BuildQuotaExhaustedMessage(DateTimeOffset resetAtUtc) =>
+        $"Hết hạn mức tạo ảnh miễn phí trong ngày (10.000 neurons Cloudflare). Hạn mức tự mở lại lúc {FormatVietnamTime(resetAtUtc)} (giờ VN) — tạm thời hãy dùng nút \"Up ảnh máy\".";
+
+    private static void PruneCache<T>(ConcurrentDictionary<string, (T Value, DateTimeOffset ExpiresAt)> cache, int maxEntries, DateTimeOffset now)
+    {
+        foreach (var kv in cache)
+            if (kv.Value.ExpiresAt <= now) cache.TryRemove(kv.Key, out _);
+
+        if (cache.Count >= maxEntries)
+        {
+            foreach (var kv in cache.OrderBy(k => k.Value.ExpiresAt).Take(cache.Count - maxEntries + 1))
+                cache.TryRemove(kv.Key, out _);
+        }
+    }
+
+    private static string ComputeHash(string input) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(input)));
 
     private static string SoftenImagePrompt(string input)
     {
@@ -462,153 +1019,6 @@ public sealed class StoryService
             return (msg, code);
         }
         return (null, null);
-    }
-
-    public async Task<StoryTtsResult> GenerateTtsAsync(StoryTtsRequest req, CancellationToken ct)
-    {
-        EnsureConfigured();
-        // CRITICAL: Gemini TTS reads contents.parts.text VERBATIM — never prepend instructions or style labels!
-        var text = CleanNarrationForTts(TrimLimit(req.Text, 1200));
-        if (string.IsNullOrWhiteSpace(text))
-            throw new TikTokApiException("Thiếu lời kể để tạo giọng đọc.", 400, "missing_text");
-
-        var voice = req.Voice?.Trim() ?? "Aoede";
-        if (!AllowedVoices.Contains(voice)) voice = "Aoede";
-
-        var body = new
-        {
-            contents = new[]
-            {
-                new { parts = new[] { new { text } } }
-            },
-            generationConfig = new
-            {
-                responseModalities = new[] { "AUDIO" },
-                speechConfig = new
-                {
-                    voiceConfig = new
-                    {
-                        prebuiltVoiceConfig = new { voiceName = voice }
-                    }
-                }
-            }
-        };
-
-        string[] ttsModels = [.. new[] { _ttsModel, "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview" }.Distinct(StringComparer.OrdinalIgnoreCase)];
-        using var doc = await PostGeminiWithFallbackAsync(ttsModels, body, ct);
-        if (!TryExtractInlineData(doc.RootElement, out var rawMime, out var b64))
-            throw new TikTokApiException("Gemini TTS không trả về âm thanh. Hãy thử lại.", 502, "gemini_no_audio");
-
-        byte[] rawBytes;
-        try
-        {
-            rawBytes = Convert.FromBase64String(b64);
-        }
-        catch
-        {
-            throw new TikTokApiException("Dữ liệu âm thanh từ Gemini không hợp lệ.", 502, "gemini_bad_audio");
-        }
-
-        if (rawBytes.Length == 0)
-            throw new TikTokApiException("Gemini trả về file âm thanh rỗng.", 502, "gemini_empty_audio");
-
-        // Gemini TTS returns raw 24kHz 16-bit mono PCM (audio/L16;codec=pcm;rate=24000). Wrap with RIFF WAV header for browsers.
-        var isAlreadyWav = rawBytes.Length > 12
-            && rawBytes[0] == (byte)'R' && rawBytes[1] == (byte)'I' && rawBytes[2] == (byte)'F' && rawBytes[3] == (byte)'F';
-
-        if (isAlreadyWav)
-        {
-            var wavSec = Math.Round(Math.Max(0.5, (rawBytes.Length - 44) / 48000.0), 2);
-            return new StoryTtsResult("audio/wav", b64, wavSec);
-        }
-
-        var sampleRate = ParseSampleRate(rawMime);
-        var wavBytes = WrapPcmAsWav(rawBytes, sampleRate, channels: 1, bitsPerSample: 16);
-        var durationSec = Math.Round(Math.Max(0.5, rawBytes.Length / (double)(sampleRate * 2)), 2);
-        return new StoryTtsResult("audio/wav", Convert.ToBase64String(wavBytes), durationSec);
-    }
-
-    private void EnsureConfigured()
-    {
-        if (string.IsNullOrEmpty(_apiKey))
-            throw new TikTokApiException("Chưa gắn GEMINI_API_KEY trên server Railway. Vui lòng thêm biến môi trường GEMINI_API_KEY để bật tạo kịch bản, ảnh 9:16 và giọng đọc AI.", 503, "gemini_not_configured");
-    }
-
-    private async Task<JsonDocument> PostGeminiWithFallbackAsync(string[] models, object payload, CancellationToken ct)
-    {
-        TikTokApiException? lastRetryable = null;
-        foreach (var model in models)
-        {
-            try
-            {
-                return await PostGeminiAsync(model, payload, ct);
-            }
-            catch (TikTokApiException ex) when (ex.StatusCode is 429 or 503 or 504 || ex.Code == "gemini_model_not_found")
-            {
-                lastRetryable = ex;
-            }
-        }
-        throw lastRetryable is { StatusCode: 429 }
-            ? new TikTokApiException("Tất cả model Gemini miễn phí đang chạm giới hạn tốc độ tạm thời (429). Vui lòng đợi 15–30 giây rồi bấm lại nhé.", 429, "gemini_rate_limited")
-            : (lastRetryable ?? new TikTokApiException("Không gọi được Gemini lúc này. Hãy thử lại sau vài giây.", 502, "gemini_error"));
-    }
-
-    private async Task<JsonDocument> PostGeminiAsync(string model, object payload, CancellationToken ct)
-    {
-        var url = $"{ApiBase}/{Uri.EscapeDataString(model)}:generateContent";
-        using var req = new HttpRequestMessage(HttpMethod.Post, url)
-        {
-            Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
-        };
-        req.Headers.Add("x-goog-api-key", _apiKey);
-
-        HttpResponseMessage res;
-        try
-        {
-            res = await Http.SendAsync(req, ct);
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            throw new TikTokApiException("Gemini phản hồi quá chậm (timeout). Hãy thử lại.", 504, "gemini_timeout");
-        }
-
-        using (res)
-        {
-            var raw = await res.Content.ReadAsStringAsync(ct);
-            JsonDocument? doc = null;
-            try { doc = JsonDocument.Parse(raw); } catch { /* handled below */ }
-
-            if (!res.IsSuccessStatusCode)
-            {
-                var errMsg = TryReadErrorMessage(doc?.RootElement) ?? $"HTTP {(int)res.StatusCode}";
-                doc?.Dispose();
-
-                if (res.StatusCode == HttpStatusCode.TooManyRequests)
-                    throw new TikTokApiException($"Gemini tạm giới hạn tốc độ (429): {errMsg}. Hãy đợi vài giây rồi thử lại.", 429, "gemini_rate_limited");
-                if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                    throw new TikTokApiException($"GEMINI_API_KEY không hợp lệ hoặc chưa bật quyền ({(int)res.StatusCode}): {errMsg}", 502, "gemini_auth_error");
-                if (res.StatusCode == HttpStatusCode.NotFound)
-                    throw new TikTokApiException($"Không tìm thấy model '{model}' (404). Kiểm tra biến GEMINI_*_MODEL trên Railway.", 502, "gemini_model_not_found");
-                if (res.StatusCode == HttpStatusCode.BadRequest)
-                    throw new TikTokApiException($"Yêu cầu bị Gemini từ chối: {errMsg}", 400, "gemini_bad_request");
-
-                throw new TikTokApiException($"Lỗi Gemini ({(int)res.StatusCode}): {errMsg}", 502, "gemini_error");
-            }
-
-            if (doc is null)
-                throw new TikTokApiException("Gemini trả về dữ liệu không phải JSON.", 502, "gemini_invalid_json");
-
-            if (doc.RootElement.TryGetProperty("promptFeedback", out var pf)
-                && pf.TryGetProperty("blockReason", out var br)
-                && br.ValueKind == JsonValueKind.String
-                && br.GetString() is { Length: > 0 } reason)
-            {
-                doc.Dispose();
-                throw new TikTokApiException($"Nội dung bị bộ lọc an toàn của Gemini chặn ({reason}). Hãy điều chỉnh câu chữ dịu hơn.", 400, "gemini_blocked");
-            }
-
-            return doc;
-        }
     }
 
     private static string ExtractText(JsonElement root)
@@ -689,6 +1099,34 @@ public sealed class StoryService
         return int.TryParse(mime[start..end], out var r) && r is >= 8000 and <= 96000 ? r : 24000;
     }
 
+    public static double ReadWavDurationSec(byte[] wav)
+    {
+        if (wav.Length < 44) return 0.5;
+        var byteRate = BitConverter.ToInt32(wav, 28);
+        if (byteRate <= 0)
+        {
+            var channels = Math.Max(1, (int)BitConverter.ToInt16(wav, 22));
+            var sampleRate = BitConverter.ToInt32(wav, 24);
+            var bits = Math.Max(8, (int)BitConverter.ToInt16(wav, 34));
+            byteRate = sampleRate > 0 ? sampleRate * channels * (bits / 8) : 48000;
+        }
+        // Walk RIFF subchunks to find exact "data" chunk size
+        var offset = 12;
+        while (offset + 8 <= wav.Length)
+        {
+            var id = Encoding.ASCII.GetString(wav, offset, 4);
+            var size = BitConverter.ToInt32(wav, offset + 4);
+            if (id == "data" && size > 0)
+            {
+                var actual = Math.Min(size, wav.Length - (offset + 8));
+                return Math.Round(Math.Max(0.5, actual / (double)byteRate), 2);
+            }
+            if (size < 0) break;
+            offset += 8 + size + (size % 2);
+        }
+        return Math.Round(Math.Max(0.5, (wav.Length - 44) / (double)byteRate), 2);
+    }
+
     private static byte[] WrapPcmAsWav(byte[] pcm, int sampleRate, short channels, short bitsPerSample)
     {
         var byteRate = sampleRate * channels * (bitsPerSample / 8);
@@ -700,8 +1138,8 @@ public sealed class StoryService
         bw.Write(36 + pcm.Length);
         bw.Write("WAVE"u8);
         bw.Write("fmt "u8);
-        bw.Write(16); // PCM chunk size
-        bw.Write((short)1); // PCM format
+        bw.Write(16);
+        bw.Write((short)1);
         bw.Write(channels);
         bw.Write(sampleRate);
         bw.Write(byteRate);
@@ -720,7 +1158,7 @@ public sealed class StoryService
         return v.StartsWith("models/", StringComparison.OrdinalIgnoreCase) ? v[7..] : v;
     }
 
-    private static string CleanNarrationForTts(string input)
+    internal static string CleanNarrationForTts(string input)
     {
         var s = Regex.Replace(input, @"\[[^\]]*\]", " ");
         s = Regex.Replace(s, @"^\s*(lời kể|dẫn chuyện|người kể|narration)\s*:\s*", "", RegexOptions.IgnoreCase);
@@ -744,4 +1182,3 @@ public sealed class StoryService
         return words.Length <= 18 ? narration : string.Join(' ', words.Take(18)) + "…";
     }
 }
-

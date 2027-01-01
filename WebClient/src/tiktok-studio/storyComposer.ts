@@ -234,7 +234,8 @@ export class StoryComposer {
     if (this.canvas.width !== options.width) this.canvas.width = options.width;
     if (this.canvas.height !== options.height) this.canvas.height = options.height;
 
-    const decodeCtx = typeof AudioContext !== 'undefined' ? new AudioContext() : null;
+    const hasAnyAudio = inputs.some(i => Boolean(i.audioBlob));
+    const decodeCtx = hasAnyAudio && typeof AudioContext !== 'undefined' ? new AudioContext() : null;
     const list: PreparedScene[] = [];
     let cursor = 0;
 
@@ -245,12 +246,15 @@ export class StoryComposer {
         if (item.audioBlob && decodeCtx) {
           try {
             const arr = await item.audioBlob.arrayBuffer();
-            audioBuffer = await decodeCtx.decodeAudioData(arr.slice(0));
+            if (arr.byteLength >= 44) {
+              audioBuffer = await decodeCtx.decodeAudioData(arr.slice(0));
+            }
           } catch { /* fallback to estimated duration */ }
         }
-        const dur = audioBuffer
-          ? Math.max(2.5, Math.round((audioBuffer.duration + 0.45) * 100) / 100)
-          : Math.max(3.5, item.scene.durationSec || 7.5);
+        const safeEst = Number.isFinite(item.scene.durationSec) && item.scene.durationSec > 0 ? item.scene.durationSec : 7.5;
+        const dur = audioBuffer && Number.isFinite(audioBuffer.duration) && audioBuffer.duration > 0
+          ? Math.max(2.5, Math.min(60, Math.round((audioBuffer.duration + 0.45) * 100) / 100))
+          : Math.max(3.5, Math.min(60, safeEst));
         list.push({
           scene: item.scene,
           img,
@@ -636,68 +640,85 @@ export class StoryComposer {
     const hasVoiceOrBgm = this.prepared.some(p => Boolean(p.audioBuffer)) || (opts.bgmEnabled && opts.bgmVolume > 0.005);
 
     let ac: AudioContext | null = null;
-    let combinedTracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
+    let stream: MediaStream | null = null;
     let startCtxTime = 0;
 
-    if (hasVoiceOrBgm && typeof AudioContext !== 'undefined') {
-      ac = new AudioContext();
-      this.exportCtx = ac;
-      await ac.resume().catch(() => {});
-      const dest = ac.createMediaStreamDestination();
-      combinedTracks = [...combinedTracks, ...dest.stream.getAudioTracks()];
-      startCtxTime = ac.currentTime + 0.05;
-
-      for (const ps of this.prepared) {
-        if (!ps.audioBuffer) continue;
-        const src = ac.createBufferSource();
-        src.buffer = ps.audioBuffer;
-        src.connect(dest);
-        src.start(startCtxTime + ps.startSec);
+    const cleanupResources = () => {
+      cancelAnimationFrame(this.exportRaf);
+      this.exportRecorder = null;
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      } else {
+        canvasStream.getTracks().forEach(t => t.stop());
       }
-
-      if (opts.bgmEnabled && opts.bgmVolume > 0.005) {
-        const bgmBuf = synthesizeBgmBuffer(ac, total + 0.4);
-        const bgmSrc = ac.createBufferSource();
-        bgmSrc.buffer = bgmBuf;
-        const gain = ac.createGain();
-        gain.gain.value = opts.bgmVolume;
-        bgmSrc.connect(gain);
-        gain.connect(dest);
-        bgmSrc.start(startCtxTime);
+      if (ac) {
+        try { void ac.close(); } catch { /* ignore */ }
+        if (this.exportCtx === ac) this.exportCtx = null;
+        ac = null;
       }
-    }
-
-    const stream = new MediaStream(combinedTracks);
-    const audioIncluded = stream.getAudioTracks().length > 0;
-    const { mime, ext } = pickStoryMime(audioIncluded);
-    const chunks: BlobPart[] = [];
+    };
 
     let mr: MediaRecorder;
+    let usedMime = 'video/webm';
+    let usedExt: 'mp4' | 'webm' = 'webm';
+
     try {
-      mr = new MediaRecorder(stream, {
-        mimeType: mime,
-        videoBitsPerSecond: opts.videoBps,
-        ...(audioIncluded ? { audioBitsPerSecond: 96_000 } : {}),
-      });
-    } catch {
-      mr = new MediaRecorder(stream);
+      let combinedTracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
+      if (hasVoiceOrBgm && typeof AudioContext !== 'undefined') {
+        ac = new AudioContext();
+        this.exportCtx = ac;
+        await ac.resume().catch(() => {});
+        const dest = ac.createMediaStreamDestination();
+        combinedTracks = [...combinedTracks, ...dest.stream.getAudioTracks()];
+        startCtxTime = ac.currentTime + 0.05;
+
+        for (const ps of this.prepared) {
+          if (!ps.audioBuffer) continue;
+          const src = ac.createBufferSource();
+          src.buffer = ps.audioBuffer;
+          src.connect(dest);
+          src.start(startCtxTime + ps.startSec);
+        }
+
+        if (opts.bgmEnabled && opts.bgmVolume > 0.005) {
+          const bgmBuf = synthesizeBgmBuffer(ac, total + 0.4);
+          const bgmSrc = ac.createBufferSource();
+          bgmSrc.buffer = bgmBuf;
+          const gain = ac.createGain();
+          gain.gain.value = opts.bgmVolume;
+          bgmSrc.connect(gain);
+          gain.connect(dest);
+          bgmSrc.start(startCtxTime);
+        }
+      }
+
+      stream = new MediaStream(combinedTracks);
+      const audioIncluded = stream.getAudioTracks().length > 0;
+      const picked = pickStoryMime(audioIncluded);
+      try {
+        mr = new MediaRecorder(stream, {
+          mimeType: picked.mime,
+          videoBitsPerSecond: opts.videoBps,
+          ...(audioIncluded ? { audioBitsPerSecond: 96_000 } : {}),
+        });
+      } catch {
+        mr = new MediaRecorder(stream);
+      }
+
+      usedMime = (mr.mimeType || picked.mime).split(';')[0];
+      usedExt = usedMime.includes('mp4') ? 'mp4' : picked.ext;
+      this.exportRecorder = mr;
+    } catch (err) {
+      cleanupResources();
+      throw err;
     }
 
-    const usedMime = (mr.mimeType || mime).split(';')[0];
-    const usedExt: 'mp4' | 'webm' = usedMime.includes('mp4') ? 'mp4' : ext;
-    this.exportRecorder = mr;
+    const chunks: BlobPart[] = [];
 
     return new Promise((resolve, reject) => {
       let finished = false;
-      const cleanup = () => {
-        cancelAnimationFrame(this.exportRaf);
-        this.exportRecorder = null;
-        stream.getTracks().forEach(t => t.stop());
-        if (ac) {
-          try { void ac.close(); } catch { /* ignore */ }
-          if (this.exportCtx === ac) this.exportCtx = null;
-        }
-      };
+      const cleanup = cleanupResources;
 
       mr.ondataavailable = e => {
         if (e.data && e.data.size > 0) chunks.push(e.data);

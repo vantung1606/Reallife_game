@@ -7,6 +7,17 @@ export interface StoryVoiceInfo {
   vibe: string;
 }
 
+export interface StoryQuotaInfo {
+  cfQuotaExhausted: boolean;
+  cfResetAtUtc: string | null;
+  cfImagesToday: number;
+  cfCircuitOpenUntilUtc: string | null;
+  cfLastErrorCode: string | null;
+  geminiScriptToday: number;
+  geminiTtsToday: number;
+  geminiExhaustedModels: string[];
+}
+
 export interface StoryConfig {
   configured: boolean;
   textModel: string;
@@ -14,6 +25,7 @@ export interface StoryConfig {
   ttsModel: string;
   voices: StoryVoiceInfo[];
   imageProvider?: string;
+  quota?: StoryQuotaInfo | null;
 }
 
 export interface StoryScene {

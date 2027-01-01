@@ -93,9 +93,9 @@ public static class TikTokStudioEndpoints
             {
                 return Reply.Fail(413, "file_too_large", "Video file must be 50 MB or smaller.");
             }
-            catch (Exception ex)
+            catch
             {
-                return Reply.Fail(400, "invalid_form", ex.Message);
+                return Reply.Fail(400, "invalid_form", "Dữ liệu form tải lên không hợp lệ.");
             }
 
             var file = form.Files.GetFile("video");
