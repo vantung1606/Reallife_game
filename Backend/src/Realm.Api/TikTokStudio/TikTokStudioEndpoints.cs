@@ -154,6 +154,93 @@ public static class TikTokStudioEndpoints
                 return Reply.Fail(ex.StatusCode, ex.Code ?? "tiktok_error", ex.Message);
             }
         }).AllowAnonymous();
+
+        app.MapGet("/api/tiktok-studio/story/config", (StoryService story) =>
+            Reply.Ok(story.GetConfig())).AllowAnonymous();
+
+        app.MapPost("/api/tiktok-studio/story/script", async (
+            HttpContext ctx,
+            TikTokStudioService studio,
+            StoryService story,
+            RateLimiter limiter,
+            CancellationToken ct) =>
+        {
+            var sid = ctx.Request.Cookies[TikTokStudioService.SessionCookieName];
+            if (!studio.IsConnected(sid))
+                return Reply.Fail(401, "not_connected", "Vui lòng đăng nhập TikTok trước khi tạo kịch bản AI.");
+            await limiter.EnsureAsync("story-script", ctx.RateLimitSubject(), 10);
+
+            StoryScriptRequest? req;
+            try { req = await ctx.Request.ReadFromJsonAsync<StoryScriptRequest>(ct); }
+            catch { return Reply.Fail(400, "invalid_json", "Dữ liệu gửi lên không hợp lệ."); }
+            if (req is null) return Reply.Fail(400, "invalid_request", "Thiếu nội dung yêu cầu.");
+
+            try
+            {
+                var result = await story.GenerateScriptAsync(req, ct);
+                return Reply.Ok(result);
+            }
+            catch (TikTokApiException ex)
+            {
+                return Reply.Fail(ex.StatusCode, ex.Code ?? "story_error", ex.Message);
+            }
+        }).AllowAnonymous();
+
+        app.MapPost("/api/tiktok-studio/story/image", async (
+            HttpContext ctx,
+            TikTokStudioService studio,
+            StoryService story,
+            RateLimiter limiter,
+            CancellationToken ct) =>
+        {
+            var sid = ctx.Request.Cookies[TikTokStudioService.SessionCookieName];
+            if (!studio.IsConnected(sid))
+                return Reply.Fail(401, "not_connected", "Vui lòng đăng nhập TikTok trước khi tạo ảnh AI.");
+            await limiter.EnsureAsync("story-image", ctx.RateLimitSubject(), 24);
+
+            StoryImageRequest? req;
+            try { req = await ctx.Request.ReadFromJsonAsync<StoryImageRequest>(ct); }
+            catch { return Reply.Fail(400, "invalid_json", "Dữ liệu gửi lên không hợp lệ."); }
+            if (req is null) return Reply.Fail(400, "invalid_request", "Thiếu nội dung yêu cầu.");
+
+            try
+            {
+                var result = await story.GenerateImageAsync(req, ct);
+                return Reply.Ok(result);
+            }
+            catch (TikTokApiException ex)
+            {
+                return Reply.Fail(ex.StatusCode, ex.Code ?? "story_error", ex.Message);
+            }
+        }).AllowAnonymous();
+
+        app.MapPost("/api/tiktok-studio/story/tts", async (
+            HttpContext ctx,
+            TikTokStudioService studio,
+            StoryService story,
+            RateLimiter limiter,
+            CancellationToken ct) =>
+        {
+            var sid = ctx.Request.Cookies[TikTokStudioService.SessionCookieName];
+            if (!studio.IsConnected(sid))
+                return Reply.Fail(401, "not_connected", "Vui lòng đăng nhập TikTok trước khi tạo giọng đọc AI.");
+            await limiter.EnsureAsync("story-tts", ctx.RateLimitSubject(), 24);
+
+            StoryTtsRequest? req;
+            try { req = await ctx.Request.ReadFromJsonAsync<StoryTtsRequest>(ct); }
+            catch { return Reply.Fail(400, "invalid_json", "Dữ liệu gửi lên không hợp lệ."); }
+            if (req is null) return Reply.Fail(400, "invalid_request", "Thiếu nội dung yêu cầu.");
+
+            try
+            {
+                var result = await story.GenerateTtsAsync(req, ct);
+                return Reply.Ok(result);
+            }
+            catch (TikTokApiException ex)
+            {
+                return Reply.Fail(ex.StatusCode, ex.Code ?? "story_error", ex.Message);
+            }
+        }).AllowAnonymous();
     }
 }
 

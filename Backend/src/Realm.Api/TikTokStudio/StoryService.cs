@@ -1,0 +1,555 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+
+namespace Realm.Api.TikTokStudio;
+
+public sealed record StoryVoiceInfo(string Id, string Label, string Gender, string Vibe);
+
+public sealed record StoryConfigStatus(
+    bool Configured,
+    string TextModel,
+    string ImageModel,
+    string TtsModel,
+    StoryVoiceInfo[] Voices);
+
+public sealed record StoryScriptRequest(
+    string? Idea,
+    string? Genre,
+    string? VisualStyle,
+    int? SceneCount,
+    string? SeriesTitle,
+    int? EpisodeNumber,
+    string? PreviousSummary,
+    string? PreviousCliffhanger,
+    string? CharacterBible);
+
+public sealed record StorySceneDraft(
+    int Index,
+    string Narration,
+    string Subtitle,
+    string ImagePrompt,
+    string Motion);
+
+public sealed record StoryScriptResult(
+    string SeriesTitle,
+    int EpisodeNumber,
+    string EpisodeTitle,
+    string Hook,
+    string CharacterBible,
+    string Cliffhanger,
+    string EpisodeSummary,
+    string TiktokCaption,
+    string[] Hashtags,
+    StorySceneDraft[] Scenes);
+
+public sealed record StoryImageRequest(
+    string? Prompt,
+    string? StylePrompt,
+    string? CharacterBible);
+
+public sealed record StoryImageResult(
+    string MimeType,
+    string DataBase64);
+
+public sealed record StoryTtsRequest(
+    string? Text,
+    string? Voice,
+    string? StyleNote);
+
+public sealed record StoryTtsResult(
+    string MimeType,
+    string DataBase64,
+    double DurationSec);
+
+/// <summary>
+/// Server-side Gemini AI service for TikTok Storytelling Video Studio.
+/// Uses a single GEMINI_API_KEY env var for Vietnamese scripts, 9:16 scene images, and Vietnamese narration WAV audio.
+/// </summary>
+public sealed class StoryService
+{
+    private const string ApiBase = "https://generativelanguage.googleapis.com/v1beta/models";
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(90) };
+
+    public static readonly StoryVoiceInfo[] BuiltInVoices =
+    [
+        new("Aoede", "Aoede — Nữ ấm áp, kể chuyện sâu lắng", "Nữ", "Tâm lý / Đời sống"),
+        new("Kore", "Kore — Nữ rõ nét, cuốn hút kịch tính", "Nữ", "Drama / Plot-twist"),
+        new("Charon", "Charon — Nam trầm ấm, từng trải", "Nam", "Nhân quả / Đêm khuya"),
+        new("Puck", "Puck — Nam trẻ trung, nhịp kể nhanh", "Nam", "Hiện đại / Bất ngờ"),
+        new("Fenrir", "Fenrir — Nam mạnh mẽ, hồi hộp", "Nam", "Bí ẩn / Cao trào")
+    ];
+
+    private static readonly HashSet<string> AllowedVoices = new(BuiltInVoices.Select(v => v.Id), StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> AllowedMotions = new(["zoom_in", "zoom_out", "pan_left", "pan_right"], StringComparer.OrdinalIgnoreCase);
+
+    private readonly string _apiKey;
+    private readonly string _textModel;
+    private readonly string _imageModel;
+    private readonly string _ttsModel;
+
+    public StoryService(IConfiguration configuration)
+    {
+        _apiKey = (configuration["GEMINI_API_KEY"] ?? configuration["Gemini:ApiKey"] ?? "").Trim();
+        _textModel = NormalizeModel(configuration["GEMINI_TEXT_MODEL"] ?? configuration["Gemini:TextModel"], "gemini-2.5-flash");
+        _imageModel = NormalizeModel(configuration["GEMINI_IMAGE_MODEL"] ?? configuration["Gemini:ImageModel"], "gemini-2.5-flash-image");
+        _ttsModel = NormalizeModel(configuration["GEMINI_TTS_MODEL"] ?? configuration["Gemini:TtsModel"], "gemini-2.5-flash-preview-tts");
+    }
+
+    public StoryConfigStatus GetConfig() =>
+        new(!string.IsNullOrEmpty(_apiKey), _textModel, _imageModel, _ttsModel, BuiltInVoices);
+
+    public async Task<StoryScriptResult> GenerateScriptAsync(StoryScriptRequest req, CancellationToken ct)
+    {
+        EnsureConfigured();
+        var idea = TrimLimit(req.Idea, 800);
+        if (string.IsNullOrWhiteSpace(idea))
+            throw new TikTokApiException("Vui lòng nhập ý tưởng câu chuyện trước khi tạo kịch bản.", 400, "missing_idea");
+
+        var genre = TrimLimit(req.Genre, 120) is { Length: > 0 } g ? g : "Truyện tâm lý đời sống, nhân quả, có cú plot-twist cuối tập";
+        var visualStyle = TrimLimit(req.VisualStyle, 260) is { Length: > 0 } vs ? vs : "cinematic atmospheric digital painting, moody warm lighting, Vietnamese daily life setting";
+        var sceneCount = Math.Clamp(req.SceneCount ?? 9, 6, 10);
+        var episodeNumber = Math.Clamp(req.EpisodeNumber ?? 1, 1, 999);
+        var seriesTitle = TrimLimit(req.SeriesTitle, 100);
+        var previousSummary = TrimLimit(req.PreviousSummary, 1000);
+        var previousCliffhanger = TrimLimit(req.PreviousCliffhanger, 500);
+        var characterBible = TrimLimit(req.CharacterBible, 1000);
+
+        var continuationBlock = episodeNumber > 1 && (!string.IsNullOrEmpty(previousSummary) || !string.IsNullOrEmpty(previousCliffhanger))
+            ? $"""
+               ĐÂY LÀ TẬP {episodeNumber} TIẾP NỐI SERIES "{seriesTitle}".
+               Tóm tắt tập trước: {previousSummary}
+               Nút thắt cuối tập trước: {previousCliffhanger}
+               Hồ sơ ngoại hình nhân vật (BẮT BUỘC GIỮ NGUYÊN bằng tiếng Anh để ảnh nhất quán): {characterBible}
+               Mở đầu tập {episodeNumber} phải giải quyết trực tiếp hoặc đẩy căng thẳng từ nút thắt tập trước ngay trong 3 giây đầu!
+               """
+            : """
+              ĐÂY LÀ TẬP 1 (hoặc truyện trọn vẹn 1 tập). Hãy thiết kế characterBible chi tiết bằng tiếng Anh (tuổi, giới tính, kiểu tóc, khuôn mặt, trang phục đặc trưng, bối cảnh chính) để các cảnh và các tập sau luôn đồng nhất nhân vật.
+              """;
+
+        var prompt = $$"""
+            Bạn là biên kịch TikTok kể chuyện triệu view chuyên thể loại: {{genre}}.
+            Hãy viết kịch bản cho ĐÚNG {{sceneCount}} cảnh, mục tiêu thời lượng đọc tự nhiên ~60–75 giây (đủ chuẩn kiếm tiền Creator Rewards >= 60 giây).
+
+            Ý tưởng của người dùng: {{idea}}
+            Phong cách hình ảnh mong muốn: {{visualStyle}}
+            {{continuationBlock}}
+
+            Yêu cầu bắt buộc:
+            1. Toàn bộ lời kể (`narration`), phụ đề (`subtitle`), tiêu đề, tóm tắt, nút thắt, caption phải bằng tiếng Việt tự nhiên, giàu cảm xúc, câu ngắn dễ nghe, không sến sẩm kiểu dịch máy.
+            2. Cảnh 1 phải là Hook cực mạnh trong 3 giây đầu (gợi tò mò hoặc mâu thuẫn ngay lập tức).
+            3. Mỗi cảnh `narration` dài khoảng 20–28 từ tiếng Việt (tương đương ~7–9 giây khi đọc). Tổng {{sceneCount}} cảnh phải đạt khoảng 185–240 từ để video chắc chắn dài hơn 60 giây.
+            4. Cảnh giữa có nhịp tăng căng thẳng; cảnh {{sceneCount - 1}} có cú lật (plot-twist) hoặc tiết lộ bất ngờ; cảnh cuối có kết đọng sâu sắc HOẶC cliffhanger rõ ràng khiến người xem muốn chờ Tập tiếp theo.
+            5. `subtitle` ngắn gọn (10–22 từ, giữ nguyên ý chính để hiển thị đẹp trên khung 9:16).
+            6. `imagePrompt` PHẢI viết bằng TIẾNG ANH, mô tả chi tiết khung hình dọc 9:16, biểu cảm nhân vật, góc máy điện ảnh, ánh sáng, bối cảnh Việt Nam gần gũi. Tuyệt đối KHÔNG yêu cầu chữ/text/logo trong ảnh.
+            7. `motion` chỉ dùng một trong 4 giá trị: "zoom_in", "zoom_out", "pan_left", "pan_right" (luân phiên mượt mà).
+            8. `hashtags` gồm 4–6 hashtag ngắn viết liền không dấu hoặc phổ biến (không cần ký tự #).
+
+            Trả về DUY NHẤT JSON hợp lệ đúng schema sau:
+            {
+              "seriesTitle": "string",
+              "episodeNumber": {{episodeNumber}},
+              "episodeTitle": "string",
+              "hook": "string",
+              "characterBible": "string (English visual bible for consistent characters)",
+              "cliffhanger": "string",
+              "episodeSummary": "string (2-3 sentences for Episode N+1 continuity)",
+              "tiktokCaption": "string (cuốn hút, kêu gọi theo dõi tập sau)",
+              "hashtags": ["truyentamly", "nhanqua", "ketcauchuyen"],
+              "scenes": [
+                {
+                  "index": 1,
+                  "narration": "string",
+                  "subtitle": "string",
+                  "imagePrompt": "string",
+                  "motion": "zoom_in"
+                }
+              ]
+            }
+            """;
+
+        var body = new
+        {
+            contents = new[]
+            {
+                new { parts = new[] { new { text = prompt } } }
+            },
+            generationConfig = new
+            {
+                temperature = 0.85,
+                responseMimeType = "application/json"
+            }
+        };
+
+        using var doc = await PostGeminiAsync(_textModel, body, ct);
+        var rawText = ExtractText(doc.RootElement);
+        if (string.IsNullOrWhiteSpace(rawText))
+            throw new TikTokApiException("Gemini không trả về nội dung kịch bản. Hãy thử lại.", 502, "gemini_empty");
+
+        var jsonText = StripJsonFence(rawText);
+        JsonDocument parsed;
+        try
+        {
+            parsed = JsonDocument.Parse(jsonText);
+        }
+        catch
+        {
+            throw new TikTokApiException("Kịch bản AI trả về không đúng định dạng JSON. Hãy bấm tạo lại.", 502, "gemini_bad_json");
+        }
+
+        using (parsed)
+        {
+            var r = parsed.RootElement;
+            var scenes = new List<StorySceneDraft>();
+            if (r.TryGetProperty("scenes", out var arr) && arr.ValueKind == JsonValueKind.Array)
+            {
+                var idx = 1;
+                foreach (var item in arr.EnumerateArray())
+                {
+                    var narration = GetStr(item, "narration");
+                    var subtitle = GetStr(item, "subtitle");
+                    var imagePrompt = GetStr(item, "imagePrompt");
+                    var motion = GetStr(item, "motion");
+                    if (string.IsNullOrWhiteSpace(narration)) continue;
+                    if (!AllowedMotions.Contains(motion)) motion = idx % 2 == 1 ? "zoom_in" : "pan_left";
+                    if (string.IsNullOrWhiteSpace(subtitle)) subtitle = ShortenSubtitle(narration);
+                    if (string.IsNullOrWhiteSpace(imagePrompt)) imagePrompt = "Atmospheric vertical 9:16 cinematic Vietnamese drama scene, warm tungsten lighting, emotional storytelling";
+                    scenes.Add(new StorySceneDraft(idx++, narration, subtitle, imagePrompt, motion.ToLowerInvariant()));
+                    if (scenes.Count >= 12) break;
+                }
+            }
+
+            if (scenes.Count == 0)
+                throw new TikTokApiException("Kịch bản AI không có cảnh nào hợp lệ. Hãy bấm tạo lại.", 502, "gemini_empty_scenes");
+
+            var hashtags = new List<string>();
+            if (r.TryGetProperty("hashtags", out var ht) && ht.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var h in ht.EnumerateArray())
+                {
+                    var tag = h.GetString()?.Trim().TrimStart('#');
+                    if (!string.IsNullOrWhiteSpace(tag)) hashtags.Add(tag);
+                    if (hashtags.Count >= 8) break;
+                }
+            }
+            if (hashtags.Count == 0) hashtags.AddRange(["truyentamly", "chuyendoi", "nhanqua", "xuhuong"]);
+
+            var outSeries = GetStr(r, "seriesTitle");
+            if (string.IsNullOrWhiteSpace(outSeries)) outSeries = !string.IsNullOrWhiteSpace(seriesTitle) ? seriesTitle : "Chuyện Đời Đêm Khuya";
+            var outTitle = GetStr(r, "episodeTitle");
+            if (string.IsNullOrWhiteSpace(outTitle)) outTitle = $"Tập {episodeNumber}";
+            var outHook = GetStr(r, "hook");
+            if (string.IsNullOrWhiteSpace(outHook)) outHook = scenes[0].Subtitle;
+            var outBible = GetStr(r, "characterBible");
+            if (string.IsNullOrWhiteSpace(outBible)) outBible = characterBible;
+
+            return new StoryScriptResult(
+                outSeries,
+                episodeNumber,
+                outTitle,
+                outHook,
+                outBible,
+                GetStr(r, "cliffhanger"),
+                GetStr(r, "episodeSummary"),
+                GetStr(r, "tiktokCaption"),
+                [.. hashtags],
+                [.. scenes]);
+        }
+    }
+
+    public async Task<StoryImageResult> GenerateImageAsync(StoryImageRequest req, CancellationToken ct)
+    {
+        EnsureConfigured();
+        var prompt = TrimLimit(req.Prompt, 1200);
+        if (string.IsNullOrWhiteSpace(prompt))
+            throw new TikTokApiException("Thiếu mô tả ảnh (imagePrompt) cho cảnh này.", 400, "missing_prompt");
+
+        var style = TrimLimit(req.StylePrompt, 400);
+        var bible = TrimLimit(req.CharacterBible, 1000);
+
+        var combined = new StringBuilder();
+        if (!string.IsNullOrWhiteSpace(style)) combined.Append(style).Append(". ");
+        if (!string.IsNullOrWhiteSpace(bible)) combined.Append("Consistent character design: ").Append(bible).Append(". ");
+        combined.Append("Scene: ").Append(prompt).Append(". ");
+        combined.Append("Vertical 9:16 portrait composition for TikTok storytelling, rich cinematic lighting, emotional depth, sharp focal point, no text, no letters, no captions, no watermark, no logo.");
+
+        var body = new
+        {
+            contents = new[]
+            {
+                new { parts = new[] { new { text = combined.ToString() } } }
+            },
+            generationConfig = new
+            {
+                responseModalities = new[] { "IMAGE" },
+                imageConfig = new
+                {
+                    aspectRatio = "9:16"
+                }
+            }
+        };
+
+        using var doc = await PostGeminiAsync(_imageModel, body, ct);
+        if (!TryExtractInlineData(doc.RootElement, out var mimeType, out var dataBase64))
+            throw new TikTokApiException("Gemini không trả về dữ liệu hình ảnh. Có thể mô tả cảnh bị bộ lọc an toàn chặn — hãy sửa nhẹ mô tả rồi thử lại.", 502, "gemini_no_image");
+
+        if (string.IsNullOrWhiteSpace(mimeType)) mimeType = "image/png";
+        return new StoryImageResult(mimeType, dataBase64);
+    }
+
+    public async Task<StoryTtsResult> GenerateTtsAsync(StoryTtsRequest req, CancellationToken ct)
+    {
+        EnsureConfigured();
+        var text = TrimLimit(req.Text, 1200);
+        if (string.IsNullOrWhiteSpace(text))
+            throw new TikTokApiException("Thiếu lời kể để tạo giọng đọc.", 400, "missing_text");
+
+        var voice = req.Voice?.Trim() ?? "Aoede";
+        if (!AllowedVoices.Contains(voice)) voice = "Aoede";
+        var styleNote = TrimLimit(req.StyleNote, 200);
+        var directorPrompt = string.IsNullOrWhiteSpace(styleNote)
+            ? $"Đọc truyền cảm bằng giọng tiếng Việt tự nhiên, nhịp kể chuyện TikTok ấm áp, rõ chữ, có ngắt nghỉ cảm xúc:\n{text}"
+            : $"Đọc bằng tiếng Việt ({styleNote}), rõ chữ, có ngắt nghỉ cảm xúc:\n{text}";
+
+        var body = new
+        {
+            contents = new[]
+            {
+                new { parts = new[] { new { text = directorPrompt } } }
+            },
+            generationConfig = new
+            {
+                responseModalities = new[] { "AUDIO" },
+                speechConfig = new
+                {
+                    voiceConfig = new
+                    {
+                        prebuiltVoiceConfig = new { voiceName = voice }
+                    }
+                }
+            }
+        };
+
+        using var doc = await PostGeminiAsync(_ttsModel, body, ct);
+        if (!TryExtractInlineData(doc.RootElement, out var rawMime, out var b64))
+            throw new TikTokApiException("Gemini TTS không trả về âm thanh. Hãy thử lại.", 502, "gemini_no_audio");
+
+        byte[] rawBytes;
+        try
+        {
+            rawBytes = Convert.FromBase64String(b64);
+        }
+        catch
+        {
+            throw new TikTokApiException("Dữ liệu âm thanh từ Gemini không hợp lệ.", 502, "gemini_bad_audio");
+        }
+
+        if (rawBytes.Length == 0)
+            throw new TikTokApiException("Gemini trả về file âm thanh rỗng.", 502, "gemini_empty_audio");
+
+        // Gemini TTS returns raw 24kHz 16-bit mono PCM (audio/L16;codec=pcm;rate=24000). Wrap with RIFF WAV header for browsers.
+        var isAlreadyWav = rawBytes.Length > 12
+            && rawBytes[0] == (byte)'R' && rawBytes[1] == (byte)'I' && rawBytes[2] == (byte)'F' && rawBytes[3] == (byte)'F';
+
+        if (isAlreadyWav)
+        {
+            var wavSec = Math.Round(Math.Max(0.5, (rawBytes.Length - 44) / 48000.0), 2);
+            return new StoryTtsResult("audio/wav", b64, wavSec);
+        }
+
+        var sampleRate = ParseSampleRate(rawMime);
+        var wavBytes = WrapPcmAsWav(rawBytes, sampleRate, channels: 1, bitsPerSample: 16);
+        var durationSec = Math.Round(Math.Max(0.5, rawBytes.Length / (double)(sampleRate * 2)), 2);
+        return new StoryTtsResult("audio/wav", Convert.ToBase64String(wavBytes), durationSec);
+    }
+
+    private void EnsureConfigured()
+    {
+        if (string.IsNullOrEmpty(_apiKey))
+            throw new TikTokApiException("Chưa gắn GEMINI_API_KEY trên server Railway. Vui lòng thêm biến môi trường GEMINI_API_KEY để bật tạo kịch bản, ảnh 9:16 và giọng đọc AI.", 503, "gemini_not_configured");
+    }
+
+    private async Task<JsonDocument> PostGeminiAsync(string model, object payload, CancellationToken ct)
+    {
+        var url = $"{ApiBase}/{Uri.EscapeDataString(model)}:generateContent";
+        using var req = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
+        };
+        req.Headers.Add("x-goog-api-key", _apiKey);
+
+        HttpResponseMessage res;
+        try
+        {
+            res = await Http.SendAsync(req, ct);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TikTokApiException("Gemini phản hồi quá chậm (timeout). Hãy thử lại.", 504, "gemini_timeout");
+        }
+
+        using (res)
+        {
+            var raw = await res.Content.ReadAsStringAsync(ct);
+            JsonDocument? doc = null;
+            try { doc = JsonDocument.Parse(raw); } catch { /* handled below */ }
+
+            if (!res.IsSuccessStatusCode)
+            {
+                var errMsg = TryReadErrorMessage(doc?.RootElement) ?? $"HTTP {(int)res.StatusCode}";
+                doc?.Dispose();
+
+                if (res.StatusCode == HttpStatusCode.TooManyRequests)
+                    throw new TikTokApiException($"Gemini tạm giới hạn tốc độ (429): {errMsg}. Hãy đợi vài giây rồi thử lại.", 429, "gemini_rate_limited");
+                if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                    throw new TikTokApiException($"GEMINI_API_KEY không hợp lệ hoặc chưa bật quyền ({(int)res.StatusCode}): {errMsg}", 502, "gemini_auth_error");
+                if (res.StatusCode == HttpStatusCode.NotFound)
+                    throw new TikTokApiException($"Không tìm thấy model '{model}' (404). Kiểm tra biến GEMINI_*_MODEL trên Railway.", 502, "gemini_model_not_found");
+                if (res.StatusCode == HttpStatusCode.BadRequest)
+                    throw new TikTokApiException($"Yêu cầu bị Gemini từ chối: {errMsg}", 400, "gemini_bad_request");
+
+                throw new TikTokApiException($"Lỗi Gemini ({(int)res.StatusCode}): {errMsg}", 502, "gemini_error");
+            }
+
+            if (doc is null)
+                throw new TikTokApiException("Gemini trả về dữ liệu không phải JSON.", 502, "gemini_invalid_json");
+
+            if (doc.RootElement.TryGetProperty("promptFeedback", out var pf)
+                && pf.TryGetProperty("blockReason", out var br)
+                && br.ValueKind == JsonValueKind.String
+                && br.GetString() is { Length: > 0 } reason)
+            {
+                doc.Dispose();
+                throw new TikTokApiException($"Nội dung bị bộ lọc an toàn của Gemini chặn ({reason}). Hãy điều chỉnh câu chữ dịu hơn.", 400, "gemini_blocked");
+            }
+
+            return doc;
+        }
+    }
+
+    private static string ExtractText(JsonElement root)
+    {
+        if (!root.TryGetProperty("candidates", out var cands) || cands.ValueKind != JsonValueKind.Array || cands.GetArrayLength() == 0)
+            return "";
+        var first = cands[0];
+        if (!first.TryGetProperty("content", out var content) || !content.TryGetProperty("parts", out var parts) || parts.ValueKind != JsonValueKind.Array)
+            return "";
+        var sb = new StringBuilder();
+        foreach (var p in parts.EnumerateArray())
+        {
+            if (p.TryGetProperty("thought", out var th) && th.ValueKind == JsonValueKind.True) continue;
+            if (p.TryGetProperty("text", out var tx) && tx.ValueKind == JsonValueKind.String)
+                sb.Append(tx.GetString());
+        }
+        return sb.ToString();
+    }
+
+    private static bool TryExtractInlineData(JsonElement root, out string mimeType, out string dataBase64)
+    {
+        mimeType = "";
+        dataBase64 = "";
+        if (!root.TryGetProperty("candidates", out var cands) || cands.ValueKind != JsonValueKind.Array)
+            return false;
+        foreach (var cand in cands.EnumerateArray())
+        {
+            if (!cand.TryGetProperty("content", out var content) || !content.TryGetProperty("parts", out var parts) || parts.ValueKind != JsonValueKind.Array)
+                continue;
+            foreach (var p in parts.EnumerateArray())
+            {
+                JsonElement inline;
+                if (p.TryGetProperty("inlineData", out var camel)) inline = camel;
+                else if (p.TryGetProperty("inline_data", out var snake)) inline = snake;
+                else continue;
+
+                if (inline.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.String && d.GetString() is { Length: > 0 } b64)
+                {
+                    dataBase64 = b64;
+                    if (inline.TryGetProperty("mimeType", out var mt) && mt.ValueKind == JsonValueKind.String) mimeType = mt.GetString() ?? "";
+                    else if (inline.TryGetProperty("mime_type", out var mt2) && mt2.ValueKind == JsonValueKind.String) mimeType = mt2.GetString() ?? "";
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static string? TryReadErrorMessage(JsonElement? root)
+    {
+        if (root is not { } r) return null;
+        if (r.TryGetProperty("error", out var err) && err.ValueKind == JsonValueKind.Object && err.TryGetProperty("message", out var msg))
+            return TrimLimit(msg.GetString(), 240);
+        return null;
+    }
+
+    private static string StripJsonFence(string text)
+    {
+        var t = text.Trim();
+        if (t.StartsWith("```"))
+        {
+            var firstNl = t.IndexOf('\n');
+            if (firstNl >= 0) t = t[(firstNl + 1)..];
+            if (t.EndsWith("```")) t = t[..^3];
+            t = t.Trim();
+        }
+        return t;
+    }
+
+    private static int ParseSampleRate(string mime)
+    {
+        if (string.IsNullOrEmpty(mime)) return 24000;
+        var idx = mime.IndexOf("rate=", StringComparison.OrdinalIgnoreCase);
+        if (idx < 0) return 24000;
+        var start = idx + 5;
+        var end = start;
+        while (end < mime.Length && char.IsDigit(mime[end])) end++;
+        return int.TryParse(mime[start..end], out var r) && r is >= 8000 and <= 96000 ? r : 24000;
+    }
+
+    private static byte[] WrapPcmAsWav(byte[] pcm, int sampleRate, short channels, short bitsPerSample)
+    {
+        var byteRate = sampleRate * channels * (bitsPerSample / 8);
+        var blockAlign = (short)(channels * (bitsPerSample / 8));
+        var wav = new byte[44 + pcm.Length];
+        using var ms = new MemoryStream(wav);
+        using var bw = new BinaryWriter(ms, Encoding.ASCII, leaveOpen: true);
+        bw.Write("RIFF"u8);
+        bw.Write(36 + pcm.Length);
+        bw.Write("WAVE"u8);
+        bw.Write("fmt "u8);
+        bw.Write(16); // PCM chunk size
+        bw.Write((short)1); // PCM format
+        bw.Write(channels);
+        bw.Write(sampleRate);
+        bw.Write(byteRate);
+        bw.Write(blockAlign);
+        bw.Write(bitsPerSample);
+        bw.Write("data"u8);
+        bw.Write(pcm.Length);
+        bw.Write(pcm);
+        return wav;
+    }
+
+    private static string NormalizeModel(string? value, string fallback)
+    {
+        var v = value?.Trim() ?? "";
+        if (string.IsNullOrEmpty(v)) return fallback;
+        return v.StartsWith("models/", StringComparison.OrdinalIgnoreCase) ? v[7..] : v;
+    }
+
+    private static string TrimLimit(string? value, int maxLen)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return "";
+        var t = value.Trim();
+        return t.Length <= maxLen ? t : t[..maxLen];
+    }
+
+    private static string GetStr(JsonElement el, string name) =>
+        el.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String ? (prop.GetString() ?? "").Trim() : "";
+
+    private static string ShortenSubtitle(string narration)
+    {
+        var words = narration.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length <= 18 ? narration : string.Join(' ', words.Take(18)) + "…";
+    }
+}
+

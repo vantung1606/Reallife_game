@@ -354,6 +354,14 @@ public sealed class TikTokStudioService
         if (!string.IsNullOrEmpty(sid)) _sessions.TryRemove(sid, out _);
     }
 
+    public bool IsConnected(string? sid)
+    {
+        PruneExpired();
+        return !string.IsNullOrEmpty(sid)
+            && _sessions.TryGetValue(sid, out var session)
+            && DateTimeOffset.UtcNow - session.UpdatedAt <= SessionTtl;
+    }
+
     private TikTokSession RequireSession(string? sid)
     {
         if (string.IsNullOrEmpty(sid) || !_sessions.TryGetValue(sid, out var session))
