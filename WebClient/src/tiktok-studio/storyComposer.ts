@@ -351,7 +351,7 @@ export class StoryComposer {
     // Top episode pill badge
     const pillText = `TẬP ${opts.episodeNumber} · ${opts.seriesTitle.toUpperCase()}`;
     const pillFont = Math.round(W * 0.03);
-    this.ctx.font = `800 ${pillFont}px "Be Vietnam Pro", system-ui, sans-serif`;
+    this.ctx.font = `700 ${pillFont}px "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif`;
     const pillMaxW = W - padX * 2 - 20;
     let displayPill = pillText;
     while (this.ctx.measureText(displayPill).width > pillMaxW && displayPill.length > 10) {
@@ -379,7 +379,7 @@ export class StoryComposer {
     if (activeChunk) {
       const subFont = Math.round(W * 0.052);
       const lineH = Math.round(subFont * 1.32);
-      this.ctx.font = `800 ${subFont}px "Be Vietnam Pro", system-ui, sans-serif`;
+      this.ctx.font = `700 ${subFont}px "Inter Variable", system-ui, sans-serif`;
       const boxMaxW = Math.round(W * 0.86);
       const lines = wrapLines(this.ctx, activeChunk.text, boxMaxW - Math.round(W * 0.06));
       const padV = Math.round(W * 0.028);
@@ -422,7 +422,7 @@ export class StoryComposer {
       this.ctx.save();
       this.ctx.globalAlpha = a;
       const ctaFont = Math.round(W * 0.034);
-      this.ctx.font = `800 ${ctaFont}px "Be Vietnam Pro", system-ui, sans-serif`;
+      this.ctx.font = `700 ${ctaFont}px "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif`;
       const tw = Math.min(W * 0.82, this.ctx.measureText(opts.ctaEnding).width + Math.round(W * 0.08));
       const th = Math.round(W * 0.082);
       const tx = (W - tw) / 2;
@@ -439,7 +439,7 @@ export class StoryComposer {
 
     // Subtle corner watermark
     const wmFont = Math.round(W * 0.023);
-    this.ctx.font = `700 ${wmFont}px "Be Vietnam Pro", system-ui, sans-serif`;
+    this.ctx.font = `600 ${wmFont}px "Inter Variable", system-ui, sans-serif`;
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'middle';
     this.ctx.fillStyle = 'rgba(255, 250, 240, 0.46)';
@@ -531,11 +531,11 @@ export class StoryComposer {
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'middle';
     this.ctx.fillStyle = 'rgba(255, 245, 225, 0.18)';
-    this.ctx.font = `800 ${Math.round(W * 0.24)}px "Baloo 2 Variable", "Be Vietnam Pro", sans-serif`;
+    this.ctx.font = `700 ${Math.round(W * 0.24)}px "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif`;
     this.ctx.fillText(String(ps.scene.index).padStart(2, '0'), W / 2 + tx * 0.35, H * 0.4 + ty * 0.35);
 
     this.ctx.fillStyle = 'rgba(255, 245, 225, 0.5)';
-    this.ctx.font = `600 ${Math.round(W * 0.026)}px "Be Vietnam Pro", system-ui, sans-serif`;
+    this.ctx.font = `500 ${Math.round(W * 0.026)}px "Inter Variable", system-ui, sans-serif`;
     this.ctx.fillText('Chưa có ảnh AI — đang xem khung nền minh họa', W / 2, H * 0.5);
     this.ctx.restore();
   }

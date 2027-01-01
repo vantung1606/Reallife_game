@@ -1,8 +1,5 @@
-import '../ui/baloo2.css';
-import '@fontsource/be-vietnam-pro/400.css';
-import '@fontsource/be-vietnam-pro/600.css';
-import '@fontsource/be-vietnam-pro/700.css';
-import '@fontsource/be-vietnam-pro/800.css';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/plus-jakarta-sans';
 import './studio.css';
 import { render } from 'preact';
 import { StoryStudio } from './StoryStudio';

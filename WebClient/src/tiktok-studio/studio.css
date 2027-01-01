@@ -13,7 +13,9 @@
   --coral-soft: #f6e2de;
   --line: rgba(59, 47, 36, 0.14);
   --shadow: 0 10px 26px rgba(42, 31, 20, 0.08);
-  font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Plus Jakarta Sans Variable', 'Inter Variable', system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
 }
 
@@ -24,10 +26,13 @@ html, body {
   padding: 0;
   background: var(--bg);
   color: var(--ink);
+  font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.55;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 @media (min-width: 768px) {
@@ -100,15 +105,18 @@ button, select, textarea, input { font: inherit; }
   background: var(--gold-soft);
   border: 1px solid var(--gold);
   color: var(--gold-deep);
-  font-family: 'Baloo 2 Variable', 'Be Vietnam Pro', sans-serif;
-  font-weight: 800;
-  font-size: 1.25rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-size: 1.2rem;
 }
 
 h1 {
   margin: 0;
-  font-family: 'Baloo 2 Variable', 'Be Vietnam Pro', sans-serif;
-  font-size: clamp(1.2rem, 3vw, 1.55rem);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  font-size: clamp(1.18rem, 2.6vw, 1.45rem);
   line-height: 1.2;
 }
 
@@ -167,8 +175,10 @@ h1 {
 
 .card h2 {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: -0.018em;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -251,7 +261,7 @@ h1 {
   padding: 5px 10px;
   border-radius: 999px;
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.02em;
   background: rgba(20, 15, 11, 0.72);
   color: #fffdf9;
@@ -429,7 +439,7 @@ h1 {
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 600;
   font-size: 0.9rem;
   cursor: pointer;
   display: inline-flex;
@@ -491,7 +501,7 @@ button.act.danger {
 }
 
 .creator-name {
-  font-weight: 800;
+  font-weight: 600;
   font-size: 0.94rem;
   overflow-wrap: anywhere;
 }
@@ -622,7 +632,7 @@ details.fold {
 
 details.fold summary {
   padding: 14px 16px;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 0.9rem;
   cursor: pointer;
   list-style: none;
@@ -735,7 +745,7 @@ details.fold .fold-body {
   background: #fffdf9;
   color: var(--muted);
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -827,9 +837,10 @@ details.fold .fold-body {
   display: grid;
   place-items: center;
   color: rgba(255, 248, 232, 0.85);
-  font-family: 'Baloo 2 Variable', 'Be Vietnam Pro', sans-serif;
-  font-size: 1.55rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   background: linear-gradient(160deg, #251910, #684220);
 }
 
@@ -850,7 +861,7 @@ details.fold .fold-body {
   background: rgba(15, 10, 6, 0.78);
   color: #fffdf8;
   font-size: 0.7rem;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .scene-body {
@@ -1024,7 +1035,7 @@ code {
   border: 1px solid var(--gold);
   color: var(--gold-deep);
   font-size: 0.84rem;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .acct-name {
@@ -1096,7 +1107,7 @@ code {
   display: grid;
   place-items: center;
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: 600;
   background: var(--surface);
   color: var(--muted);
 }
@@ -1429,7 +1440,7 @@ code {
   place-items: center;
   color: rgba(255, 248, 232, 0.92);
   font-size: 0.96rem;
-  font-weight: 800;
+  font-weight: 600;
   background: linear-gradient(160deg, #251910, #684220);
 }
 
@@ -1590,7 +1601,10 @@ code {
 }
 
 .kpi-mini strong {
-  font-size: 1.35rem;
+  font-family: var(--font-display);
+  font-size: 1.38rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   line-height: 1.15;
   color: var(--ink);
   font-variant-numeric: tabular-nums;

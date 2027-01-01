@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@fontsource-variable/baloo-2": "^6.0.0",
+    "@fontsource-variable/inter": "^6.0.3",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.2",
     "@fontsource/be-vietnam-pro": "^5.3.1",
     "preact": "^11.3.0",
     "qrcode-generator": "^2.0.4",
